@@ -275,6 +275,15 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 .hc-ws-source:hover { border-color: var(--line-strong); color: var(--ink); }
 .hc-ws-source[aria-checked="true"] { border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: var(--brand-soft); color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent); }
 .hc-ws-source[aria-checked="true"] svg { color: var(--brand); }
+/* X4 W2b: the search types as one grouped picker beside the main sources; it looks like a source button and lights up when one is chosen */
+.hc-ws-more { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding-inline: 14px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); transition: border-color .15s var(--ease), background .15s var(--ease); }
+.hc-ws-more svg { color: var(--muted); flex: none; }
+.hc-ws-more:hover { border-color: var(--line-strong); }
+.hc-ws-more select { appearance: auto; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; min-height: 38px; padding-inline: 0 4px; max-width: min(62vw, 260px); cursor: pointer; }
+.hc-ws-more select:focus { outline: none; }
+.hc-ws-more:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); border-color: var(--brand); }
+.hc-ws-more.is-current { border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: var(--brand-soft); color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent); }
+.hc-ws-more.is-current svg { color: var(--brand); }
 .hc-ws-ask .hc-toolbar { border: 0; padding-block: 4px 8px; }
 .hc-ws-ask > .hc-ask > .hc-chips, .hc-ws-ask .hc-filter-row, .hc-ws-ask .hc-hint { padding-inline: 22px; }
 .hc-ws-questions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 22px 16px; border-block-start: 1px solid var(--line); background: var(--surface-2); border-end-start-radius: var(--radius); border-end-end-radius: var(--radius); }

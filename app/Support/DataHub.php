@@ -24,8 +24,8 @@ final class DataHub
         'explore' => ['route' => 'explore.index', 'icon' => 'spark', 'match' => 'explore.*'],
         // X4 W2b: the 15 statistics axes are ready questions of the workspace (same numbers, StatisticsInWorkspaceTest); the old page stays
         // reachable by its address, with a notice, until the owner accepts the move. It is no longer a tab.
-        'search' => ['route' => 'search.index', 'icon' => 'search', 'match' => 'search.*'],
-        'reports' => ['route' => 'reports.index', 'icon' => 'table', 'match' => 'reports.*'],
+        // X4 W2b part 2: the 22 search types are workspace sources (same rows and values, SearchTypeParityTest) and the workspace pivot is
+        // the report builder's; both old pages stay reachable by their address, with a notice, until the owner accepts the move.
         'downloads' => ['route' => 'data.downloads', 'icon' => 'download', 'match' => 'data.*'],
     ];
 

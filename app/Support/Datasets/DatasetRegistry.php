@@ -4,11 +4,12 @@ namespace App\Support\Datasets;
 
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
+use App\Services\Reports\Search\DetailSearch;
 
-/** The datasets the report builder offers, by key. A dataset is offered only where the account may read it. */
+/** The datasets the workspace and the report builder offer, by key. A dataset is offered only where the account may read it. */
 final class DatasetRegistry
 {
-    /** @var array<string, class-string<Dataset>> */
+    /** The main sources (also the ones the "ask in words" assistant reads). @var array<string, class-string<Dataset>> */
     public const DATASETS = [
         'projects' => ProjectsDataset::class,
         'people' => PeopleDataset::class,
@@ -17,11 +18,48 @@ final class DatasetRegistry
         'family_members' => FamilyMembersDataset::class,
     ];
 
+    /**
+     * X4 W2b part 2: the desktop's search types as further sources, keyed `search_<type>`: search type => its dataset class
+     * (DetailRowsDataset serves the twelve detail tables).
+     *
+     * @var array<string, class-string<SearchTypeDataset>>
+     */
+    public const SEARCH_TYPES = [
+        'applications' => ApplicationsSearchDataset::class,
+        'family' => FamilySearchDataset::class,
+        'educations' => EducationsSearchDataset::class,
+        'attachments' => AttachmentsSearchDataset::class,
+        'checklists' => ChecklistsSearchDataset::class,
+        'loans' => LoansSearchDataset::class,
+        'me-visits' => MeVisitsSearchDataset::class,
+        'meetings' => MeetingsSearchDataset::class,
+        'visit-dates' => VisitDatesSearchDataset::class,
+        'special-cases' => SpecialCasesSearchDataset::class,
+    ];
+
+    /** @return list<string> every key, main sources first */
+    public static function keys(): array
+    {
+        // the Search page's order
+        $types = array_values(array_filter(\App\Services\Reports\Search\SearchModes::keys(), fn ($t) => isset(self::SEARCH_TYPES[$t]) || isset(DetailRowsDataset::MODELS[$t])));
+
+        return [...array_keys(self::DATASETS), ...array_map(fn ($t) => 'search_'.str_replace('-', '_', $t), $types)];
+    }
+
     public static function find(string $key): ?Dataset
     {
-        $class = self::DATASETS[$key] ?? null;
+        if (isset(self::DATASETS[$key])) {
+            return new (self::DATASETS[$key]);
+        }
+        if (! str_starts_with($key, 'search_')) {
+            return null;
+        }
+        $type = str_replace('_', '-', substr($key, 7));
+        if (isset(self::SEARCH_TYPES[$type])) {
+            return new (self::SEARCH_TYPES[$type]);
+        }
 
-        return $class === null ? null : new $class;
+        return isset(DetailRowsDataset::MODELS[$type]) ? new DetailRowsDataset($type) : null;
     }
 
     /** @return array<string, Dataset> the datasets the account holds the view capabilities of in at least one city */
@@ -29,8 +67,8 @@ final class DatasetRegistry
     {
         $access = app(AccountAccess::class);
         $out = [];
-        foreach (self::DATASETS as $key => $class) {
-            $dataset = new $class;
+        foreach (self::keys() as $key) {
+            $dataset = self::find($key);
             if ($access->citiesWithAll($account, $dataset->viewCapabilities())->isNotEmpty()) {
                 $out[$key] = $dataset;
             }

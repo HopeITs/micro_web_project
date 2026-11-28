@@ -39,4 +39,13 @@ class DataDownloadController
 
         return $extracts->download($account, $extract, TableExport::format($request->input('format')));
     }
+
+    /** X4 W2b: the workspace list of a search type (columns, conditions and sort as shown), by its single-use token. */
+    public function listExport(Request $request, \App\Services\Reports\WorkspaceListExport $export, string $locale, string $token): StreamedResponse
+    {
+        $account = $request->user();
+        abort_unless($account instanceof WebAccount, 403);
+
+        return $export->download($account, $token);
+    }
 }

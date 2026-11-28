@@ -103,6 +103,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/data/downloads', [\App\Http\Controllers\DataDownloadController::class, 'index'])->name('data.downloads');
             Route::post('/data/downloads/{extract}', [\App\Http\Controllers\DataDownloadController::class, 'download'])
                 ->whereIn('extract', \App\Services\Reports\FullExtract::KEYS)->middleware('throttle:6,1')->name('data.download');
+            // X4 W2b part 2: a workspace list of a search type, by the single-use token the workspace issued (WorkspaceListExport).
+            Route::get('/data/list-export/{token}', [\App\Http\Controllers\DataDownloadController::class, 'listExport'])
+                ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:12,1')->name('data.list-export');
             Route::view('/reports', 'reports.builder')->name('reports.index');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // M4.14 Kobo, read and review only (KoboReadService / KoboResultsService recheck visits.manage and reports.export per city).

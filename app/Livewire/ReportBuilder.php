@@ -137,7 +137,8 @@ class ReportBuilder extends Component
     /** @return array<string, Dataset> */
     private function readable(): array
     {
-        return DatasetRegistry::readableBy($this->account());
+        // X4 W2b: the builder keeps the main sources; the search types are workspace sources only (the builder is being retired).
+        return array_filter(DatasetRegistry::readableBy($this->account()), fn (Dataset $d) => $d->group() === '');
     }
 
     public function mount(): void
@@ -309,7 +310,7 @@ class ReportBuilder extends Component
         }
 
         return view('livewire.report-builder', [
-            'datasets' => array_map(fn (Dataset $d) => __('report_builder.dataset_'.$d->key()), $this->readable()),
+            'datasets' => array_map(fn (Dataset $d) => $d->label(), $this->readable()),
             'groupable' => array_map(fn ($f) => ['label' => $f->label(), 'date' => $f->type === 'date'], $dataset->groupable()),
             'measurable' => array_map(fn ($f) => $f->label().($f->type === 'money' ? ' ('.__('report_builder.per_currency').')' : ''), $dataset->measurable()),
             'measureTypes' => $this->measureTypes(),

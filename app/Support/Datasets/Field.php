@@ -145,7 +145,7 @@ final class Field
             $this->hasOptions() => $this->options()[(string) $value] ?? (string) $value,
             default => (string) $value,
         };
-        $export = $empty ? null : (in_array($this->type, ['number', 'money'], true) ? (string) ($value + 0) : $text);
+        $export = $empty ? null : (in_array($this->type, ['number', 'money'], true) && is_numeric($value) ? (string) ($value + 0) : $text);
         $cell = ['text' => $text, 'export' => $export, 'badge' => false, 'tone' => null, 'icon' => null, 'href' => null, 'ltr' => $this->numeric(), 'class' => null];
         if ($this->cell !== null) {
             $custom = ($this->cell)($row, $this);

@@ -13,6 +13,8 @@ use App\Services\Reports\ReportResult;
 use App\Services\Reports\TableExport;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
+use App\Support\Datasets\SearchTypeDataset;
+use App\Services\Reports\WorkspaceListExport;
 use App\Support\Datasets\ExplorePresets;
 use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
@@ -444,6 +446,10 @@ class ExplorePage extends Component
 
     public function canExportTable(): bool
     {
+        if ($this->dataset() instanceof SearchTypeDataset) {
+            return app(WorkspaceListExport::class)->allowed($this->account(), $this->dataset());
+        }
+
         return in_array($this->source, self::LIST_EXPORTS, true) && $this->traitCanExportTable();
     }
 
@@ -465,6 +471,15 @@ class ExplorePage extends Component
         abort_unless(in_array($format, TableExport::FORMATS, true), 422);
         $account = $this->account();
         abort_unless($this->canExportTable(), 403);
+        if ($this->dataset() instanceof SearchTypeDataset) {
+            // X4 W2b: a search type has no list page; the workspace streams its list itself (WorkspaceListExport re-checks and audits).
+            $token = app(WorkspaceListExport::class)->issue($account, [
+                'dataset' => $this->source, 'format' => $format, 'spec' => $this->tableSpec()->toArray(), 'columns' => $this->visibleColumns(),
+            ]);
+            $this->redirect(route('data.list-export', ['locale' => app()->getLocale(), 'token' => $token]));
+
+            return;
+        }
         $filters = $this->filters;
         $component = match ($this->source) {
             'people' => PeopleIndex::class,
@@ -600,7 +615,18 @@ class ExplorePage extends Component
             $notes[] = __('data.family_members_export_hint');
         }
 
-        return ['source' => __('report_builder.dataset_'.$dataset->key()), 'cities' => $cities, 'filters' => $filters, 'view' => $view, 'measure' => $measure, 'notes' => $notes];
+        return ['source' => $dataset->label(), 'cities' => $cities, 'filters' => $filters, 'view' => $view, 'measure' => $measure, 'notes' => $notes];
+    }
+
+    /** @return array<string, array<string, string>> search page group => [source key => label], in the Search page's order */
+    private function searchSources(): array
+    {
+        $out = array_fill_keys(\App\Services\Reports\Search\SearchModes::GROUPS, []);
+        foreach ($this->readable() as $key => $dataset) {
+            $dataset->group() !== '' && $out[$dataset->group()][$key] = $dataset->label();
+        }
+
+        return array_filter($out);
     }
 
     public function render(): View
@@ -623,7 +649,10 @@ class ExplorePage extends Component
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
             'reach' => $this->source === 'projects' ? app(\App\Services\Reports\ReachCounter::class)->count($this->filteredQuery()) : null,
             'calc' => $this->calculation($spec, $result, $filterBar['chips']),
-            'datasets' => array_map(fn (Dataset $d) => __('report_builder.dataset_'.$d->key()), $this->readable()),
+            'datasets' => array_map(fn (Dataset $d) => $d->label(), array_filter($this->readable(), fn (Dataset $d) => $d->group() === '')),
+            // X4 W2b part 2: the search types, grouped as on the Search page.
+            'searchSources' => $this->searchSources(),
+            'inSearch' => $dataset->group() !== '',
             'groupable' => array_map(fn ($f) => ['label' => $f->label(), 'date' => $f->type === 'date'], $dataset->groupable()),
             'measurable' => array_map(fn ($f) => $f->label().($f->type === 'money' ? ' ('.__('report_builder.per_currency').')' : ''), $dataset->measurable()),
             'measureTypes' => $this->measureTypes(),

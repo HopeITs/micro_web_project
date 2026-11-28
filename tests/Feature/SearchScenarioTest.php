@@ -115,10 +115,11 @@ class SearchScenarioTest extends TestCase
         $this->assertCount(22, $this->keys($admin));
         $this->assertSame(22, count(SearchModes::keys()));
 
-        $this->get('/ar/search')->assertOk()->assertSeeLivewire(SearchPage::class)->assertSee(route('search.index', ['locale' => 'ar']));
+        $this->get('/ar/search')->assertOk()->assertSeeLivewire(SearchPage::class)->assertSee(__('data.search_moved', [], 'ar'));
         $this->get('/en/search')->assertOk()->assertSee('Search by');
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'reports.search')->exists());
-        $this->assertContains('search', array_column(\App\Support\DataHub::tabs($admin), 'key')); // X4 W2: a tab of Data & reports
+        // X4 W2b part 2: no longer a tab (the types are workspace sources); the page stays reachable with a notice.
+        $this->assertNotContains('search', array_column(\App\Support\DataHub::tabs($admin), 'key'));
 
         foreach (self::ALL as $key) {
             $page = $this->page($key)->assertOk();

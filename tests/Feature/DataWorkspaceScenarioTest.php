@@ -62,8 +62,11 @@ class DataWorkspaceScenarioTest extends TestCase
             $this->assertNotContains($old, $keys, "the {$old} page is a tab of Data & reports, not a menu item");
         }
         // X4 W2b: statistics is no longer a tab (its axes are workspace questions); its page stays reachable with a notice.
-        $this->assertSame(['explore', 'search', 'reports', 'downloads'], array_column(DataHub::tabs($admin), 'key'));
+        // X4 W2b part 2: search and the report builder are workspace sources and views too; their pages stay reachable with a notice.
+        $this->assertSame(['explore', 'downloads'], array_column(DataHub::tabs($admin), 'key'));
         $this->get(route('statistics.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.statistics_moved'));
+        $this->get(route('search.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.search_moved'));
+        $this->get(route('reports.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.reports_moved'));
 
         foreach (['explore.index', 'statistics.index', 'search.index', 'reports.index', 'data.downloads'] as $route) {
             foreach (['ar', 'en'] as $locale) {

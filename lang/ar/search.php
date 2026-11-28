@@ -50,6 +50,7 @@ return [
         'SYP' => 'ل.س', 'USD' => 'دولار',
     ],
     'columns' => [
+        'has_project' => 'لديه مشروع', 'extra_careers' => 'مهن إضافية', 'last_visit' => 'آخر زيارة للشخص',
         'photo' => 'رابط الصورة الشخصية',
         'city' => 'المدينة', 'number' => 'المشروع', 'beneficiary' => 'المستفيد', 'beneficiary_en' => 'المستفيد (إنكليزي)', 'father' => 'الأب', 'mother' => 'الأم', 'career' => 'المهنة', 'description' => 'الوصف',
         'speciality' => 'الاختصاص', 'category' => 'التصنيف', 'subcategory' => 'التصنيف الفرعي', 'project_type' => 'نوع المشروع', 'subtype' => 'تفصيل النوع', 'fund_type' => 'نوع التمويل', 'request_date' => 'تاريخ الطلب',

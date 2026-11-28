@@ -17,6 +17,18 @@ abstract class Dataset
 
     abstract public function key(): string;
 
+    /** The visible name of the source. */
+    public function label(): string
+    {
+        return __('report_builder.dataset_'.$this->key());
+    }
+
+    /** The group a source is offered under: '' for the main sources, a search page group for the search types. */
+    public function group(): string
+    {
+        return '';
+    }
+
     /** The query every list, count and facet starts from. Must start from a city-scoped model. */
     abstract public function query(): Builder;
 
@@ -170,6 +182,12 @@ abstract class Dataset
     public function exportCapability(): string
     {
         return 'reports.export';
+    }
+
+    /** @return list<string> every per-city capability an export of this dataset needs (on top of reading it) */
+    public function exportCapabilities(): array
+    {
+        return [$this->exportCapability()];
     }
 
     /** The city column of the base query's model, to narrow an export to the cities where it is allowed. */

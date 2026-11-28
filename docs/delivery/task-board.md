@@ -25,6 +25,14 @@ Owner request and decisions (26 Nov 2026): the "ask" assistant runs **locally on
   Each extract covers only the cities with both view and export capabilities, is audited before the first byte (`family_members.exported` is new) and carries a "Definitions" sheet in Excel.
 - Tests: `DataWorkspaceScenarioTest` (4); Explore, report builder and search tests updated to the one menu item and the new source.
 
+**Deployed and verified online 28 Nov** (843cf6b):
+- the families CSV gave 654 members plus a heading, the same as its card;
+- the all-forms Excel built 200 projects in 5.9 s;
+- the workspace pivot of beneficiaries by city totalled 225;
+- no console or log errors.
+
+**Risk for M5:** at that rate all 10,549 real forms take about 5 minutes. Check the host's request time limit, or queue the file, before the real data goes online.
+
 **Next, W2b:** port the 22 search types and the 15 statistics axes into the workspace's engine, then retire the old tabs. After that, W3: the other screens |
 
 Verification (26 Nov): full suite once after the merge, 520 tests with 2 failures, both fixed and their files rerun green (My desk assertion on the removed recent list; the ask placeholder named a city a one-city account may not see). Browser on an isolated preview with invented data as administrator: desk, ask → chips → list, pivot, chart, 375px without horizontal scroll, no console errors. **Not verified:** other roles in the browser, English in detail, the online site (not deployed yet).

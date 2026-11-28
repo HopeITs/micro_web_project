@@ -22,7 +22,8 @@ final class DataHub
 {
     public const TABS = [
         'explore' => ['route' => 'explore.index', 'icon' => 'spark', 'match' => 'explore.*'],
-        'statistics' => ['route' => 'statistics.index', 'icon' => 'pie', 'match' => 'statistics.*'],
+        // X4 W2b: the 15 statistics axes are ready questions of the workspace (same numbers, StatisticsInWorkspaceTest); the old page stays
+        // reachable by its address, with a notice, until the owner accepts the move. It is no longer a tab.
         'search' => ['route' => 'search.index', 'icon' => 'search', 'match' => 'search.*'],
         'reports' => ['route' => 'reports.index', 'icon' => 'table', 'match' => 'reports.*'],
         'downloads' => ['route' => 'data.downloads', 'icon' => 'download', 'match' => 'data.*'],

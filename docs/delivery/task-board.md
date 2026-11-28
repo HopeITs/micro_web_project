@@ -33,7 +33,18 @@ Owner request and decisions (26 Nov 2026): the "ask" assistant runs **locally on
 
 **Risk for M5:** at that rate all 10,549 real forms take about 5 minutes. Check the host's request time limit, or queue the file, before the real data goes online.
 
-**Next, W2b:** port the 22 search types and the 15 statistics axes into the workspace's engine, then retire the old tabs. After that, W3: the other screens |
+**W2b part 1 built 28 Nov — statistics merged into the workspace:**
+- **The 15 desktop axes are fields of the projects source**, with SQL that mirrors `StatisticsService::bucket()`:
+  - project fields: funded, subtype, category, sub-category and partnership;
+  - owner fields (the first applicant with the beneficiary role): parish, sex, marital status, and age range at the request date;
+  - first-loan fields: year, amount band in USD at the loan's own rate, and sustainability years.
+- **They are one-click "Statistics axes" questions**, each a pivot split by funded. The workspace pivot and chart gain "order" (axis, largest, smallest, A–Z) and "largest N with the rest together".
+- **Same numbers:**
+  - `StatisticsInWorkspaceTest` compares every bucket of every axis, for all and for funded, and checks that top N keeps every total;
+  - on MariaDB the same comparison found 0 differences on the dev data (84 buckets) and on the M5 rehearsal data (136 buckets, 4 s).
+- **Statistics is no longer a tab.** Its page stays reachable by its address, with a notice and a link, until the owner accepts the move (the old pages stay until accepted, decision of 26 Nov).
+
+**Next, W2b part 2:** the 22 search types as workspace sources. Each needs its own field registry, because the search types build their rows in PHP. Then the Search and Report builder tabs are retired the same way. After that, W3: the other screens |
 
 Verification (26 Nov): full suite once after the merge, 520 tests with 2 failures, both fixed and their files rerun green (My desk assertion on the removed recent list; the ask placeholder named a city a one-city account may not see). Browser on an isolated preview with invented data as administrator: desk, ask → chips → list, pivot, chart, 375px without horizontal scroll, no console errors. **Not verified:** other roles in the browser, English in detail, the online site (not deployed yet).
 

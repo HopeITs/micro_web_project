@@ -13,6 +13,17 @@
                 <livewire:ask-box :dataset="$source" mode="report" />
             </div>
         @endif
+        @if($axes !== [])
+            {{-- X4 W2b: the statistics page's 15 axes, each one click away (same rules as StatisticsService). --}}
+            <div class="hc-ws-questions hc-ws-axes">
+                <span class="hc-label">{{ __('data.axes_title') }}</span>
+                <div class="hc-chips" role="group" aria-label="{{ __('data.axes_title') }}">
+                    @foreach($axes as $q)
+                        <button type="button" class="hc-chip" wire:key="axis-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')" aria-pressed="{{ $rows === $q['rows'] && $show !== 'list' ? 'true' : 'false' }}">{{ __('statistics.axes.'.$q['axis']) }}</button>
+                    @endforeach
+                </div>
+            </div>
+        @endif
         @if($questions !== [])
             <div class="hc-ws-questions">
                 <span class="hc-label">{{ __('explore.questions') }}</span>
@@ -80,6 +91,16 @@
                 <x-hc.field :label="__('report_builder.measure')" for="ex-measure">
                     <select id="ex-measure" class="hc-select" wire:model.live="measure">
                         @foreach($measureTypes as $type)<option value="{{ $type }}">{{ __('report_builder.measure_'.$type) }}</option>@endforeach
+                    </select>
+                </x-hc.field>
+                <x-hc.field :label="__('statistics.sort')" for="ex-order">
+                    <select id="ex-order" class="hc-select" wire:model.live="order">
+                        @foreach(\App\Services\Reports\ReportResult::ORDERS as $o)<option value="{{ $o }}">{{ __('statistics.sorts.'.$o) }}</option>@endforeach
+                    </select>
+                </x-hc.field>
+                <x-hc.field :label="__('statistics.top')" for="ex-top">
+                    <select id="ex-top" class="hc-select" wire:model.live="top">
+                        @foreach(\App\Services\Reports\ReportResult::TOPS as $n)<option value="{{ $n }}">{{ $n === 0 ? __('report_builder.all_rows') : __('statistics.top_n', ['count' => $n]) }}</option>@endforeach
                     </select>
                 </x-hc.field>
                 @if(in_array($measure, \App\Support\Datasets\ReportSpec::FIELD_MEASURES, true))

@@ -110,6 +110,71 @@ final class ProjectsDataset extends Dataset
             // strip counts each person once (ReachCounter).
             new Field('beneficiaries', 'hc.stat_beneficiaries', 'number', '(SELECT COUNT(*) FROM project_applicants bx WHERE bx.project_id = projects.id AND bx.deleted_at IS NULL)', aggregatable: true),
             new Field('overdue_installments', 'hc.overdue_installments', 'number', $overdue),
+            ...$this->statisticsAxes($lookup),
+        ];
+    }
+
+    /**
+     * X4 W2b: the desktop's statistics axes (StatisticsService, M4.17 C) as fields, so the workspace groups, filters and crosses them with
+     * exactly the same rules. Each SQL here mirrors StatisticsService::bucket():
+     *   - owner axes (parish, sex, marital status, age) read the project's OWNER: its first applicant with the beneficiary role;
+     *   - loan axes (fund year, amount in USD, sustainability) read the project's FIRST loan; a project without one has no value;
+     *   - age is in whole years between birth and request date, placed in the age_ranges list; amounts become USD at the loan's own rate;
+     *   - sustainability is the loan's years until the closing date (canceled, closed) or until today (financed, finished).
+     * A value the statistics page calls "not recorded" is NULL here and shows as "not set".
+     *
+     * @return list<Field>
+     */
+    private function statisticsAxes(\Closure $lookup): array
+    {
+        $sqlite = DB::getDriverName() === 'sqlite';
+        $role = \App\Services\Reports\ProjectReportFilters::BENEFICIARY_ROLE; // a constant of ours
+        $owner = "(SELECT oa.person_id FROM project_applicants oa WHERE oa.id = (SELECT MIN(ob.id) FROM project_applicants ob WHERE ob.project_id = projects.id AND ob.deleted_at IS NULL AND ob.role = '{$role}'))";
+        $ownerValue = fn (string $column) => "(SELECT ow.{$column} FROM people ow WHERE ow.id = {$owner} AND ow.deleted_at IS NULL)";
+        $years = $sqlite
+            ? "(CAST(strftime('%Y', projects.request_date) AS INTEGER) - CAST(strftime('%Y', ow.birth_date) AS INTEGER) - (strftime('%m-%d', projects.request_date) < strftime('%m-%d', ow.birth_date)))"
+            : 'TIMESTAMPDIFF(YEAR, ow.birth_date, projects.request_date)';
+        $ageRange = "(SELECT (SELECT ar.id FROM age_ranges ar WHERE {$years} >= ar.min_age AND {$years} < ar.max_age ORDER BY ar.min_age LIMIT 1)"
+            ." FROM people ow WHERE ow.id = {$owner} AND ow.deleted_at IS NULL AND ow.birth_date IS NOT NULL AND projects.request_date IS NOT NULL)";
+
+        $loan = '(SELECT MIN(lf.id) FROM loans lf WHERE lf.project_id = projects.id AND lf.deleted_at IS NULL)';
+        $usd = "CASE WHEN lu.currency = 'USD' THEN ROUND(lu.amount, 2) WHEN lu.currency IN ('SYP', 'SP') AND lu.exchange_rate > 0 THEN ROUND(lu.amount / lu.exchange_rate, 2) END";
+        $amountBands = "(SELECT CASE WHEN ({$usd}) IS NULL THEN 'norate' WHEN ({$usd}) <= 0 THEN 'zero'"
+            ." WHEN ({$usd}) <= 1000 THEN 'a0' WHEN ({$usd}) <= 2000 THEN 'a1' WHEN ({$usd}) <= 3000 THEN 'a2' WHEN ({$usd}) <= 4000 THEN 'a3'"
+            ." WHEN ({$usd}) <= 5000 THEN 'a4' WHEN ({$usd}) <= 6000 THEN 'a5' ELSE 'over' END FROM loans lu WHERE lu.id = {$loan})";
+        $end = "CASE WHEN st.name_en IN ('Canceled', 'Cancelled', 'Closed') THEN cs.changed_on WHEN st.name_en IN ('Financed', 'Finished') THEN CURRENT_DATE END";
+        $days = $sqlite ? "(julianday(date({$end})) - julianday(date(ls.taken_on)))" : "DATEDIFF({$end}, ls.taken_on)";
+        $yrs = "ROUND({$days} / 365.25, 2)";
+        $sustainability = "(SELECT CASE WHEN ({$end}) IS NULL THEN NULL WHEN {$yrs} >= 0 AND {$yrs} < 1 THEN 'y0' WHEN {$yrs} >= 1 AND {$yrs} < 2 THEN 'y1'"
+            ." WHEN {$yrs} >= 2 AND {$yrs} < 3 THEN 'y2' WHEN {$yrs} >= 3 AND {$yrs} < 4 THEN 'y3' WHEN {$yrs} >= 4 AND {$yrs} < 5 THEN 'y4' ELSE 'ymore' END"
+            ." FROM loans ls WHERE ls.id = {$loan} AND ls.taken_on IS NOT NULL)";
+        $partnership = 'CASE WHEN COALESCE(projects.partnership, 0) < 1 THEN 1 ELSE projects.partnership END';
+        $funded = "CASE WHEN st.name_en IN ('".implode("', '", \App\Services\Reports\StatisticsService::FUNDED)."') THEN 'funded' ELSE 'not_funded' END";
+
+        return [
+            new Field('funded', 'statistics.series.funded', 'enum', $funded, groupable: true,
+                options: fn () => ['funded' => __('statistics.series.funded'), 'not_funded' => __('data.not_funded')]),
+            new Field('subtype', 'statistics.axes.subtype', 'lookup', 'projects.project_subtype_id', groupable: true, options: $lookup(\App\Models\ProjectSubtype::class)),
+            new Field('category', 'statistics.axes.category', 'lookup', 'projects.project_category_id', groupable: true, options: $lookup(\App\Models\ProjectCategory::class)),
+            new Field('subcategory', 'statistics.axes.subcategory', 'lookup', 'projects.project_subcategory_id', groupable: true, options: $lookup(\App\Models\ProjectSubcategory::class)),
+            new Field('partnership', 'statistics.axes.partnership', 'enum', $partnership, groupable: true,
+                options: fn () => collect(range(1, 10))->mapWithKeys(fn ($n) => [(string) $n => $n === 1 ? __('statistics.individual') : __('statistics.partners', ['count' => $n])])->all()),
+            new Field('owner_parish', 'statistics.axes.parish', 'lookup', $ownerValue('parish_id'), groupable: true, options: $lookup(\App\Models\Parish::class)),
+            new Field('owner_sex', 'data.owner_sex', 'enum', $ownerValue('sex'), groupable: true,
+                options: fn () => ['male' => __('hc.sex_male'), 'female' => __('hc.sex_female')]),
+            new Field('owner_marital', 'statistics.axes.marital', 'lookup', $ownerValue('marital_status_id'), groupable: true, options: $lookup(\App\Models\MaritalStatus::class)),
+            new Field('owner_age', 'statistics.axes.age', 'lookup', $ageRange, groupable: true,
+                options: fn () => DB::table('age_ranges')->orderBy('min_age')->get(['id', 'name_ar', 'name_en'])
+                    ->mapWithKeys(fn ($r) => [$r->id => app()->isLocale('en') && $r->name_en ? $r->name_en : $r->name_ar])->all()),
+            new Field('fund_date', 'statistics.axes.fund_year', 'date', "(SELECT ly.taken_on FROM loans ly WHERE ly.id = {$loan})", groupable: true),
+            new Field('fund_amount', 'statistics.axes.fund_amount', 'enum', $amountBands, groupable: true, options: fn () => [
+                'norate' => __('statistics.no_rate'), 'zero' => __('statistics.zero_or_less'),
+                'a0' => '1 - 1000', 'a1' => '1001 - 2000', 'a2' => '2001 - 3000', 'a3' => '3001 - 4000', 'a4' => '4001 - 5000', 'a5' => '5001 - 6000',
+                'over' => __('statistics.over', ['value' => 6000]),
+            ]),
+            new Field('sustainability', 'statistics.axes.sustainability', 'enum', $sustainability, groupable: true, options: fn () => [
+                'y0' => __('statistics.under', ['value' => 1]), 'y1' => '1 - 2', 'y2' => '2 - 3', 'y3' => '3 - 4', 'y4' => '4 - 5', 'ymore' => __('statistics.over', ['value' => 5]),
+            ]),
         ];
     }
 

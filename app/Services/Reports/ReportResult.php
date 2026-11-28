@@ -121,6 +121,67 @@ final class ReportResult
         return ['labels' => $labels, 'datasets' => $datasets];
     }
 
+    public const ORDERS = ['default', 'desc', 'asc', 'name'];
+
+    public const TOPS = [0, 5, 10, 15, 20];
+
+    /** Key of the row that adds up what "largest N" leaves out (never a real group value: drill-down ignores it). */
+    public const OTHERS = '__others';
+
+    /**
+     * X4 W2b (from the statistics page): the rows of every slice in another order — the list's own order, largest or smallest first
+     * (by the row's total of the measure), or by name — and optionally only the largest N with the rest added up in one "others" row.
+     * Totals do not change: the others row holds exactly what is left out.
+     */
+    public function ordered(string $order, int $top): self
+    {
+        if (! in_array($order, self::ORDERS, true)) {
+            $order = 'default';
+        }
+        $top = in_array($top, self::TOPS, true) ? $top : 0;
+        if ($order === 'default' && $top === 0) {
+            return $this;
+        }
+        $useSum = in_array($this->spec->measure, ['sum', 'avg'], true);
+        $labels = $this->rowLabels;
+        $slices = [];
+        foreach ($this->slices as $slice) {
+            $score = [];
+            foreach ($slice['rows'] as $r) {
+                $score[$r] = 0.0;
+                foreach ($slice['cells'][$r] ?? [] as $agg) {
+                    $score[$r] += $useSum ? (float) $agg['s'] : (float) $agg['n'];
+                }
+            }
+            $rows = $slice['rows'];
+            if ($order === 'desc' || ($top > 0 && $order === 'default')) {
+                usort($rows, fn ($a, $b) => $score[$b] <=> $score[$a] ?: strnatcmp((string) $a, (string) $b));
+            } elseif ($order === 'asc') {
+                usort($rows, fn ($a, $b) => $score[$a] <=> $score[$b] ?: strnatcmp((string) $a, (string) $b));
+            } elseif ($order === 'name') {
+                usort($rows, fn ($a, $b) => strnatcasecmp($labels[$a] ?? (string) $a, $labels[$b] ?? (string) $b));
+            }
+            if ($top > 0 && count($rows) > $top) {
+                $rest = array_slice($rows, $top);
+                $rows = array_slice($rows, 0, $top);
+                $merged = [];
+                foreach ($rest as $r) {
+                    foreach ($slice['cells'][$r] ?? [] as $c => $agg) {
+                        $merged[$c] = self::merge($merged[$c] ?? null, $agg);
+                    }
+                    unset($slice['cells'][$r]);
+                }
+                $slice['cells'][self::OTHERS] = $merged;
+                $rows[] = self::OTHERS;
+                $labels[self::OTHERS] = __('statistics.others', ['count' => count($rest)]);
+            }
+            $slice['rows'] = $rows;
+            $slices[] = $slice;
+        }
+
+        return new self($this->spec, $this->dataset, $slices, $labels, $this->colLabels, $this->hasColumns);
+    }
+
     /** "Count of rows", "Sum of Amount", ... in the current language. */
     public function measureLabel(): string
     {

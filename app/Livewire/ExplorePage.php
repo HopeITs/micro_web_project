@@ -9,6 +9,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\Reports\ReportDrill;
 use App\Services\Reports\ReportExport;
 use App\Services\Reports\ReportQuery;
+use App\Services\Reports\ReportResult;
 use App\Services\Reports\TableExport;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
@@ -77,6 +78,14 @@ class ExplorePage extends Component
 
     #[Url(as: 'chart', except: 'bar')]
     public string $chart = 'bar';
+
+    /** X4 W2b (from the statistics page): row order of the pivot and chart: default | desc | asc | name. */
+    #[Url(as: 'o', except: 'default')]
+    public string $order = 'default';
+
+    /** X4 W2b: only the largest N rows, the rest added up in one row (0 = every row). */
+    #[Url(as: 'top', except: 0)]
+    public int $top = 0;
 
     public string $auditedSignature = '';
 
@@ -240,6 +249,12 @@ class ExplorePage extends Component
         if (! in_array($this->chart, self::CHARTS, true)) {
             $this->chart = 'bar';
         }
+        if (! in_array($this->order, ReportResult::ORDERS, true)) {
+            $this->order = 'default';
+        }
+        if (! in_array($this->top, ReportResult::TOPS, true)) {
+            $this->top = 0;
+        }
         if ($report && $reset) {
             $this->error = __('report_builder.invalid');
         }
@@ -262,6 +277,8 @@ class ExplorePage extends Component
     {
         $this->rows = $this->columns = $this->rowGrain = $this->columnGrain = $this->measureField = '';
         $this->measure = 'count';
+        $this->order = 'default';
+        $this->top = 0;
         $this->tableColumns = $this->tableSort = '';
         $this->columnError = null;
         $this->datasetInstance = null;
@@ -328,6 +345,9 @@ class ExplorePage extends Component
      */
     public function drill(?string $row = null, ?string $col = null, ?string $currency = null): void
     {
+        if ($row === ReportResult::OTHERS) {
+            return; // "the rest" of a largest-N view is not one value
+        }
         $dataset = $this->dataset();
         $add = [];
         try {
@@ -591,7 +611,7 @@ class ExplorePage extends Component
         $result = null;
         $errors = $spec->errors($dataset);
         if ($errors === [] && $this->show !== 'list') {
-            $result = app(ReportQuery::class)->run($account, $dataset, $spec);
+            $result = app(ReportQuery::class)->run($account, $dataset, $spec)->ordered($this->order, $this->top);
         }
         if ($errors === []) {
             $this->audit($spec);
@@ -608,6 +628,7 @@ class ExplorePage extends Component
             'measurable' => array_map(fn ($f) => $f->label().($f->type === 'money' ? ' ('.__('report_builder.per_currency').')' : ''), $dataset->measurable()),
             'measureTypes' => $this->measureTypes(),
             'questions' => ExplorePresets::for($this->source),
+            'axes' => ExplorePresets::axes($this->source),
             'kpis' => $this->kpis(),
             'rowsPage' => $rows,
             'table' => $this->dataTable(),

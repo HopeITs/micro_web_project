@@ -3,7 +3,7 @@
 return [
     'title' => 'التقارير', 'intro' => 'ابنِ تقريراً محوريّاً على بيانات المشاريع أو الأشخاص أو الأقساط: اختر الصفوف والأعمدة والمقياس، وضيّق بالفلاتر، ثم اقرأه جدولاً ورسماً، واضغط أي رقم لفتح القائمة المقابلة.',
     'not_set' => 'غير محدد', 'total' => 'الإجمالي',
-    'dataset_projects' => 'المشاريع', 'dataset_people' => 'الأشخاص والعائلات', 'dataset_family_members' => 'أفراد العائلات', 'dataset_installments' => 'أقساط القروض',
+    'dataset_projects' => 'المشاريع', 'dataset_people' => 'الأشخاص والعائلات', 'dataset_family_members' => 'أفراد العائلات', 'all_rows' => 'كل الصفوف', 'dataset_installments' => 'أقساط القروض',
     'setup' => 'إعداد التقرير', 'dataset' => 'البيانات', 'rows' => 'الصفوف', 'columns' => 'الأعمدة', 'no_columns' => 'بلا أعمدة',
     'grain' => 'التجميع بحسب', 'grain_year' => 'السنة', 'grain_month' => 'الشهر',
     'measure' => 'المقياس', 'measure_field' => 'الحقل',

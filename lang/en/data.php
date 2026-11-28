@@ -47,6 +47,11 @@ return [
     'def_sensitive_text' => 'Names, national numbers, mobiles and family book numbers appear only for accounts allowed to see them, and their download is recorded as personal data.',
 
     'summary' => 'Summary',
+    'axes_title' => 'Statistics axes',
+    'statistics_moved' => 'The fifteen statistics axes are now in the Workspace with the same numbers, plus filters, charts, export and how each number is made. This page stays available until you accept the move.',
+    'statistics_moved_link' => 'Open statistics in the Workspace',
+    'not_funded' => 'Not funded',
+    'owner_sex' => 'Owner\'s sex',
     'how_calc' => 'How is this calculated?',
     'calc_source' => 'Data',
     'calc_cities' => 'Cities',

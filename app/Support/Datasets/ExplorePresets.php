@@ -31,7 +31,7 @@ final class ExplorePresets
             'projects' => [
                 $q('by_state', 'chart', 'state'),
                 $q('state_by_city', 'pivot', 'state', 'city'),
-            $q('beneficiaries_by_city', 'pivot', 'city', measure: 'sum', measureField: 'beneficiaries'),
+                $q('beneficiaries_by_city', 'pivot', 'city', measure: 'sum', measureField: 'beneficiaries'),
                 $q('by_fund_type', 'chart', 'fund_type', chart: 'pie'),
                 $q('by_project_type', 'chart', 'project_type'),
                 $q('by_donor', 'chart', 'donor'),
@@ -72,10 +72,42 @@ final class ExplorePresets
         };
     }
 
+    /**
+     * X4 W2b: the desktop's 15 statistics axes (StatisticsService::AXES) as ready questions on projects, each a pivot of the axis's field.
+     * Axes that the desktop showed as "all and funded" are split by the `funded` field (its total is "all"); the loan axes count only
+     * projects with a loan (the others fall in "not set"). Keys are `axis_<axis>`; labels are the statistics page's own axis names.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function axes(string $dataset): array
+    {
+        if ($dataset !== 'projects') {
+            return [];
+        }
+        $out = [];
+        foreach (self::AXIS_FIELDS as $axis => [$field, $grain, $funded]) {
+            $out[] = [
+                'key' => 'axis_'.$axis, 'view' => 'pivot', 'rows' => $field, 'rowGrain' => $grain, 'columns' => $funded ? 'funded' : '', 'columnGrain' => '',
+                'measure' => 'count', 'measureField' => '', 'chart' => 'bar', 'filters' => [], 'axis' => $axis,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** statistics axis => [projects field, date grain, split by funded] */
+    public const AXIS_FIELDS = [
+        'status' => ['state', '', false], 'fund_type' => ['fund_type', '', true], 'project_type' => ['project_type', '', true],
+        'subtype' => ['subtype', '', true], 'category' => ['category', '', true], 'subcategory' => ['subcategory', '', true],
+        'partnership' => ['partnership', '', true], 'parish' => ['owner_parish', '', true], 'sex' => ['owner_sex', '', true],
+        'marital' => ['owner_marital', '', true], 'age' => ['owner_age', '', true], 'donor' => ['donor', '', false],
+        'fund_year' => ['fund_date', 'year', false], 'fund_amount' => ['fund_amount', '', false], 'sustainability' => ['sustainability', '', false],
+    ];
+
     /** @return array<string, mixed>|null */
     public static function find(string $dataset, string $key): ?array
     {
-        foreach (self::for($dataset) as $preset) {
+        foreach ([...self::for($dataset), ...self::axes($dataset)] as $preset) {
             if ($preset['key'] === $key) {
                 return $preset;
             }

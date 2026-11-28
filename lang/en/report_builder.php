@@ -3,7 +3,7 @@
 return [
     'title' => 'Reports', 'intro' => 'Build a pivot report over projects, people or instalments: choose the rows, columns and measure, narrow with filters, read it as a table and a chart, and press any number to open the matching list.',
     'not_set' => 'Not set', 'total' => 'Total',
-    'dataset_projects' => 'Projects', 'dataset_people' => 'People & families', 'dataset_installments' => 'Loan instalments',
+    'dataset_projects' => 'Projects', 'dataset_people' => 'People & families', 'dataset_family_members' => 'Family members', 'dataset_installments' => 'Loan instalments',
     'setup' => 'Report setup', 'dataset' => 'Data', 'rows' => 'Rows', 'columns' => 'Columns', 'no_columns' => 'No columns',
     'grain' => 'Group by', 'grain_year' => 'Year', 'grain_month' => 'Month',
     'measure' => 'Measure', 'measure_field' => 'Field',

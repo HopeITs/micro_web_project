@@ -31,6 +31,7 @@ final class ExplorePresets
             'projects' => [
                 $q('by_state', 'chart', 'state'),
                 $q('state_by_city', 'pivot', 'state', 'city'),
+            $q('beneficiaries_by_city', 'pivot', 'city', measure: 'sum', measureField: 'beneficiaries'),
                 $q('by_fund_type', 'chart', 'fund_type', chart: 'pie'),
                 $q('by_project_type', 'chart', 'project_type'),
                 $q('by_donor', 'chart', 'donor'),
@@ -49,6 +50,14 @@ final class ExplorePresets
                 $q('sex_by_city', 'pivot', 'city', 'sex'),
                 $q('with_projects', 'pivot', 'has_projects', 'city'),
                 $q('without_projects', 'list', filters: [['field' => 'has_projects', 'op' => 'in', 'values' => ['without']]]),
+            ],
+            // X4 W2: every family member with their household.
+            'family_members' => [
+                $q('by_relation', 'chart', 'relation'),
+                $q('sex_by_city', 'pivot', 'city', 'sex'),
+                $q('by_education', 'chart', 'education'),
+                $q('beneficiaries_by_city', 'pivot', 'city', 'is_beneficiary'),
+                $q('working', 'list', filters: [['field' => 'works', 'op' => 'in', 'values' => ['1']]]),
             ],
             'installments' => [
                 $q('status_by_currency', 'pivot', 'status', measure: 'sum', measureField: 'amount'),

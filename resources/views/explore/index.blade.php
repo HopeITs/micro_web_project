@@ -1,10 +1,4 @@
-<x-layouts.hc :title="__('explore.title')">
-    <div class="hc-page-head">
-        <div>
-            <p class="hc-eyebrow">{{ __('hc.group_tools') }}</p>
-            <h1>{{ __('explore.title') }}</h1>
-            <p>{{ __('explore.intro') }}</p>
-        </div>
-    </div>
+<x-layouts.hc :title="__('data.tab.explore')">
+    <x-hc.data-hub/>
     <livewire:explore-page />
 </x-layouts.hc>

@@ -30,14 +30,15 @@ final class TableExport
      * @param  list<string>  $headings
      * @param  iterable<list<scalar|null>>  $rows
      * @param  list<int>  $numeric  zero-based columns written as numbers when the value is a plain decimal of at most 15 digits
+     * @param  list<array{0: string, 1: string}>  $definitions  X4: [term, explanation] lines written on a second "Definitions" sheet (Excel only)
      */
-    public function stream(string $format, string $name, array $headings, iterable $rows, array $numeric = [], bool $rightToLeft = false): StreamedResponse
+    public function stream(string $format, string $name, array $headings, iterable $rows, array $numeric = [], bool $rightToLeft = false, array $definitions = []): StreamedResponse
     {
         if ($format === 'csv') {
             return $this->csv->stream($name.'.csv', $headings, $rows);
         }
 
-        return new StreamedResponse(function () use ($headings, $rows, $numeric, $rightToLeft) {
+        return new StreamedResponse(function () use ($headings, $rows, $numeric, $rightToLeft, $definitions) {
             $options = new Options;
             foreach (array_keys($headings) as $column) {
                 $options->setColumnWidth(max(12, min(40, mb_strlen($headings[$column]) + 6)), $column + 1);
@@ -53,6 +54,13 @@ final class TableExport
                     $cells[] = $this->cell($value, in_array($index, $numeric, true));
                 }
                 $writer->addRow(new Row($cells));
+            }
+            if ($definitions !== []) {
+                $sheet = $writer->addNewSheetAndMakeItCurrent();
+                $sheet->setName(mb_substr(__('data.definitions_sheet'), 0, 31))->setSheetView((new SheetView)->setRightToLeft($rightToLeft));
+                foreach ($definitions as [$term, $text]) {
+                    $writer->addRow(new Row([Cell::fromValue((string) $term, $bold), Cell::fromValue((string) $text)]));
+                }
             }
             $writer->close();
         }, 200, [

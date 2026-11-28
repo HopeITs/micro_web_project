@@ -13,6 +13,8 @@ final class DatasetRegistry
         'projects' => ProjectsDataset::class,
         'people' => PeopleDataset::class,
         'installments' => InstallmentsDataset::class,
+        // X4 W2: every family member with their household (the source of "all families").
+        'family_members' => FamilyMembersDataset::class,
     ];
 
     public static function find(string $key): ?Dataset

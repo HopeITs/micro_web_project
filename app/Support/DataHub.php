@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\WebAccount;
+use App\Services\AccountAccess;
+use App\Services\Reports\FullExtract;
+use App\Services\Reports\Search\SearchService;
+use App\Support\Datasets\DatasetRegistry;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * X4 W2 (owner decision 28 Nov 2026: "merge the concepts in one page without missing ideas"): the analytics pages are tabs of ONE
+ * "Data & reports" page with one menu item and one header. Each tab keeps its own permission rule (the same ones the sidebar used):
+ *   explore    the workspace (list, pivot, chart over the datasets)      — at least one dataset readable
+ *   statistics the 15 desktop axes                                       — applications.view in some city
+ *   search     the desktop's 22 search types                             — SearchService offers at least one type
+ *   reports    the pivot report builder                                  — at least one dataset readable
+ *   downloads  full extracts (all forms, all families, all lists)        — at least one extract allowed
+ */
+final class DataHub
+{
+    public const TABS = [
+        'explore' => ['route' => 'explore.index', 'icon' => 'spark', 'match' => 'explore.*'],
+        'statistics' => ['route' => 'statistics.index', 'icon' => 'pie', 'match' => 'statistics.*'],
+        'search' => ['route' => 'search.index', 'icon' => 'search', 'match' => 'search.*'],
+        'reports' => ['route' => 'reports.index', 'icon' => 'table', 'match' => 'reports.*'],
+        'downloads' => ['route' => 'data.downloads', 'icon' => 'download', 'match' => 'data.*'],
+    ];
+
+    /** Route patterns that belong to the hub (the sidebar marks its one item as current on any of them). */
+    public const ROUTES = ['explore.*', 'statistics.*', 'search.*', 'reports.*', 'data.*'];
+
+    /** @return list<array{key: string, url: string, icon: string, current: bool}> the tabs the account may open, in order */
+    public static function tabs(WebAccount $account): array
+    {
+        $out = [];
+        foreach (self::TABS as $key => $tab) {
+            if (! Route::has($tab['route']) || ! self::allows($account, $key)) {
+                continue;
+            }
+            $out[] = [
+                'key' => $key, 'icon' => $tab['icon'],
+                'url' => route($tab['route'], ['locale' => app()->getLocale()]),
+                'current' => request()->routeIs($tab['match']),
+            ];
+        }
+
+        return $out;
+    }
+
+    public static function allows(WebAccount $account, string $key): bool
+    {
+        return match ($key) {
+            'explore', 'reports' => DatasetRegistry::readableBy($account) !== [],
+            'statistics' => app(AccountAccess::class)->cities($account, 'applications.view')->isNotEmpty(),
+            'search' => app(SearchService::class)->available($account) !== [],
+            'downloads' => app(FullExtract::class)->available($account) !== [],
+            default => false,
+        };
+    }
+
+    /** The first tab the account may open (the sidebar item's target), or null when none. */
+    public static function entry(WebAccount $account): ?string
+    {
+        foreach (array_keys(self::TABS) as $key) {
+            if (self::allows($account, $key) && Route::has(self::TABS[$key]['route'])) {
+                return route(self::TABS[$key]['route'], ['locale' => app()->getLocale()]);
+            }
+        }
+
+        return null;
+    }
+}

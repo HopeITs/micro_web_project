@@ -23,7 +23,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 final class ApplicationDetailsExport
 {
-    public const MAX_PROJECTS = 3000;
+    /** X4 W2: raised from 3,000 so one file holds every application form (10,549 projects in the 25 Nov rehearsal data). */
+    public const MAX_PROJECTS = 15000;
 
     public function __construct(private SearchService $search, private ApplicationPaper $paper, private AccountAuditTrail $audit, private AttachmentService $attachments) {}
 

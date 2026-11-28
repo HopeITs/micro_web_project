@@ -127,10 +127,10 @@ class ReportBuilderScenarioTest extends TestCase
         }
         $page->assertSee(__('report_builder.currency_note', [], 'ar'))->assertSee('USD')->assertSee('SYP');
 
-        // Money measures are refused where the dataset has no currency: projects offer only counts.
+        // Money measures are refused where the dataset has no currency: on projects only the beneficiaries number (X4 W2) can be summed.
         $page->set('source', 'projects');
-        $this->assertSame(['count', 'distinct', 'share'], $page->instance()->measureTypes());
-        $page->set('measure', 'sum')->assertSet('measure', 'count');
+        $this->assertSame(['beneficiaries'], array_keys(\App\Support\Datasets\DatasetRegistry::find('projects')->measurable()));
+        $page->set('measure', 'sum')->set('measureField', 'requested_amount')->assertSet('measureField', 'beneficiaries');
     }
 
     public function test_a_one_city_account_sees_only_its_city(): void
@@ -147,7 +147,7 @@ class ReportBuilderScenarioTest extends TestCase
         $pivot = $page->viewData('pivots')[0];
         $this->assertSame([(string) $dam], array_column($pivot['rows'], 'key'));
         $this->assertSame(DB::table('projects')->whereNull('deleted_at')->where('city_id', $dam)->count(), (int) $pivot['grand']);
-        $this->assertSame(['projects', 'people'], array_keys($page->viewData('datasets')));
+        $this->assertSame(['projects', 'people', 'family_members'], array_keys($page->viewData('datasets')));
         // The filter bar offers only the city's own city value.
         $page->call('openFilter', 'city')->assertSee(DB::table('cities')->where('id', $dam)->value('name_ar'));
     }
@@ -156,11 +156,11 @@ class ReportBuilderScenarioTest extends TestCase
     {
         $this->as('role.data-entry');
         $page = Livewire::test(ReportBuilder::class);
-        $this->assertSame(['projects', 'people'], array_keys($page->viewData('datasets')));
+        $this->assertSame(['projects', 'people', 'family_members'], array_keys($page->viewData('datasets')));
         $page->set('source', 'installments')->assertSet('source', 'projects');
         Livewire::withQueryParams(['ds' => 'installments', 'rows' => 'status'])->test(ReportBuilder::class)->assertSet('source', 'projects');
         // The sidebar entry is there (some dataset is readable)...
-        $this->get('/ar/projects')->assertOk()->assertSee(route('reports.index', ['locale' => 'ar']));
+        $this->get('/ar/projects')->assertOk()->assertSee(route('explore.index', ['locale' => 'ar'])); // X4 W2: the one "Data & reports" item
     }
 
     public function test_an_account_that_reads_no_dataset_is_refused_and_has_no_menu_entry(): void
@@ -238,14 +238,17 @@ class ReportBuilderScenarioTest extends TestCase
         $page->set('columns', 'nope')->assertSet('columns', '');
         $page->set('columns', 'state')->assertSet('columns', '');
         $page->set('measure', 'median')->assertSet('measure', 'count');
-        $page->set('measure', 'sum')->assertSet('measure', 'count');
+        // X4 W2: projects can sum their beneficiaries, never an amount without a currency.
+        $page->set('measure', 'sum')->assertSet('measure', 'sum')->assertSet('measureField', 'beneficiaries');
+        $page->set('measureField', 'requested_amount')->assertSet('measureField', 'beneficiaries');
+        $page->set('measure', 'count');
         $page->set('rowGrain', 'week')->assertSet('rowGrain', '');
         $page->set('chart', 'radar')->assertSet('chart', 'bar');
         $this->assertTrue(DB::getSchemaBuilder()->hasTable('projects'));
 
         // The same through the address: unknown keys fall back, nothing reaches SQL, the page still renders.
         Livewire::withQueryParams(['ds' => 'users', 'rows' => 'x"y', 'cols' => 'zz', 'm' => 'sum', 'mf' => 'amount', 'f' => ['evil' => ['op' => 'in', 'values' => ['1']]]])
-            ->test(ReportBuilder::class)->assertSet('source', 'projects')->assertSet('measure', 'count')->assertSet('filters', [])->assertSet('columns', '');
+            ->test(ReportBuilder::class)->assertSet('source', 'projects')->assertSet('measureField', 'beneficiaries')->assertSet('filters', [])->assertSet('columns', '');
         // A tampered export request has no token to stand on.
         $this->get('/ar/reports/export/'.str_repeat('a', 40))->assertNotFound();
         $this->get('/ar/reports/export/short')->assertNotFound();

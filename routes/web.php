@@ -98,6 +98,11 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // comes from a single-use token and ReportExport rechecks reports.export (finance.export for instalments) per city.
             // Task X2: one Explore page over the same datasets (list, pivot and chart share one filter bar; ExplorePage rechecks datasets and cities per account).
             Route::get('/explore', fn () => view('explore.index'))->name('explore.index');
+            // X4 W2: full extracts (all application forms, all families with members, all projects, people and payments). FullExtract
+            // checks the extract's view and export capabilities per city and audits before the first byte; downloads are POST (CSRF).
+            Route::get('/data/downloads', [\App\Http\Controllers\DataDownloadController::class, 'index'])->name('data.downloads');
+            Route::post('/data/downloads/{extract}', [\App\Http\Controllers\DataDownloadController::class, 'download'])
+                ->whereIn('extract', \App\Services\Reports\FullExtract::KEYS)->middleware('throttle:6,1')->name('data.download');
             Route::view('/reports', 'reports.builder')->name('reports.index');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // M4.14 Kobo, read and review only (KoboReadService / KoboResultsService recheck visits.manage and reports.export per city).

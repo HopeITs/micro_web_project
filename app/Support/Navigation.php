@@ -6,6 +6,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Reports\Search\SearchService;
 use App\Support\Datasets\DatasetRegistry;
+use App\Support\DataHub;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -19,6 +20,9 @@ final class Navigation
         'main' => [
             ['key' => 'home', 'icon' => 'home', 'route' => 'home', 'capability' => 'projects.view'],
             ['key' => 'projects', 'icon' => 'folder', 'route' => 'projects.index', 'capability' => 'projects.view'],
+            // X4 W2: ONE item for the analytics pages (workspace, statistics, search reports, report builder, downloads are tabs of
+            // one page, App\Support\DataHub). Shown when the account may open at least one tab; it opens the first of them.
+            ['key' => 'data', 'icon' => 'pie', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
         ],
         'applications' => [
             ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage'],
@@ -42,16 +46,6 @@ final class Navigation
             ['key' => 'kobo', 'icon' => 'sync', 'route' => 'kobo.index', 'capability' => 'visits.manage'],
             ['key' => 'meetings', 'icon' => 'meeting', 'route' => 'meetings.index', 'capability' => 'profession_meetings.view'],
         ],
-        // X4: the analytics pages in their own group (W2 merges them into one data workspace), one distinct icon each.
-        'data' => [
-            // Task X2: the Explore page; like 'reports' it is shown when the account can read at least one dataset.
-            ['key' => 'explore', 'icon' => 'spark', 'route' => 'explore.index', 'capability' => 'reports.view'],
-            // M4.17: shown when at least one of the 22 search types is available to the account (SearchService decides, per city).
-            ['key' => 'search', 'icon' => 'search', 'route' => 'search.index', 'capability' => 'projects.view', 'gate' => 'search'],
-            ['key' => 'statistics', 'icon' => 'pie', 'route' => 'statistics.index', 'capability' => 'applications.view'],
-            // Smart-search phase 3: the pivot report builder; 'reports.view' is not a grant, for() shows it when the account can read at least one dataset.
-            ['key' => 'reports', 'icon' => 'table', 'route' => 'reports.index', 'capability' => 'reports.view'],
-        ],
         'tools' => [
             ['key' => 'tasks', 'icon' => 'task', 'route' => 'tasks.board', 'capability' => 'tasks.view'],
             ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view'],
@@ -74,6 +68,14 @@ final class Navigation
         $out = [];
         foreach (self::GROUPS as $group => $items) {
             foreach ($items as $item) {
+                if (($item['gate'] ?? null) === 'hub') {
+                    $entry = DataHub::entry($account);
+                    if ($entry !== null) {
+                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs(DataHub::ROUTES)];
+                    }
+
+                    continue;
+                }
                 if (($item['gate'] ?? null) === 'search') {
                     $searchable ??= app(SearchService::class)->available($account) !== [];
                     if (! $searchable) {

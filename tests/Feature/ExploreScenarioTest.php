@@ -63,12 +63,14 @@ class ExploreScenarioTest extends TestCase
     public function test_the_page_opens_in_both_languages_and_the_sidebar_lists_it(): void
     {
         $admin = $this->as('role.administrator');
-        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class)->assertSee(__('explore.title', [], 'ar'));
+        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class)->assertSee(__('data.title', [], 'ar'))->assertSee(__('data.tab.explore', [], 'ar'));
         $this->get('/en/explore')->assertOk()->assertSee('Ready questions', false);
         $items = array_merge(...array_values(Navigation::for($admin)));
         $keys = array_column($items, 'key');
-        $this->assertContains('explore', $keys);
-        $this->assertLessThan(array_search('search', $keys, true), array_search('explore', $keys, true));
+        // X4 W2: one "Data & reports" item opens the hub; the workspace is its first tab.
+        $this->assertContains('data', $keys);
+        $this->assertNotContains('explore', $keys);
+        $this->assertSame('explore', \App\Support\DataHub::tabs($admin)[0]['key']);
         // The three old pages stay reachable and point to Explore.
         foreach (['search', 'statistics', 'reports'] as $old) {
             $this->get('/ar/'.$old)->assertOk()->assertSee(route('explore.index', ['locale' => 'ar']));
@@ -188,7 +190,7 @@ class ExploreScenarioTest extends TestCase
         $page->call('setShow', 'pivot')->call('drill', (string) $other, null, null);
         $this->assertSame(0, $page->viewData('rowsPage')->total());
         // Instalments (finance.view) are not offered at all.
-        $this->assertSame(['projects', 'people'], array_keys($page->viewData('datasets')));
+        $this->assertSame(['projects', 'people', 'family_members'], array_keys($page->viewData('datasets')));
     }
 
     public function test_export_is_refused_without_the_capability_and_offered_with_it(): void

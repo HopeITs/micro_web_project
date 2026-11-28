@@ -47,7 +47,7 @@ return [
         'papers_uploaded' => 'رفع ملف ورقة رسمية', 'papers_removed' => 'إزالة ملف ورقة رسمية', 'papers_settings_saved' => 'حفظ إعدادات الأوراق', 'papers_data_saved' => 'حفظ بيانات ورقة',
         'papers_signatory_saved' => 'حفظ اسم موقِّع', 'papers_signatory_removed' => 'حذف اسم موقِّع',
         'projects_exported' => 'تصدير قائمة المشاريع',
-        'people_exported' => 'تصدير قائمة الأشخاص',
+        'people_exported' => 'تصدير قائمة الأشخاص', 'family_members_exported' => 'تنزيل كل العائلات مع أفرادها',
         'installments_exported' => 'تصدير جدول الدفعات',
     ],
     'verbs' => [

@@ -1,36 +1,41 @@
 <div>
-    @if (class_exists(\App\Livewire\AskBox::class))
-        <div style="margin-block-end:16px" wire:key="ask-{{ $source }}">
-            <livewire:ask-box :dataset="$source" mode="report" />
+    {{-- X4 W2: one card for "what data" (source switch), "ask in words" and the ready questions. --}}
+    <x-hc.card :flush="true" class="hc-ws-top" style="margin-block-end:16px">
+        <div class="hc-ws-sources" role="radiogroup" aria-label="{{ __('explore.dataset') }}">
+            @foreach($datasets as $key => $label)
+                <button type="button" role="radio" class="hc-ws-source" aria-checked="{{ $source === $key ? 'true' : 'false' }}" wire:click="$set('source', '{{ $key }}')" wire:key="src-{{ $key }}">
+                    <x-hc.icon :name="['projects' => 'folder', 'people' => 'users', 'installments' => 'coins', 'family_members' => 'home-heart'][$key] ?? 'table'" :size="17"/>{{ $label }}
+                </button>
+            @endforeach
         </div>
-    @endif
-
-    {{-- Dataset and the ready questions: one click opens a ready filter + view. --}}
-    <x-hc.card :flush="true" style="margin-block-end:16px">
-        <div class="hc-toolbar" role="group" aria-label="{{ __('explore.dataset') }}">
-            <x-hc.field :label="__('explore.dataset')" for="ex-source">
-                <select id="ex-source" class="hc-select" wire:model.live="source">
-                    @foreach($datasets as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
-                </select>
-            </x-hc.field>
-        </div>
-        <div class="hc-toolbar" style="align-items:center">
-            <span class="hc-label">{{ __('explore.questions') }}</span>
-            <div class="hc-chips" role="group" aria-label="{{ __('explore.questions') }}">
-                @foreach($questions as $q)
-                    <button type="button" class="hc-chip" wire:key="q-{{ $source }}-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')">{{ __('explore.q.'.$source.'.'.$q['key']) }}</button>
-                @endforeach
+        @if (class_exists(\App\Livewire\AskBox::class))
+            <div class="hc-ws-ask" wire:key="ask-{{ $source }}">
+                <livewire:ask-box :dataset="$source" mode="report" />
             </div>
-        </div>
+        @endif
+        @if($questions !== [])
+            <div class="hc-ws-questions">
+                <span class="hc-label">{{ __('explore.questions') }}</span>
+                <div class="hc-chips" role="group" aria-label="{{ __('explore.questions') }}">
+                    @foreach($questions as $q)
+                        <button type="button" class="hc-chip" wire:key="q-{{ $source }}-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')">{{ __('explore.q.'.$source.'.'.$q['key']) }}</button>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     </x-hc.card>
 
-    {{-- KPI tiles: the count, and the money totals per currency (never added across currencies). --}}
-    <div class="hc-counts" role="group" aria-label="{{ __('explore.kpis') }}" style="margin-block-end:16px">
-        <x-hc.count-tile :count="$kpis['count']" :label="__('explore.kpi_count')" tone="info" style="cursor:default"/>
-        @foreach($kpis['money'] as $m)
-            <x-hc.count-tile :count="number_format($m['total'], 2)" :label="$m['label'].' · '.$m['currency']" style="cursor:default"/>
-        @endforeach
-    </div>
+    {{-- X4: projects show their three counting units; the other sources their count and money totals per currency (never added across currencies). --}}
+    @if($reach !== null)
+        <x-hc.reach :reach="$reach" style="margin-block-end:16px"/>
+    @else
+        <div class="hc-counts" role="group" aria-label="{{ __('explore.kpis') }}" style="margin-block-end:16px">
+            <x-hc.count-tile :count="$kpis['count']" :label="__('explore.kpi_count')" tone="info" style="cursor:default"/>
+            @foreach($kpis['money'] as $m)
+                <x-hc.count-tile :count="number_format($m['total'], 2)" :label="$m['label'].' · '.$m['currency']" style="cursor:default"/>
+            @endforeach
+        </div>
+    @endif
 
     <x-hc.card :flush="true" style="margin-block-end:16px">
         <x-hc.filter-bar :bar="$filterBar"/>
@@ -91,6 +96,20 @@
     @if($error)
         <x-hc.alert type="warning" style="margin-block-end:16px">{{ $error }}</x-hc.alert>
     @endif
+
+    {{-- X4 W2: how the numbers below are made, in plain words (source, cities, every condition, grouping, formula, what is never dropped). --}}
+    <details class="hc-calc" style="margin-block-end:16px" wire:ignore.self>
+        <summary><x-hc.icon name="info" :size="16"/>{{ __('data.how_calc') }}</summary>
+        <dl data-calc>
+            <dt>{{ __('data.calc_source') }}</dt><dd>{{ $calc['source'] }}</dd>
+            <dt>{{ __('data.calc_cities') }}</dt><dd>{{ $calc['cities'] !== '' ? $calc['cities'] : '—' }}</dd>
+            <dt>{{ __('data.calc_filters') }}</dt>
+            <dd>@if($calc['filters'] === []){{ __('data.calc_no_filters') }}@else<ul>@foreach($calc['filters'] as $f)<li>{{ $f }}</li>@endforeach</ul>@endif</dd>
+            <dt>{{ __('data.calc_view') }}</dt><dd>{{ $calc['view'] }}</dd>
+            @if($calc['measure'])<dt>{{ __('data.calc_measure') }}</dt><dd>{{ $calc['measure'] }}</dd>@endif
+            @foreach($calc['notes'] as $note)<dt aria-hidden="true">·</dt><dd>{{ $note }}</dd>@endforeach
+        </dl>
+    </details>
 
     @if($show === 'list')
         <x-hc.card :flush="true">

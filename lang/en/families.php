@@ -55,4 +55,6 @@ return [
         'no_head' => 'This household has no head, so a member cannot be added to it.',
         'head_member' => 'The head cannot be removed from their own household.',
     ],
+    // X4 W2: the family-members source of "Data & reports"
+    'member' => 'Member', 'is_beneficiary' => 'Beneficiary in a project', 'household_projects' => 'Projects of the household head',
 ];

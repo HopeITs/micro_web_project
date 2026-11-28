@@ -42,7 +42,9 @@ use Throwable;
  */
 class ExplorePage extends Component
 {
-    use HasDatasetColumns;
+    use HasDatasetColumns {
+        canExportTable as traitCanExportTable;
+    }
     use HasSmartFilters;
     use WithPagination;
 
@@ -417,6 +419,14 @@ class ExplorePage extends Component
 
     // ---------------------------------------------------------------- list: header sort and export
 
+    /** X4 W2: the sources whose list export goes through their own list page's token; the others are downloaded whole from Downloads. */
+    public const LIST_EXPORTS = ['projects', 'people', 'installments'];
+
+    public function canExportTable(): bool
+    {
+        return in_array($this->source, self::LIST_EXPORTS, true) && $this->traitCanExportTable();
+    }
+
     protected function exportRoute(): string
     {
         return match ($this->source) {
@@ -536,6 +546,43 @@ class ExplorePage extends Component
         return ['count' => $count, 'money' => $money];
     }
 
+    /**
+     * X4 W2 "how is this calculated": the source, the cities covered, every condition in force, the grouping and the measure's formula
+     * in plain words, and what is never dropped or mixed. Built from the validated state only (field labels, never values typed as text).
+     *
+     * @return array{source: string, cities: string, filters: list<string>, view: string, measure: ?string, notes: list<string>}
+     */
+    private function calculation(ReportSpec $spec, mixed $result, array $chips): array
+    {
+        $dataset = $this->dataset();
+        $en = app()->isLocale('en');
+        $cities = DB::table('cities')->whereIn('id', $this->cities())->orderBy('id')->get(['name_ar', 'name_en'])
+            ->map(fn ($c) => $en ? $c->name_en : $c->name_ar)->implode($en ? ', ' : '، ');
+        $filters = array_map(fn ($chip) => $chip['label'].': '.$chip['summary'], $chips);
+        $notes = [];
+        if ($this->show === 'list') {
+            $view = __('data.calc_list');
+            $measure = null;
+        } else {
+            $label = fn (string $key, string $grain) => ($dataset->field($key)?->label() ?? $key).($grain !== '' ? ' ('.__('report_builder.grain_'.$grain).')' : '');
+            $view = __('data.calc_rows', ['field' => $label($this->rows, $this->rowGrain)])
+                .($this->columns !== '' ? ' '.__('data.calc_columns', ['field' => $label($this->columns, $this->columnGrain)]) : '');
+            $measure = __('data.measure_def.'.$this->measure, ['field' => $this->measureField !== '' ? ($dataset->field($this->measureField)?->label() ?? '') : '']);
+            $notes[] = __('data.calc_not_set');
+            if ($result !== null && $result->byCurrency()) {
+                $notes[] = __('data.calc_money');
+            }
+            if ($this->measureField === 'beneficiaries') {
+                $notes[] = __('data.beneficiaries_sum_note');
+            }
+        }
+        if ($this->source === 'family_members') {
+            $notes[] = __('data.family_members_export_hint');
+        }
+
+        return ['source' => __('report_builder.dataset_'.$dataset->key()), 'cities' => $cities, 'filters' => $filters, 'view' => $view, 'measure' => $measure, 'notes' => $notes];
+    }
+
     public function render(): View
     {
         $account = $this->account();
@@ -550,8 +597,12 @@ class ExplorePage extends Component
             $this->audit($spec);
         }
         $rows = $this->show === 'list' ? $this->tableQuery()->toBase()->paginate($this->perPage()) : null;
+        $filterBar = $this->filterBar();
 
         return view('livewire.explore-page', [
+            // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
+            'reach' => $this->source === 'projects' ? app(\App\Services\Reports\ReachCounter::class)->count($this->filteredQuery()) : null,
+            'calc' => $this->calculation($spec, $result, $filterBar['chips']),
             'datasets' => array_map(fn (Dataset $d) => __('report_builder.dataset_'.$d->key()), $this->readable()),
             'groupable' => array_map(fn ($f) => ['label' => $f->label(), 'date' => $f->type === 'date'], $dataset->groupable()),
             'measurable' => array_map(fn ($f) => $f->label().($f->type === 'money' ? ' ('.__('report_builder.per_currency').')' : ''), $dataset->measurable()),
@@ -568,7 +619,7 @@ class ExplorePage extends Component
             'spec' => $spec,
             'dataset' => $dataset,
             'canExportReport' => $this->canExportReport(),
-            'filterBar' => $this->filterBar(),
+            'filterBar' => $filterBar,
             'askBox' => class_exists(AskBox::class),
         ]);
     }

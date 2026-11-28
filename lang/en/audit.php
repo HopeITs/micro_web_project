@@ -47,7 +47,7 @@ return [
         'papers_uploaded' => 'Uploaded an official paper file', 'papers_removed' => 'Removed an official paper file', 'papers_settings_saved' => 'Saved the paper settings', 'papers_data_saved' => 'Saved the data of a paper',
         'papers_signatory_saved' => 'Saved a signatory', 'papers_signatory_removed' => 'Removed a signatory',
         'projects_exported' => 'Exported the projects list',
-        'people_exported' => 'Exported the people list',
+        'people_exported' => 'Exported the people list', 'family_members_exported' => 'Downloaded all families with their members',
         'installments_exported' => 'Exported the payment schedule',
     ],
     'verbs' => [

@@ -9,13 +9,17 @@ return [
     'notice' => 'The Explore page brings search, statistics and reports together with the same filters.', 'notice_link' => 'Open Explore',
     'q' => [
         'projects' => [
-            'by_state' => 'Projects by state', 'state_by_city' => 'State by city', 'by_fund_type' => 'Fund type', 'by_project_type' => 'Project type',
+            'beneficiaries_by_city' => 'Beneficiaries by city', 'by_state' => 'Projects by state', 'state_by_city' => 'State by city', 'by_fund_type' => 'Fund type', 'by_project_type' => 'Project type',
             'by_donor' => 'Donor', 'by_sex' => 'Sex', 'by_stage' => 'Stage by state', 'by_year' => 'Requests by year',
             'full_stage' => 'Applications in the full stage', 'overdue' => 'Projects with overdue instalments', 'this_year' => 'Requests this year',
         ],
         'people' => [
             'by_sex' => 'People by sex', 'by_marital' => 'Marital status', 'by_education' => 'Education level', 'by_city' => 'People by city',
             'sex_by_city' => 'Sex by city', 'with_projects' => 'With projects, by city', 'without_projects' => 'People without projects',
+        ],
+        'family_members' => [
+            'by_relation' => 'Members by relation', 'sex_by_city' => 'Sex by city', 'by_education' => 'Education level',
+            'beneficiaries_by_city' => 'Beneficiaries and others by city', 'working' => 'Members who work',
         ],
         'installments' => [
             'status_by_currency' => 'Instalment amounts by status', 'due_by_month' => 'Due by month', 'by_donor' => 'Instalments by donor',

@@ -55,4 +55,6 @@ return [
         'no_head' => 'لا يوجد معيل لهذه الأسرة، فلا يمكن إضافة فرد إليها.',
         'head_member' => 'لا يمكن إخراج المعيل من أسرته.',
     ],
+    // X4 W2: the family-members source of «Data & reports»
+    'member' => 'الفرد', 'is_beneficiary' => 'مستفيد في مشروع', 'household_projects' => 'مشاريع رب الأسرة',
 ];

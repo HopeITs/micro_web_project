@@ -215,6 +215,12 @@ abstract class Dataset
         return ['projects.view'];
     }
 
+    /** @return list<string>|null the money fields the workspace totals in its tiles (null: every money measure) */
+    public function kpiMoney(): ?array
+    {
+        return null;
+    }
+
     /** Key of the field holding the row's currency, or null when the dataset has no money measure. */
     public function currencyField(): ?string
     {

@@ -30,6 +30,12 @@ final class LoansSearchDataset extends SearchTypeDataset
         return 'currency';
     }
 
+    /** The tiles: lent, paid and remaining, per currency (the other figures are columns and pivot measures). */
+    public function kpiMoney(): ?array
+    {
+        return ['amount', 'paid', 'remaining'];
+    }
+
     public function exportCapability(): string
     {
         return 'finance.export';

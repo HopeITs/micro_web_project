@@ -564,7 +564,7 @@ class ExplorePage extends Component
         $currency = $dataset->currencyField() === null ? null : $dataset->field($dataset->currencyField());
         if ($currency !== null && $count > 0) {
             foreach ($dataset->measurable() as $field) {
-                if ($field->type !== 'money') {
+                if ($field->type !== 'money' || ($dataset->kpiMoney() !== null && ! in_array($field->key, $dataset->kpiMoney(), true))) {
                     continue;
                 }
                 $rows = $this->filteredQuery()->toBase()->reorder()

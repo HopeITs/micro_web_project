@@ -189,6 +189,10 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 .hc-count span { font-weight: 600; font-size: .85rem; color: var(--muted); }
 .hc-count.is-active { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
 .hc-counts-path .hc-count { min-height: 84px; justify-content: space-between; }
+/* workspace totals: the figure above its label, so a long amount never overflows its tile */
+.hc-counts-kpi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.hc-counts-kpi .hc-count { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0; }
+.hc-counts-kpi .hc-count strong { font-size: clamp(1.15rem, 1rem + .8vw, 1.5rem); max-width: 100%; overflow-wrap: anywhere; }
 
 /* ------------------------------------------------------------------ next step, stage bar: no coloured side bars */
 .hc-next { border-inline-start-width: 1px; border-color: color-mix(in srgb, var(--line) 70%, transparent); box-shadow: var(--shadow); }

@@ -56,7 +56,7 @@
     @if($reach !== null)
         <x-hc.reach :reach="$reach" style="margin-block-end:16px"/>
     @else
-        <div class="hc-counts" role="group" aria-label="{{ __('explore.kpis') }}" style="margin-block-end:16px">
+        <div class="hc-counts hc-counts-kpi" role="group" aria-label="{{ __('explore.kpis') }}" style="margin-block-end:16px">
             <x-hc.count-tile :count="$kpis['count']" :label="__('explore.kpi_count')" tone="info" style="cursor:default"/>
             @foreach($kpis['money'] as $m)
                 <x-hc.count-tile :count="number_format($m['total'], 2)" :label="$m['label'].' · '.$m['currency']" style="cursor:default"/>

@@ -83,7 +83,7 @@ php artisan optimize:clear && php artisan migrate --force && php artisan config:
 If styles or scripts changed, also rebuild `public/build` on the server (checked 26 Nov: same file names as a local build):
 ```bash
 sureapp project shell node
-cd ~/www/mp && npm run build
+cd /home/hcsyriaapps/www/mp && npm run build   # inside the node shell ~ is not the account's home (checked 28 Nov)
 exit
 ```
 Run `npm ci` first inside that shell when `package-lock.json` changed.

@@ -269,7 +269,8 @@ class MyDeskScenarioTest extends TestCase
         $page = Livewire::test(MyDesk::class);
         $page->assertDontSee(__('desk.tile.tasks'))->assertDontSee(__('desk.tile.notices'))->assertDontSee(__('desk.tile.installments'))
             ->assertSee(__('desk.waiting_none'))->assertDontSeeHtml('data-desk-tile=');
-        $page->call('loadCards')->assertSee(__('desk.views_none'));
+        // X6.2: with nothing saved there is no empty block for saved views.
+        $page->call('loadCards')->assertDontSee(__('desk.views'))->assertDontSeeHtml('data-desk-card=');
     }
 
     public function test_the_page_renders_in_arabic_and_english(): void

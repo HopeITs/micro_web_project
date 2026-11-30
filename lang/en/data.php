@@ -119,7 +119,7 @@ return [
     'col_multi' => 'Several',
     'col_range' => 'Range…',
     'col_filter' => 'Filter :field',
-    'stage_all' => 'All',
+    'reach_more' => 'Beneficiaries and people reached', 'stage_all' => 'All',
     'download_button' => 'Download',
     'download_mix' => 'More than one group in one file',
     'download_mix_button' => 'Choose the groups',

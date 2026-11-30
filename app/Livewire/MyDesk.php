@@ -8,9 +8,9 @@ use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
 /**
- * "My desk" (UX F4, X3): the home page of one account. "Waiting on me" tiles and quick actions are drawn at once (a few aggregate
- * queries); the saved views and reports load right after the first paint (`wire:init`), so a slow report never holds the page. The
- * recently opened projects are read from this browser's local storage by the page itself (project ids and numbers only).
+ * "My desk" (UX F4, X3; X6.2): the part of the home page that belongs to one account. Quick actions, the alert and what waits on the
+ * account are drawn at once (a few aggregate queries and one short list); the saved views and reports load right after the first paint
+ * (`wire:init`), so a slow report never holds the page.
  */
 class MyDesk extends Component
 {
@@ -27,8 +27,8 @@ class MyDesk extends Component
         abort_unless($account instanceof WebAccount, 403);
 
         return view('livewire.my-desk', [
-            'tiles' => $desk->tiles($account),
-            'actions' => $desk->quickActions($account),
+            'board' => $desk->board($account),
+            'actions' => array_slice($desk->quickActions($account), 0, DeskSummary::HOME_ACTIONS),
             'cards' => $this->cardsLoaded ? $desk->savedCards($account) : null,
             'savedTotal' => $this->cardsLoaded ? $desk->savedTotal($account) : 0,
         ]);

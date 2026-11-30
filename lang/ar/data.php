@@ -120,7 +120,7 @@ return [
     'col_multi' => 'عدة قيم',
     'col_range' => 'نطاق…',
     'col_filter' => 'فلتر :field',
-    'stage_all' => 'الكل',
+    'reach_more' => 'المستفيدون ومن وصلهم البرنامج', 'stage_all' => 'الكل',
     'download_button' => 'تنزيل',
     'download_mix' => 'أكثر من مجموعة في ملف واحد',
     'download_mix_button' => 'اختر المجموعات',

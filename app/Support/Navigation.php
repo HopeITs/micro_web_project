@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Route;
 /**
  * The sidebar, grouped like the desktop menu (Application, Financial, M&E, Tools). An item shows when the
  * account holds its capability in at least one city. Items whose page is not rebuilt yet carry the plan task
- * (M4.x) and are shown as "soon" instead of a link.
+ * (M4.x) and are shown as "soon" instead of a link. X6.2: the groups are folded except the current one, and
+ * the component catalogue (`design`, a developer page) has no item; the phone's bottom bar is built from the same list.
  */
 final class Navigation
 {
@@ -55,7 +56,6 @@ final class Navigation
             ['key' => 'accounts', 'icon' => 'shield', 'route' => 'admin.accounts.index', 'capability' => 'accounts.manage'],
             ['key' => 'lookups', 'icon' => 'layers', 'route' => 'lookups.index', 'capability' => 'lookups.manage'],
             ['key' => 'audit', 'icon' => 'clock', 'route' => 'admin.audit', 'capability' => 'accounts.manage'],
-            ['key' => 'design', 'icon' => 'settings', 'route' => 'design', 'capability' => 'accounts.manage'],
         ],
     ];
 
@@ -101,5 +101,20 @@ final class Navigation
         }
 
         return $out;
+    }
+
+    /**
+     * X6.2: the phone's bottom bar: home, data, a new application in the middle, then the task board or else the notices; each only
+     * when the sidebar offers it. The fifth button ("more") opens the sidebar and is drawn by the layout.
+     *
+     * @param  array<string, list<array{key:string, icon:string, url:?string, current:bool, task:?string}>>  $nav
+     * @return list<array{key:string, icon:string, url:string, current:bool}>
+     */
+    public static function bottomBar(array $nav): array
+    {
+        $items = collect($nav)->flatten(1)->filter(fn (array $item) => $item['url'] !== null)->keyBy('key');
+        $second = $items->has('tasks') ? 'tasks' : 'notifications';
+
+        return collect(['home', 'data', 'new_application', $second])->map(fn (string $key) => $items->get($key))->filter()->values()->all();
     }
 }

@@ -20,7 +20,6 @@ class HomeController
             ->where('h.is_current', true)->whereNull('h.deleted_at')->whereIn('h.city_id', $cities);
 
         $byState = $current()->groupBy('s.name_en')->pluck(DB::raw('COUNT(*)'), 's.name_en');
-        $dueQuery = DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->where('is_paid', false)->where('due_on', '<', now()->toDateString());
 
         $reach = app(ReachCounter::class);
         $perCity = City::whereIn('id', $cities)->orderBy('id')->get()->map(function (City $city) use ($reach) {
@@ -40,20 +39,20 @@ class HomeController
             ];
         });
 
-        // X4: projects per stage of the application path (each state counted once), for the doughnut.
+        // X4: projects per stage of the application path (each state counted once); X6.2: each stage bar opens the Data page on its states.
+        $stateIds = DB::table('project_states')->pluck('id', 'name_en');
         $byPath = [];
+        $stageStates = [];
         foreach (ProjectStatus::groups() as $group => $states) {
             $byPath[$group] = (int) collect($states)->sum(fn ($state) => $byState[$state] ?? 0);
+            $stageStates[$group] = collect($states)->map(fn ($state) => (string) ($stateIds[$state] ?? 0))->all();
         }
 
         return view('home', [
             'reach' => $reach->count(Project::query()),
             'byPath' => $byPath,
-            'total' => Project::count(),
+            'stageStates' => $stageStates,
             'financed' => (int) ($byState['Financed'] ?? 0) + (int) ($byState['Finished'] ?? 0),
-            'review' => (int) ($byState['Under Review'] ?? 0),
-            'preliminary' => Project::where('application_stage', 'preliminary')->count(),
-            'due' => (clone $dueQuery)->count(),
             'perCity' => $perCity,
             'recent' => Project::with(['city', 'projectApplicants.person'])->orderByDesc('request_date')->limit(6)->get(),
         ]);

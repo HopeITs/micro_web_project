@@ -224,17 +224,6 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 }
 
 /* ------------------------------------------------------------------ home / desk */
-.hc-section-title { margin-block: 32px 14px; }
-.hc-section-title h2 { font-size: 1.125rem; }
-.hc-section-title p { color: var(--muted); font-size: .9rem; margin-block-start: 2px; }
-.hc-desk section > h2 { font-size: 1.05rem !important; margin-block-end: 12px !important; }
-.hc-desk .hc-grid-stats { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
-.hc-desk .hc-count { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; min-height: 104px; padding: 16px 18px; }
-.hc-desk .hc-count span { align-items: flex-start; line-height: 1.45; }
-.hc-desk .hc-count span svg { margin-block-start: 3px; flex: none; }
-.hc-desk .hc-empty { padding: 32px 20px; }
-.hc-home-charts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
-@media (max-width: 980px) { .hc-home-charts { grid-template-columns: 1fr; } }
 .hc-badge-brand { background: var(--surface-3); color: var(--ink-2); }
 
 /* ------------------------------------------------------------------ X4 W2: "Data & reports" hub */

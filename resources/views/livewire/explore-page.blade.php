@@ -13,9 +13,13 @@
     <div class="hc-data-head">
         @include('explore.partials.sources')
 
-        {{-- X4: projects show their three counting units; the other sources their count and money totals per currency (never added across currencies). --}}
+        {{-- X4/X6.2: projects show their count, with the three counting units of these results behind it (the overall ones are on the
+             home page); the other sources show their count and money totals per currency (never added across currencies). --}}
         @if($reach !== null)
-            <x-hc.reach :reach="$reach" class="hc-reach-line"/>
+            <details class="hc-results" x-data @click.outside="$el.open = false" @keydown.escape="$el.open = false">
+                <summary><strong>{{ number_format($reach['projects']) }}</strong> <span>{{ __('hc.reach_projects') }}</span><span class="hc-results-more"><x-hc.icon name="info" :size="15"/>{{ __('data.reach_more') }}</span></summary>
+                <div class="hc-results-panel"><x-hc.reach :reach="$reach"/></div>
+            </details>
         @else
             <p class="hc-data-totals" role="group" aria-label="{{ __('explore.kpis') }}">
                 <span><strong>{{ number_format((int) $kpis['count']) }}</strong> {{ __('explore.kpi_count') }}</span>

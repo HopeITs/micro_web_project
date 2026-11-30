@@ -37,7 +37,7 @@
     <div class="hc-header-actions">
         @if($account)<livewire:command-palette />@endif
         @if($account && app(\App\Services\Staff\NotificationInboxService::class)->cities($account)->isNotEmpty())
-            @php($unseen = app(\App\Services\Staff\NotificationInboxService::class)->count($account))
+            @php $unseen = app(\App\Services\Staff\NotificationInboxService::class)->count($account); @endphp
             <a class="hc-icon-btn" style="position:relative" href="{{ route('notifications.index', ['locale' => $locale]) }}" aria-label="{{ __('staff.nav_notifications') }}@if($unseen > 0) ({{ $unseen }})@endif" title="{{ __('staff.nav_notifications') }}"><x-hc.icon name="bell"/>@if($unseen > 0)<span class="hc-badge-dot" aria-hidden="true">{{ $unseen > 99 ? '99+' : $unseen }}</span>@endif</a>
         @endif
         <div style="position:relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
@@ -68,14 +68,22 @@
 <aside id="hc-sidebar" class="hc-sidebar" :class="{ 'is-open': nav }">
     <nav aria-label="{{ __('hc.navigation') }}">
         @foreach($nav as $group => $items)
-            @if($group !== 'main')<p class="hc-nav-group">{{ __('hc.group_'.$group) }}</p>@endif
-            @foreach($items as $item)
-                @if($item['url'])
-                    <a class="hc-nav-link" href="{{ $item['url'] }}" @if($item['current']) aria-current="page" @endif :title="rail ? @js(__('hc.nav_'.$item['key'])) : null"><x-hc.icon :name="$item['icon']"/><span>{{ __('hc.nav_'.$item['key']) }}</span></a>
-                @else
-                    <span class="hc-nav-link" aria-disabled="true" title="{{ __('hc.soon_title', ['task' => $item['task']]) }}"><x-hc.icon :name="$item['icon']"/><span>{{ __('hc.nav_'.$item['key']) }}</span><span class="soon">{{ __('hc.soon') }}</span></span>
-                @endif
-            @endforeach
+            @if($group === 'main')
+                @foreach($items as $item)
+                    @include('partials.nav-link')
+                @endforeach
+            @else
+                {{-- X6.2: a group is folded unless it holds the current page; the narrow rail shows every icon. --}}
+                @php $open = in_array(true, array_column($items, 'current'), true); @endphp
+                <div @class(['hc-nav-section', 'is-open' => $open]) data-nav-group="{{ $group }}" x-data="{ open: {{ $open ? 'true' : 'false' }} }" :class="{ 'is-open': open }">
+                    <button type="button" class="hc-nav-group" @click="open = !open" aria-expanded="{{ $open ? 'true' : 'false' }}" :aria-expanded="open" aria-controls="nav-group-{{ $group }}"><span>{{ __('hc.group_'.$group) }}</span><x-hc.icon name="chevron" :size="16"/></button>
+                    <div class="hc-nav-items" id="nav-group-{{ $group }}">
+                        @foreach($items as $item)
+                            @include('partials.nav-link')
+                        @endforeach
+                    </div>
+                </div>
+            @endif
         @endforeach
     </nav>
 </aside>
@@ -88,6 +96,14 @@
     @endif
     {{ $slot }}
 </main>
+@if($account)
+<nav class="hc-bottombar" aria-label="{{ __('hc.bottom_navigation') }}">
+    @foreach(\App\Support\Navigation::bottomBar($nav) as $item)
+        <a href="{{ $item['url'] }}" @class(['is-add' => $item['key'] === 'new_application']) data-bottom="{{ $item['key'] }}" @if($item['current']) aria-current="page" @endif><span class="hc-bottombar-icon"><x-hc.icon :name="$item['icon']" :size="22"/></span><span>{{ __('hc.bottom_'.$item['key']) }}</span></a>
+    @endforeach
+    <button type="button" data-bottom="more" @click="nav = !nav" :aria-expanded="nav" aria-controls="hc-sidebar"><span class="hc-bottombar-icon"><x-hc.icon name="menu" :size="22"/></span><span>{{ __('hc.bottom_more') }}</span></button>
+</nav>
+@endif
 @livewireScripts
 </body>
 </html>

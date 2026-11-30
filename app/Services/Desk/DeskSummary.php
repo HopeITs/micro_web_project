@@ -18,6 +18,7 @@ use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -39,6 +40,18 @@ final class DeskSummary
     public const WEEK = 7;
 
     public const EXPIRY_DAYS = 30;
+
+    /** X6.2: the order in which the home page looks for the kind whose items it lists. */
+    public const ORDER = ['decisions', 'no_loan', 'tasks', 'visits', 'executive', 'installments', 'notices'];
+
+    /** X6.2: the kinds that may take the one alert of the home page, the most pressing first. */
+    public const URGENT = ['installments', 'executive'];
+
+    /** X6.2: how many items the home page lists. */
+    public const ITEM_LIMIT = 5;
+
+    /** Quick actions on the home page (X6.2: the first ones the account's capabilities allow). */
+    public const HOME_ACTIONS = 3;
 
     public function __construct(
         private AccountAccess $access,
@@ -130,6 +143,131 @@ final class DeskSummary
         return $tiles;
     }
 
+    /**
+     * X6.2: what waits on the account, arranged for the home page. `alert` is the first urgent kind with something in it, with the date of
+     * its most pressing item; `featured` is the first other kind that can list its items; `others` are the remaining kinds with a number
+     * above zero; `zero` are the kinds the account holds that have nothing now. Numbers and city rules are those of `tiles()`.
+     *
+     * @return array{alert: ?array<string, mixed>, featured: ?array<string, mixed>, others: list<array<string, mixed>>, zero: list<string>}
+     */
+    public function board(WebAccount $account): array
+    {
+        $tiles = collect($this->tiles($account))->keyBy('key');
+        $alert = null;
+        foreach (self::URGENT as $key) {
+            $tile = $tiles->get($key);
+            if ($tile !== null && $tile['count'] > 0) {
+                $first = $this->items($account, $key, 1)[0] ?? null;
+                $alert = $tile + ['first' => $first];
+                break;
+            }
+        }
+
+        $featured = null;
+        $others = [];
+        $zero = [];
+        foreach (self::ORDER as $key) {
+            $tile = $tiles->get($key);
+            if ($tile === null || ($alert !== null && $alert['key'] === $key)) {
+                continue;
+            }
+            if ($tile['count'] === 0) {
+                $zero[] = $key;
+            } elseif ($featured === null && ($items = $this->items($account, $key, self::ITEM_LIMIT)) !== []) {
+                $featured = $tile + ['items' => $items];
+            } else {
+                $others[] = $tile;
+            }
+        }
+
+        return ['alert' => $alert, 'featured' => $featured, 'others' => $others, 'zero' => $zero];
+    }
+
+    /**
+     * The first items behind a tile, the most pressing first, under the tile's own city rule. Tasks and notices have no list here: they
+     * open their own pages. An item is ['id', 'code', 'number', 'title', 'date', 'amount', 'currency', 'href'].
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function items(WebAccount $account, string $key, int $limit): array
+    {
+        $locale = $this->locale();
+        $show = fn (string $route, object $row) => route($route, $locale + ['project' => $row->project_id]);
+
+        if ($key === 'decisions' || $key === 'no_loan') {
+            $cities = $this->ids($account, $key === 'decisions' ? ['lifecycle.manage', 'projects.view'] : ['finance.view', 'projects.view']);
+            if ($cities === []) {
+                return [];
+            }
+            $query = $this->inState($cities, $this->stateIds($key === 'decisions' ? [LifecycleService::WAITING, LifecycleService::UNDER_REVIEW] : [LifecycleService::ACCEPTED]));
+            if ($key === 'no_loan') {
+                $query->whereNotExists(fn (Builder $l) => $l->selectRaw('1')->from('loans as l')->whereColumn('l.project_id', 'p.id')->whereNull('l.deleted_at'));
+            }
+            $finance = $key === 'no_loan' ? $this->ids($account, ['applications.view', 'finance.view']) : [];
+
+            return $this->itemRows($query, ['p.request_date as on_date'], 'p.request_date', $limit,
+                fn (object $row) => in_array((int) $row->city_id, $finance, true) ? $show('finance.show', $row) : $show('projects.show', $row));
+        }
+        if ($key === 'installments') {
+            if (($cities = $this->ids($account, ['applications.view', 'finance.view'])) === []) {
+                return [];
+            }
+            $query = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->join('projects as p', 'p.id', '=', 'l.project_id')
+                ->whereNull('i.deleted_at')->whereNull('l.deleted_at')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
+                ->where('i.is_paid', false)->where('i.due_on', '<', now()->addDays(self::WEEK)->toDateString());
+
+            return $this->itemRows($query, ['i.id as item_id', 'i.due_on as on_date', 'i.amount', 'l.currency'], 'i.due_on', $limit, fn (object $row) => $show('finance.show', $row));
+        }
+        if ($key === 'visits') {
+            if (($cities = $this->ids($account, ['applications.view', 'visits.view', 'visits.manage'])) === []) {
+                return [];
+            }
+            $query = DB::table('web_notices as n')->join('projects as p', 'p.id', '=', 'n.project_id')->whereNull('p.deleted_at')
+                ->whereIn('n.city_id', $cities)->where('n.kind', 'visit')->whereNull('n.account_id')->where('n.seen', false)
+                ->where('n.notice_date', '<', now()->addDays(self::WEEK)->toDateString());
+
+            return $this->itemRows($query, ['n.id as item_id', 'n.notice_date as on_date', 'n.title as caption'], 'n.notice_date', $limit, fn (object $row) => $show('visits.hub', $row));
+        }
+        if ($key === 'executive') {
+            if (($cities = $this->ids($account, ['applications.view', 'executive_files.view'])) === []) {
+                return [];
+            }
+            $query = $this->expiring($cities);
+            $items = $this->itemRows($query, ['f.id as item_id', 'f.current_on', 'f.months'], DB::raw($this->expiryExpression()), $limit, fn (object $row) => $show('projects.show', $row));
+
+            return array_map(fn (array $item) => ['date' => Carbon::parse($item['row']->current_on)->addMonthsNoOverflow((int) $item['row']->months)->toDateString()] + $item, $items);
+        }
+
+        return [];
+    }
+
+    /**
+     * Rows of a query joined to `projects as p`, as home page items. The beneficiary's name (as on the task board: the beneficiary before
+     * a partner) comes from one more query for the listed projects only.
+     *
+     * @param  list<string>  $columns
+     * @return list<array<string, mixed>>
+     */
+    private function itemRows(Builder $query, array $columns, mixed $order, int $limit, \Closure $href): array
+    {
+        $rows = $query->join('cities as c', 'c.id', '=', 'p.city_id')->orderBy($order)->orderBy('p.id')->limit($limit)
+            ->get(array_merge(['p.id as project_id', 'p.city_id', 'p.project_number', 'p.name as project_name', 'c.code'], $columns));
+        $people = DB::table('project_applicants as a')->join('people as e', 'e.id', '=', 'a.person_id')->whereNull('a.deleted_at')->whereNull('e.deleted_at')
+            ->whereIn('a.project_id', $rows->pluck('project_id')->all())->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 WHEN a.role = 'شريك' THEN 1 ELSE 2 END")->orderBy('a.id')
+            ->get(['a.project_id', 'e.first_name', 'e.last_name'])->groupBy('project_id');
+
+        return $rows->map(function (object $row) use ($people, $href) {
+            $owner = $people->get($row->project_id)?->first();
+            $name = $owner === null ? '' : trim($owner->first_name.' '.$owner->last_name);
+
+            return ['id' => (int) ($row->item_id ?? $row->project_id), 'code' => $row->code, 'number' => $row->project_number,
+                'title' => implode(' · ', array_filter([$name, (string) $row->project_name, (string) ($row->caption ?? '')], fn ($part) => $part !== '')),
+                'date' => isset($row->on_date) ? substr((string) $row->on_date, 0, 10) : null,
+                'amount' => isset($row->amount) ? (float) $row->amount : null, 'currency' => $row->currency ?? null,
+                'href' => $href($row), 'row' => $row];
+        })->all();
+    }
+
     /** Open task cells the account is responsible for: the same rule as `TaskBoardService::mine`. */
     private function openTasks(WebAccount $account): int
     {
@@ -162,11 +300,19 @@ final class DeskSummary
     /** Executive files whose expiry date (current date plus months) falls before today plus the window. */
     private function expiringFiles(array $cities): int
     {
-        $expiry = DB::connection()->getDriverName() === 'sqlite' ? "date(f.current_on, '+' || f.months || ' months')" : 'DATE_ADD(f.current_on, INTERVAL f.months MONTH)';
+        return $this->expiring($cities)->count();
+    }
 
+    private function expiryExpression(): string
+    {
+        return DB::connection()->getDriverName() === 'sqlite' ? "date(f.current_on, '+' || f.months || ' months')" : 'DATE_ADD(f.current_on, INTERVAL f.months MONTH)';
+    }
+
+    private function expiring(array $cities): Builder
+    {
         return DB::table('executive_files as f')->join('projects as p', 'p.id', '=', 'f.project_id')->whereNull('f.deleted_at')->whereNull('p.deleted_at')
             ->whereIn('f.city_id', $cities)->whereNotNull('f.current_on')->whereNotNull('f.months')
-            ->whereRaw($expiry.' < ?', [now()->addDays(self::EXPIRY_DAYS)->toDateString()])->count();
+            ->whereRaw($this->expiryExpression().' < ?', [now()->addDays(self::EXPIRY_DAYS)->toDateString()]);
     }
 
     /** The expiry notices of the notification box where the account reads it, else the projects list (there is no list of executive files). */
@@ -188,9 +334,10 @@ final class DeskSummary
         $holds = fn (string $capability) => $this->access->cities($account, $capability)->isNotEmpty();
         $out = [];
         $holds('applications.manage') && $out[] = ['key' => 'new_application', 'icon' => 'plus', 'href' => route('applications.create', $locale)];
-        $holds('people.manage') && $out[] = ['key' => 'add_person', 'icon' => 'user', 'href' => route('people.create', $locale)];
-        $holds('people.manage') && $out[] = ['key' => 'national_check', 'icon' => 'id', 'href' => route('people.national', $locale)];
         $holds('visits.manage') && $out[] = ['key' => 'record_visit', 'icon' => 'map', 'href' => route('visits.schedule', $locale)];
+        $holds('people.manage') && $out[] = ['key' => 'national_check', 'icon' => 'id', 'href' => route('people.national', $locale)];
+        $holds('finance.view') && $out[] = ['key' => 'payments', 'icon' => 'coins', 'href' => route('finance.payments', $locale)];
+        $holds('people.manage') && $out[] = ['key' => 'add_person', 'icon' => 'user', 'href' => route('people.create', $locale)];
         $holds('tasks.view') && $out[] = ['key' => 'task_board', 'icon' => 'task', 'href' => route('tasks.board', $locale)];
         $holds('notifications.send') && $out[] = ['key' => 'send_message', 'icon' => 'mail', 'href' => route('notifications.create', $locale)];
         DatasetRegistry::readableBy($account) !== [] && $out[] = ['key' => 'reports', 'icon' => 'chart', 'href' => route('reports.index', $locale)];

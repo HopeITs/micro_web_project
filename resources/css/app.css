@@ -519,3 +519,4 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/insights.css';
 @import './modules/refresh.css';
 @import './modules/data.css';
+@import './modules/shell.css';

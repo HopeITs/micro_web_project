@@ -1,5 +1,20 @@
 # Delivery task board
 
+## X5: one search page, any download, any report, real sample data online — requested 30 November 2026
+
+Plan and the owner's decisions of 30 Nov: [x5-search-reports-real-data.md](../planning/x5-search-reports-real-data.md). It comes before the rest of X4 W3.
+
+| Task | Depends on | State |
+|---|---|---|
+| X5.1 Merge the M5 rehearsal branch (schema v1.7 and v1.8) into `rebuild` | — | **merged 30 Nov** (full local suite: 542 tests, 1 skipped, no failures); not yet deployed |
+| X5.2 Security gate: close the items recorded privately after the rehearsal, each with a test | X5.1 | in progress |
+| X5.3 Real sample data online, only with every condition of the plan | X5.2 verified online, owner sets site protection and accounts | todo |
+| X5.4 Projects search inside the unified page; sidebar item removed | X5.1 | todo |
+| X5.5 Downloads from the source list; Downloads tab removed | X5.4 | todo |
+| X5.6 "All data": any mix of datasets, shared filters, pagination, one download | X5.5 | todo |
+| X5.7 Any search and any aggregation | X5.4 | todo |
+| X5.8 Report builder with PDF, PowerPoint, Word and Excel | X5.7; the reports table needs schema approval first | todo |
+
 ## UX round 2: ask box, explore page, my desk, visual refresh — started 26 November 2026
 
 Owner request and decisions (26 Nov 2026): the "ask" assistant runs **locally only** (no outside AI service, nothing leaves the server); all four areas are in scope; the order of the application form questions, the checklist and the visit forms is **not changed** (they follow the printed papers). No schema change without a new approval.
@@ -50,6 +65,14 @@ Owner request and decisions (26 Nov 2026): the "ask" assistant runs **locally on
 - **List export** for these sources: the shown columns, conditions and sort, by a single-use token, under the type's export rule (loans also need finance export), audited as `reports.exported`.
 - **Search and Report builder are no longer tabs** ("Data & reports" = Workspace and Downloads). Their pages stay reachable with a notice until the owner accepts the move; the builder keeps the four main sources.
 - **Not carried over (open for the owner):** the Search page's duplicate-name mark on applications, its loan summary panel (net, repayment loans, balance; the workspace shows the per-currency totals), and the meetings career filter that also matches a meeting's extra careers (the workspace counts extra careers instead).
+
+**W2b checked online 30 Nov** (administrator, synthetic data):
+- deployed (front-end asset names match the local build of 28 Nov); signed-out visits redirect, `.env`, `.git` and log paths answer 403, and http redirects to https;
+- statistics: all 15 axes give the same numbers as the old Statistics page (the label for an empty value differs, "غير مسجل" / "غير محدد", and the workspace leaves out empty buckets);
+- search types: all 22 give the same row counts as the Search page (16 are empty online); on the 6 with data every shared column matches except the duplicate-name mark (35 rows, known) and blank instead of 0 for a missing exchange rate (110 rows, intended);
+- pivot totals by city, "largest 5 and the rest", drill-down, chart, the source menu, the moved notices on the old pages, the Downloads counts, Arabic and English, 375px: passed; no console errors;
+- found: remaining loan amount shows 0 because the invented loans have no returned amount (old page too); two sources with almost the same name («أفراد العائلات», «أفراد العائلة»); the type-detail axis repeats «مشروع جديد» without the project type;
+- **not checked:** export files, other roles, server log.
 
 **Next, W3:** the other screens (project page, people and families, payments, visits, special cases, meetings, admin, sign-in), then remove the old pages once the owner accepts the moves |
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\DatabaseErrorReport;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,5 +24,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn (Request $request) => route('home', ['locale' => in_array($request->route('locale'), ['en', 'ar'], true) ? $request->route('locale') : 'ar']));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // On a server a failed database call is logged without the values it carried (X5.2); a developer's machine keeps the full report.
+        $exceptions->report(fn (Throwable $error) => app()->isLocal() || ! DatabaseErrorReport::log($error));
     })->create();

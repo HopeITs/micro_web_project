@@ -7,6 +7,7 @@ namespace App\Services\People;
 use App\Models\WebAccount;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
+use App\Support\ContactAccess;
 use App\Support\Datasets\SearchTerms;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -174,8 +175,9 @@ final class FamilyService
                 $digits = preg_replace('/\D/', '', $term);
                 if ($digits !== '' && strlen($digits) >= 3 && preg_match('/^[\d\s+\-]+$/', $term) === 1) {
                     $any->orWhere(function (Builder $q) use ($digits, $person, $family) {
-                        $q->where($person.'.national_number', 'like', '%'.(ltrim($digits, '0') ?: $digits).'%')
-                            ->orWhere($person.'.mobile', 'like', '%'.$digits.'%')->orWhere($person.'.mobile_2', 'like', '%'.$digits.'%');
+                        [$national, $mobile, $mobile2] = array_map(fn (string $c) => DB::raw(ContactAccess::sql($person.'.'.$c, $person.'.city_id')), ['national_number', 'mobile', 'mobile_2']);
+                        $q->where($national, 'like', '%'.(ltrim($digits, '0') ?: $digits).'%')
+                            ->orWhere($mobile, 'like', '%'.$digits.'%')->orWhere($mobile2, 'like', '%'.$digits.'%');
                         $family === null || $q->orWhere($family.'.family_number', 'like', '%'.$digits.'%');
                     });
 
@@ -262,7 +264,7 @@ final class FamilyService
         }
         $query->orderBy('h.family_id')->orderBy('h.head_id')->select([
             'h.family_id', 'h.city_id', 'h.family_number', 'h.head_id', 'h.members', 'h.residents', 'h.working', 'h.children', 'h.incomplete', 'h.heads',
-            'hp.first_name', 'hp.father_name', 'hp.last_name', 'hp.mobile', 'hp.family_size', 'hp.household_size', 'sh.holders',
+            'hp.first_name', 'hp.father_name', 'hp.last_name', DB::raw(ContactAccess::sql('hp.mobile', 'hp.city_id').' as mobile'), 'hp.family_size', 'hp.household_size', 'sh.holders',
         ]);
         $known = match (true) {
             $totals === null || isset(self::SIZES[$filters['size'] ?? '']) => null,
@@ -334,7 +336,7 @@ final class FamilyService
         $rows = $query->orderBy('m.id')->get([
             'm.id', 'm.family_id', 'm.person_id', 'm.relation_id', 'm.education_level_id', 'm.education_specialty_id', 'm.has_work', 'm.work_name',
             DB::raw(Households::keySql('m').' as head_id'),
-            'p.first_name', 'p.father_name', 'p.last_name', 'p.sex', 'p.birth_date', 'p.national_number', 'p.mobile', 'p.person_state_id', 'p.family_size', 'p.household_size',
+            'p.first_name', 'p.father_name', 'p.last_name', 'p.sex', 'p.birth_date', 'p.national_number', 'p.mobile', 'p.city_id', 'p.person_state_id', 'p.family_size', 'p.household_size',
             DB::raw($label('r').' as relation'), DB::raw($label('s').' as state'), 's.type as state_type', DB::raw($label('ms').' as marital'),
             DB::raw($label('el').' as education_level'), DB::raw($label('es').' as education_specialty'), DB::raw($label('et').' as education_degree'),
         ]);
@@ -348,6 +350,12 @@ final class FamilyService
             ->whereIn('e.person_id', $without)->whereNull('e.deleted_at')->orderBy('e.id')
             ->get(['e.person_id', DB::raw($label('el').' as education_level'), DB::raw($label('es').' as education_specialty'), DB::raw($label('et').' as education_degree')])
             ->keyBy('person_id'); // the latest row wins
+
+        // Whether a number is on record stays known (the family page lists the gap); the number itself only to those who see it.
+        foreach ($rows as $row) {
+            $row->has_national = trim((string) $row->national_number) !== '';
+        }
+        ContactAccess::hide($rows);
 
         return $rows->map(function (object $m) use ($jobs, $education) {
             foreach (['id', 'family_id', 'person_id', 'head_id'] as $number) {
@@ -485,7 +493,7 @@ final class FamilyService
             'relation' => fn ($m) => ! $m->is_head && $m->relation_id === null,
             'beneficiary_relation' => fn ($m) => ! $m->is_head && $beneficiary !== null && $m->relation_id === $beneficiary,
             'state' => fn ($m) => $m->person_state_id === null,
-            'national' => fn ($m) => $blank($m->national_number),
+            'national' => fn ($m) => ! $m->has_national,
             'father' => fn ($m) => $blank($m->father_name),
             'birth' => fn ($m) => $m->birth_date === null,
             'sex' => fn ($m) => $m->sex === null,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Reports\Search;
 
 use App\Support\ArabicSearch;
+use App\Support\ContactAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -75,13 +76,15 @@ final class FamilySearch extends SearchMode
 
         $term = (string) ($filters['q'] ?? '');
         if ($term !== '') {
-            $q->where(function ($w) use ($term) {
+            // The number is searched only where the account sees it.
+            $national = DB::raw(ContactAccess::sql('pe.national_number', 'pe.city_id'));
+            $q->where(function ($w) use ($term, $national) {
                 foreach (array_slice(preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 5) as $word) {
-                    $w->where(function ($n) use ($word) {
+                    $w->where(function ($n) use ($word, $national) {
                         foreach (['pe.first_name', 'pe.last_name', 'pe.father_name', 'pe.mother_name'] as $column) {
                             ArabicSearch::orWhereLike($n, $column, $word);
                         }
-                        $n->orWhere('pe.national_number', 'like', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word).'%')
+                        $n->orWhere($national, 'like', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word).'%')
                             ->orWhere('f.family_number', 'like', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word).'%');
                         if (ctype_digit($word) && strlen($word) <= 10) {
                             $n->orWhere('pe.id', (int) $word);

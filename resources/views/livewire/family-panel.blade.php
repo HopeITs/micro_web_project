@@ -97,7 +97,7 @@
                                     @if($compact && $m->person_id === $personId)<span class="muted">{{ __('families.this_person') }}</span>@endif
                                 </span>
                                 @if(! $compact)
-                                    <span class="fam-sub">@if($m->national_number)<span class="ltr num">{{ $m->national_number }}</span>@else{{ __('families.no_national') }}@endif</span>
+                                    <span class="fam-sub">@if($m->national_number)<span class="ltr num">{{ $m->national_number }}</span>@elseif(! $m->has_national){{ __('families.no_national') }}@endif</span>
                                 @endif
                             </div>
                         </div>

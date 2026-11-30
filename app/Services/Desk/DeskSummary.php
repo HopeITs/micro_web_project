@@ -189,7 +189,7 @@ final class DeskSummary
         $out = [];
         $holds('applications.manage') && $out[] = ['key' => 'new_application', 'icon' => 'plus', 'href' => route('applications.create', $locale)];
         $holds('people.manage') && $out[] = ['key' => 'add_person', 'icon' => 'user', 'href' => route('people.create', $locale)];
-        $holds('people.view') && $out[] = ['key' => 'national_check', 'icon' => 'id', 'href' => route('people.national', $locale)];
+        $holds('people.manage') && $out[] = ['key' => 'national_check', 'icon' => 'id', 'href' => route('people.national', $locale)];
         $holds('visits.manage') && $out[] = ['key' => 'record_visit', 'icon' => 'map', 'href' => route('visits.schedule', $locale)];
         $holds('tasks.view') && $out[] = ['key' => 'task_board', 'icon' => 'task', 'href' => route('tasks.board', $locale)];
         $holds('notifications.send') && $out[] = ['key' => 'send_message', 'icon' => 'mail', 'href' => route('notifications.create', $locale)];

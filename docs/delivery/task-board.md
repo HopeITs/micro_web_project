@@ -7,7 +7,7 @@ Plan and the owner's decisions of 30 Nov: [x5-search-reports-real-data.md](../pl
 | Task | Depends on | State |
 |---|---|---|
 | X5.1 Merge the M5 rehearsal branch (schema v1.7 and v1.8) into `rebuild` | — | **merged 30 Nov** (full local suite: 542 tests, 1 skipped, no failures); not yet deployed |
-| X5.2 Security gate: close the items recorded privately after the rehearsal, each with a test | X5.1 | in progress |
+| X5.2 Security gate: close the items recorded privately after the rehearsal, each with a test | X5.1 | **code and tests done 30 Nov** (full local suite: 561 tests, 1 skipped, no failures), pushed to `rebuild`; not yet deployed or verified online. Open at deploy: the server's `.env` log level and daily rotation |
 | X5.3 Real sample data online, only with every condition of the plan | X5.2 verified online, owner sets site protection and accounts | todo |
 | X5.4 Projects search inside the unified page; sidebar item removed | X5.1 | todo |
 | X5.5 Downloads from the source list; Downloads tab removed | X5.4 | todo |

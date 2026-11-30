@@ -53,6 +53,7 @@ final class Field
         public readonly array $searchColumns = [],
         public readonly array $with = [],
         private readonly ?Closure $cell = null,
+        public readonly bool $contact = false,
     ) {
         if (! in_array($type, self::TYPES, true)) {
             throw new InvalidArgumentException("Unknown field type [{$type}] for [{$key}].");
@@ -65,6 +66,18 @@ final class Field
     public function label(): string
     {
         return __($this->label);
+    }
+
+    /**
+     * The same field reading through a guard (see Dataset::fields() and ContactAccess): every SQL it selects, filters, sorts or
+     * searches is wrapped.
+     *
+     * @param  Closure(string): string  $guard
+     */
+    public function guarded(Closure $guard): self
+    {
+        return new self($this->key, $this->label, $this->type, $guard($this->sql), $this->filterable, $this->sortable, $this->groupable,
+            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, array_map($guard, $this->searchColumns), $this->with, $this->cell, $this->contact);
     }
 
     /** @return list<string> */

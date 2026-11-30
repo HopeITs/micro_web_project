@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
 use App\Services\Finance\Money;
+use App\Support\ContactAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -72,7 +73,7 @@ final class MonitoringVisitService
         // A visit kept on the project for someone no longer linked to it still shows (the transfer chose the project for old visits).
         foreach ($visits->pluck('person_id')->unique() as $personId) {
             if (! $people->contains('id', (int) $personId)) {
-                $p = DB::table('people')->where('id', $personId)->first(['id', 'first_name', 'last_name', 'father_name', 'mobile']);
+                $p = DB::table('people')->where('id', $personId)->first(['id', 'first_name', 'last_name', 'father_name', DB::raw(ContactAccess::sql('mobile', 'city_id').' as mobile')]);
                 $p && $people->push((object) ['id' => (int) $p->id, 'role' => '', 'mobile' => (string) $p->mobile, 'beneficiary' => false, 'linked' => false,
                     'name' => trim(trim(($p->first_name ?? '').' '.($p->last_name ?? '')).' ابن/ة '.($p->father_name ?? ''))]);
             }

@@ -106,6 +106,8 @@ class ShellScenarioTest extends TestCase
         $this->actingAs(WebAccount::where('username', 'role.guest')->first());
         $this->get('/ar')->assertOk()->assertSee(__('hc.nav_projects', [], 'ar'))
             ->assertDontSee(__('hc.nav_loans', [], 'ar'))->assertDontSee(__('hc.nav_accounts', [], 'ar'));
-        $this->get('/ar/design')->assertOk(); // the route exists, the menu item is admin-only
+        $this->get('/ar/design')->assertForbidden(); // the page, like its menu item, is the account administrator's (X5.2)
+        $this->actingAs(WebAccount::where('username', 'role.administrator')->first());
+        $this->get('/ar/design')->assertOk();
     }
 }

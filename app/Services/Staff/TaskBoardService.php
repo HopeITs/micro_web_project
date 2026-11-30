@@ -11,6 +11,7 @@ use App\Services\Finance\Fields;
 use App\Services\Lifecycle\ProjectTaskService;
 use App\Services\ProjectNumberAllocator;
 use App\Support\ArabicSearch;
+use App\Support\ContactAccess;
 use App\Support\TableTools\TableSort;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -115,20 +116,21 @@ final class TaskBoardService
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
             $number = ProjectNumberAllocator::parse($search);
-            $query->where(function (Builder $q) use ($search, $number) {
+            $mobile = DB::raw(ContactAccess::sql('pe.mobile', 'pe.city_id', $account));
+            $query->where(function (Builder $q) use ($search, $number, $mobile) {
                 ArabicSearch::orWhereLike($q, 'p.name', $search);
                 if ($number !== null) {
                     $q->orWhere(fn ($n) => $n->where('p.project_number', $number[1])->when($number[0] !== null, fn ($c) => $c->where('ci.code', $number[0])));
                 }
-                $q->orWhereExists(function (Builder $e) use ($search) {
+                $q->orWhereExists(function (Builder $e) use ($search, $mobile) {
                     $e->selectRaw('1')->from('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereColumn('a.project_id', 'p.id')->whereNull('a.deleted_at');
                     // Every word of the search in the first, last or father's name, or the mobile.
                     foreach (array_slice(preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 5) as $word) {
-                        $e->where(function ($n) use ($word) {
+                        $e->where(function ($n) use ($word, $mobile) {
                             foreach (['pe.first_name', 'pe.last_name', 'pe.father_name'] as $column) {
                                 ArabicSearch::orWhereLike($n, $column, $word);
                             }
-                            $n->orWhere('pe.mobile', 'like', '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word).'%');
+                            $n->orWhere($mobile, 'like', '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word).'%');
                         });
                     }
                 });
@@ -248,7 +250,7 @@ final class TaskBoardService
             ->orderBy('h.id')->get(['h.project_id', 's.name_ar', 's.name_en'])->groupBy('project_id')->map(fn ($g) => $pick($g->first()->name_ar, $g->first()->name_en));
         $loans = $kind === 'f' ? DB::table('loans')->whereIn('project_id', $ids)->whereNull('deleted_at')->whereNotNull('taken_on')->groupBy('project_id')->selectRaw('project_id, MIN(taken_on) as day')->pluck('day', 'project_id') : collect();
         $people = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereIn('a.project_id', $ids)->whereNull('a.deleted_at')
-            ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 WHEN a.role = 'شريك' THEN 1 ELSE 2 END")->orderBy('a.id')->get(['a.project_id', 'pe.first_name', 'pe.last_name', 'pe.father_name', 'pe.mobile'])->groupBy('project_id');
+            ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 WHEN a.role = 'شريك' THEN 1 ELSE 2 END")->orderBy('a.id')->get(['a.project_id', 'pe.first_name', 'pe.last_name', 'pe.father_name', DB::raw(ContactAccess::sql('pe.mobile', 'pe.city_id', $account).' as mobile')])->groupBy('project_id');
         $cells = DB::table('project_tasks')->whereIn('project_id', $ids)->whereNull('deleted_at')->orderBy('id')->get(['id', 'project_id', 'task_definition_id', 'state'])
             ->groupBy('project_id')->map(fn ($g) => $g->keyBy('task_definition_id'));
         $donors = DB::table('donors')->get(['id', 'name_ar', 'name_en', 'abbreviation'])->keyBy('id');

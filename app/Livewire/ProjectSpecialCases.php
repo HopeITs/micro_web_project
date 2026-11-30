@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Services\Field\SpecialCaseService;
+use App\Support\ContactAccess;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -128,6 +129,9 @@ class ProjectSpecialCases extends Component
 
     public function render(SpecialCaseService $cases): View
     {
-        return view('livewire.project-special-cases', ['page' => $cases->page(auth()->user(), $this->projectId)]);
+        $page = $cases->page(auth()->user(), $this->projectId);
+
+        // The printed case carries the beneficiary's mobile.
+        return view('livewire.project-special-cases', ['page' => $page, 'printable' => ContactAccess::sees((int) $page['project']->city_id)]);
     }
 }

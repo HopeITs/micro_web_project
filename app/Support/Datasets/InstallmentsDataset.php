@@ -102,8 +102,8 @@ final class InstallmentsDataset extends Dataset
                 searchColumns: ['pe.first_name', 'pe.father_name', 'pe.last_name'],
                 with: ['row_father_name' => 'pe.father_name', 'row_last_name' => 'pe.last_name'],
                 cell: fn (object $row) => ['text' => $row->col_beneficiary === null ? '' : trim(trim($row->col_beneficiary.' '.($row->row_last_name ?? '')).' ابن/ة '.($row->row_father_name ?? ''))]),
-            new Field('national_number', 'hc.national_number', 'text', 'pe.national_number', sortable: false, sensitive: true),
-            new Field('mobile', 'hc.beneficiary_mobile', 'text', 'pe.mobile', sortable: false, sensitive: true, cell: fn () => ['ltr' => true]),
+            new Field('national_number', 'hc.national_number', 'text', 'pe.national_number', sortable: false, sensitive: true, contact: true),
+            new Field('mobile', 'hc.beneficiary_mobile', 'text', 'pe.mobile', sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
             new Field('name', 'hc.project', 'text', 'p.name'),
             new Field('city', 'hc.city', 'lookup', 'loan_installments.city_id', groupable: true, options: function () use ($en) {
                 $context = app(CityContext::class);
@@ -185,7 +185,9 @@ final class InstallmentsDataset extends Dataset
             }
         }
 
-        return $query->where(function (Builder $any) use ($bare, $coded, $nationals, $texts) {
+        $number_column = DB::raw($this->contact('pe.national_number'));
+
+        return $query->where(function (Builder $any) use ($bare, $coded, $nationals, $texts, $number_column) {
             if ($bare !== []) {
                 $any->orWhereIn('p.project_number', array_values(array_unique($bare)));
             }
@@ -193,16 +195,16 @@ final class InstallmentsDataset extends Dataset
                 $any->orWhere(fn (Builder $q) => $q->where('c.code', $code)->whereIn('p.project_number', array_values(array_unique($numbers))));
             }
             foreach ($nationals as $national) {
-                $any->orWhere('pe.national_number', strlen($national) > 10 ? 'like' : '=', strlen($national) > 10 ? ArabicSearch::like($national) : $national);
+                $any->orWhere($number_column, strlen($national) > 10 ? 'like' : '=', strlen($national) > 10 ? ArabicSearch::like($national) : $national);
             }
             foreach ($texts as $term) {
-                $any->orWhere(function (Builder $all) use ($term) {
+                $any->orWhere(function (Builder $all) use ($term, $number_column) {
                     foreach (SearchTerms::words($term) as $word) {
-                        $all->where(function (Builder $q) use ($word) {
+                        $all->where(function (Builder $q) use ($word, $number_column) {
                             foreach (['p.name', 'pe.first_name', 'pe.father_name', 'pe.last_name'] as $column) {
                                 ArabicSearch::orWhereLike($q, $column, $word);
                             }
-                            $q->orWhere('pe.national_number', 'like', ArabicSearch::like($word));
+                            $q->orWhere($number_column, 'like', ArabicSearch::like($word));
                         });
                     }
                 });

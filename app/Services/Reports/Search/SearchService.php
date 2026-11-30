@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Reports\ProjectReportFilters;
 use App\Services\Reports\ReportFacets;
+use App\Support\ContactAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -182,7 +183,8 @@ final class SearchService
     }
 
     /**
-     * Cells (city first), the link and the duplicate flag of each row; sensitive cells are blank where the account lacks `people.view`.
+     * Cells (city first), the link and the duplicate flag of each row; the national and mobile numbers are blank where the account
+     * does not manage people in the row's city (ContactAccess).
      *
      * @param  Collection<int, object>  $rows
      * @return list<array{cells: list<mixed>, url: ?string, flag: bool}>
@@ -201,7 +203,7 @@ final class SearchService
         foreach ($rows->values() as $i => $row) {
             $city = (int) $row->city_id;
             $cells = [$mode->cityName($row), ...$lines[$i]];
-            if ($sensitive !== [] && ! isset($held[$city]['people.view'])) {
+            if ($sensitive !== [] && ! isset($held[$city][ContactAccess::CAPABILITY])) {
                 foreach ($sensitive as $index) {
                     $cells[$index] = '';
                 }

@@ -84,8 +84,8 @@ final class PeopleDataset extends Dataset
                     'text' => PeopleService::fullName((object) ['first_name' => $row->col_name, 'father_name' => $row->row_father_name, 'last_name' => $row->row_last_name]),
                     'href' => route('people.show', ['locale' => app()->getLocale(), 'person' => $row->id]), 'ltr' => false,
                 ]),
-            new Field('national_number', 'people.fields.national_number', 'text', 'people.national_number', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true]),
-            new Field('mobile', 'people.fields.mobile', 'text', 'people.mobile', filterable: false, sortable: false, sensitive: true, searchColumns: ['people.mobile', 'people.mobile_2'], cell: fn () => ['ltr' => true]),
+            new Field('national_number', 'people.fields.national_number', 'text', 'people.national_number', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
+            new Field('mobile', 'people.fields.mobile', 'text', 'people.mobile', filterable: false, sortable: false, sensitive: true, searchColumns: ['people.mobile', 'people.mobile_2'], cell: fn () => ['ltr' => true], contact: true),
             // Opens the family page on the person's household.
             new Field('family_number', 'people.family_number', 'text', 'f.family_number', filterable: false, sortable: false, sensitive: true,
                 with: ['row_family_id' => 'fm.family_id', 'row_head_id' => Households::keySql('fm')],
@@ -169,12 +169,14 @@ final class PeopleDataset extends Dataset
             return $query;
         }
 
-        return $query->where(function (Builder $any) use ($terms) {
+        [$national, $mobile, $mobile2] = array_map(fn (string $c) => DB::raw($this->contact($c)), ['people.national_number', 'people.mobile', 'people.mobile_2']);
+
+        return $query->where(function (Builder $any) use ($terms, $national, $mobile, $mobile2) {
             foreach ($terms as $term) {
                 $digits = preg_replace('/\D/', '', $term);
                 if ($digits !== '' && strlen($digits) >= 3 && preg_match('/^[\d\s+\-]+$/', $term) === 1) {
-                    $any->orWhere(fn (Builder $q) => $q->where('people.national_number', 'like', '%'.ltrim($digits, '0').'%')
-                        ->orWhere('people.mobile', 'like', '%'.$digits.'%')->orWhere('people.mobile_2', 'like', '%'.$digits.'%')
+                    $any->orWhere(fn (Builder $q) => $q->where($national, 'like', '%'.ltrim($digits, '0').'%')
+                        ->orWhere($mobile, 'like', '%'.$digits.'%')->orWhere($mobile2, 'like', '%'.$digits.'%')
                         ->orWhere('f.family_number', 'like', '%'.$digits.'%'));
 
                     continue;

@@ -9,12 +9,14 @@ use App\Services\AccountAuditTrail;
 use App\Services\Applications\ApplicationFields;
 use App\Services\Applications\ApplicationService;
 use App\Services\ProjectNumberAllocator;
+use App\Support\ContactAccess;
 use Illuminate\Support\Facades\DB;
 
 /**
  * M4.20: everything the printed application form needs (استمارة المشروع F03 and the preliminary form F02), read from the saved
- * application through {@see ApplicationService::load} so the permission is the same as for opening it (applications.view in the
- * city). Every list value is resolved to its name in the page language; the print never shows an id.
+ * application through {@see ApplicationService::load}, so reading it needs applications.view in the city. Printing it also needs the
+ * right to see the beneficiary's numbers ({@see ContactAccess}). Every list value is resolved to its name in the page language; the
+ * print never shows an id.
  */
 final class ApplicationPaper
 {
@@ -26,10 +28,20 @@ final class ApplicationPaper
     public function forPrint(WebAccount $account, int $projectId, ?string $place = null): array
     {
         $data = $this->build($account, $projectId, $place);
+        $this->requireContact($account, (int) $data['city']['id']);
         $this->audit->record($account->id, 'papers.printed', 'succeeded', (int) $data['city']['id'], subjectType: 'application_entity', subjectId: $projectId,
             decision: 'paper:'.($data['preliminary'] ? 'F02' : 'F03'));
 
         return $data;
+    }
+
+    /** The application's own papers carry the national and mobile numbers, so they print only for those who see them (owner decision, 30 November 2026). */
+    public function requireContact(WebAccount $account, int $city): void
+    {
+        if (! ContactAccess::sees($city, $account)) {
+            $this->audit->record($account->id, 'access.denied', 'denied', $city);
+            abort(403);
+        }
     }
 
     /** @return array<string, mixed> */

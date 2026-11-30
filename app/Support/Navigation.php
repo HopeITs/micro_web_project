@@ -29,7 +29,7 @@ final class Navigation
             // Opens on the families view; the individuals view is its second tab.
             ['key' => 'people', 'icon' => 'users', 'route' => 'families.index', 'capability' => 'people.view'],
             ['key' => 'checklist', 'icon' => 'clipboard', 'route' => 'checklists.index', 'capability' => 'assessments.view'],
-            ['key' => 'national_number', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.view'],
+            ['key' => 'national_number', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ],
         'finance' => [
             // M4.9: loans are recorded from each project's finance page; the schedule lists every instalment.

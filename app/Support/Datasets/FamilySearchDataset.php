@@ -48,7 +48,7 @@ final class FamilySearchDataset extends SearchTypeDataset
             new Field('father', 'search.columns.father', 'text', 'pe.father_name', sortable: false, sensitive: true),
             new Field('mother', 'search.columns.mother', 'text', 'pe.mother_name', sortable: false, sensitive: true),
             $this->lookupField('relation', 'family_members.relation_id', 'relations'),
-            new Field('national_number', 'search.columns.national_number', 'text', 'pe.national_number', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true]),
+            new Field('national_number', 'search.columns.national_number', 'text', 'pe.national_number', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
             new Field('sex', 'search.columns.sex', 'enum', 'pe.sex', groupable: true, options: fn () => ['male' => __('search.sex.male'), 'female' => __('search.sex.female')]),
             new Field('birth_date', 'search.columns.birth_date', 'date', 'pe.birth_date', groupable: true),
             $this->lookupField('person_state', 'pe.person_state_id', 'person_states'),
@@ -91,13 +91,14 @@ final class FamilySearchDataset extends SearchTypeDataset
     public function search(Builder $query, string $text): Builder
     {
         $words = array_slice(preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 5);
+        $national = DB::raw($this->contact('pe.national_number'));
         foreach ($words as $word) {
-            $query->where(function (Builder $n) use ($word) {
+            $query->where(function (Builder $n) use ($word, $national) {
                 foreach (['pe.first_name', 'pe.last_name', 'pe.father_name', 'pe.mother_name'] as $column) {
                     ArabicSearch::orWhereLike($n, $column, $word);
                 }
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word).'%';
-                $n->orWhere('pe.national_number', 'like', $like)->orWhere('f.family_number', 'like', $like);
+                $n->orWhere($national, 'like', $like)->orWhere('f.family_number', 'like', $like);
                 ctype_digit($word) && strlen($word) <= 10 && $n->orWhere('pe.id', (int) $word);
             });
         }

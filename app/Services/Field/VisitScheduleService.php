@@ -10,6 +10,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
 use App\Services\ProjectNumberAllocator;
 use App\Services\Staff\NoticeService;
+use App\Support\ContactAccess;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Carbon\CarbonImmutable;
@@ -166,7 +167,7 @@ final class VisitScheduleService
         $projects = $rows->pluck('project_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
         $people = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->leftJoin('streets as s', 's.id', '=', 'pe.street_id')
             ->whereIn('a.project_id', $projects ?: [0])->whereNull('a.deleted_at')->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')
-            ->get(['a.project_id', 'a.person_id', 'pe.mobile', 's.name_ar as home_area', 'pe.first_name', 'pe.last_name', 'pe.father_name'])->groupBy('project_id');
+            ->get(['a.project_id', 'a.person_id', DB::raw(ContactAccess::sql('pe.mobile', 'pe.city_id').' as mobile'), 's.name_ar as home_area', 'pe.first_name', 'pe.last_name', 'pe.father_name'])->groupBy('project_id');
         $next = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->whereIn('l.project_id', $projects ?: [0])->whereNull('l.deleted_at')->whereNull('i.deleted_at')
             ->where('i.is_paid', false)->groupBy('l.project_id')->select(['l.project_id', DB::raw('MIN(i.due_on) as due')])->pluck('due', 'project_id');
         $status = $this->status($rows, $people);

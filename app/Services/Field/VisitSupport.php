@@ -13,6 +13,7 @@ use App\Services\Finance\Money;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\ProjectNumberAllocator;
 use App\Services\Staff\ProjectNotices;
+use App\Support\ContactAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -129,7 +130,7 @@ final class VisitSupport
     {
         return DB::table('project_applicants as a')->join('people as p', 'p.id', '=', 'a.person_id')->where('a.project_id', $project->id)->whereNull('a.deleted_at')
             ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')
-            ->get(['p.id', 'p.first_name', 'p.last_name', 'p.father_name', 'p.mobile', 'a.role'])->unique('id')
+            ->get(['p.id', 'p.first_name', 'p.last_name', 'p.father_name', DB::raw(ContactAccess::sql('p.mobile', 'p.city_id').' as mobile'), 'a.role'])->unique('id')
             ->map(fn ($p) => (object) ['id' => (int) $p->id, 'role' => (string) ($p->role ?? ''), 'mobile' => (string) ($p->mobile ?? ''), 'beneficiary' => $p->role === 'مستفيد',
                 'name' => trim(trim(($p->first_name ?? '').' '.($p->last_name ?? '')).' ابن/ة '.($p->father_name ?? ''))])->values();
     }

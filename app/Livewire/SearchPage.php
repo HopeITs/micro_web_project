@@ -237,7 +237,7 @@ class SearchPage extends Component
             'cityOptions' => $cityOptions, 'groups' => $groups, 'filterKind' => $mode->filterKind(), 'headings' => $mode->headings(), 'columnKeys' => $keys,
             'sortable' => array_values(array_intersect($keys, array_keys($sorts))), 'sortedBy' => isset($sorts[$this->sort]) ? $this->sort : '',
             'numeric' => $mode->numeric(), 'linkColumn' => $mode->linkColumn(), 'canExport' => $search->canExport($account, $this->mode),
-            'canExportDetails' => $this->mode === 'applications' && $search->canExport($account, 'applications'),
+            'canExportDetails' => $this->mode === 'applications' && app(ApplicationDetailsExport::class)->canExport($account),
             'bar' => $bar, 'views' => $this->reportViewsBar(), 'sentences' => $this->filterSentences($bar),
         ]);
     }

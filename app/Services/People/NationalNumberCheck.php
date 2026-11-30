@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\ProjectNumberAllocator;
+use App\Support\ContactAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +42,8 @@ final class NationalNumberCheck
      */
     public function check(WebAccount $account, string $number, bool $external = true): array
     {
-        $this->access->cities($account, 'people.view')->isNotEmpty() || abort(403);
+        // The check is about the national number itself, so it belongs to those who see it (owner decision, 30 November 2026).
+        $this->access->cities($account, ContactAccess::CAPABILITY)->isNotEmpty() || abort(403);
         $limit = 'national-check:'.$account->id;
         if (RateLimiter::tooManyAttempts($limit, self::ATTEMPTS_PER_MINUTE)) {
             throw ValidationException::withMessages(['number' => __('national.errors.too_many', ['seconds' => RateLimiter::availableIn($limit)])]);

@@ -27,7 +27,7 @@ final class GlobalSearch
     private const COMMANDS = [
         ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage'],
         ['key' => 'new_person', 'icon' => 'users', 'route' => 'people.create', 'capability' => 'people.manage'],
-        ['key' => 'national_check', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.view'],
+        ['key' => 'national_check', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ['key' => 'change_password', 'icon' => 'settings', 'route' => 'account.password', 'capability' => null],
     ];
 

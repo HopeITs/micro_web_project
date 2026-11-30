@@ -7,6 +7,7 @@ namespace App\Services\Papers;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
+use App\Support\ContactAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -160,9 +161,11 @@ final class PaperLibrary
         $project = in_array((int) ($filters['project'] ?? 0), $projects->pluck('id')->map(fn ($id) => (int) $id)->all(), true) ? (int) $filters['project'] : (int) ($projects->first()->id ?? 0);
 
         [$route, $with] = self::REDRAWN[$form];
-        $redraw = $project ? route($route, ['locale' => app()->getLocale(), 'project' => $project] + $with) : null;
+        // The application's and consent papers carry the beneficiary's numbers, so their redraw opens only for those who see them.
+        $hidden = $cityRow !== null && in_array($route, ['applications.print', 'applications.paper'], true) && ! ContactAccess::sees((int) $cityRow->id, $account);
+        $redraw = $project && ! $hidden ? route($route, ['locale' => app()->getLocale(), 'project' => $project] + $with) : null;
 
-        return ['form' => $form, 'title' => self::title($form), 'cities' => $permitted->filter(fn ($c) => in_array($c->code, $codes, true))->values(), 'city' => $city, 'original' => $original, 'projects' => $projects, 'project' => $project ?: null, 'redraw' => $redraw];
+        return ['form' => $form, 'title' => self::title($form), 'cities' => $permitted->filter(fn ($c) => in_array($c->code, $codes, true))->values(), 'city' => $city, 'original' => $original, 'projects' => $projects, 'project' => $project ?: null, 'redraw' => $redraw, 'hidden' => $hidden];
     }
 
     /** @return array{0: array<string, mixed>, 1: int} the catalogue entry and the city id, after the per-city permission check */

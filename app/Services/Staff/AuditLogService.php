@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\ProjectNumberAllocator;
+use App\Support\ContactAccess;
 use App\Support\TableTools\TableSort;
 use Carbon\CarbonImmutable;
 use Generator;
@@ -230,7 +231,7 @@ final class AuditLogService
                 'time' => CarbonImmutable::parse((string) $row->occurred_at, 'UTC')->setTimezone(self::TIMEZONE)->format('Y-m-d H:i:s'),
                 'actor' => $row->actor_name, 'city' => $row->city_code ? ($ar ? $row->city_ar : $row->city_en) : null,
                 'event' => $event, 'label' => self::label($event), 'kind' => self::kind($event, (string) $row->outcome), 'outcome' => (string) $row->outcome,
-                'subject' => $subject, 'url' => $url, 'decision' => $row->decision_locator, 'changes' => self::changeLines($row->details ?? null),
+                'subject' => $subject, 'url' => $url, 'decision' => $row->decision_locator, 'changes' => self::changeLines($can(ContactAccess::CAPABILITY, $city) ? ($row->details ?? null) : self::withoutNumbers($row->details ?? null)),
             ];
         })->values()->all();
     }
@@ -252,6 +253,19 @@ final class AuditLogService
             'before' => isset($item['before']) ? (string) $item['before'] : null, 'after' => isset($item['after']) ? (string) $item['after'] : null,
             'hidden' => ($item['hidden'] ?? false) === true, 'cut' => ($item['cut'] ?? false) === true,
         ], array_filter($items, 'is_array')));
+    }
+
+    /**
+     * The same details with a national or mobile number shown only as "changed" (ContactAccess).
+     *
+     * @return list<mixed>
+     */
+    private static function withoutNumbers(mixed $details): array
+    {
+        $items = is_string($details) ? json_decode($details, true) : $details;
+
+        return array_map(fn ($item) => is_array($item) && preg_match('/(\A|\.)(national_number|mobile|mobile_2)\z/', (string) ($item['field'] ?? '')) === 1
+            ? ['field' => $item['field'], 'hidden' => true] : $item, is_array($items) ? array_values($items) : []);
     }
 
     /** One line per field for the export: "Mobile: 0933… → 0944…". */

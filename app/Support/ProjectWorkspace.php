@@ -67,7 +67,9 @@ final class ProjectWorkspace
         ];
 
         $applicant = $this->applicant($project);
-        $loan = $this->loan($project);
+        // Amounts and instalments belong to the finance right, with or without the finance module's own page.
+        $money = $this->can('finance.view');
+        $loan = $money ? $this->loan($project) : null;
         $files = $this->files($project);
         $scores = $flags['tracks'] ? $this->scoreSheet($project) : null;
         $papers = $this->papers((int) $project->id, $flags);
@@ -77,6 +79,7 @@ final class ProjectWorkspace
         return $flags + [
             'status' => $this->status($project),
             'applicant' => $applicant,
+            'money' => $money,
             'loan' => $loan,
             'files' => $files,
             'scores' => $scores,
@@ -135,11 +138,13 @@ final class ProjectWorkspace
         }
         $city = (int) $person->city_id;
         $reads = $this->can('people.view', $city);
-        $mobile = trim((string) $person->mobile);
+        $sees = ContactAccess::sees($city, $this->account);
+        $mobile = $sees ? trim((string) $person->mobile) : '';
 
         return [
             'name' => trim(implode(' ', array_filter([$person->first_name, $person->father_name, $person->last_name]))),
-            'national' => trim((string) $person->national_number),
+            'contact' => $sees,
+            'national' => $sees ? trim((string) $person->national_number) : '',
             'mobile' => $mobile,
             // Only what a dialler understands; a number written with words stays copyable but is not linked.
             'tel' => preg_match('/\A\+?[\d\s\-\/().]{5,}\z/', $mobile) === 1 ? preg_replace('/(?!\A\+)\D/', '', preg_split('/\s*\/\s*/', $mobile)[0]) : null,
@@ -298,8 +303,9 @@ final class ProjectWorkspace
             $groups[$group][] = ['key' => $key, 'label' => $label, 'url' => $this->url($route, ['project' => $id] + $parameters), 'entry' => $entry];
         };
 
-        // The application's papers show to everyone who may open them: applications.view (owner decision, 25 Nov 2026).
-        if ($flags['tracks']) {
+        // The application's and consent papers carry the beneficiary's numbers: they are listed for those who may open the application
+        // and see the numbers (owner decision, 30 November 2026).
+        if ($flags['tracks'] && ContactAccess::sees($this->city, $this->account)) {
             $add('application', 'application', __('papers.print_application'), 'applications.print');
             $add('application', 'file', __('papers.print_file'), 'applications.file');
             if ($this->can('special_cases.view')) {
@@ -354,10 +360,11 @@ final class ProjectWorkspace
                 $flags['finance'] ? $this->url('finance.show', ['project' => $project->id]) : '#installments',
                 $flags['finance'] ? 'finance' : 'installments');
         }
-        if ($applicant !== null && $applicant['national'] === '') {
+        // A missing number is reported only to those who may see it.
+        if (($applicant['contact'] ?? false) && $applicant['national'] === '') {
             $item('national', 'warn', __('project_page.attention.national'), $applicant['editUrl'], 'person');
         }
-        if ($applicant !== null && $applicant['mobile'] === '') {
+        if (($applicant['contact'] ?? false) && $applicant['mobile'] === '') {
             $item('mobile', 'warn', __('project_page.attention.mobile'), $applicant['editUrl'], 'person');
         }
         if ($scores !== null && ! $scores['filled'] && $project->application_stage === 'full') {

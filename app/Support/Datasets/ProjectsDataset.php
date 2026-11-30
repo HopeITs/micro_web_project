@@ -79,7 +79,7 @@ final class ProjectsDataset extends Dataset
                 searchColumns: ['p.first_name', 'p.father_name', 'p.last_name'],
                 with: ['row_father_name' => 'p.father_name', 'row_last_name' => 'p.last_name'],
                 cell: fn (object $row) => ['text' => trim(preg_replace('/\s+/u', ' ', $row->col_beneficiary.' '.$row->row_father_name.' '.$row->row_last_name))]),
-            new Field('national_number', 'hc.national_number', 'text', 'p.national_number', sortable: false, sensitive: true),
+            new Field('national_number', 'hc.national_number', 'text', 'p.national_number', sortable: false, sensitive: true, contact: true),
             new Field('name', 'hc.project', 'text', 'projects.name'),
             new Field('city', 'hc.city', 'lookup', 'projects.city_id', groupable: true, options: function () use ($en) {
                 $context = app(CityContext::class);
@@ -104,7 +104,7 @@ final class ProjectsDataset extends Dataset
             new Field('donor', 'hc.donor', 'lookup', 'projects.donor_id', groupable: true, options: $lookup(Donor::class)),
             new Field('sex', 'hc.beneficiary_sex', 'enum', 'p.sex', groupable: true,
                 options: fn () => ['male' => __('hc.sex_male'), 'female' => __('hc.sex_female')]),
-            new Field('mobile', 'hc.beneficiary_mobile', 'text', 'p.mobile', sortable: false, sensitive: true, cell: fn () => ['ltr' => true]),
+            new Field('mobile', 'hc.beneficiary_mobile', 'text', 'p.mobile', sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
             new Field('loan_amount', 'hc.loan_amount', 'money', $loanAmount, aggregatable: true),
             // X4 W2: the project's beneficiaries (owner and partners). Summed over projects it counts a person once per project; the reach
             // strip counts each person once (ReachCounter).
@@ -233,7 +233,9 @@ final class ProjectsDataset extends Dataset
             }
         }
 
-        return $query->where(function (Builder $any) use ($bare, $coded, $nationals, $texts) {
+        $number_column = DB::raw($this->contact('p.national_number'));
+
+        return $query->where(function (Builder $any) use ($bare, $coded, $nationals, $texts, $number_column) {
             if ($bare !== []) {
                 $any->orWhereIn('projects.project_number', array_values(array_unique($bare)));
             }
@@ -241,16 +243,16 @@ final class ProjectsDataset extends Dataset
                 $any->orWhere(fn (Builder $q) => $q->where('c.code', $code)->whereIn('projects.project_number', array_values(array_unique($numbers))));
             }
             foreach ($nationals as $national) {
-                $any->orWhere('p.national_number', strlen($national) > 10 ? 'like' : '=', strlen($national) > 10 ? ArabicSearch::like($national) : $national);
+                $any->orWhere($number_column, strlen($national) > 10 ? 'like' : '=', strlen($national) > 10 ? ArabicSearch::like($national) : $national);
             }
             foreach ($texts as $term) {
-                $any->orWhere(function (Builder $all) use ($term) {
+                $any->orWhere(function (Builder $all) use ($term, $number_column) {
                     foreach (SearchTerms::words($term) as $word) {
-                        $all->where(function (Builder $q) use ($word) {
+                        $all->where(function (Builder $q) use ($word, $number_column) {
                             foreach (['projects.name', 'p.first_name', 'p.father_name', 'p.last_name'] as $column) {
                                 ArabicSearch::orWhereLike($q, $column, $word);
                             }
-                            $q->orWhere('p.national_number', 'like', ArabicSearch::like($word));
+                            $q->orWhere($number_column, 'like', ArabicSearch::like($word));
                         });
                     }
                 });

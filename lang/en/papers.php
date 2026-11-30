@@ -12,6 +12,7 @@ return [
     'review_redraw' => 'Redrawn by the program',
     'review_project' => 'Project',
     'review_no_project' => 'No project at this stage in the city.',
+    'review_hidden' => 'This paper carries the beneficiary\'s numbers: its redraw opens only for accounts that manage people in the city.',
     'review_link' => 'Review redraw',
     'title' => 'Official papers',
     'intro' => 'Every paper of the micro-projects programme, blank and ready to print, for each city and version. The Word files have been emptied of old data.',

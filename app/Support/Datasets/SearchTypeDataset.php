@@ -89,20 +89,6 @@ abstract class SearchTypeDataset extends Dataset
             ->leftJoin('people as bp', 'bp.id', '=', 'ba.person_id');
     }
 
-    /** @return list<int> the cities where the signed-in account holds people.view (memoised per request) */
-    protected static function peopleCities(): array
-    {
-        $account = auth()->user();
-        if (! $account instanceof \App\Models\WebAccount) {
-            return [];
-        }
-
-        return app()->bound('search-type.people-cities.'.$account->id) ? app('search-type.people-cities.'.$account->id) : tap(
-            app(\App\Services\AccountAccess::class)->cities($account, 'people.view')->pluck('id')->map(fn ($id) => (int) $id)->all(),
-            fn ($ids) => app()->instance('search-type.people-cities.'.$account->id, $ids),
-        );
-    }
-
     /** Every applicant of the row's project, the beneficiary first, as the Search page lists them (shown and exported; not filtered or grouped). */
     protected function applicantsField(string $key): Field
     {
@@ -158,9 +144,7 @@ abstract class SearchTypeDataset extends Dataset
             // Every applicant, the beneficiary first, as "name son/daughter of father" (the Search page's "beneficiaries"); worked out per row.
             'beneficiaries' => $this->applicantsField('beneficiaries'),
             'father' => new Field('father', 'search.columns.father', 'text', 'bp.father_name', sortable: false, sensitive: true),
-            // As on the Search page, the mobile is blank where the reader does not hold people.view in the row's city.
-            'mobile' => new Field('mobile', 'search.columns.mobile', 'text', 'bp.mobile', filterable: false, sortable: false, sensitive: true, with: ['row_mobile_city' => "{$pj}.city_id"],
-                cell: fn (object $row) => in_array((int) $row->row_mobile_city, self::peopleCities(), true) ? ['ltr' => true] : ['text' => '', 'export' => null]),
+            'mobile' => new Field('mobile', 'search.columns.mobile', 'text', 'bp.mobile', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
             'city' => new Field('city', 'search.columns.city', 'lookup', "{$pj}.city_id", groupable: true, options: function () use ($en) {
                 $context = app(CityContext::class);
                 $query = City::query()->orderBy('id');

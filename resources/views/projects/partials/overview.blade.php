@@ -18,7 +18,7 @@
     </x-hc.card>
 
     {{-- With the finance module the loan lives in its tile and page; without it, this is its only place. --}}
-    @unless($page['finance'])
+    @if($page['money'] && ! $page['finance'])
     <x-hc.card :title="__('hc.loan')" id="installments">
         @if($loan)
             <dl class="hc-dl">
@@ -43,7 +43,7 @@
             <p class="muted">{{ __('hc.no_loan') }}</p>
         @endif
     </x-hc.card>
-    @endunless
+    @endif
 
     @if($page['scores'] && $page['scores']['filled'])
     <x-hc.card :title="__('applications.sections.scores')" :subtitle="__('applications.scores.total', ['total' => $page['scores']['total']])" :flush="true" class="hc-pj-wide">

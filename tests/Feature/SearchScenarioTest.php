@@ -496,13 +496,17 @@ class SearchScenarioTest extends TestCase
         $this->assertSame('2025-05-15', $withVisit['cells'][array_search(__('search.columns.m2'), $dates, true)]);
     }
 
-    public function test_sensitive_cells_need_people_view_in_the_rows_city(): void
+    public function test_the_numbers_in_results_need_the_right_to_manage_people_in_the_rows_city(): void
     {
         $this->custom('search.money', ['finance.view', 'applications.view', 'projects.view'], [1]);
         $headings = SearchModes::make('loans')->headings();
         $mobile = array_search(__('search.columns.mobile'), $headings, true);
-        $this->assertSame(['' => true], collect($this->page('loans')->viewData('cells'))->mapWithKeys(fn ($l) => [(string) $l['cells'][$mobile] => true])->all(), 'No people.view: the mobile column is blank.');
+        $column = fn () => collect($this->page('loans')->viewData('cells'))->mapWithKeys(fn ($l) => [(string) $l['cells'][$mobile] => true])->all();
+        $this->assertSame(['' => true], $column(), 'No people.manage: the mobile column is blank.');
+        // Reading people is not enough (owner decision, 30 November 2026).
         $this->as('role.financial');
+        $this->assertSame(['' => true], $column(), 'The financial role reads people but does not see the numbers.');
+        $this->as('role.administrator');
         $this->assertNotSame('', (string) collect($this->page('loans')->viewData('cells'))->first()['cells'][$mobile]);
     }
 

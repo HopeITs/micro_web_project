@@ -98,8 +98,8 @@ final class FamilyMembersDataset extends Dataset
                 options: fn () => ['yes' => __('hc.yes'), 'no' => __('hc.no')]),
             new Field('household_size', 'people.family_size', 'number', $householdSize, aggregatable: true),
             new Field('household_projects', 'families.household_projects', 'number', $householdProjects, aggregatable: true),
-            new Field('national_number', 'people.fields.national_number', 'text', 'p.national_number', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true]),
-            new Field('mobile', 'people.fields.mobile', 'text', 'p.mobile', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true]),
+            new Field('national_number', 'people.fields.national_number', 'text', 'p.national_number', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
+            new Field('mobile', 'people.fields.mobile', 'text', 'p.mobile', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
         ];
     }
 
@@ -128,11 +128,13 @@ final class FamilyMembersDataset extends Dataset
             return $query;
         }
 
-        return $query->where(function (Builder $any) use ($terms) {
+        $national = DB::raw($this->contact('p.national_number'));
+
+        return $query->where(function (Builder $any) use ($terms, $national) {
             foreach ($terms as $term) {
                 $digits = preg_replace('/\D/', '', $term);
                 if ($digits !== '' && strlen($digits) >= 3 && preg_match('/^[\d\s+\-]+$/', $term) === 1) {
-                    $any->orWhere(fn (Builder $q) => $q->where('f.family_number', 'like', '%'.$digits.'%')->orWhere('p.national_number', 'like', '%'.ltrim($digits, '0').'%'));
+                    $any->orWhere(fn (Builder $q) => $q->where('f.family_number', 'like', '%'.$digits.'%')->orWhere($national, 'like', '%'.ltrim($digits, '0').'%'));
 
                     continue;
                 }

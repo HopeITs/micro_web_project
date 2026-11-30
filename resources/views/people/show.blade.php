@@ -2,6 +2,7 @@
     $en = app()->getLocale() === 'en';
     $locale = app()->getLocale();
     $name = \App\Services\People\PeopleService::fullName($person);
+    $contact = \App\Support\ContactAccess::sees((int) $person->city_id);
     $value = function (string $field, array $spec) use ($person, $labels) {
         $v = $person->{$field};
         return match ($spec['kind']) {
@@ -73,12 +74,14 @@
                 @endforelse
             </ul>
             <dl class="person-contacts">
+                @if($contact)
                 <div>
                     <dt>{{ __('people.fields.national_number') }}</dt>
                     <dd>@if(filled($person->national_number))<span class="ltr num" dir="ltr">{{ $person->national_number }}</span>@include('people._copy', ['text' => $person->national_number])@else<span class="muted">{{ __('hc.not_set') }}</span>@endif</dd>
                 </div>
+                @endif
                 @foreach(['mobile', 'mobile_2', 'home_phone'] as $field)
-                    @continue(! filled($person->{$field}) && $field !== 'mobile')
+                    @continue(! filled($person->{$field}) && ! ($field === 'mobile' && $contact))
                     <div>
                         <dt>{{ __('people.fields.'.$field) }}</dt>
                         <dd>@if(filled($person->{$field}))<a class="ltr num fam-tel" dir="ltr" href="tel:{{ preg_replace('/[^\d+]/', '', $person->{$field}) }}" title="{{ __('families.call') }}"><x-hc.icon name="phone" :size="15"/>{{ $person->{$field} }}</a>@include('people._copy', ['text' => $person->{$field}])@else<span class="muted">{{ __('hc.not_set') }}</span>@endif</dd>

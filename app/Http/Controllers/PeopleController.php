@@ -32,7 +32,7 @@ final class PeopleController
     /** M4.4: the national number check (Livewire NationalCheck). */
     public function national(Request $request, PeopleService $people): View
     {
-        $people->cityIds($request->user()) !== [] || abort(403);
+        $people->cityIds($request->user(), 'people.manage') !== [] || abort(403);
 
         return view('people.national');
     }

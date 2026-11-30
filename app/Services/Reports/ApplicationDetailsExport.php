@@ -11,6 +11,8 @@ use App\Services\Attachments\AttachmentService;
 use App\Services\Papers\ApplicationPaper;
 use App\Services\Reports\Search\SearchModes;
 use App\Services\Reports\Search\SearchService;
+use App\Support\ContactAccess;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -18,7 +20,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * M4.18, the desktop's "all application details" (كل معلومات الاستمارة): one row per project of the applications search with every field
  * of the application form (project, beneficiary, applicant) in the form's order, and each internal table as one cell (a row per line). Every
  * value is a name in the page language, never an id. Cities are those where the account may read the applications search and export it
- * (applications.view, people.view, reports.export); each project is read through the application's own permission. Capped so one export
+ * (applications.view, people.view, reports.export) and sees the beneficiaries' numbers (ContactAccess: every column of the form is
+ * in the file); each project is read through the application's own permission. Capped so one export
  * stays reasonable: narrow the filters above the cap. Audited `reports.exported` before the first byte.
  */
 final class ApplicationDetailsExport
@@ -30,7 +33,15 @@ final class ApplicationDetailsExport
 
     public function canExport(WebAccount $account): bool
     {
-        return $this->search->canExport($account, 'applications');
+        return $this->cities($account)->isNotEmpty();
+    }
+
+    private function cities(WebAccount $account): Collection
+    {
+        $contact = ContactAccess::cities($account);
+
+        return $this->search->cities($account, SearchModes::make('applications')->for($account), true)
+            ->filter(fn ($city) => in_array((int) $city->id, $contact, true))->values();
     }
 
     /** @return list<string> the column headings: city, project, stage, then the form's fields and tables */
@@ -102,7 +113,7 @@ final class ApplicationDetailsExport
     public function export(WebAccount $account, array $filters): array
     {
         $mode = SearchModes::make('applications')->for($account);
-        $permitted = $this->search->cities($account, $mode, true);
+        $permitted = $this->cities($account);
         if ($permitted->isEmpty()) {
             $this->audit->record($account->id, 'access.denied', 'denied');
             abort(403);

@@ -2,6 +2,7 @@
 
 namespace App\Support\Datasets;
 
+use App\Support\ContactAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -44,7 +45,8 @@ abstract class Dataset
         if ($this->fields === null) {
             $this->fields = [];
             foreach ($this->define() as $field) {
-                $this->fields[$field->key] = $field;
+                // National and mobile numbers read as empty outside the cities where the account manages people.
+                $this->fields[$field->key] = $field->contact ? $field->guarded(fn (string $sql) => $this->contact($sql)) : $field;
             }
         }
 
@@ -54,6 +56,12 @@ abstract class Dataset
     public function field(string $key): ?Field
     {
         return $this->fields()[$key] ?? null;
+    }
+
+    /** A national or mobile number column as the signed-in account may read it (see ContactAccess); for the free-text search too. */
+    protected function contact(string $column): string
+    {
+        return ContactAccess::sql($column, $this->cityColumn());
     }
 
     /** @return array<string, Field> */

@@ -74,7 +74,7 @@ class ProjectPageScenarioTest extends TestCase
         DB::table('projects')->where('id', $this->project)->update(['donor_id' => $donor]);
     }
 
-    /** @return array<string, bool> link => should this account see it (the rules the page had before the restructure) */
+    /** @return array<string, bool> link => should this account see it (application and consent papers need people.manage, 30 November 2026) */
     private function expected(WebAccount $account): array
     {
         $can = fn (string $capability) => app(AccountAccess::class)->check($account, $this->city, $capability);
@@ -82,6 +82,8 @@ class ProjectPageScenarioTest extends TestCase
         $base = '/ar/applications/'.$this->project;
         $finance = $can('finance.view') && $views;
         $purchasing = $views && $can('purchasing.view');
+        // The application's and consent papers carry the beneficiary's numbers.
+        $applicationPapers = $views && $can('people.manage');
         $links = [
             $base.'/edit' => app(ApplicationService::class)->canWrite($account, $this->city),
             $base.'/checklist' => $can('assessments.view'),
@@ -94,12 +96,12 @@ class ProjectPageScenarioTest extends TestCase
             $base.'/deeds' => $finance,
             $base.'/purchase-data' => $purchasing,
             $base.'/sale-contracts' => $purchasing,
-            $base.'/print' => $views,
-            $base.'/file/print' => $views,
-            $base.'/papers/special-case' => $views && $can('special_cases.view'),
+            $base.'/print' => $applicationPapers,
+            $base.'/file/print' => $applicationPapers,
+            $base.'/papers/special-case' => $applicationPapers && $can('special_cases.view'),
         ];
         foreach (['audio-consent', 'experience-test', 'photo-informed', 'photo-adult', 'photo-child'] as $paper) {
-            $links[$base.'/papers/'.$paper] = $views;
+            $links[$base.'/papers/'.$paper] = $applicationPapers;
         }
         foreach (['promissory-note', 'clearance', 'disbursement-request', 'partnership-contract', 'beneficiary-card'] as $paper) {
             $links[$base.'/finance-papers/'.$paper] = $finance;
@@ -119,7 +121,8 @@ class ProjectPageScenarioTest extends TestCase
         }
         $tracks = app(AccountAccess::class)->check($account, $this->city, 'applications.view');
         $this->assertSame($tracks, str_contains($html, 'id="pj-tab-progress"'), $who.' · state tab');
-        $this->assertSame($tracks, str_contains($html, 'id="pj-tab-papers"'), $who.' · papers tab');
+        $papers = $tracks && collect(['people.manage', 'finance.view', 'purchasing.view'])->contains(fn (string $c) => app(AccountAccess::class)->check($account, $this->city, $c));
+        $this->assertSame($papers, str_contains($html, 'id="pj-tab-papers"'), $who.' · papers tab');
     }
 
     public function test_every_role_sees_exactly_the_modules_and_papers_it_may_open(): void
@@ -133,7 +136,7 @@ class ProjectPageScenarioTest extends TestCase
     public function test_each_capability_switches_off_only_its_own_links(): void
     {
         $this->caritas();
-        foreach (['applications.view', 'finance.view', 'special_cases.view', 'purchasing.view', 'executive_files.view', 'visits.view', 'me_visits.view', 'assessments.view', 'applications.manage'] as $capability) {
+        foreach (['applications.view', 'finance.view', 'special_cases.view', 'purchasing.view', 'executive_files.view', 'visits.view', 'me_visits.view', 'assessments.view', 'applications.manage', 'people.manage'] as $capability) {
             $account = $this->signIn('super.admin');
             $grant = DB::table('account_city_capabilities')->where('account_id', $account->id)->where('city_id', $this->city)->where('capability', $capability);
             (clone $grant)->update(['revoked_at' => now()]);
@@ -168,13 +171,18 @@ class ProjectPageScenarioTest extends TestCase
             $this->signIn($who);
             $html = $this->page();
             $words = $this->words($html);
-            foreach (['حالةفريدة', 'اسمفريد', '09990001112', '0944000111', $number, 'مشروع التجربة'] as $fact) {
+            foreach (['حالةفريدة', 'اسمفريد', $number, 'مشروع التجربة'] as $fact) {
                 $this->assertSame(1, substr_count($words, $fact), $who.' · '.$fact);
+            }
+            // The national and mobile numbers are for the administrator and data entry only.
+            $contact = ! in_array($who, ['role.financial', 'role.guest'], true);
+            foreach (['09990001112', '0944000111'] as $fact) {
+                $this->assertSame($contact ? 1 : 0, substr_count($words, $fact), $who.' · '.$fact);
             }
             $this->assertSame(1, substr_count($html, 'data-project-status='), $who);
             $this->assertStringContainsString('hc-stages is-paused', $html);
             $this->assertStringNotContainsString('hc-stage-tag', $html);
-            $this->assertStringContainsString('href="tel:0944000111"', $html);
+            $this->assertSame($contact, str_contains($html, 'href="tel:0944000111"'), $who);
         }
     }
 
@@ -212,19 +220,31 @@ class ProjectPageScenarioTest extends TestCase
         $this->assertStringNotContainsString('id="installments"', $html);
         $this->assertStringContainsString(__('project_page.tile.paid', ['percent' => 25], 'ar'), $html);
 
-        // A reader without those rights sees the facts, with no link to change them; the loan has its one place on this page.
+        // A reader without those rights sees no loan and is told nothing about the numbers, and gets no link to change anything.
         $account = $this->signIn('role.guest');
         $html = $this->page();
-        $this->assertStringContainsString('data-attention="overdue"', $html);
-        $this->assertStringContainsString('data-attention="national"', $html);
+        $this->assertStringContainsString('data-attention="scores"', $html);
+        foreach (['overdue', 'national', 'mobile'] as $key) {
+            $this->assertStringNotContainsString('data-attention="'.$key.'"', $html, $key);
+        }
         $this->assertStringNotContainsString('/edit"', $html);
         $this->assertFalse(app(AccountAccess::class)->check($account, $this->city, 'finance.view'));
-        $this->assertStringContainsString('id="installments"', $html);
-        $this->assertStringContainsString('data-smart="off"', $html);
+        $this->assertStringNotContainsString('id="installments"', $html);
         $this->assertStringNotContainsString('data-module="finance"', $html);
         // No attachment grants: nothing is said about attachments.
         $this->assertStringNotContainsString('data-attention="attachments"', $html);
         $this->assertStringNotContainsString('id="pj-tab-attachments"', $html);
+
+        // The finance right without the application: the loan has its one place on this page.
+        $admin = $this->signIn('super.admin');
+        $views = DB::table('account_city_capabilities')->where('account_id', $admin->id)->where('city_id', $this->city)->where('capability', 'applications.view');
+        (clone $views)->update(['revoked_at' => now()]);
+        $html = $this->page();
+        $this->assertStringContainsString('data-attention="overdue"', $html);
+        $this->assertStringContainsString('id="installments"', $html);
+        $this->assertStringContainsString('data-smart="off"', $html);
+        $this->assertStringNotContainsString('data-module="finance"', $html);
+        $views->update(['revoked_at' => null]);
 
         // Complete data: the list is gone.
         DB::table('people')->where('id', $this->person)->update(['national_number' => '09990001112', 'mobile' => '0944000111']);

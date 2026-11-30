@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * M4.20 wave 1: the small per-project papers redrawn on the print engine: the audio-recording consent (F04), Special Case (F05) and the
  * experience test (F06), and the three photo consents: F24 (adult) and F25 (child) for Caritas Polska, which print only for projects whose
  * donor is Caritas, and F27, Hope Center's own informed consent, for every project (owner decisions, 25 Nov 2026); choices are ticked by hand. Each is filled from the saved project (names, number, mobile, city) through {@see ApplicationPaper::build}, so the
- * reader needs applications.view in the city. Special Case also needs special_cases.view and fills the chosen case (blank without one);
+ * reader needs what the application's print needs in the city (ApplicationPaper::requireContact). Special Case also needs special_cases.view and fills the chosen case (blank without one);
  * the experience test fills the checklist's test fields only when the reader also holds assessments.view. Audited `papers.printed`.
  */
 final class ProjectPaper
@@ -36,6 +36,7 @@ final class ProjectPaper
     {
         $id = self::PAPERS[$kind] ?? abort(404);
         $d = $this->application->build($account, $projectId);
+        $this->application->requireContact($account, (int) $d['city']['id']);
         abort_if(in_array($kind, self::CARITAS, true) && ! self::isCaritas($projectId), 404);
         $city = (int) $d['city']['id'];
         $p = $d['person'];

@@ -150,7 +150,7 @@ abstract class SearchMode
         return [1];
     }
 
-    /** @return list<int> indexes (city included) shown only to readers holding `people.view` in the row's city */
+    /** @return list<int> indexes (city included) of national and mobile numbers, shown only under ContactAccess */
     public function sensitive(): array
     {
         return [];

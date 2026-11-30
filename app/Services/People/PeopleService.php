@@ -11,6 +11,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\ProjectNumberAllocator;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
+use App\Support\ContactAccess;
 use App\Support\Datasets\Dataset;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -61,6 +62,7 @@ final class PeopleService
     {
         $person = DB::table('people')->where('id', $id)->whereNull('deleted_at')->whereIn('city_id', $this->cityIds($account) ?: [0])->first();
         abort_if($person === null, 404);
+        ContactAccess::hide([$person], $account);
 
         return $person;
     }
@@ -93,13 +95,15 @@ final class PeopleService
             ->leftJoinSub($family, 'fm', 'fm.person_id', '=', 'p.id')->leftJoin('families as f', 'f.id', '=', 'fm.family_id')
             ->leftJoinSub($projects, 'pa', 'pa.person_id', '=', 'p.id')
             ->whereNull('p.deleted_at')->whereIn('p.city_id', $chosen ?: $permitted);
+        // The numbers are read, and searched, only in the cities where the account sees them.
+        [$national, $mobile, $mobile2] = array_map(fn (string $c) => ContactAccess::sql('p.'.$c, 'p.city_id', $account), ['national_number', 'mobile', 'mobile_2']);
         $term = trim(mb_substr((string) ($filters['q'] ?? ''), 0, 100));
         if ($term !== '') {
             $digits = preg_replace('/\D/', '', $term);
             if ($digits !== '' && strlen($digits) >= 3 && preg_match('/^[\d\s+\-]+$/', $term)) {
                 $like = '%'.ltrim($digits, '0').'%';
-                $query->where(fn (Builder $q) => $q->where('p.national_number', 'like', $like)->orWhere('p.mobile', 'like', '%'.$digits.'%')
-                    ->orWhere('p.mobile_2', 'like', '%'.$digits.'%')->orWhere('f.family_number', 'like', '%'.$digits.'%'));
+                $query->where(fn (Builder $q) => $q->where(DB::raw($national), 'like', $like)->orWhere(DB::raw($mobile), 'like', '%'.$digits.'%')
+                    ->orWhere(DB::raw($mobile2), 'like', '%'.$digits.'%')->orWhere('f.family_number', 'like', '%'.$digits.'%'));
             } else {
                 foreach (preg_split('/\s+/u', $term) as $word) {
                     $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word).'%';
@@ -120,7 +124,7 @@ final class PeopleService
         };
 
         return $query->orderBy('p.first_name')->orderBy('p.last_name')->orderBy('p.id')
-            ->paginate(self::PER_PAGE, ['p.id', 'p.first_name', 'p.father_name', 'p.last_name', 'p.national_number', 'p.birth_date', 'p.mobile', 'p.sex',
+            ->paginate(self::PER_PAGE, ['p.id', 'p.first_name', 'p.father_name', 'p.last_name', DB::raw($national.' as national_number'), 'p.birth_date', DB::raw($mobile.' as mobile'), 'p.sex',
                 'c.code as city_code', 'c.name_ar as city_ar', 'c.name_en as city_en', 'f.family_number', DB::raw('COALESCE(pa.n, 0) as projects')]);
     }
 
@@ -144,7 +148,8 @@ final class PeopleService
     public function listPage(\Illuminate\Database\Eloquent\Builder $query): LengthAwarePaginator
     {
         return $query->orderBy('people.first_name')->orderBy('people.last_name')->orderBy('people.id')
-            ->paginate(self::PER_PAGE, ['people.id', 'people.first_name', 'people.father_name', 'people.last_name', 'people.national_number', 'people.birth_date', 'people.mobile', 'people.sex',
+            ->paginate(self::PER_PAGE, ['people.id', 'people.first_name', 'people.father_name', 'people.last_name', DB::raw(ContactAccess::sql('people.national_number', 'people.city_id').' as national_number'),
+                'people.birth_date', DB::raw(ContactAccess::sql('people.mobile', 'people.city_id').' as mobile'), 'people.sex',
                 'c.code as city_code', 'c.name_ar as city_ar', 'c.name_en as city_en', 'f.family_number', DB::raw('COALESCE(pa.n, 0) as projects')]);
     }
 
@@ -189,6 +194,7 @@ final class PeopleService
         if ($found === []) {
             return [];
         }
+        ContactAccess::hide(array_column($found, 0), $account);
         $codes = DB::table('cities')->pluck('code', 'id');
         $names = DB::table('cities')->pluck(app()->getLocale() === 'en' ? 'name_en' : 'name_ar', 'id');
         $projects = DB::table('project_applicants as a')->join('projects as pr', 'pr.id', '=', 'a.project_id')->whereNull('a.deleted_at')
@@ -682,13 +688,14 @@ final class PeopleService
         if (mb_strlen($term) < 2) {
             return collect();
         }
+        $national = DB::raw(ContactAccess::sql('national_number', 'city_id', $account));
         $query = DB::table('people')->where('city_id', $city)->whereNull('deleted_at')->whereNotIn('id', $exclude ?: [0]);
         foreach (preg_split('/\s+/u', $term) as $word) {
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word).'%';
-            $query->where(fn ($q) => $q->where('first_name', 'like', $like)->orWhere('father_name', 'like', $like)->orWhere('last_name', 'like', $like)->orWhere('national_number', 'like', $like));
+            $query->where(fn ($q) => $q->where('first_name', 'like', $like)->orWhere('father_name', 'like', $like)->orWhere('last_name', 'like', $like)->orWhere($national, 'like', $like));
         }
 
-        return $query->orderBy('first_name')->limit(8)->get(['id', 'first_name', 'father_name', 'last_name', 'national_number', 'birth_date', 'person_state_id'])
+        return $query->orderBy('first_name')->limit(8)->get(['id', 'first_name', 'father_name', 'last_name', DB::raw(ContactAccess::sql('national_number', 'city_id', $account).' as national_number'), 'birth_date', 'person_state_id'])
             ->map(fn ($p) => (object) ['id' => (int) $p->id, 'name' => self::fullName($p), 'national_number' => $p->national_number, 'birth_year' => $p->birth_date ? substr((string) $p->birth_date, 0, 4) : null,
                 'person_state_id' => $p->person_state_id === null ? null : (int) $p->person_state_id]);
     }

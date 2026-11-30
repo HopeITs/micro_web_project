@@ -254,23 +254,13 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 .hc-hub-tab[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
 .hc-hub-tab[aria-current="page"] svg { color: var(--brand); }
 
-.hc-downloads { display: grid; gap: 14px; }
-.hc-download { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px 20px; padding: 18px 22px; }
-.hc-download-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--chart-1) 12%, transparent); color: var(--chart-1); }
-.hc-download[data-extract="families"] .hc-download-icon { background: color-mix(in srgb, var(--chart-4) 12%, transparent); color: var(--chart-4); }
-.hc-download[data-extract="people"] .hc-download-icon { background: color-mix(in srgb, var(--chart-3) 12%, transparent); color: var(--chart-3); }
-.hc-download[data-extract="payments"] .hc-download-icon { background: color-mix(in srgb, var(--chart-2) 12%, transparent); color: var(--chart-2); }
-.hc-download h2 { font-size: 1rem; }
-.hc-download p { color: var(--muted); font-size: .88rem; margin-block-start: 2px; }
-.hc-download-size { display: inline-block; margin-block-start: 6px; font-size: .78rem; font-weight: 600; color: var(--ink-2); background: var(--surface-3); border-radius: 999px; padding: 1px 10px; font-variant-numeric: tabular-nums; }
-.hc-download-actions { display: flex; gap: 8px; }
-.hc-download-notes { display: grid; gap: 12px; margin: 0; }
-.hc-download-notes dt { font-weight: 700; }
-.hc-download-notes dd { margin: 2px 0 0; color: var(--ink-2); }
-@media (max-width: 640px) {
-    .hc-download { grid-template-columns: auto minmax(0, 1fr); }
-    .hc-download-actions { grid-column: 1 / -1; }
-}
+/* X5.5: the downloads of the search page, under the search and the conditions. */
+.hc-downbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 22px; border-block-start: 1px solid var(--line); }
+.hc-downbar-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.hc-downbar-item { display: flex; align-items: center; gap: 10px; }
+.hc-downbar-item small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hc-downbar .hc-hint { flex-basis: 100%; margin: 0; }
+@media (max-width: 560px) { .hc-downbar-item { flex-basis: 100%; justify-content: space-between; } }
 
 /* workspace top card: source switch, ask in words, ready questions */
 .hc-ws-sources { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 22px 10px; }

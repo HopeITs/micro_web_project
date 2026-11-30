@@ -6,26 +6,24 @@ use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Reports\FullExtract;
 use App\Services\Reports\TableExport;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** X4 W2: the Downloads tab of "Data & reports" — one card per full extract the account may download. */
+/** X4 W2 / X5.5: the full extracts and list files of "Data & reports", offered on the search page itself. */
 class DataDownloadController
 {
-    public function index(Request $request, FullExtract $extracts): View
+    /** X5.5: the former Downloads tab; its old address opens the search page. */
+    public function index(Request $request, FullExtract $extracts): RedirectResponse
     {
         $account = $request->user();
         abort_unless($account instanceof WebAccount, 403);
-        $available = $extracts->available($account);
-        if ($available === []) {
+        if ($extracts->available($account) === []) {
             app(AccountAuditTrail::class)->record($account->id, 'access.denied', 'denied');
             abort(403);
         }
 
-        return view('data.downloads', [
-            'extracts' => array_map(fn (string $key) => ['key' => $key, 'rows' => $extracts->size($account, $key)], $available),
-        ]);
+        return redirect()->route('explore.index', ['locale' => app()->getLocale()]);
     }
 
     public function download(Request $request, FullExtract $extracts, string $locale, string $extract): StreamedResponse

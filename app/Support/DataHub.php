@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
-use App\Services\Reports\FullExtract;
 use App\Services\Reports\Search\SearchService;
 use App\Support\Datasets\DatasetRegistry;
 use Illuminate\Support\Facades\Route;
@@ -16,7 +15,7 @@ use Illuminate\Support\Facades\Route;
  *   statistics the 15 desktop axes                                       — applications.view in some city
  *   search     the desktop's 22 search types                             — SearchService offers at least one type
  *   reports    the pivot report builder                                  — at least one dataset readable
- *   downloads  full extracts (all forms, all families, all lists)        — at least one extract allowed
+ * X5.5: the downloads are on the workspace itself (as shown, or a whole source), no longer a tab.
  */
 final class DataHub
 {
@@ -26,7 +25,6 @@ final class DataHub
         // reachable by its address, with a notice, until the owner accepts the move. It is no longer a tab.
         // X4 W2b part 2: the 22 search types are workspace sources (same rows and values, SearchTypeParityTest) and the workspace pivot is
         // the report builder's; both old pages stay reachable by their address, with a notice, until the owner accepts the move.
-        'downloads' => ['route' => 'data.downloads', 'icon' => 'download', 'match' => 'data.*'],
     ];
 
     /** Route patterns that belong to the hub (the sidebar marks its one item as current on any of them). */
@@ -56,7 +54,6 @@ final class DataHub
             'explore', 'reports' => DatasetRegistry::readableBy($account) !== [],
             'statistics' => app(AccountAccess::class)->cities($account, 'applications.view')->isNotEmpty(),
             'search' => app(SearchService::class)->available($account) !== [],
-            'downloads' => app(FullExtract::class)->available($account) !== [],
             default => false,
         };
     }

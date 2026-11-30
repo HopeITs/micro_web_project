@@ -1,5 +1,5 @@
 {{--
-    X4 W2: the one header of "Data & reports". Every analytics page (workspace, statistics, search reports, report builder, downloads)
+    X4 W2: the one header of "Data & reports". Every analytics page (workspace, statistics, search reports, report builder)
     opens with it, so they read as tabs of one page. The tabs come from App\Support\DataHub (each keeps its own permission rule).
     <x-hc.data-hub/> — the current tab is found from the route.
 --}}

@@ -20,7 +20,7 @@ final class Navigation
         'main' => [
             ['key' => 'home', 'icon' => 'home', 'route' => 'home', 'capability' => 'projects.view'],
             // X5.4: the projects list is the first source of the search page, so it has no item of its own.
-            // X4 W2: ONE item for the analytics pages (workspace, statistics, search reports, report builder, downloads are tabs of
+            // X4 W2: ONE item for the analytics pages (workspace, statistics, search reports, report builder belong to
             // one page, App\Support\DataHub). Shown when the account may open at least one tab; it opens the first of them.
             ['key' => 'data', 'icon' => 'pie', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
         ],

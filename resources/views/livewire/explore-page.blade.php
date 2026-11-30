@@ -139,6 +139,54 @@
                 @endif
             </div>
         @endif
+
+        {{-- X5.5: every download of the source on screen, where the search is (there is no separate Downloads tab). --}}
+        @if($downloads['seen'] || $downloads['all'] || $downloads['forms'])
+            <div class="hc-downbar" role="group" aria-label="{{ __('data.download_title') }}">
+                <span class="hc-downbar-title"><x-hc.icon name="download" :size="16"/>{{ __('data.download_title') }}</span>
+                @if($downloads['seen'])
+                    {{-- A block, not the inline form: Blade would join an inline one to the @endphp further down. --}}
+                    @php
+                        $seenAction = $downloads['seen'] === 'list' ? 'exportTable' : 'exportReport';
+                    @endphp
+                    <div class="hc-downbar-item" data-download="seen" wire:key="down-seen-{{ $source }}-{{ $downloads['seen'] }}">
+                        <span>{{ __('data.download_seen') }}@if($downloads['seen_rows'] !== null) <small>{{ __('data.rows', ['count' => number_format($downloads['seen_rows'])]) }}</small>@endif</span>
+                        <div class="hc-export" role="group" aria-label="{{ __('data.download_seen') }}">
+                            <x-hc.button variant="secondary" size="sm" wire:click="{{ $seenAction }}('xlsx')">{{ __('hc.export_xlsx') }}</x-hc.button>
+                            <x-hc.button variant="secondary" size="sm" wire:click="{{ $seenAction }}('csv')">{{ __('hc.export_csv') }}</x-hc.button>
+                        </div>
+                    </div>
+                @endif
+                @if($downloads['all'])
+                    <div class="hc-downbar-item" data-download="all" wire:key="down-all-{{ $source }}">
+                        <span>{{ __('data.download_all') }} <small>{{ __('data.rows', ['count' => number_format($downloads['all']['rows'])]) }}</small></span>
+                        @if($downloads['all']['extract'])
+                            <form class="hc-export" method="POST" action="{{ route('data.download', ['locale' => app()->getLocale(), 'extract' => $downloads['all']['extract']]) }}">
+                                @csrf
+                                <x-hc.button type="submit" name="format" value="xlsx" variant="secondary" size="sm">{{ __('hc.export_xlsx') }}</x-hc.button>
+                                <x-hc.button type="submit" name="format" value="csv" variant="secondary" size="sm">{{ __('hc.export_csv') }}</x-hc.button>
+                            </form>
+                        @else
+                            <div class="hc-export" role="group" aria-label="{{ __('data.download_all') }}">
+                                <x-hc.button variant="secondary" size="sm" wire:click="exportAll('xlsx')">{{ __('hc.export_xlsx') }}</x-hc.button>
+                                <x-hc.button variant="secondary" size="sm" wire:click="exportAll('csv')">{{ __('hc.export_csv') }}</x-hc.button>
+                            </div>
+                        @endif
+                    </div>
+                @endif
+                @if($downloads['forms'])
+                    <div class="hc-downbar-item" data-download="forms" wire:key="down-forms">
+                        <span title="{{ __('data.extract_hint.applications') }}">{{ __('data.extract.applications') }}</span>
+                        <form class="hc-export" method="POST" action="{{ route('data.download', ['locale' => app()->getLocale(), 'extract' => 'applications']) }}">
+                            @csrf
+                            <x-hc.button type="submit" name="format" value="xlsx" variant="secondary" size="sm">{{ __('hc.export_xlsx') }}</x-hc.button>
+                            <x-hc.button type="submit" name="format" value="csv" variant="secondary" size="sm">{{ __('hc.export_csv') }}</x-hc.button>
+                        </form>
+                    </div>
+                @endif
+                <p class="hc-hint">{{ __('data.download_note') }}</p>
+            </div>
+        @endif
     </x-hc.card>
 
     {{-- X4: projects show their three counting units; the other sources their count and money totals per currency (never added across currencies). --}}
@@ -179,7 +227,7 @@
     @if($show === 'list')
         <x-hc.card :flush="true">
             <div class="hc-toolbar" style="align-items:center">
-                <x-hc.column-picker :picker="$columnPicker"/>
+                <x-hc.column-picker :picker="$columnPicker" :export="false"/>
                 <span class="muted" style="margin-inline-start:auto" aria-live="polite">{{ __('hc.results', ['count' => number_format($rowsPage->total())]) }}</span>
             </div>
             <div class="hc-table-wrap" wire:loading.class="opacity-60">
@@ -228,12 +276,6 @@
                         @foreach(['bar', 'line', 'pie'] as $type)
                             <button type="button" class="hc-chip" wire:click="setChart('{{ $type }}')" aria-pressed="{{ $chart === $type ? 'true' : 'false' }}">{{ __('report_builder.chart_'.$type) }}</button>
                         @endforeach
-                    </div>
-                @endif
-                @if($canExportReport)
-                    <div class="hc-export" role="group" aria-label="{{ __('hc.export') }}" style="margin-inline-start:auto">
-                        <x-hc.button variant="secondary" size="sm" wire:click="exportReport('xlsx')">{{ __('hc.export_xlsx') }}</x-hc.button>
-                        <x-hc.button variant="secondary" size="sm" wire:click="exportReport('csv')">{{ __('hc.export_csv') }}</x-hc.button>
                     </div>
                 @endif
             </div>

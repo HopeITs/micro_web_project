@@ -20,6 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * the shown columns, conditions and sort, for the cities where the account holds the source's view capabilities and every export
  * capability of the search type (loans: reports and finance export), as the Search page did. Handed over by a single-use token kept
  * server-side for five minutes (a typed name never appears in an address); audited as `reports.exported` before the first byte.
+ * X5.5: it also streams the family members as shown (audited as `family_members.exported`) and a search type's whole file.
  */
 final class WorkspaceListExport
 {
@@ -40,6 +41,14 @@ final class WorkspaceListExport
     public function allowed(WebAccount $account, Dataset $dataset): bool
     {
         return $this->cities($account, $dataset) !== [];
+    }
+
+    /** @return int the rows the whole file would hold: the permitted cities, no condition */
+    public function size(WebAccount $account, Dataset $dataset): int
+    {
+        $cities = $this->cities($account, $dataset);
+
+        return $cities === [] ? 0 : (int) $dataset->query()->whereIn($dataset->cityColumn(), $cities)->toBase()->count();
     }
 
     /** @param  array{dataset: string, format: string, spec: array<string, mixed>, columns: list<string>, search?: string}  $payload */
@@ -75,7 +84,8 @@ final class WorkspaceListExport
         $query = $spec->apply($query, $dataset, [], false);
         $count = (int) (clone $query)->toBase()->count();
         $sensitive = array_values(array_map(fn ($f) => $f->key, array_filter($fields, fn ($f) => $f->sensitive)));
-        $this->audit->record($account->id, 'reports.exported', 'succeeded', decision: implode('/', array_filter([
+        $event = $dataset->group() === '' ? $dataset->key().'.exported' : 'reports.exported';
+        $this->audit->record($account->id, $event, 'succeeded', decision: implode('/', array_filter([
             'workspace:'.$dataset->key(), 'format:'.$format, 'rows:'.$count, 'cols:'.implode('.', $columns),
             $spec->filters !== [] ? 'fields:'.implode('.', array_unique(array_column($spec->filters, 'field'))) : null,
             $sensitive !== [] ? 'sensitive:'.implode('.', $sensitive) : null,

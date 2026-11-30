@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Livewire\ExplorePage;
 use App\Models\WebAccount;
+use App\Services\Reports\WorkspaceListExport;
 use App\Support\CityContext;
 use App\Support\DataHub;
+use App\Support\Datasets\DatasetRegistry;
 use App\Support\Navigation;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,9 +16,9 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * X4 W2 "Data & reports": the analytics pages are tabs of one page behind ONE menu item; the Downloads tab gives full extracts
- * (all application forms, all families with their members, all projects, people and instalments) only for the cities where the
- * account may read AND export, audited before the first byte; the workspace explains its numbers and offers family members.
+ * X4 W2 "Data & reports": one page behind ONE menu item; it explains its numbers and offers family members. X5.5: its downloads
+ * are on the search page itself (as shown, a whole source, all application forms), only for the cities where the account may read
+ * AND export, audited before the first byte.
  */
 class DataWorkspaceScenarioTest extends TestCase
 {
@@ -53,7 +55,7 @@ class DataWorkspaceScenarioTest extends TestCase
         return array_map('str_getcsv', $lines);
     }
 
-    public function test_one_menu_item_opens_the_hub_and_every_tab_carries_the_same_header(): void
+    public function test_one_menu_item_opens_the_hub_and_every_page_carries_the_same_header(): void
     {
         $admin = $this->as('administrator');
         $keys = collect(Navigation::for($admin))->flatten(1)->pluck('key')->all();
@@ -63,16 +65,17 @@ class DataWorkspaceScenarioTest extends TestCase
         }
         // X4 W2b: statistics is no longer a tab (its axes are workspace questions); its page stays reachable with a notice.
         // X4 W2b part 2: search and the report builder are workspace sources and views too; their pages stay reachable with a notice.
-        $this->assertSame(['explore', 'downloads'], array_column(DataHub::tabs($admin), 'key'));
+        // X5.5: the Downloads tab is gone too, so there is nothing to switch between.
+        $this->assertSame(['explore'], array_column(DataHub::tabs($admin), 'key'));
         $this->get(route('statistics.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.statistics_moved'));
         $this->get(route('search.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.search_moved'));
         $this->get(route('reports.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.reports_moved'));
 
-        foreach (['explore.index', 'statistics.index', 'search.index', 'reports.index', 'data.downloads'] as $route) {
+        foreach (['explore.index', 'statistics.index', 'search.index', 'reports.index'] as $route) {
             foreach (['ar', 'en'] as $locale) {
                 app()->setLocale($locale);
                 $this->get(route($route, ['locale' => $locale]))->assertOk()
-                    ->assertSee(__('data.title'))->assertSee('hc-hub-tabs', false)->assertSee(__('data.tab.downloads'));
+                    ->assertSee(__('data.title'))->assertDontSee('hc-hub-tabs', false);
             }
         }
     }
@@ -80,8 +83,15 @@ class DataWorkspaceScenarioTest extends TestCase
     public function test_full_extracts_hold_every_row_of_the_permitted_cities_and_are_audited(): void
     {
         $this->as('administrator');
-        $this->get(route('data.downloads', ['locale' => 'ar']))->assertOk()
-            ->assertSee(__('data.extract.applications'))->assertSee(__('data.extract.families'))->assertSee(__('data.extract.payments'));
+        // The old address of the Downloads tab opens the search page, where each source offers its whole file.
+        $this->get(route('data.downloads', ['locale' => 'ar']))->assertRedirect(route('explore.index', ['locale' => 'ar']));
+        foreach (['projects' => ['projects', 'applications'], 'people' => ['people'], 'installments' => ['payments'], 'family_members' => ['families']] as $source => $extracts) {
+            $page = $this->get(route('explore.index', ['locale' => 'ar', 'ds' => $source]))->assertOk()->assertSee('data-download="all"', false);
+            foreach ($extracts as $extract) {
+                $page->assertSee('action="'.route('data.download', ['locale' => 'ar', 'extract' => $extract]).'"', false);
+            }
+            $source === 'projects' ? $page->assertSee(__('data.extract.applications')) : $page->assertDontSee(__('data.extract.applications'));
+        }
 
         $families = $this->post(route('data.download', ['locale' => 'ar', 'extract' => 'families']), ['format' => 'csv']);
         $families->assertOk();
@@ -115,7 +125,74 @@ class DataWorkspaceScenarioTest extends TestCase
         $this->as('guest');
         $this->get(route('data.downloads', ['locale' => 'ar']))->assertForbidden();
         $this->post(route('data.download', ['locale' => 'ar', 'extract' => 'projects']), ['format' => 'csv'])->assertForbidden();
-        $this->assertNotContains('downloads', array_column(DataHub::tabs(WebAccount::where('username', 'role.guest')->first()), 'key'));
+        // An account that may read but not export sees no download at all on the search page.
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+        foreach (['projects', 'people', 'family_members'] as $source) {
+            Livewire::test(ExplorePage::class)->set('source', $source)->assertDontSeeHtml('hc-downbar');
+        }
+        // And a search type it may read refuses the whole file too.
+        $type = collect(DatasetRegistry::readableBy(auth()->user()))->filter(fn ($d) => $d->group() !== '')->keys()->first();
+        $this->assertNotNull($type, 'the guest reads a search type');
+        Livewire::test(ExplorePage::class)->set('source', $type)->call('exportAll', 'csv')->assertForbidden();
+    }
+
+    public function test_the_search_page_downloads_what_is_seen_or_the_whole_source(): void
+    {
+        $this->as('administrator');
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+        $all = DB::table('projects')->whereNull('deleted_at')->count();
+        $damascus = (int) DB::table('cities')->where('code', 'DAM')->value('id');
+        $inCity = DB::table('projects')->whereNull('deleted_at')->where('city_id', $damascus)->count();
+
+        $page = Livewire::test(ExplorePage::class)->call('toggleCity', $damascus);
+        $downloads = $page->viewData('downloads');
+        $this->assertSame(['list', $inCity, 'projects', $all, true],
+            [$downloads['seen'], $downloads['seen_rows'], $downloads['all']['extract'], $downloads['all']['rows'], $downloads['forms']]);
+        // A pivot is "what I see" too.
+        $page->call('setShow', 'pivot');
+        $this->assertSame('report', $page->viewData('downloads')['seen']);
+        $page->assertSeeHtml("exportReport('xlsx')")->assertDontSeeHtml("exportTable('xlsx')");
+        // The whole file of a main source is its extract, never this action.
+        Livewire::test(ExplorePage::class)->call('exportAll', 'csv')->assertStatus(404);
+    }
+
+    public function test_a_search_type_downloads_every_row_and_column_whatever_the_screen_narrows(): void
+    {
+        $this->as('administrator');
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+        $key = collect(DatasetRegistry::readableBy(auth()->user()))->filter(fn ($d) => $d->group() !== '')->keys()
+            ->first(fn ($k) => app(WorkspaceListExport::class)->size(auth()->user(), DatasetRegistry::find($k)) > 1);
+        $this->assertNotNull($key, 'a search type with rows');
+        $dataset = DatasetRegistry::find($key);
+        $size = app(WorkspaceListExport::class)->size(auth()->user(), $dataset);
+
+        $page = Livewire::test(ExplorePage::class)->set('source', $key)->set('search', 'no-such-record-anywhere');
+        $this->assertSame(0, $page->viewData('downloads')['seen_rows']);
+        $this->assertSame([null, $size], [$page->viewData('downloads')['all']['extract'], $page->viewData('downloads')['all']['rows']]);
+        $redirect = $page->call('exportAll', 'csv')->effects['redirect'];
+        $rows = $this->csvRows($this->get($redirect)->assertOk()->streamedContent());
+        $this->assertCount($size + 1, $rows);
+        $this->assertCount(count($dataset->columns()), $rows[0]);
+    }
+
+    public function test_family_members_are_downloaded_as_seen_without_numbers_for_those_who_may_not_see_them(): void
+    {
+        $person = (int) DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->whereNull('m.deleted_at')
+            ->whereNull('p.deleted_at')->whereNotNull('p.national_number')->value('p.id');
+        DB::table('people')->where('id', $person)->update(['national_number' => '99887766554', 'mobile' => '0999111222']);
+        foreach (['data-entry' => true, 'financial' => false] as $role => $sees) {
+            $this->as($role);
+            app()->forgetInstance(CityContext::class);
+            app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+            $page = Livewire::test(ExplorePage::class)->set('source', 'family_members')->call('setColumns', ['member', 'national_number', 'mobile']);
+            $shown = $page->viewData('rowsPage')->total();
+            $redirect = $page->call('exportTable', 'csv')->effects['redirect'];
+            $body = $this->get($redirect)->assertOk()->streamedContent();
+            $this->assertCount($shown + 1, $this->csvRows($body), $role);
+            $this->assertSame($sees, str_contains($body, '99887766554'), "{$role}: the national number");
+            $this->assertSame($sees, str_contains($body, '0999111222'), "{$role}: the mobile");
+        }
+        $this->assertSame(2, DB::table('account_audit_events')->where('event_type', 'family_members.exported')->where('decision_locator', 'like', '%workspace:family_members%')->count());
     }
 
     public function test_the_workspace_explains_its_numbers_and_offers_family_members(): void
@@ -137,6 +214,6 @@ class DataWorkspaceScenarioTest extends TestCase
             ->assertSee(__('data.family_members_export_hint'));
 
         $page = Livewire::test(ExplorePage::class)->set('source', 'family_members');
-        $this->assertFalse($page->instance()->canExportTable(), 'family members are downloaded whole from Downloads');
+        $this->assertTrue($page->instance()->canExportTable(), 'X5.5: family members are downloaded as shown too');
     }
 }

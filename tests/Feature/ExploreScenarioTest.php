@@ -205,8 +205,8 @@ class ExploreScenarioTest extends TestCase
         $me = $this->as('role.communication');
         $communication = Livewire::test(ExplorePage::class)->assertOk();
         $this->assertFalse($communication->viewData('columnPicker')['can_export']);
-        $this->assertFalse($communication->viewData('canExportReport'));
         $communication->call('setShow', 'pivot')->assertDontSeeHtml('exportTable(')->assertDontSeeHtml('exportReport(');
+        $this->assertNull($communication->viewData('downloads')['seen']);
         $communication->call('exportTable', 'xlsx')->assertForbidden();
         Livewire::test(ExplorePage::class)->call('exportReport', 'xlsx')->assertForbidden();
         $this->assertFalse(DB::table('account_audit_events')->where('actor_account_id', $me->id)->whereIn('event_type', ['reports.exported', 'projects.exported'])->exists());

@@ -7,6 +7,7 @@ use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Reports\ReportDrill;
+use App\Services\Reports\FullExtract;
 use App\Services\Reports\ReportExport;
 use App\Services\Reports\ReportQuery;
 use App\Services\Reports\ReportResult;
@@ -556,8 +557,11 @@ class ExplorePage extends Component
 
     // ---------------------------------------------------------------- list: header sort and export
 
-    /** X4 W2: the sources whose list export goes through their own list page's token; the others are downloaded whole from Downloads. */
+    /** X4 W2: the sources whose list export goes through their own list page's token; the others are streamed by WorkspaceListExport. */
     public const LIST_EXPORTS = ['projects', 'people', 'installments'];
+
+    /** X5.5: the sources whose whole file is one of the full extracts: source => extract. */
+    public const FULL_EXTRACTS = ['projects' => 'projects', 'people' => 'people', 'installments' => 'payments', 'family_members' => 'families'];
 
     /** What the projects export needs to rebuild this list on the server (the search never travels in an address). */
     protected function exportStateProperties(): array
@@ -565,9 +569,15 @@ class ExplorePage extends Component
         return ['source', 'search', 'filters', 'textFilters'];
     }
 
+    /** The search types and the family members have no list page that exports: the workspace streams their list itself. */
+    private function exportsThroughWorkspace(): bool
+    {
+        return $this->dataset() instanceof SearchTypeDataset || $this->source === 'family_members';
+    }
+
     public function canExportTable(): bool
     {
-        if ($this->dataset() instanceof SearchTypeDataset) {
+        if ($this->exportsThroughWorkspace()) {
             return app(WorkspaceListExport::class)->allowed($this->account(), $this->dataset());
         }
 
@@ -592,8 +602,8 @@ class ExplorePage extends Component
         abort_unless(in_array($format, TableExport::FORMATS, true), 422);
         $account = $this->account();
         abort_unless($this->canExportTable(), 403);
-        if ($this->dataset() instanceof SearchTypeDataset) {
-            // X4 W2b: a search type has no list page; the workspace streams its list itself (WorkspaceListExport re-checks and audits).
+        if ($this->exportsThroughWorkspace()) {
+            // X4 W2b: no list page streams this source; the workspace does (WorkspaceListExport re-checks and audits).
             $token = app(WorkspaceListExport::class)->issue($account, [
                 'dataset' => $this->source, 'format' => $format, 'spec' => $this->tableSpec()->toArray(), 'columns' => $this->visibleColumns(),
                 'search' => $this->search,
@@ -626,6 +636,51 @@ class ExplorePage extends Component
             'state' => $state, 'columns' => $this->visibleColumns(), 'sort' => $this->sortList(),
         ], now()->addMinutes(5));
         $this->redirect(route($this->exportRoute(), ['locale' => app()->getLocale(), 'token' => $token]));
+    }
+
+    /**
+     * X5.5 "download all" for a search type: every row and every column of the source for the permitted cities, whatever the screen
+     * narrows. The four main sources post to their full extract instead (FULL_EXTRACTS, DataDownloadController).
+     */
+    public function exportAll(string $format): void
+    {
+        abort_unless(in_array($format, TableExport::FORMATS, true), 422);
+        $account = $this->account();
+        $dataset = $this->dataset();
+        abort_if(isset(self::FULL_EXTRACTS[$this->source]), 404);
+        abort_unless(app(WorkspaceListExport::class)->allowed($account, $dataset), 403);
+        $token = app(WorkspaceListExport::class)->issue($account, [
+            'dataset' => $this->source, 'format' => $format, 'spec' => [], 'columns' => array_keys($dataset->columns()), 'search' => '',
+        ]);
+        $this->redirect(route('data.list-export', ['locale' => app()->getLocale(), 'token' => $token]));
+    }
+
+    /**
+     * X5.5: what the search page offers to download for the source on screen. `seen` follows the screen (list or pivot); `all` is the
+     * whole source for the permitted cities (an extract posts, a search type calls exportAll); `forms` are the application forms.
+     *
+     * @return array{seen: ?string, seen_rows: ?int, all: ?array{extract: ?string, rows: int}, forms: bool}
+     */
+    private function downloads(?int $listRows): array
+    {
+        $account = $this->account();
+        $extracts = app(FullExtract::class);
+        $key = self::FULL_EXTRACTS[$this->source] ?? null;
+        $all = null;
+        if ($key !== null) {
+            if ($extracts->allowed($account, $key)) {
+                $all = ['extract' => $key, 'rows' => (int) $extracts->size($account, $key)];
+            }
+        } elseif (app(WorkspaceListExport::class)->allowed($account, $this->dataset())) {
+            $all = ['extract' => null, 'rows' => app(WorkspaceListExport::class)->size($account, $this->dataset())];
+        }
+        $seen = match (true) {
+            $this->show === 'list' => $this->canExportTable() ? 'list' : null,
+            default => $this->canExportReport() ? 'report' : null,
+        };
+
+        return ['seen' => $seen, 'seen_rows' => $this->show === 'list' ? $listRows : null, 'all' => $all,
+            'forms' => $this->source === 'projects' && $extracts->allowed($account, 'applications')];
     }
 
     // ---------------------------------------------------------------- pivot export (the report builder's token)
@@ -771,6 +826,7 @@ class ExplorePage extends Component
         $filterBar = $this->filterBar();
 
         return view('livewire.explore-page', [
+            'downloads' => $this->downloads($rows?->total()),
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
             'reach' => $this->source === 'projects' ? app(\App\Services\Reports\ReachCounter::class)->count($this->filteredQuery()) : null,
             'calc' => $this->calculation($spec, $result, $filterBar['chips']),
@@ -793,7 +849,6 @@ class ExplorePage extends Component
             'canDrill' => true,
             'spec' => $spec,
             'dataset' => $dataset,
-            'canExportReport' => $this->canExportReport(),
             'filterBar' => $filterBar,
             'stageTiles' => $this->stageTiles(),
             'cityChips' => $this->cityChips(),

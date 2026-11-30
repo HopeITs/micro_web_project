@@ -1,5 +1,11 @@
 # Delivery task board
 
+## Fix: error pages without styles — found 30 November 2026
+
+| Task | Depends on | State |
+|---|---|---|
+| The 403, 404, 419 and 429 pages showed as plain stacked text: the M2.4 design rewrite (`0d3bea6`) removed the rules of their old layout | — | **pushed 30 Nov, not yet deployed.** The pages use the sign-in design (dark and light, both directions, phone width); the button opens the home page (a visitor is sent to sign in); the language follows the address also for unknown routes; the unused guest layout is removed. New `ErrorPageScenarioTest` (14 cases) and related tests pass (55). The full run of this session overlapped unfinished X6.2 edits in the same checkout; the X6.2 session's full run included this change (607 tests, 2 failures that passed rerun alone). Checked locally on the 404 page in Arabic and English, dark, light and phone |
+
 ## X6: simpler search, filtering, reports and home — requested 30 November 2026
 
 Proposal and mockup: [x6-simple-ui](../planning/x6-simple-ui/README.md). The owner approved it on 30 November and asked to start with the "Data" page.

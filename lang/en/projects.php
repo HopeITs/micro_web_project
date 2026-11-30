@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'back_sign_in' => 'Return to sign in',
+    'back_home' => 'Go to the home page', 'error_code' => 'Error :code',
     'error_403_title' => 'Unable to open this page', 'error_403_message' => 'This page is not available to your account. Contact your administrator if you need help.',
-    'error_404_title' => 'Page not found', 'error_404_message' => 'We could not find the page you requested. Check the address or return to sign in.',
-    'error_419_title' => 'Your session has expired', 'error_419_message' => 'Please sign in again and retry your request.',
+    'error_404_title' => 'Page not found', 'error_404_message' => 'We could not find the page you requested. Check the address or go to the home page.',
+    'error_419_title' => 'Your session has expired', 'error_419_message' => 'Open the page again, signing in if asked, then retry your request.',
     'error_429_title' => 'Please try again later', 'error_429_message' => 'There have been too many requests. Wait a little before trying again.',
     'pagination' => 'Project pages', 'page_of' => 'Page :page of :last',
     'organization' => 'Hope Center', 'workspace' => 'Micro Projects workspace', 'cities' => 'Your cities',

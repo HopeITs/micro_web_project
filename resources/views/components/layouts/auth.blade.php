@@ -1,4 +1,4 @@
-@props(['title'])
+@props(['title', 'switchUrl' => null])
 @php($locale = app()->getLocale())
 <!DOCTYPE html>
 <html lang="{{ $locale }}" dir="{{ $locale === 'ar' ? 'rtl' : 'ltr' }}">
@@ -28,7 +28,7 @@
             <img class="hc-auth-micro" src="{{ asset('assets/brand/micro-projects.svg') }}" alt="{{ __('hc.brand') }}" width="180" height="66">
             <div class="hc-auth-head">
                 <h2>{{ $title }}</h2>
-                <a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ url(preg_replace('#^/(ar|en)#', '/'.($locale === 'ar' ? 'en' : 'ar'), request()->getPathInfo())) }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}"><x-hc.icon name="globe" :size="16"/>{{ $locale === 'ar' ? 'English' : 'العربية' }}</a>
+                <a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ $switchUrl ?? url(preg_replace('#^/(ar|en)#', '/'.($locale === 'ar' ? 'en' : 'ar'), request()->getPathInfo())) }}" lang="{{ $locale === 'ar' ? 'en' : 'ar' }}"><x-hc.icon name="globe" :size="16"/>{{ $locale === 'ar' ? 'English' : 'العربية' }}</a>
             </div>
             {{ $slot }}
         </div>

@@ -201,6 +201,12 @@ final class ApplicationService
         return $project;
     }
 
+    /** Whether this person is the beneficiary saved on the project. */
+    public function isBeneficiary(int $projectId, int $personId): bool
+    {
+        return (int) ($this->beneficiaryLink($projectId)?->person_id ?? 0) === $personId;
+    }
+
     private function beneficiaryLink(int $projectId): ?object
     {
         return DB::table('project_applicants')->where('project_id', $projectId)->whereNull('deleted_at')
@@ -320,6 +326,10 @@ final class ApplicationService
             $state['city'] = $city;
         }
         $this->canWrite($account, $city) || $this->deny($account);
+        // A chosen beneficiary is a person of the project's city (the one already saved on the project always stands).
+        if ($state['person_id'] && ! ($projectId !== null && $this->isBeneficiary($projectId, (int) $state['person_id']))) {
+            abort_unless((int) DB::table('people')->where('id', (int) $state['person_id'])->whereNull('deleted_at')->value('city_id') === $city, 404);
+        }
         $stage = $state['stage'] === 'full' ? 'full' : 'preliminary';
         if ($existing && $existing->application_stage === 'full') {
             $stage = 'full'; // a full application never goes back to preliminary

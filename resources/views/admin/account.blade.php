@@ -121,9 +121,35 @@
 
             @unless($self)
             <x-hc.card :title="__('admin.status')" :subtitle="__('admin.disable_note')" id="status">
-                @if($canDisable)
-                <form method="POST" action="{{ route('admin.accounts.disable', $base) }}" @unless($account->disabled_at) onsubmit="return confirm(@js(__('admin.confirm_disable')))" @endunless>@csrf<input type="hidden" name="disabled" value="{{ $account->disabled_at ? 0 : 1 }}">
-                    <x-hc.button type="submit" :variant="$account->disabled_at ? 'primary' : 'danger'">{{ $account->disabled_at ? __('admin.enable') : __('admin.disable') }}</x-hc.button></form>
+                @if($canDisable && $account->disabled_at)
+                {{-- Enabling brings the account's permissions back: they are shown first and kept or removed by choice. --}}
+                @php($back = collect($panels)->filter(fn ($p) => $p['active'] !== [] || $p['held'] !== []))
+                <div data-enable-review>
+                    @if($back->isNotEmpty())
+                    <h3 class="hc-label" style="margin-block-end:8px">{{ __('admin.enable_review') }}</h3>
+                    <ul style="margin-block-end:12px">
+                        @foreach($back as $panel)
+                        <li style="margin-block-end:6px"><strong>{{ $cityName($panel['city']) }}</strong>: {{ $panel['held'] ? collect($panel['held'])->map(fn ($r) => __('admin.bundles.'.$r))->implode('، ') : __('admin.no_roles') }}
+                            @if($panel['active'] !== [])<details><summary class="muted">{{ __('admin.capabilities') }} ({{ count($panel['active']) }})</summary><p class="hc-hint">{{ collect($panel['active'])->map($cap)->implode('، ') }}</p></details>@endif
+                        </li>
+                        @endforeach
+                    </ul>
+                    @else
+                    <p class="hc-hint" style="margin-block-end:12px">{{ __('admin.enable_none') }}</p>
+                    @endif
+                    @error('permissions')<x-hc.alert type="danger" style="margin-block-end:12px">{{ $message }}</x-hc.alert>@enderror
+                    <form method="POST" action="{{ route('admin.accounts.disable', $base) }}" class="hc-chips">@csrf<input type="hidden" name="disabled" value="0">
+                        @if($back->isNotEmpty())
+                        <x-hc.button type="submit" name="permissions" value="keep">{{ __('admin.enable_keep') }}</x-hc.button>
+                        <x-hc.button type="submit" name="permissions" value="clear" variant="secondary">{{ __('admin.enable_clear') }}</x-hc.button>
+                        @else
+                        <x-hc.button type="submit">{{ __('admin.enable') }}</x-hc.button>
+                        @endif
+                    </form>
+                </div>
+                @elseif($canDisable)
+                <form method="POST" action="{{ route('admin.accounts.disable', $base) }}" onsubmit="return confirm(@js(__('admin.confirm_disable')))">@csrf<input type="hidden" name="disabled" value="1">
+                    <x-hc.button type="submit" variant="danger">{{ __('admin.disable') }}</x-hc.button></form>
                 @else
                 <x-hc.alert type="info">{{ __('admin.cannot_disable') }}</x-hc.alert>
                 @endif

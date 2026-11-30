@@ -318,15 +318,35 @@ final class AccountAdminService
         }
     }
 
-    /** Disables or re-enables the whole account. Needs every city the account is involved in, and never one's own account. */
-    public function setDisabled(WebAccount $admin, int $accountId, bool $disabled): void
+    /**
+     * Disables or re-enables the whole account. Needs every city the account is involved in, and never one's own account.
+     * Enabling an account that still holds permissions needs a choice: 'keep' them, or 'clear' every role and capability first
+     * (owner decision, 30 Nov 2026). The password is never touched.
+     */
+    public function setDisabled(WebAccount $admin, int $accountId, bool $disabled, ?string $permissions = null): void
     {
         $managed = $this->managed($admin);
         $this->account($accountId, $managed);
         if ($accountId === $admin->id || ! $this->disablable($accountId, $managed)) {
             $this->deny($admin);
         }
-        $this->provisioner->setDisabled(WebAccount::findOrFail($accountId), $disabled, $admin->id, $this->decision($admin));
+        $account = WebAccount::findOrFail($accountId);
+        $decision = $this->decision($admin);
+        $grants = DB::table('account_city_capabilities')->where('account_id', $accountId)->whereNull('revoked_at');
+        $roles = DB::table('account_city_roles')->where('account_id', $accountId)->whereNull('revoked_at');
+        $held = ! $disabled && $account->disabled_at !== null && ((clone $grants)->exists() || (clone $roles)->exists());
+        if ($held && ! in_array($permissions, ['keep', 'clear'], true)) {
+            throw ValidationException::withMessages(['permissions' => __('admin.errors.permissions')]);
+        }
+        DB::transaction(function () use ($account, $admin, $disabled, $held, $permissions, $decision, $grants, $roles) {
+            if ($held && $permissions === 'clear') {
+                foreach ((clone $grants)->get(['city_id', 'capability']) as $grant) {
+                    $this->provisioner->revoke($account, (int) $grant->city_id, $grant->capability, $decision, $admin->id);
+                }
+                (clone $roles)->update(['revoked_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
+            }
+            $this->provisioner->setDisabled($account, $disabled, $admin->id, $decision);
+        });
     }
 
     /** Whether every city the account is active in (grants or links) is managed by the administrator. */

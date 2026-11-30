@@ -36,8 +36,10 @@ return [
     'plain_title' => 'New account without a desktop identity', 'plain_intro' => 'For staff who never had a desktop account. A one-time password is generated and shown once; they choose their own at first login.', 'create_plain' => 'Create account',
     'tasks_title' => 'Task responsibilities', 'tasks_intro' => 'Choose, for each task of the city, the accounts responsible for it. Only accounts that may manage tasks in the city are listed; an account can change only the tasks assigned to it.', 'tasks_no_accounts' => 'No account in this city can manage tasks yet. Give a role that includes it first.', 'tasks_saved' => ':added assigned, :withdrawn withdrawn.',
     'staff_roles' => 'Roles', 'staff_tasks' => 'Tasks',
+    'enable_review' => 'Enabling brings these permissions back', 'enable_keep' => 'Enable with these permissions', 'enable_clear' => 'Enable without any permission', 'enable_none' => 'This account holds no saved permissions.',
     'errors' => [
-        'capability' => 'Choose only capabilities you hold in this city.', 'role' => 'Choose a listed role.', 'role_beyond' => 'That role includes capabilities you do not hold in this city.',
+        'permissions' => 'Choose: enable with the permissions shown, or without any permission.',
+        'capability' =>'Choose only capabilities you hold in this city.', 'role' => 'Choose a listed role.', 'role_beyond' => 'That role includes capabilities you do not hold in this city.',
         'identity' => 'Choose a valid, unlinked staff identity of a city you administer.', 'credential' => 'Choose, among the selected identities, the one whose password the account will use.',
         'username' => 'Enter a valid user name (up to 200 characters, no surrounding spaces).', 'username_taken' => 'This user name is already used by another account.', 'confirm' => 'Confirm that you reviewed these identities.',
         'credential_link' => 'This identity supplies the account\'s password, so it cannot be revoked.',

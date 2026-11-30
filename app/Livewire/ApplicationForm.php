@@ -394,8 +394,27 @@ class ApplicationForm extends Component
         }
     }
 
+    /**
+     * The form state comes back from the browser: its city must be one the account writes applications in (the project's own city
+     * once saved), and a beneficiary must be a person of that city (the one already saved on the project always stands).
+     */
+    private function guardState(): void
+    {
+        $account = auth()->user();
+        $city = (int) ($this->form['city'] ?? 0);
+        $this->service()->canWrite($account, $city) || abort(403);
+        if ($this->projectId !== null) {
+            (int) $this->service()->project($account, $this->projectId)->city_id === $city || abort(403);
+        }
+        $person = $this->form['person_id'] ?? null;
+        if ($person !== null && ! ($this->projectId !== null && $this->service()->isBeneficiary($this->projectId, (int) $person))) {
+            (int) app(PeopleService::class)->person($account, (int) $person)->city_id === $city || abort(404);
+        }
+    }
+
     public function save(): void
     {
+        $this->guardState();
         $this->resetErrorBag();
         $this->readinessIssues = [];
         try {
@@ -479,6 +498,7 @@ class ApplicationForm extends Component
 
     public function render(): View
     {
+        $this->guardState();
         $service = $this->service();
         $people = app(PeopleService::class);
         $account = auth()->user();

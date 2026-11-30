@@ -55,8 +55,23 @@ class PersonForm extends Component
         }
     }
 
+    /**
+     * The city comes back from the browser: a new person goes only to a city where the account manages people, and an existing
+     * person never changes city.
+     */
+    private function guardCity(): void
+    {
+        $service = app(PeopleService::class);
+        $account = auth()->user();
+        $service->canManage($account, $this->city) || abort(403);
+        if ($this->personId !== null) {
+            (int) $service->person($account, $this->personId)->city_id === $this->city || abort(403);
+        }
+    }
+
     public function updatedCity(): void
     {
+        $this->guardCity();
         // City lists (streets, priests) belong to the city: clear them when it changes.
         foreach (PersonFields::personFlat() as $field => $spec) {
             if ($spec['city'] ?? false) {
@@ -99,6 +114,7 @@ class PersonForm extends Component
 
     public function render(): View
     {
+        $this->guardCity();
         $service = app(PeopleService::class);
         $account = auth()->user();
         $national = preg_replace('/\D/', '', (string) ($this->person['national_number'] ?? ''));

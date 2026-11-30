@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Reports;
 
 use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
@@ -47,7 +48,7 @@ final class TableExport
             $writer->openToFile('php://output');
             $writer->getCurrentSheet()->setName('Export')->setSheetView((new SheetView)->setRightToLeft($rightToLeft)->setFreezeRow(2));
             $bold = (new Style)->setFontBold();
-            $writer->addRow(Row::fromValues($headings, $bold));
+            $writer->addRow(new Row(array_map(fn ($heading) => $this->text($heading), array_values($headings)), $bold));
             foreach ($rows as $values) {
                 $cells = [];
                 foreach (array_values($values) as $index => $value) {
@@ -59,7 +60,7 @@ final class TableExport
                 $sheet = $writer->addNewSheetAndMakeItCurrent();
                 $sheet->setName(mb_substr(__('data.definitions_sheet'), 0, 31))->setSheetView((new SheetView)->setRightToLeft($rightToLeft));
                 foreach ($definitions as [$term, $text]) {
-                    $writer->addRow(new Row([Cell::fromValue((string) $term, $bold), Cell::fromValue((string) $text)]));
+                    $writer->addRow(new Row([$this->text($term, $bold), $this->text($text)]));
                 }
             }
             $writer->close();
@@ -81,6 +82,12 @@ final class TableExport
             return Cell::fromValue(str_contains((string) $value, '.') ? (float) $value : (int) $value);
         }
 
-        return Cell::fromValue((string) $value);
+        return $this->text($value);
+    }
+
+    /** Always a text cell: the library would write a value that starts with "=" as a formula. */
+    private function text(mixed $value, ?Style $style = null): Cell
+    {
+        return new StringCell((string) $value, $style);
     }
 }

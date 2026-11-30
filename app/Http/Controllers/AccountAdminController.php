@@ -76,8 +76,8 @@ final class AccountAdminController
 
     public function disable(Request $request, string $locale, string $account, AccountAdminService $accounts): RedirectResponse
     {
-        $data = $request->validate(['disabled' => ['required', 'in:0,1']]);
-        $accounts->setDisabled($request->user(), $this->id($account), $data['disabled'] === '1');
+        $data = $request->validate(['disabled' => ['required', 'in:0,1'], 'permissions' => ['nullable', 'in:keep,clear']], ['permissions.in' => __('admin.errors.permissions')]);
+        $accounts->setDisabled($request->user(), $this->id($account), $data['disabled'] === '1', $data['permissions'] ?? null);
 
         return $this->back($locale, $account)->with('status', $data['disabled'] === '1' ? __('admin.disabled_msg') : __('admin.enabled_msg'));
     }

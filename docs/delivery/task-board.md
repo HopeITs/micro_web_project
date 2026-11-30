@@ -2,12 +2,12 @@
 
 ## X6: simpler search, filtering, reports and home — requested 30 November 2026
 
-Proposal and mockup: [x6-simple-ui](../planning/x6-simple-ui/README.md). No site code changes until the owner approves it.
+Proposal and mockup: [x6-simple-ui](../planning/x6-simple-ui/README.md). The owner approved it on 30 November and asked to start with the "Data" page.
 
 | Task | Depends on | State |
 |---|---|---|
-| X6.0 Study the HR system, measure our pages, mockup | — | **done 30 Nov**, checked locally at desktop and phone width on invented data; **awaiting the owner's approval** |
-| X6.1 "Data" page: one table, stage tabs, column filters, one download dialog | X6.0 approved | todo |
+| X6.0 Study the HR system, measure our pages, mockup | — | **done 30 Nov**, checked locally at desktop and phone width on invented data; approved by the owner 30 Nov |
+| X6.1 "Data" page: one table, stage tabs, column filters, one download dialog | X6.0 approved | **in progress**: built and checked locally on invented data (AR, EN, phone; at 1440×900 the table starts at about 310px with 11–12 rows visible); not yet deployed or checked online |
 | X6.2 Home, sidebar groups, phone bottom bar | X6.0 approved | todo |
 | X6.3 "Reports" page, with X5.7 and X5.8 | X6.1; the reports table needs schema approval | todo |
 

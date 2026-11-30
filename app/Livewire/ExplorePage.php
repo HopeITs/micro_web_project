@@ -6,6 +6,7 @@ use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
+use App\Services\Ask\AskService;
 use App\Services\Reports\ReportDrill;
 use App\Services\Reports\FullExtract;
 use App\Services\Reports\ReportExport;
@@ -34,11 +35,15 @@ use Livewire\WithPagination;
 use Throwable;
 
 /**
- * The one search page of "Data & reports" (task X2). X5.4 brought the projects list into it: the search box, the city chips, the
- * tiles of the application path, the projects' saved views and their export. One dataset at a time, ONE shared filter bar (the same HasSmartFilters bar,
- * chips and saved views the lists and the report builder use) and three views over exactly those filters: List (dynamic columns,
- * sort, page size, export), Pivot (rows / columns / measure, totals, drill-down into the list) and Chart. KPI tiles above show
- * the count and, where the dataset has a currency, the money totals per currency (never added across currencies).
+ * The one search page of "Data & reports" (task X2). X5.4 brought the projects list into it: the search box, the cities, the
+ * application path, the projects' saved views and their export. One dataset at a time, ONE set of filters (HasSmartFilters: the same
+ * filters and saved views the lists and the report builder use) and three views over exactly those filters: List (dynamic columns,
+ * sort, page size, export), Pivot (rows / columns / measure, totals, drill-down into the list) and Chart.
+ *
+ * X6.1 (the owner found the page too complex): the list is one table. The source is the title, the application path is a row of tabs,
+ * one box searches and takes questions, each column filters under its header, every other condition sits in a side panel, and one
+ * "Download" dialog holds every file. The head shows the three counting units (projects) or the count and the money totals per currency
+ * (never added across currencies).
  *
  * Authorisation is the report builder's: a dataset is offered only where the account holds its view capabilities in some city, and
  * every view (list, KPI, pivot, chart) covers only the cities where it holds ALL of them (ReportQuery::cityIds), on top of the
@@ -99,6 +104,9 @@ class ExplorePage extends Component
     public string $auditedSignature = '';
 
     public ?string $error = null;
+
+    /** What the last question in the search box left unsaid: nothing understood, or the words that were not used. */
+    public string $askNote = '';
 
     private ?Dataset $datasetInstance = null;
 
@@ -207,7 +215,115 @@ class ExplorePage extends Component
         return $out;
     }
 
-    /** @return array<int|string, string> the cities of the chips: those the `city` filter offers */
+    // ---------------------------------------------------------------- X6.1: the filters under the column headers
+
+    /**
+     * One column's filter, chosen under its header. It is the same filter the side panel edits; an empty value removes it.
+     * A value the field cannot take (an unknown option, a number without digits, an unknown date preset) changes nothing.
+     */
+    public function setColumnFilter(string $field, string $value = ''): void
+    {
+        $target = $this->offeredField($field);
+        if ($target === null) {
+            return;
+        }
+        $value = trim(mb_substr($value, 0, 200));
+        if ($value === '') {
+            $this->removeFilter($target->key);
+        } elseif ($target->hasOptions()) {
+            array_key_exists($value, $target->options()) && $this->put($target, 'in', [$value]);
+        } elseif ($target->type === 'text') {
+            $this->setFilterText($target->key, $value);
+        } elseif ($target->type === 'number') {
+            $numbers = $this->numbersIn($value);
+            $numbers !== [] && $this->put($target, 'in', $numbers);
+        } elseif ($target->type === 'date') {
+            $this->setFilterPreset($target->key, $value);
+        }
+    }
+
+    /** @return list<string> the numbers written in a column's box; "DAM-1001" counts as 1001 (the city has its own column) */
+    private function numbersIn(string $value): array
+    {
+        $out = [];
+        foreach (SearchTerms::split($value) as $term) {
+            if (preg_match('/(\d+)\s*$/', $term, $m) === 1 && strlen($m[1]) <= 15) {
+                $out[] = $m[1];
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * What each shown column offers under its header: a box for words and numbers, a list for coded values, ready periods for dates
+     * and a button to the side panel for amounts. `__multi` and `__range` stand for a filter the header cannot show as one choice.
+     *
+     * @return array<string, array{kind: string, label: string, value: string, options: array<string, string>}>
+     */
+    private function columnFilters(): array
+    {
+        $offered = $this->offeredFields();
+        $active = [...$this->filters, ...$this->textFilters];
+        $out = [];
+        foreach ($this->visibleColumns() as $key) {
+            $field = $offered[$key] ?? null;
+            if ($field === null) {
+                continue;
+            }
+            $filter = $active[$key] ?? null;
+            $op = (string) ($filter['op'] ?? '');
+            $values = array_map('strval', (array) ($filter['values'] ?? []));
+            $entry = ['kind' => 'text', 'label' => $field->label(), 'value' => '', 'options' => []];
+            if ($field->hasOptions()) {
+                $one = $op === 'in' && count($values) === 1;
+                $entry = [...$entry, 'kind' => 'select', 'options' => $field->options(), 'value' => $filter === null ? '' : ($one ? $values[0] : '__multi')];
+            } elseif ($field->type === 'text' || $field->type === 'number') {
+                $simple = in_array($op, ['contains', 'in'], true);
+                $entry['value'] = $filter === null ? '' : ($simple ? implode(', ', $values) : $this->summary($field, $filter));
+            } elseif ($field->type === 'date') {
+                $preset = $op === 'between' && count($values) === 1;
+                $entry = [...$entry, 'kind' => 'date', 'value' => $filter === null ? '' : ($preset ? $values[0] : '__range'),
+                    'options' => array_combine(QuerySpec::DATE_PRESETS, array_map(fn ($p) => __('hc.filter_preset_'.$p), QuerySpec::DATE_PRESETS))];
+            } else {
+                $entry = [...$entry, 'kind' => 'range', 'value' => $filter === null ? '' : $this->summary($field, $filter)];
+            }
+            $out[$key] = $entry;
+        }
+
+        return $out;
+    }
+
+    // ---------------------------------------------------------------- X6.1: one box searches and takes questions
+
+    /**
+     * The search box read as a question (the local parser of the ask box; nothing leaves the server). What it understood becomes
+     * filters, a grouping or project numbers; when it understood nothing, the words stay as the search they already are.
+     */
+    public function askSearch(AskService $service): void
+    {
+        $account = $this->account();
+        $question = trim(mb_substr($this->search, 0, AskService::MAX_LENGTH));
+        $this->askNote = '';
+        if ($question === '' || ! $service->allowed($account, $this->source)) {
+            return;
+        }
+        $result = $service->ask($account, $this->source, $question);
+        if ($result === null) {
+            return;
+        }
+        if ($result->isEmpty()) {
+            $this->askNote = __('ask.nothing_understood');
+
+            return;
+        }
+        $this->applyAsk($this->source, $result->spec(), $result->report);
+        if ($result->unknown !== []) {
+            $this->askNote = __('ask.not_understood').' '.implode(app()->isLocale('en') ? ', ' : '، ', $result->unknown);
+        }
+    }
+
+    /** @return array<int|string, string> the cities of the city list: those the `city` filter offers */
     private function cityChips(): array
     {
         $field = $this->dataset()->filterable()['city'] ?? null;
@@ -391,6 +507,7 @@ class ExplorePage extends Component
         $this->top = 0;
         $this->tableColumns = $this->tableSort = '';
         $this->search = '';
+        $this->askNote = '';
         $this->columnError = null;
         $this->datasetInstance = null;
         $this->clearSmartFilters();
@@ -406,6 +523,7 @@ class ExplorePage extends Component
         $this->error = null;
         $this->enforce(true);
         if ($property === 'search') {
+            $this->askNote = '';
             $this->resetPage();
         }
     }
@@ -532,6 +650,9 @@ class ExplorePage extends Component
             $this->columnGrain = is_array($columns) ? (string) ($columns['grain'] ?? '') : '';
             $this->measureField = is_array($measure) ? (string) ($measure['field'] ?? '') : '';
             $this->measure = is_array($measure) ? (string) ($measure['type'] ?? 'count') : (string) $measure;
+            if (! is_array($measure) && str_contains($this->measure, ':')) {
+                [$this->measure, $this->measureField] = explode(':', $this->measure, 2); // the parser writes "sum:amount"
+            }
             $this->show = 'pivot';
         }
         $this->enforce(true);
@@ -851,6 +972,10 @@ class ExplorePage extends Component
             'dataset' => $dataset,
             'filterBar' => $filterBar,
             'stageTiles' => $this->stageTiles(),
+            // The "all" tab: the same conditions without the state.
+            'stageTotal' => $this->source === 'projects' ? (int) $this->filteredQuery('state')->toBase()->reorder()->count() : 0,
+            'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
+            'canAsk' => app(AskService::class)->allowed($account, $this->source),
             'cityChips' => $this->cityChips(),
             'chosenCities' => ($this->filters['city']['op'] ?? null) === 'in' ? array_map('strval', $this->filters['city']['values']) : [],
         ]);

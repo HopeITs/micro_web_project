@@ -7,7 +7,7 @@ Proposal and mockup: [x6-simple-ui](../planning/x6-simple-ui/README.md). The own
 | Task | Depends on | State |
 |---|---|---|
 | X6.0 Study the HR system, measure our pages, mockup | — | **done 30 Nov**, checked locally at desktop and phone width on invented data; approved by the owner 30 Nov |
-| X6.1 "Data" page: one table, stage tabs, column filters, one download dialog | X6.0 approved | **in progress**: built and checked locally on invented data (AR, EN, phone; at 1440×900 the table starts at about 310px with 11–12 rows visible); not yet deployed or checked online |
+| X6.1 "Data" page: one table, stage tabs, column filters, one download dialog | X6.0 approved | **deployed 30 Nov (`ccbfeba`), checked online with the administrator account**. Local: 588 tests, 1 skipped, no failures. Online at 1440×900: the table starts at 246px (AR) and 243px (EN) with 13 and 14 rows visible; column filters, stage tabs, one-box search and question, filter panel, download dialog ("what I see" 40 rows matching the screen, "all" 200 rows, group mix opens "All data" filtered), pivot under "Report", all 26 sources and "All data" in both languages, phone width, a visitor redirected to sign-in; server log unchanged (482 lines). **Not checked online:** other roles and an account that may not download (covered by local tests for the guest role), saving and applying a saved view, light theme. Minor: on a phone in English the "Columns" button wraps to its own line |
 | X6.2 Home, sidebar groups, phone bottom bar | X6.0 approved | todo |
 | X6.3 "Reports" page, with X5.7 and X5.8 | X6.1; the reports table needs schema approval | todo |
 

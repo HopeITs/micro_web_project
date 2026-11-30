@@ -336,6 +336,20 @@ trait HasSmartFilters
 
     protected function restoreViewExtra(array $spec): void {}
 
+    /** @return list<string> the kinds of saved view this list shows; savedViewKind() is the one a new view gets */
+    protected function savedViewKinds(): array
+    {
+        return [$this->savedViewKind()];
+    }
+
+    /** Whether a view of this kind carries savedViewExtra(); when it does not, openedPlainView() runs instead of restoreViewExtra(). */
+    protected function viewHasExtra(string $kind): bool
+    {
+        return true;
+    }
+
+    protected function openedPlainView(): void {}
+
     /**
      * Puts a view's checked filters on the component (a list may move some of them, e.g. the city, to its own controls).
      *
@@ -402,7 +416,7 @@ trait HasSmartFilters
 
             return;
         }
-        $view->update(['spec' => [...(new QuerySpec($filters, $table['sort']))->validate($this->dataset())->toArray(), ...$this->savedViewExtra()], 'columns' => $table['columns']]);
+        $view->update(['kind' => $this->savedViewKind(), 'spec' => [...(new QuerySpec($filters, $table['sort']))->validate($this->dataset())->toArray(), ...$this->savedViewExtra()], 'columns' => $table['columns']]);
         $this->activeViewId = $view->id;
         $this->viewError = null;
         $this->viewNotice = __('hc.view_updated', ['name' => $view->name]);
@@ -473,7 +487,7 @@ trait HasSmartFilters
             return new Collection;
         }
 
-        return SavedView::visibleTo($account->id, $this->dataset()->key(), $this->savedViewKind())->with('account:id,username')
+        return SavedView::visibleTo($account->id, $this->dataset()->key(), $this->savedViewKinds())->with('account:id,username')
             ->orderByRaw('CASE WHEN account_id = ? THEN 0 ELSE 1 END', [$account->id])->orderBy('name')->get();
     }
 
@@ -492,7 +506,7 @@ trait HasSmartFilters
                 'default' => $v->is_default, 'owner' => (string) $v->account?->username, 'active' => $v->id === $this->activeViewId];
             if ($item['active']) {
                 $stored = ['columns' => $v->columns ?: null, 'sort' => is_array($v->spec['sort'] ?? null) ? $v->spec['sort'] : []];
-                $extra = $this->savedViewExtra();
+                $extra = $this->viewHasExtra($v->kind) ? $this->savedViewExtra() : [];
                 $active = $item + ['changed' => $this->checkedViewFilters($v->spec)[0] !== $current || $stored != $table
                     || ($extra !== [] && array_intersect_key((array) $v->spec, $extra) != $extra)];
             }
@@ -524,7 +538,7 @@ trait HasSmartFilters
         $this->textFilters = [];
         $this->editingFilter = null;
         $this->resetForView();
-        $this->restoreViewExtra(is_array($view->spec) ? $view->spec : []);
+        $this->viewHasExtra($view->kind) ? $this->restoreViewExtra(is_array($view->spec) ? $view->spec : []) : $this->openedPlainView();
         $this->loadViewFilters($filters);
         if (method_exists($this, 'restoreDatasetTable')) {
             // Lists with HasDatasetColumns: the view's columns and sort come back too (unknown keys dropped).
@@ -624,7 +638,7 @@ trait HasSmartFilters
     private function ownViews(): Builder
     {
         return SavedView::query()->where('account_id', $this->viewAccount()->id)
-            ->where('dataset', $this->dataset()->key())->where('kind', $this->savedViewKind());
+            ->where('dataset', $this->dataset()->key())->whereIn('kind', $this->savedViewKinds());
     }
 
     private function ownView(int $id): SavedView

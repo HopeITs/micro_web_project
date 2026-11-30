@@ -302,6 +302,9 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 .hc-calc dd { margin: 0; color: var(--ink-2); }
 .hc-calc ul { margin: 0; padding-inline-start: 18px; }
 @media (max-width: 560px) { .hc-calc dl { grid-template-columns: 1fr; } }
+/* X5.4: the ask box and the ready questions of the search page, folded inside the sources card. */
+.hc-ws-help { border-width: 1px 0 0; border-radius: 0 0 var(--radius) var(--radius); }
+.hc-ws-help > summary { padding-inline: 22px; }
 
 /* ------------------------------------------------------------------ charts */
 .hc-chart { margin: 0; }

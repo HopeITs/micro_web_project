@@ -19,7 +19,7 @@ final class Navigation
     public const GROUPS = [
         'main' => [
             ['key' => 'home', 'icon' => 'home', 'route' => 'home', 'capability' => 'projects.view'],
-            ['key' => 'projects', 'icon' => 'folder', 'route' => 'projects.index', 'capability' => 'projects.view'],
+            // X5.4: the projects list is the first source of the search page, so it has no item of its own.
             // X4 W2: ONE item for the analytics pages (workspace, statistics, search reports, report builder, downloads are tabs of
             // one page, App\Support\DataHub). Shown when the account may open at least one tab; it opens the first of them.
             ['key' => 'data', 'icon' => 'pie', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
@@ -94,7 +94,7 @@ final class Navigation
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
                     'current' => $route !== null && request()->routeIs(match ($route) {
-                        'projects.index' => 'projects.*', 'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'search.index' => 'search.*', 'statistics.index' => 'statistics.*', 'finance.payments' => ['finance.payments', 'finance.show'], 'visits.schedule' => ['visits.schedule', 'visits.hub', 'visits.show', 'visits.me.*'], default => $route
+                        'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'search.index' => 'search.*', 'statistics.index' => 'statistics.*', 'finance.payments' => ['finance.payments', 'finance.show'], 'visits.schedule' => ['visits.schedule', 'visits.hub', 'visits.show', 'visits.me.*'], default => $route
                     }),
                 ];
             }

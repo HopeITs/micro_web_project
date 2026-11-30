@@ -2,10 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\ProjectsIndex;
+use App\Livewire\ExplorePage;
 use App\Models\Project;
 use App\Models\WebAccount;
 use App\Services\Reports\ReachCounter;
+use App\Support\CityContext;
 use App\Support\ProjectStatus;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -98,12 +99,12 @@ class ReachCountScenarioTest extends TestCase
         DB::table('account_city_capabilities')->where('account_id', $account->id)->where('city_id', '<>', $damascus)->update(['revoked_at' => now()]);
         $this->actingAs($account->fresh());
         // What the RestrictToPermittedCities middleware does on a real request.
-        app(\App\Support\CityContext::class)->restrictTo(DB::table('account_city_capabilities')->where('account_id', $account->id)->where('capability', 'projects.view')->whereNull('revoked_at')->pluck('city_id'));
+        app(CityContext::class)->restrictTo(DB::table('account_city_capabilities')->where('account_id', $account->id)->where('capability', 'projects.view')->whereNull('revoked_at')->pluck('city_id'));
 
-        $page = Livewire::test(ProjectsIndex::class);
+        $page = Livewire::test(ExplorePage::class);
         $this->assertSame($this->direct([$damascus]), $this->three($page->viewData('reach')));
 
-        $page->set('path', 'followup');
+        $page->call('toggleStage', 'followup');
         $followup = DB::table('projects as p')
             ->join('project_state_history as h', fn ($j) => $j->on('h.project_id', '=', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at'))
             ->join('project_states as s', 's.id', '=', 'h.project_state_id')
@@ -123,7 +124,7 @@ class ReachCountScenarioTest extends TestCase
                 ->assertSee(number_format($reach['beneficiaries']))
                 ->assertSee(number_format($reach['reached']))
                 ->assertSee(__('hc.reach_how'));
-            $this->get(route('projects.index', ['locale' => $locale]))->assertOk()->assertSee(__('hc.reach_reached'));
+            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee(__('hc.reach_reached'));
         }
     }
 }

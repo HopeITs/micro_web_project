@@ -42,10 +42,11 @@ final class ReportQuery
 
     /**
      * @param  list<string>  $extraCapabilities  further per-city capabilities the covered cities must hold
+     * @param  string  $search  the words of a page's search box, applied as the dataset searches its list
      *
      * @throws InvalidQuerySpec
      */
-    public function run(WebAccount $account, Dataset $dataset, ReportSpec $spec, array $extraCapabilities = []): ReportResult
+    public function run(WebAccount $account, Dataset $dataset, ReportSpec $spec, array $extraCapabilities = [], string $search = ''): ReportResult
     {
         $spec->validate($dataset);
         $cities = $this->cityIds($account, $dataset, $extraCapabilities);
@@ -59,6 +60,7 @@ final class ReportQuery
         $currency = $measure?->type === 'money' ? $dataset->field((string) $dataset->currencyField()) : null;
 
         $query = $dataset->query()->whereIn($dataset->cityColumn(), $cities);
+        $dataset->search($query, $search);
         $spec->filters->apply($query, $dataset, [], false);
         $base = $query->toBase()->reorder();
 

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\ProjectsIndex;
+use App\Livewire\ExplorePage;
 use App\Models\Project;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
@@ -44,8 +44,9 @@ class ShellScenarioTest extends TestCase
     {
         $this->post('/ar/login', ['login' => 'role.data-entry@hcsyria.org', 'password' => 'password'])->assertRedirect('/ar');
         $this->get('/ar')->assertOk()->assertSee('200')->assertSee('دمشق');
-        $this->get('/ar/projects')->assertOk()->assertSeeLivewire(ProjectsIndex::class);
-        $this->get('/en/projects')->assertOk()->assertSee('Projects');
+        $this->get('/ar/projects')->assertRedirect(route('explore.index', ['locale' => 'ar', 'ds' => 'projects']));
+        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class);
+        $this->followingRedirects()->get('/en/projects')->assertOk()->assertSee('Projects');
     }
 
     public function test_wrong_password_is_refused_with_a_clear_message(): void
@@ -57,12 +58,13 @@ class ShellScenarioTest extends TestCase
 
     public function test_search_by_city_code_and_by_number(): void
     {
+        $this->actingAs(WebAccount::where('username', 'role.administrator')->firstOrFail());
         app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
-        Livewire::test(ProjectsIndex::class)->set('search', 'DAM-1001')
+        Livewire::test(ExplorePage::class)->set('search', 'DAM-1001')
             ->assertSee('DAM-1001')->assertDontSee('HMS-1001');
-        Livewire::test(ProjectsIndex::class)->set('search', '1001')
+        Livewire::test(ExplorePage::class)->set('search', '1001')
             ->assertSee('DAM-1001')->assertSee('HMS-1001')->assertSee('ALP-1001')->assertSee('LAT-1001')->assertSee('WAD-1001');
-        Livewire::test(ProjectsIndex::class)->set('search', '1001')->call('toggleCity', $this->cityId('HMS'))
+        Livewire::test(ExplorePage::class)->set('search', '1001')->call('toggleCity', $this->cityId('HMS'))
             ->assertSee('HMS-1001')->assertDontSee('DAM-1001');
     }
 
@@ -78,7 +80,7 @@ class ShellScenarioTest extends TestCase
         $this->get("/ar/projects/{$aleppoProject}")->assertNotFound();
 
         app(CityContext::class)->restrictTo([$this->cityId('DAM')]);
-        Livewire::test(ProjectsIndex::class)->set('search', '1001')
+        Livewire::test(ExplorePage::class)->set('search', '1001')
             ->assertSee('DAM-1001')->assertDontSee('ALP-1001')
             ->call('toggleCity', $this->cityId('ALP'))->assertDontSee('ALP-1001');
     }

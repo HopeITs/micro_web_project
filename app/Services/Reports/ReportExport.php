@@ -52,7 +52,7 @@ final class ReportExport
             abort(403);
         }
 
-        $result = $this->query->run($account, $dataset, $spec, [$dataset->exportCapability()]);
+        $result = $this->query->run($account, $dataset, $spec, [$dataset->exportCapability()], (string) ($payload['search'] ?? ''));
         [$headings, $rows, $numeric] = $this->table($result);
         $format = TableExport::format($payload['format'] ?? null);
         $this->audit->record($account->id, 'reports.exported', 'succeeded', decision: implode('/', [

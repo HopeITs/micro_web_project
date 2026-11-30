@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\ProjectsIndex;
+use App\Livewire\ExplorePage;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
@@ -79,7 +79,7 @@ class ProjectColumnsScenarioTest extends TestCase
     public function test_columns_can_be_hidden_reordered_saved_in_a_view_and_restored(): void
     {
         $dataset = new ProjectsDataset;
-        $list = Livewire::test(ProjectsIndex::class);
+        $list = Livewire::test(ExplorePage::class);
         $this->assertSame($dataset->defaultColumns(), $this->shownKeys($list));
 
         // New related columns exist and render.
@@ -88,7 +88,7 @@ class ProjectColumnsScenarioTest extends TestCase
             ->assertSeeHtml('data-label="'.__('hc.loan_amount').'"')->assertSeeHtml('data-label="'.__('hc.overdue_installments').'"')
             ->assertDontSeeHtml('data-label="'.__('hc.requested').'"');
         $this->assertSame(['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'], $this->shownKeys($list));
-        $first = $list->viewData('projects')->items()[0];
+        $first = $list->viewData('rowsPage')->items()[0];
         $this->assertSame((int) DB::table('loans')->where('project_id', $first->id)->whereNull('deleted_at')->sum('amount'), (int) $first->col_loan_amount);
 
         // An unknown key is refused and leaves the columns as they were.
@@ -106,7 +106,7 @@ class ProjectColumnsScenarioTest extends TestCase
         $list->call('saveView', 'أعمدتي')->assertSet('viewError', null);
         $view = SavedView::sole();
         $this->assertSame(['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'], $view->columns);
-        $fresh = Livewire::test(ProjectsIndex::class);
+        $fresh = Livewire::test(ExplorePage::class);
         $this->assertSame($dataset->defaultColumns(), $this->shownKeys($fresh));
         $fresh->call('applyView', $view->id);
         $this->assertSame(['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'], $this->shownKeys($fresh));
@@ -118,25 +118,25 @@ class ProjectColumnsScenarioTest extends TestCase
         $this->assertSame($dataset->defaultColumns(), $this->shownKeys($fresh));
 
         // Unknown keys in the address are dropped; a stored unknown key is left out with a notice.
-        $url = Livewire::withQueryParams(['cols' => 'name,evil,number'])->test(ProjectsIndex::class);
+        $url = Livewire::withQueryParams(['cols' => 'name,evil,number'])->test(ExplorePage::class);
         $this->assertSame(['name', 'number'], $this->shownKeys($url));
         $view->update(['columns' => ['number', 'evil']]);
-        $again = Livewire::test(ProjectsIndex::class)->call('applyView', $view->id)->assertSet('viewNotice', __('hc.view_filters_dropped'));
+        $again = Livewire::test(ExplorePage::class)->call('applyView', $view->id)->assertSet('viewNotice', __('hc.view_filters_dropped'));
         $this->assertSame(['number'], $this->shownKeys($again));
     }
 
     public function test_header_sort_ascending_descending_and_secondary(): void
     {
-        $list = Livewire::test(ProjectsIndex::class)->set('perPage', 100);
+        $list = Livewire::test(ExplorePage::class)->set('perPage', 100);
         $list->call('sortBy', 'requested_amount')->assertSet('tableSort', 'requested_amount');
-        $amounts = array_map(fn ($r) => (float) $r->col_requested_amount, $list->viewData('projects')->items());
+        $amounts = array_map(fn ($r) => (float) $r->col_requested_amount, $list->viewData('rowsPage')->items());
         $sorted = $amounts;
         sort($sorted);
         $this->assertSame($sorted, $amounts);
         $this->assertStringContainsString('aria-sort="ascending"', $list->html());
 
         $list->call('sortBy', 'requested_amount')->assertSet('tableSort', '-requested_amount');
-        $amounts = array_map(fn ($r) => (float) $r->col_requested_amount, $list->viewData('projects')->items());
+        $amounts = array_map(fn ($r) => (float) $r->col_requested_amount, $list->viewData('rowsPage')->items());
         $sorted = $amounts;
         rsort($sorted);
         $this->assertSame($sorted, $amounts);
@@ -144,7 +144,7 @@ class ProjectColumnsScenarioTest extends TestCase
 
         // Shift+click adds a secondary sort; a plain click on another column replaces both.
         $list->call('sortBy', 'city')->call('sortBy', 'request_date', true)->assertSet('tableSort', 'city,request_date');
-        $rows = $list->viewData('projects')->items();
+        $rows = $list->viewData('rowsPage')->items();
         $pairs = array_map(fn ($r) => [(int) $r->col_city, (string) $r->col_request_date], $rows);
         $expected = $pairs;
         usort($expected, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
@@ -159,31 +159,31 @@ class ProjectColumnsScenarioTest extends TestCase
         // The sort is stored with a view and comes back.
         $list->call('sortBy', 'request_date')->call('sortBy', 'number', true)->call('saveView', 'مرتب');
         $this->assertSame([['field' => 'request_date', 'dir' => 'asc'], ['field' => 'number', 'dir' => 'asc']], SavedView::sole()->spec['sort']);
-        Livewire::test(ProjectsIndex::class)->call('applyView', SavedView::sole()->id)->assertSet('tableSort', 'request_date,number');
+        Livewire::test(ExplorePage::class)->call('applyView', SavedView::sole()->id)->assertSet('tableSort', 'request_date,number');
     }
 
     public function test_rows_per_page(): void
     {
         $total = DB::table('projects')->whereNull('deleted_at')->count();
         $this->assertGreaterThan(50, $total);
-        $list = Livewire::test(ProjectsIndex::class);
-        $this->assertCount(15, $list->viewData('projects')->items());
+        $list = Livewire::test(ExplorePage::class);
+        $this->assertCount(15, $list->viewData('rowsPage')->items());
         $list->set('perPage', 50);
-        $this->assertCount(50, $list->viewData('projects')->items());
+        $this->assertCount(50, $list->viewData('rowsPage')->items());
         $list->set('perPage', 100);
-        $this->assertCount(min(100, $total), $list->viewData('projects')->items());
+        $this->assertCount(min(100, $total), $list->viewData('rowsPage')->items());
         $list->set('perPage', 7);
-        $this->assertSame(15, $list->viewData('projects')->perPage());
+        $this->assertSame(15, $list->viewData('rowsPage')->perPage());
     }
 
     public function test_excel_and_csv_export_exactly_the_shown_columns_filters_search_and_sort(): void
     {
         $dam = $this->cityId('DAM');
-        $list = Livewire::test(ProjectsIndex::class)
+        $list = Livewire::test(ExplorePage::class)
             ->call('toggleCity', $dam)->call('toggleFilterValue', 'stage', 'full')
             ->call('setColumns', ['requested_amount', 'number', 'state', 'beneficiary'])->call('sortBy', 'requested_amount')->call('sortBy', 'requested_amount');
         $list->assertSeeHtml("exportTable('xlsx')")->assertSeeHtml("exportTable('csv')");
-        $shown = $list->viewData('projects');
+        $shown = $list->viewData('rowsPage');
         $expectedCount = $shown->total();
         $this->assertGreaterThan(0, $expectedCount);
 
@@ -206,8 +206,8 @@ class ProjectColumnsScenarioTest extends TestCase
         // The search (a name) narrows the CSV the same way and never appears in the address; the token is single-use.
         $person = DB::table('project_applicants as pa')->join('people as p', 'p.id', '=', 'pa.person_id')->join('projects as pr', 'pr.id', '=', 'pa.project_id')
             ->whereNotNull('p.national_number')->orderBy('pa.project_id')->first(['p.national_number', 'pr.project_number', 'pr.city_id']);
-        $search = Livewire::test(ProjectsIndex::class)->set('search', $person->national_number)->call('setColumns', ['number', 'name']);
-        $expected = $search->viewData('projects')->total();
+        $search = Livewire::test(ExplorePage::class)->set('search', $person->national_number)->call('setColumns', ['number', 'name']);
+        $expected = $search->viewData('rowsPage')->total();
         $search->call('exportTable', 'csv');
         $url = $search->effects['redirect'];
         $this->assertStringNotContainsString($person->national_number, $url);
@@ -226,7 +226,7 @@ class ProjectColumnsScenarioTest extends TestCase
         app(AccessRoles::class)->assign($damascus->fresh(), $this->cityId('DAM'), 'data-entry', 'test:damascus-only');
         $this->actingAs($damascus->fresh());
         app(CityContext::class)->restrictTo([$this->cityId('DAM')]);
-        $list = Livewire::test(ProjectsIndex::class)->call('toggleCity', $this->cityId('ALP'))->call('setColumns', ['number', 'city']);
+        $list = Livewire::test(ExplorePage::class)->call('toggleCity', $this->cityId('ALP'))->call('setColumns', ['number', 'city']);
         $list->call('exportTable', 'csv');
         [, $rows] = $this->download($list, 'csv');
         $this->assertSame(DB::table('projects')->whereNull('deleted_at')->where('city_id', $this->cityId('DAM'))->count(), count($rows));
@@ -242,12 +242,12 @@ class ProjectColumnsScenarioTest extends TestCase
         $reader = WebAccount::where('username', 'role.communication')->firstOrFail();
         $this->actingAs($reader);
         app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
-        $denied = Livewire::test(ProjectsIndex::class)->assertDontSeeHtml('exportTable(');
+        $denied = Livewire::test(ExplorePage::class)->assertDontSeeHtml('exportTable(');
         $this->assertFalse($denied->viewData('columnPicker')['can_export']);
         $denied->call('exportTable', 'xlsx')->assertForbidden();
         // Even with a token (planted as the list would leave it), the route refuses and records the refusal.
         $token = str_repeat('a', 40);
-        Cache::put('dataset-export:'.$token, ['account' => $reader->id, 'component' => ProjectsIndex::class, 'format' => 'csv',
+        Cache::put('dataset-export:'.$token, ['account' => $reader->id, 'component' => ExplorePage::class, 'format' => 'csv',
             'state' => [], 'columns' => ['number'], 'sort' => []], now()->addMinute());
         $this->get(route('projects.export', ['locale' => 'ar', 'token' => $token]))->assertForbidden();
         $this->assertDatabaseHas('account_audit_events', ['actor_account_id' => $reader->id, 'event_type' => 'access.denied', 'outcome' => 'denied']);

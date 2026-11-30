@@ -19,6 +19,8 @@ use App\Support\Datasets\ExplorePresets;
 use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
+use App\Support\Datasets\SearchTerms;
+use App\Support\ProjectStatus;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -31,7 +33,8 @@ use Livewire\WithPagination;
 use Throwable;
 
 /**
- * The Explore page (task X2): one dataset (projects, people or instalments), ONE shared filter bar (the same HasSmartFilters bar,
+ * The one search page of "Data & reports" (task X2). X5.4 brought the projects list into it: the search box, the city chips, the
+ * tiles of the application path, the projects' saved views and their export. One dataset at a time, ONE shared filter bar (the same HasSmartFilters bar,
  * chips and saved views the lists and the report builder use) and three views over exactly those filters: List (dynamic columns,
  * sort, page size, export), Pivot (rows / columns / measure, totals, drill-down into the list) and Chart. KPI tiles above show
  * the count and, where the dataset has a currency, the money totals per currency (never added across currencies).
@@ -89,6 +92,9 @@ class ExplorePage extends Component
     #[Url(as: 'top', except: 0)]
     public int $top = 0;
 
+    /** The search box. Free text (a name, a national number): component state only, never in the address. */
+    public string $search = '';
+
     public string $auditedSignature = '';
 
     public ?string $error = null;
@@ -127,21 +133,114 @@ class ExplorePage extends Component
         return app(ReportQuery::class)->cityIds($this->account(), $this->dataset());
     }
 
-    /** The one query all three views and the KPI tiles start from: city scope, then the bar's filters. */
+    /** The one query all three views and the KPI tiles start from: city scope, then the search box and the bar's filters. */
     protected function filteredQuery(?string $exceptField = null): Builder
     {
         $query = $this->dataset()->query();
         $cities = $this->cities();
         $query->whereIn($this->dataset()->cityColumn(), $cities === [] ? [0] : $cities);
+        $this->dataset()->search($query, $this->search);
 
         return $this->applySmartFilters($query, $exceptField);
     }
 
+    // ---------------------------------------------------------------- shortcuts of the filters: city chips and the application path
+
+    /** A city chip ticks that city in the `city` filter, so chips, filter bar, saved views and the address are one state. */
+    public function toggleCity(int $id): void
+    {
+        $this->toggleFilterValue('city', (string) $id);
+    }
+
+    /** A tile of the application path sets the `state` filter to that stage's states; a second click removes it. */
+    public function toggleStage(string $group): void
+    {
+        $ids = $this->source === 'projects' ? ($this->stageStates()[$group] ?? []) : [];
+        if ($ids === []) {
+            return;
+        }
+        $this->activeStage() === $group ? $this->removeFilter('state') : $this->put($this->dataset()->field('state'), 'in', $ids);
+    }
+
+    /** @return array<string, list<string>> stage group => ids of its states */
+    private function stageStates(): array
+    {
+        $ids = DB::table('project_states')->pluck('id', 'name_en');
+
+        return array_map(fn (array $names) => array_values(array_map('strval', array_filter(array_map(fn ($name) => $ids[$name] ?? null, $names)))),
+            ProjectStatus::groups());
+    }
+
+    /** The stage the `state` filter stands for exactly, if any. */
+    private function activeStage(): ?string
+    {
+        $filter = $this->filters['state'] ?? null;
+        if (! is_array($filter) || ($filter['op'] ?? null) !== 'in') {
+            return null;
+        }
+        $chosen = array_map('strval', (array) ($filter['values'] ?? []));
+        sort($chosen);
+        foreach ($this->stageStates() as $group => $ids) {
+            sort($ids);
+            if ($ids !== [] && $ids === $chosen) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array{key: string, count: int, active: bool}> projects per stage under the search and every condition but the state */
+    private function stageTiles(): array
+    {
+        if ($this->source !== 'projects') {
+            return [];
+        }
+        $byState = $this->filteredQuery('state')->toBase()->reorder()->select('st.name_en')->selectRaw('COUNT(*) as n')->groupBy('st.name_en')->pluck('n', 'name_en');
+        $active = $this->activeStage();
+        $out = [];
+        foreach (ProjectStatus::groups() as $group => $states) {
+            $out[] = ['key' => $group, 'count' => (int) collect($states)->sum(fn ($state) => $byState[$state] ?? 0), 'active' => $active === $group];
+        }
+
+        return $out;
+    }
+
+    /** @return array<int|string, string> the cities of the chips: those the `city` filter offers */
+    private function cityChips(): array
+    {
+        $field = $this->dataset()->filterable()['city'] ?? null;
+
+        return $field !== null && $field->hasOptions() ? $field->options() : [];
+    }
+
     // ---------------------------------------------------------------- saved views (kind `report`, shared with the report builder)
 
+    /** The projects source also holds the views of the former projects list (kind `view`): a list of projects is saved as one. */
     protected function savedViewKind(): string
     {
-        return 'report';
+        return $this->source === 'projects' && $this->show === 'list' ? 'view' : 'report';
+    }
+
+    protected function savedViewKinds(): array
+    {
+        return $this->source === 'projects' ? ['view', 'report'] : ['report'];
+    }
+
+    protected function viewHasExtra(string $kind): bool
+    {
+        return $kind === 'report';
+    }
+
+    protected function openedPlainView(): void
+    {
+        $this->show = 'list';
+    }
+
+    /** The page draws the ask box itself (it also builds pivots), so the filter bar offers none. */
+    protected function askDataset(): ?string
+    {
+        return null;
     }
 
     protected function savedViewShareCapability(): string
@@ -157,6 +256,10 @@ class ExplorePage extends Component
 
     protected function savedViewExtra(): array
     {
+        if ($this->savedViewKind() === 'view') {
+            return [];
+        }
+
         return [...array_diff_key($this->specFromState()->toArray(), ['filters' => 1]), 'explore_view' => $this->show];
     }
 
@@ -185,10 +288,13 @@ class ExplorePage extends Component
     public function mount(): void
     {
         abort_if($this->readable() === [], 403);
-        $this->enforce(false);
+        $this->normalizeSource();
     }
 
-    /** Replaces the trait's mount hook: the dataset is settled first, so the address's filters are checked against the right one. */
+    /**
+     * Replaces the trait's mount hook (it runs after mount()): the dataset is settled first, so the address's filters are checked
+     * against the right one, and the pivot is filled in only after the default view had its chance to apply.
+     */
     public function mountHasSmartFilters(): void
     {
         $this->normalizeSource();
@@ -196,6 +302,7 @@ class ExplorePage extends Component
         if (! $this->filtersCameFromUrl()) {
             $this->applyDefaultView();
         }
+        $this->enforce(false);
     }
 
     private function normalizeSource(): void
@@ -282,6 +389,7 @@ class ExplorePage extends Component
         $this->order = 'default';
         $this->top = 0;
         $this->tableColumns = $this->tableSort = '';
+        $this->search = '';
         $this->columnError = null;
         $this->datasetInstance = null;
         $this->clearSmartFilters();
@@ -296,6 +404,9 @@ class ExplorePage extends Component
         }
         $this->error = null;
         $this->enforce(true);
+        if ($property === 'search') {
+            $this->resetPage();
+        }
     }
 
     public function setShow(string $show): void
@@ -317,6 +428,7 @@ class ExplorePage extends Component
         $this->show = 'list';
         $this->chart = 'bar';
         $this->enforce(false);
+        $this->dispatch('ask-cleared', dataset: $this->source);
     }
 
     // ---------------------------------------------------------------- ready questions, drill-down, ask box
@@ -404,6 +516,9 @@ class ExplorePage extends Component
         $this->resetForSource();
         $this->show = 'list';
         $this->putFilters($checked->filters);
+        // Project numbers the question named go to the search box; a long run of digits (a national number) is not kept.
+        $terms = array_filter(SearchTerms::split((string) ($spec['search'] ?? '')), fn ($t) => preg_match('/\d{10,}/', $t) !== 1);
+        $this->search = implode(', ', $terms);
         $sort = array_map(fn ($s) => ($s['dir'] === 'desc' ? '-' : '').$s['field'], $checked->sort);
         $this->tableSort = implode(',', $sort);
         if ($report !== null) {
@@ -444,6 +559,12 @@ class ExplorePage extends Component
     /** X4 W2: the sources whose list export goes through their own list page's token; the others are downloaded whole from Downloads. */
     public const LIST_EXPORTS = ['projects', 'people', 'installments'];
 
+    /** What the projects export needs to rebuild this list on the server (the search never travels in an address). */
+    protected function exportStateProperties(): array
+    {
+        return ['source', 'search', 'filters', 'textFilters'];
+    }
+
     public function canExportTable(): bool
     {
         if ($this->dataset() instanceof SearchTypeDataset) {
@@ -475,6 +596,7 @@ class ExplorePage extends Component
             // X4 W2b: a search type has no list page; the workspace streams its list itself (WorkspaceListExport re-checks and audits).
             $token = app(WorkspaceListExport::class)->issue($account, [
                 'dataset' => $this->source, 'format' => $format, 'spec' => $this->tableSpec()->toArray(), 'columns' => $this->visibleColumns(),
+                'search' => $this->search,
             ]);
             $this->redirect(route('data.list-export', ['locale' => app()->getLocale(), 'token' => $token]));
 
@@ -484,11 +606,11 @@ class ExplorePage extends Component
         $component = match ($this->source) {
             'people' => PeopleIndex::class,
             'installments' => PaymentSchedule::class,
-            default => ProjectsIndex::class,
+            default => self::class,
         };
-        $state = ['search' => '', 'cities' => [], 'filters' => $filters, 'textFilters' => $this->textFilters];
+        $state = ['search' => $this->search, 'cities' => [], 'filters' => $filters, 'textFilters' => $this->textFilters];
         if ($this->source === 'projects') {
-            $state['path'] = '';
+            $state = ['source' => 'projects', 'search' => $this->search, 'filters' => $filters, 'textFilters' => $this->textFilters];
         }
         if ($this->source === 'installments') {
             // The schedule shows only what is due until a filter narrows it; the bar's neutral filter makes it list every instalment.
@@ -535,7 +657,7 @@ class ExplorePage extends Component
             abort(422);
         }
         $token = Str::random(40);
-        Cache::put(ReportExport::TOKEN_PREFIX.$token, ['account' => $account->id, 'format' => $format, 'dataset' => $this->source, 'spec' => $spec->toArray()], now()->addMinutes(5));
+        Cache::put(ReportExport::TOKEN_PREFIX.$token, ['account' => $account->id, 'format' => $format, 'dataset' => $this->source, 'spec' => $spec->toArray(), 'search' => $this->search], now()->addMinutes(5));
         $this->redirect(route('reports.export', ['locale' => app()->getLocale(), 'token' => $token]));
     }
 
@@ -594,6 +716,9 @@ class ExplorePage extends Component
         $cities = DB::table('cities')->whereIn('id', $this->cities())->orderBy('id')->get(['name_ar', 'name_en'])
             ->map(fn ($c) => $en ? $c->name_en : $c->name_ar)->implode($en ? ', ' : '، ');
         $filters = array_map(fn ($chip) => $chip['label'].': '.$chip['summary'], $chips);
+        if (trim($this->search) !== '') {
+            $filters[] = __('data.calc_search'); // the words themselves are not repeated
+        }
         $notes = [];
         if ($this->show === 'list') {
             $view = __('data.calc_list');
@@ -637,7 +762,7 @@ class ExplorePage extends Component
         $result = null;
         $errors = $spec->errors($dataset);
         if ($errors === [] && $this->show !== 'list') {
-            $result = app(ReportQuery::class)->run($account, $dataset, $spec)->ordered($this->order, $this->top);
+            $result = app(ReportQuery::class)->run($account, $dataset, $spec, [], $this->search)->ordered($this->order, $this->top);
         }
         if ($errors === []) {
             $this->audit($spec);
@@ -670,7 +795,9 @@ class ExplorePage extends Component
             'dataset' => $dataset,
             'canExportReport' => $this->canExportReport(),
             'filterBar' => $filterBar,
-            'askBox' => class_exists(AskBox::class),
+            'stageTiles' => $this->stageTiles(),
+            'cityChips' => $this->cityChips(),
+            'chosenCities' => ($this->filters['city']['op'] ?? null) === 'in' ? array_map('strval', $this->filters['city']['values']) : [],
         ]);
     }
 }

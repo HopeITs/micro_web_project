@@ -3,16 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Services\AccountAccess;
+use App\Support\ProjectListAddress;
 use App\Support\ProjectWorkspace;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Projects list (Livewire) and the project page (ProjectWorkspace). Other cities are invisible through CityScope (404). */
+/** The old address of the projects list, and the project page (ProjectWorkspace). Other cities are invisible through CityScope (404). */
 class ProjectController
 {
-    public function index(): View
+    /** X5.4: the projects list is the first source of the search page; the old address (links, drill-downs) opens it with its filters. */
+    public function index(Request $request, AccountAccess $access, ProjectListAddress $address): RedirectResponse
     {
-        return view('projects.index');
+        abort_unless($access->cities($request->user(), 'projects.view')->isNotEmpty(), 403);
+
+        return redirect()->route('explore.index', ['locale' => app()->getLocale(), ...$address->toSearchPage($request->query())]);
     }
 
     public function show(Request $request, string $locale, int $project, ProjectWorkspace $workspace): View

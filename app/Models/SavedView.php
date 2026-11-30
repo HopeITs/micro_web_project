@@ -40,9 +40,9 @@ class SavedView extends Model
     }
 
     /** The account's own views plus those other accounts shared, for one dataset and kind. */
-    public function scopeVisibleTo(Builder $query, int $accountId, string $dataset, string $kind = 'view'): Builder
+    public function scopeVisibleTo(Builder $query, int $accountId, string $dataset, string|array $kind = 'view'): Builder
     {
-        return $query->where('dataset', $dataset)->where('kind', $kind)
+        return $query->where('dataset', $dataset)->whereIn('kind', (array) $kind)
             ->where(fn (Builder $q) => $q->where('account_id', $accountId)->orWhere('is_shared', true));
     }
 }

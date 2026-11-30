@@ -24,47 +24,58 @@
                 </label>
             @endif
         </div>
-        @if (class_exists(\App\Livewire\AskBox::class))
-            <div class="hc-ws-ask" wire:key="ask-{{ $source }}">
-                <livewire:ask-box :dataset="$source" mode="report" />
-            </div>
-        @endif
-        @if($axes !== [])
-            {{-- X4 W2b: the statistics page's 15 axes, each one click away (same rules as StatisticsService). --}}
-            <div class="hc-ws-questions hc-ws-axes">
-                <span class="hc-label">{{ __('data.axes_title') }}</span>
-                <div class="hc-chips" role="group" aria-label="{{ __('data.axes_title') }}">
-                    @foreach($axes as $q)
-                        <button type="button" class="hc-chip" wire:key="axis-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')" aria-pressed="{{ $rows === $q['rows'] && $show !== 'list' ? 'true' : 'false' }}">{{ __('statistics.axes.'.$q['axis']) }}</button>
-                    @endforeach
+        {{-- X5.4: folded, so the page opens on the search and the list; the choice stays open while you work. --}}
+        <details class="hc-calc hc-ws-help" wire:ignore.self>
+            <summary><x-hc.icon name="spark" :size="16"/>{{ __('data.help_title') }}</summary>
+            @if (class_exists(\App\Livewire\AskBox::class))
+                <div class="hc-ws-ask" wire:key="ask-{{ $source }}">
+                    <livewire:ask-box :dataset="$source" mode="report" />
                 </div>
-            </div>
-        @endif
-        @if($questions !== [])
-            <div class="hc-ws-questions">
-                <span class="hc-label">{{ __('explore.questions') }}</span>
-                <div class="hc-chips" role="group" aria-label="{{ __('explore.questions') }}">
-                    @foreach($questions as $q)
-                        <button type="button" class="hc-chip" wire:key="q-{{ $source }}-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')">{{ __('explore.q.'.$source.'.'.$q['key']) }}</button>
-                    @endforeach
+            @endif
+            @if($axes !== [])
+                {{-- X4 W2b: the statistics page's 15 axes, each one click away (same rules as StatisticsService). --}}
+                <div class="hc-ws-questions hc-ws-axes">
+                    <span class="hc-label">{{ __('data.axes_title') }}</span>
+                    <div class="hc-chips" role="group" aria-label="{{ __('data.axes_title') }}">
+                        @foreach($axes as $q)
+                            <button type="button" class="hc-chip" wire:key="axis-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')" aria-pressed="{{ $rows === $q['rows'] && $show !== 'list' ? 'true' : 'false' }}">{{ __('statistics.axes.'.$q['axis']) }}</button>
+                        @endforeach
+                    </div>
                 </div>
-            </div>
-        @endif
+            @endif
+            @if($questions !== [])
+                <div class="hc-ws-questions">
+                    <span class="hc-label">{{ __('explore.questions') }}</span>
+                    <div class="hc-chips" role="group" aria-label="{{ __('explore.questions') }}">
+                        @foreach($questions as $q)
+                            <button type="button" class="hc-chip" wire:key="q-{{ $source }}-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')">{{ __('explore.q.'.$source.'.'.$q['key']) }}</button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+        </details>
     </x-hc.card>
 
-    {{-- X4: projects show their three counting units; the other sources their count and money totals per currency (never added across currencies). --}}
-    @if($reach !== null)
-        <x-hc.reach :reach="$reach" style="margin-block-end:16px"/>
-    @else
-        <div class="hc-counts hc-counts-kpi" role="group" aria-label="{{ __('explore.kpis') }}" style="margin-block-end:16px">
-            <x-hc.count-tile :count="$kpis['count']" :label="__('explore.kpi_count')" tone="info" style="cursor:default"/>
-            @foreach($kpis['money'] as $m)
-                <x-hc.count-tile :count="number_format($m['total'], 2)" :label="$m['label'].' · '.$m['currency']" style="cursor:default"/>
-            @endforeach
-        </div>
-    @endif
-
     <x-hc.card :flush="true" style="margin-block-end:16px">
+        {{-- X5.4: the search box and the city chips of the former projects list, for every source. --}}
+        <div class="hc-toolbar hc-list-bar">
+            <div class="hc-field grow">
+                <label class="sr-only" for="q">{{ __('hc.search') }}</label>
+                {{-- A column pasted from Excel arrives as lines and an input drops line breaks, so they become commas (OR). --}}
+                <div class="hc-search-input" x-data>
+                    <x-hc.icon name="search" :size="18"/>
+                    <input id="q" class="hc-input" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ $source === 'projects' ? __('hc.search_placeholder') : __('data.search_any') }}" title="{{ __('hc.search_multi_hint') }}" autocomplete="off"
+                           x-on:paste="const t = ($event.clipboardData || window.clipboardData).getData('text'); if (/[\r\n]/.test(t)) { $event.preventDefault(); $el.setRangeText(t.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean).join(', '), $el.selectionStart, $el.selectionEnd, 'end'); $el.dispatchEvent(new Event('input', { bubbles: true })); }">
+                </div>
+            </div>
+            @if($cityChips !== [])
+                <div class="hc-chips hc-city-chips" role="group" aria-label="{{ __('hc.cities') }}">
+                    @foreach($cityChips as $id => $label)
+                        <button type="button" class="hc-chip" wire:key="city-{{ $source }}-{{ $id }}" wire:click="toggleCity({{ (int) $id }})" aria-pressed="{{ in_array((string) $id, $chosenCities, true) ? 'true' : 'false' }}">{{ $label }}</button>
+                    @endforeach
+                </div>
+            @endif
+        </div>
         <x-hc.filter-bar :bar="$filterBar"/>
         <div class="hc-toolbar" style="align-items:center">
             <div class="hc-chips" role="group" aria-label="{{ __('explore.views') }}">
@@ -72,7 +83,7 @@
                     <button type="button" class="hc-chip" wire:click="setShow('{{ $v }}')" aria-pressed="{{ $show === $v ? 'true' : 'false' }}">{{ __('explore.view_'.$v) }}</button>
                 @endforeach
             </div>
-            @if($filterBar['chips'] !== [])
+            @if($filterBar['chips'] !== [] || $search !== '')
                 <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearAll" style="margin-inline-start:auto">{{ __('hc.clear') }}</x-hc.button>
             @endif
         </div>
@@ -129,6 +140,23 @@
             </div>
         @endif
     </x-hc.card>
+
+    {{-- X4: projects show their three counting units; the other sources their count and money totals per currency (never added across currencies). --}}
+    @if($reach !== null)
+        <x-hc.reach :reach="$reach" style="margin-block-end:16px"/>
+        <div class="hc-counts hc-counts-path" role="group" aria-label="{{ __('hc.path_title') }}" style="margin-block-end:16px">
+            @foreach($stageTiles as $tile)
+                <x-hc.count-tile wire:key="stage-{{ $tile['key'] }}" :count="$tile['count']" :label="__('hc.path_group_'.$tile['key'])" :tone="\App\Support\ProjectStatus::groupTone($tile['key'])" :active="$tile['active']" wire:click="toggleStage('{{ $tile['key'] }}')"/>
+            @endforeach
+        </div>
+    @else
+        <div class="hc-counts hc-counts-kpi" role="group" aria-label="{{ __('explore.kpis') }}" style="margin-block-end:16px">
+            <x-hc.count-tile :count="$kpis['count']" :label="__('explore.kpi_count')" tone="info" style="cursor:default"/>
+            @foreach($kpis['money'] as $m)
+                <x-hc.count-tile :count="number_format($m['total'], 2)" :label="$m['label'].' · '.$m['currency']" style="cursor:default"/>
+            @endforeach
+        </div>
+    @endif
 
     @if($error)
         <x-hc.alert type="warning" style="margin-block-end:16px">{{ $error }}</x-hc.alert>

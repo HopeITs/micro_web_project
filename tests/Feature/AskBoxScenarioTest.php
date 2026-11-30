@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Livewire\AskBox;
 use App\Livewire\CommandPalette;
+use App\Livewire\ExplorePage;
 use App\Livewire\PaymentSchedule;
 use App\Livewire\PeopleIndex;
-use App\Livewire\ProjectsIndex;
 use App\Models\AiQuery;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
@@ -95,17 +95,17 @@ class AskBoxScenarioTest extends TestCase
         $payload = $this->ask('projects', 'المشاريع الممولة في حلب');
         $this->assertSame('projects', $payload['dataset']);
 
-        $asked = Livewire::test(ProjectsIndex::class)->dispatch('ask-applied', ...$payload);
-        $manual = Livewire::test(ProjectsIndex::class)->call('toggleFilterValue', 'state', $this->state('Financed'))->call('toggleCity', $this->city('ALP'));
+        $asked = Livewire::test(ExplorePage::class)->dispatch('ask-applied', ...$payload);
+        $manual = Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'state', $this->state('Financed'))->call('toggleCity', $this->city('ALP'));
 
-        $asked->assertSet('cities', [$this->city('ALP')])->assertSet('filters', ['state' => ['op' => 'in', 'values' => [$this->state('Financed')]]]);
-        $this->assertGreaterThan(0, $manual->viewData('projects')->total());
-        $this->assertSame($manual->viewData('projects')->total(), $asked->viewData('projects')->total());
-        $this->assertSame($this->ids($manual, 'projects'), $this->ids($asked, 'projects'));
+        $asked->assertSet('filters', ['state' => ['op' => 'in', 'values' => [$this->state('Financed')]], 'city' => ['op' => 'in', 'values' => [(string) $this->city('ALP')]]]);
+        $this->assertGreaterThan(0, $manual->viewData('rowsPage')->total());
+        $this->assertSame($manual->viewData('rowsPage')->total(), $asked->viewData('rowsPage')->total());
+        $this->assertSame($this->ids($manual, 'rowsPage'), $this->ids($asked, 'rowsPage'));
         $this->assertSame(
             DB::table('projects as p')->join('project_state_history as h', fn ($j) => $j->on('h.project_id', '=', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at'))
                 ->whereNull('p.deleted_at')->where('p.city_id', $this->city('ALP'))->where('h.project_state_id', $this->state('Financed'))->count(),
-            $asked->viewData('projects')->total(),
+            $asked->viewData('rowsPage')->total(),
         );
     }
 
@@ -121,21 +121,21 @@ class AskBoxScenarioTest extends TestCase
     {
         $this->damascusClerk();
         $payload = $this->ask('projects', 'المشاريع الممولة في دمشق');
-        $asked = Livewire::test(ProjectsIndex::class)->dispatch('ask-applied', ...$payload);
-        $manual = Livewire::test(ProjectsIndex::class)->call('toggleFilterValue', 'state', $this->state('Financed'));
-        $this->assertSame($this->ids($manual, 'projects'), $this->ids($asked, 'projects'));
-        $this->assertGreaterThan(0, $asked->viewData('projects')->total());
+        $asked = Livewire::test(ExplorePage::class)->dispatch('ask-applied', ...$payload);
+        $manual = Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'state', $this->state('Financed'));
+        $this->assertSame($this->ids($manual, 'rowsPage'), $this->ids($asked, 'rowsPage'));
+        $this->assertGreaterThan(0, $asked->viewData('rowsPage')->total());
 
         // Asking for Aleppo, which this account may not read, is ignored: no city filter, the word is reported, and no Aleppo row can show.
         $box = Livewire::test(AskBox::class, ['dataset' => 'projects'])->set('question', 'المشاريع الممولة في حلب')->call('ask');
         $box->assertSee(__('ask.not_understood'))->assertSee('حلب');
         $this->assertSame([['field' => 'state', 'op' => 'in', 'values' => [$this->state('Financed')]]], $box->get('spec')['filters']);
-        $this->assertSame($this->ids($manual, 'projects'), $this->ids(Livewire::test(ProjectsIndex::class)->dispatch('ask-applied', dataset: 'projects', spec: $box->get('spec')), 'projects'));
+        $this->assertSame($this->ids($manual, 'rowsPage'), $this->ids(Livewire::test(ExplorePage::class)->dispatch('ask-applied', dataset: 'projects', spec: $box->get('spec')), 'rowsPage'));
 
         // A forged event that names Aleppo cannot widen the list either: the list checks the spec again.
         $forged = ['filters' => [['field' => 'city', 'op' => 'in', 'values' => [(string) $this->city('ALP')]]], 'sort' => []];
-        $list = Livewire::test(ProjectsIndex::class)->dispatch('ask-applied', dataset: 'projects', spec: $forged)->assertSet('cities', []);
-        $this->assertSame(DB::table('projects')->whereNull('deleted_at')->where('city_id', $this->city('DAM'))->count(), $list->viewData('projects')->total());
+        $list = Livewire::test(ExplorePage::class)->dispatch('ask-applied', dataset: 'projects', spec: $forged)->assertSet('filters', []);
+        $this->assertSame(DB::table('projects')->whereNull('deleted_at')->where('city_id', $this->city('DAM'))->count(), $list->viewData('rowsPage')->total());
     }
 
     public function test_the_payments_list_follows_the_question_too(): void
@@ -201,9 +201,9 @@ class AskBoxScenarioTest extends TestCase
     {
         $this->role('role.administrator');
         $payload = $this->ask('projects', 'DAM-1001 و HMS-1002');
-        $list = Livewire::test(ProjectsIndex::class)->dispatch('ask-applied', ...$payload);
+        $list = Livewire::test(ExplorePage::class)->dispatch('ask-applied', ...$payload);
         $this->assertSame('DAM-1001, HMS-1002', $list->get('search'));
-        $this->assertSame(2, $list->viewData('projects')->total());
+        $this->assertSame(2, $list->viewData('rowsPage')->total());
         $this->assertNull(AskLinks::listUrl(new ProjectsDataset, []));
     }
 

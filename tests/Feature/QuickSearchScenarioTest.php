@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\CommandPalette;
-use App\Livewire\ProjectsIndex;
+use App\Livewire\ExplorePage;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
@@ -90,8 +90,8 @@ class QuickSearchScenarioTest extends TestCase
         Livewire::test(CommandPalette::class)->set('term', 'zzzz-no-such')->assertSee(__('hc.cmdk_none_title'));
 
         // The header carries the palette; the projects list keeps its search term out of the address.
-        $this->get('/ar/projects')->assertOk()->assertSeeLivewire(CommandPalette::class);
-        Livewire::withQueryParams(['q' => 'leak'])->test(ProjectsIndex::class)->assertSet('search', '');
+        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(CommandPalette::class);
+        Livewire::withQueryParams(['q' => 'leak'])->test(ExplorePage::class)->assertSet('search', '');
     }
 
     public function test_arabic_letters_are_folded_so_spelling_variants_still_match(): void
@@ -122,13 +122,16 @@ class QuickSearchScenarioTest extends TestCase
         $this->actingAs($this->account('role.data-entry'));
         app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
 
-        $component = Livewire::test(ProjectsIndex::class);
-        $counts = $component->viewData('pathCounts');
+        $component = Livewire::test(ExplorePage::class);
+        $counts = collect($component->viewData('stageTiles'))->pluck('count', 'key')->all();
         $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), array_sum($counts));
 
-        $component->call('togglePath', 'followup')->assertSet('path', 'followup');
-        $this->assertSame($counts['followup'], $component->viewData('projects')->total());
-        $component->call('togglePath', 'followup')->assertSet('path', '');
-        $component->call('togglePath', 'nonsense')->assertSet('path', '');
+        $component->call('toggleStage', 'followup');
+        $this->assertSame(['followup'], collect($component->viewData('stageTiles'))->where('active', true)->pluck('key')->all());
+        $this->assertSame($counts['followup'], $component->viewData('rowsPage')->total());
+        // The tiles keep counting every stage while one is chosen.
+        $this->assertSame($counts, collect($component->viewData('stageTiles'))->pluck('count', 'key')->all());
+        $component->call('toggleStage', 'followup')->assertSet('filters', []);
+        $component->call('toggleStage', 'nonsense')->assertSet('filters', []);
     }
 }

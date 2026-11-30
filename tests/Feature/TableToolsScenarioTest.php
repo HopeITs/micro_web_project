@@ -413,7 +413,7 @@ class TableToolsScenarioTest extends TestCase
         $page = Livewire::test(LookupEditor::class, ['list' => 'donors'])->set('search', 'جمعيه الاغاثه');
         $this->assertSame([$id], $page->viewData('rows')->pluck('id')->map(fn ($i) => (int) $i)->all());
         $page->assertSee('data-smart="sort"', false);
-        $this->get('/ar/projects')->assertOk()->assertSee('data-smart="off"', false);
+        $this->get('/ar/explore')->assertOk()->assertSee('data-smart="off"', false);
         $this->get('/ar/payments')->assertOk()->assertSee('data-smart="off"', false);
     }
 }

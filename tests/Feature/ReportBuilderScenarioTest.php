@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\ExplorePage;
 use App\Livewire\PaymentSchedule;
-use App\Livewire\ProjectsIndex;
 use App\Livewire\ReportBuilder;
 use App\Models\SavedView;
 use App\Models\WebAccount;
@@ -11,7 +11,9 @@ use App\Services\AccountProvisioner;
 use App\Services\Finance\PaymentScheduleService;
 use App\Services\Reports\ReportDrill;
 use App\Support\CityContext;
+use App\Support\Datasets\DatasetRegistry;
 use App\Support\Navigation;
+use App\Support\ProjectListAddress;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -129,7 +131,7 @@ class ReportBuilderScenarioTest extends TestCase
 
         // Money measures are refused where the dataset has no currency: on projects only the beneficiaries number (X4 W2) can be summed.
         $page->set('source', 'projects');
-        $this->assertSame(['beneficiaries'], array_keys(\App\Support\Datasets\DatasetRegistry::find('projects')->measurable()));
+        $this->assertSame(['beneficiaries'], array_keys(DatasetRegistry::find('projects')->measurable()));
         $page->set('measure', 'sum')->set('measureField', 'requested_amount')->assertSet('measureField', 'beneficiaries');
     }
 
@@ -160,7 +162,7 @@ class ReportBuilderScenarioTest extends TestCase
         $page->set('source', 'installments')->assertSet('source', 'projects');
         Livewire::withQueryParams(['ds' => 'installments', 'rows' => 'status'])->test(ReportBuilder::class)->assertSet('source', 'projects');
         // The sidebar entry is there (some dataset is readable)...
-        $this->get('/ar/projects')->assertOk()->assertSee(route('explore.index', ['locale' => 'ar'])); // X4 W2: the one "Data & reports" item
+        $this->get('/ar/explore')->assertOk()->assertSee(route('explore.index', ['locale' => 'ar'])); // X4 W2: the one "Data & reports" item
     }
 
     public function test_an_account_that_reads_no_dataset_is_refused_and_has_no_menu_entry(): void
@@ -320,8 +322,8 @@ class ReportBuilderScenarioTest extends TestCase
                 $url = ReportDrill::url($page->viewData('dataset'), $result->spec, $row['key'], (string) $city);
                 $page->assertSeeHtml('href="'.e($url).'"');
                 parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-                $list = Livewire::withQueryParams($query)->test(ProjectsIndex::class);
-                $this->assertSame((int) $value, $list->viewData('projects')->total(), "state {$row['key']} in city {$city}");
+                $list = Livewire::withQueryParams(app(ProjectListAddress::class)->toSearchPage($query))->test(ExplorePage::class);
+                $this->assertSame((int) $value, $list->viewData('rowsPage')->total(), "state {$row['key']} in city {$city}");
                 $checked++;
             }
         }
@@ -329,7 +331,7 @@ class ReportBuilderScenarioTest extends TestCase
         // Row total and grand total link too.
         $totalUrl = ReportDrill::url($page->viewData('dataset'), $result->spec, $pivot['rows'][0]['key']);
         parse_str((string) parse_url($totalUrl, PHP_URL_QUERY), $query);
-        $this->assertSame((int) $pivot['rows'][0]['total'], Livewire::withQueryParams($query)->test(ProjectsIndex::class)->viewData('projects')->total());
+        $this->assertSame((int) $pivot['rows'][0]['total'], Livewire::withQueryParams(app(ProjectListAddress::class)->toSearchPage($query))->test(ExplorePage::class)->viewData('rowsPage')->total());
     }
 
     public function test_an_instalment_cell_opens_the_payment_schedule_with_the_same_number(): void

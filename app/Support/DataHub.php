@@ -30,7 +30,7 @@ final class DataHub
     ];
 
     /** Route patterns that belong to the hub (the sidebar marks its one item as current on any of them). */
-    public const ROUTES = ['explore.*', 'statistics.*', 'search.*', 'reports.*', 'data.*'];
+    public const ROUTES = ['explore.*', 'projects.*', 'statistics.*', 'search.*', 'reports.*', 'data.*'];
 
     /** @return list<array{key: string, url: string, icon: string, current: bool}> the tabs the account may open, in order */
     public static function tabs(WebAccount $account): array

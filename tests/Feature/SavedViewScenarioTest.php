@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\ProjectsIndex;
+use App\Livewire\ExplorePage;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Support\CityContext;
@@ -51,13 +51,13 @@ class SavedViewScenarioTest extends TestCase
     public function test_saving_applying_and_deleting_a_view(): void
     {
         $financed = $this->stateId('Financed');
-        $list = Livewire::test(ProjectsIndex::class)
+        $list = Livewire::test(ExplorePage::class)
             ->call('toggleFilterValue', 'stage', 'full')
             ->call('toggleFilterValue', 'state', $financed)
             ->call('saveView', '  ممول كامل  ')
             ->assertSet('viewError', null)
             ->assertSee('ممول كامل');
-        $expected = $list->viewData('projects')->total();
+        $expected = $list->viewData('rowsPage')->total();
 
         $view = SavedView::sole();
         $this->assertSame($this->dataEntry->id, $view->account_id);
@@ -73,10 +73,10 @@ class SavedViewScenarioTest extends TestCase
         $this->assertSame(1, SavedView::count());
 
         // A fresh list: applying the view restores the filters and the same results.
-        $fresh = Livewire::test(ProjectsIndex::class)->call('applyView', $view->id)
+        $fresh = Livewire::test(ExplorePage::class)->call('applyView', $view->id)
             ->assertSet('activeViewId', $view->id)->assertSet('viewNotice', null);
         $this->assertSame(['stage' => ['op' => 'in', 'values' => ['full']], 'state' => ['op' => 'in', 'values' => [$financed]]], $fresh->get('filters'));
-        $this->assertSame($expected, $fresh->viewData('projects')->total());
+        $this->assertSame($expected, $fresh->viewData('rowsPage')->total());
 
         // Rename and overwrite with new filters.
         $fresh->call('renameView', $view->id, 'كامل فقط')->call('removeFilter', 'state')->call('overwriteView', $view->id);
@@ -92,7 +92,7 @@ class SavedViewScenarioTest extends TestCase
     public function test_the_search_box_and_name_filters_are_never_stored(): void
     {
         $person = DB::table('people')->whereNotNull('national_number')->first();
-        Livewire::test(ProjectsIndex::class)
+        Livewire::test(ExplorePage::class)
             ->set('search', $person->national_number)
             ->call('setFilterText', 'beneficiary', $person->first_name)
             ->call('toggleFilterValue', 'stage', 'preliminary')
@@ -104,11 +104,11 @@ class SavedViewScenarioTest extends TestCase
         $this->assertSame([['field' => 'stage', 'op' => 'in', 'values' => ['preliminary']]], SavedView::sole()->spec['filters']);
 
         // Only a search or a name filter: there is nothing to save.
-        Livewire::test(ProjectsIndex::class)->set('search', 'محمد')->call('saveView', 'بحث')->assertSet('viewError', __('hc.view_nothing_to_save'));
+        Livewire::test(ExplorePage::class)->set('search', 'محمد')->call('saveView', 'بحث')->assertSet('viewError', __('hc.view_nothing_to_save'));
         $this->assertSame(1, SavedView::count());
 
         // Applying a view clears the search box.
-        Livewire::test(ProjectsIndex::class)->set('search', 'محمد')->call('applyView', SavedView::sole()->id)->assertSet('search', '')->assertSet('textFilters', []);
+        Livewire::test(ExplorePage::class)->set('search', 'محمد')->call('applyView', SavedView::sole()->id)->assertSet('search', '')->assertSet('textFilters', []);
     }
 
     public function test_other_users_private_views_are_invisible_and_untouchable(): void
@@ -118,18 +118,18 @@ class SavedViewScenarioTest extends TestCase
         $shared = SavedView::create(['account_id' => $this->financial->id, 'dataset' => 'projects', 'kind' => 'view', 'name' => 'مشترك من المالية',
             'spec' => ['filters' => [['field' => 'stage', 'op' => 'in', 'values' => ['preliminary']]], 'sort' => []], 'is_shared' => true, 'is_default' => false]);
 
-        $list = Livewire::test(ProjectsIndex::class)->assertDontSee('خاص بالمالية')->assertSee('مشترك من المالية');
+        $list = Livewire::test(ExplorePage::class)->assertDontSee('خاص بالمالية')->assertSee('مشترك من المالية');
         $names = array_column($list->viewData('filterBar')['views']['list'], 'name');
         $this->assertSame(['مشترك من المالية'], $names);
 
         $list->call('applyView', $private->id)->assertStatus(404);
-        Livewire::test(ProjectsIndex::class)->call('applyView', $shared->id)->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['preliminary']]]);
+        Livewire::test(ExplorePage::class)->call('applyView', $shared->id)->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['preliminary']]]);
 
         // A shared view of someone else can be applied but not changed, shared or deleted.
         foreach (['deleteView', 'toggleShareView', 'toggleDefaultView', 'overwriteView'] as $action) {
-            Livewire::test(ProjectsIndex::class)->call('toggleFilterValue', 'stage', 'full')->call($action, $shared->id)->assertForbidden();
+            Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'stage', 'full')->call($action, $shared->id)->assertForbidden();
         }
-        Livewire::test(ProjectsIndex::class)->call('renameView', $shared->id, 'x')->assertForbidden();
+        Livewire::test(ExplorePage::class)->call('renameView', $shared->id, 'x')->assertForbidden();
         $this->assertSame(2, SavedView::count());
         $this->assertSame('مشترك من المالية', $shared->fresh()->name);
     }
@@ -137,7 +137,7 @@ class SavedViewScenarioTest extends TestCase
     public function test_sharing_needs_the_projects_capability_and_a_shared_view_stays_in_the_viewers_cities(): void
     {
         [$dam, $alp] = [$this->cityId('DAM'), $this->cityId('ALP')];
-        $list = Livewire::test(ProjectsIndex::class)->call('toggleCity', $dam)->call('toggleCity', $alp)
+        $list = Livewire::test(ExplorePage::class)->call('toggleCity', $dam)->call('toggleCity', $alp)
             ->call('toggleFilterValue', 'stage', 'full')->call('saveView', 'دمشق وحلب');
         $view = SavedView::sole();
         $this->assertContains(['field' => 'city', 'op' => 'in', 'values' => [(string) $dam, (string) $alp]], $view->spec['filters']);
@@ -147,45 +147,45 @@ class SavedViewScenarioTest extends TestCase
         // A Damascus-only colleague sees the shared view; applying it lists Damascus projects only and says a filter was left out.
         $this->actingAs($this->financial);
         app(CityContext::class)->restrictTo([$dam]);
-        $other = Livewire::test(ProjectsIndex::class)->call('applyView', $view->id)
-            ->assertSet('cities', [$dam])->assertSet('viewNotice', __('hc.view_filters_dropped'));
-        $this->assertSame($this->projectsIn([$dam], 'full'), $other->viewData('projects')->total());
+        $other = Livewire::test(ExplorePage::class)->call('applyView', $view->id)
+            ->assertSet('filters.city.values', [(string) $dam])->assertSet('viewNotice', __('hc.view_filters_dropped'));
+        $this->assertSame($this->projectsIn([$dam], 'full'), $other->viewData('rowsPage')->total());
         $other->assertDontSee('ALP-');
 
-        // Without projects.view anywhere an account cannot share; it can still stop sharing.
+        // Without projects.view anywhere the projects are not a source of the page: their views are neither offered nor touched.
         DB::table('account_city_capabilities')->where('account_id', $this->dataEntry->id)->where('capability', 'projects.view')->update(['revoked_at' => now('UTC')]);
         $this->actingAs($this->dataEntry);
         app(CityContext::class)->restrictTo([$dam]);
-        $this->assertFalse(Livewire::test(ProjectsIndex::class)->instance()->canShareViews());
-        Livewire::test(ProjectsIndex::class)->call('toggleShareView', $view->id);
-        $this->assertFalse($view->fresh()->is_shared);
-        Livewire::test(ProjectsIndex::class)->call('toggleShareView', $view->id)->assertForbidden();
-        $this->assertFalse($view->fresh()->is_shared);
+        $page = Livewire::test(ExplorePage::class);
+        $this->assertNotSame('projects', $page->get('source'));
+        $this->assertSame([], $page->viewData('filterBar')['views']['list']);
+        $page->call('toggleShareView', $view->id)->assertForbidden();
+        $this->assertTrue($view->fresh()->is_shared);
     }
 
     public function test_the_default_view_opens_the_list_when_the_address_has_no_filters(): void
     {
-        $list = Livewire::test(ProjectsIndex::class)->call('toggleFilterValue', 'stage', 'full')->call('saveView', 'كامل');
+        $list = Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'stage', 'full')->call('saveView', 'كامل');
         $list->call('removeFilter', 'stage')->call('toggleFilterValue', 'stage', 'preliminary')->call('saveView', 'أولي');
         [$full, $prelim] = [SavedView::where('name', 'كامل')->sole(), SavedView::where('name', 'أولي')->sole()];
 
         $list->call('toggleDefaultView', $full->id)->call('toggleDefaultView', $prelim->id);
         $this->assertSame([false, true], [$full->fresh()->is_default, $prelim->fresh()->is_default], 'one default per account and list');
 
-        $opened = Livewire::test(ProjectsIndex::class)->assertSet('activeViewId', $prelim->id)->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['preliminary']]]);
-        $this->assertSame($this->projectsIn(DB::table('cities')->pluck('id')->all(), 'preliminary'), $opened->viewData('projects')->total());
+        $opened = Livewire::test(ExplorePage::class)->assertSet('activeViewId', $prelim->id)->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['preliminary']]]);
+        $this->assertSame($this->projectsIn(DB::table('cities')->pluck('id')->all(), 'preliminary'), $opened->viewData('rowsPage')->total());
 
         // Another account's default does not apply to me.
         $this->actingAs($this->financial);
-        Livewire::test(ProjectsIndex::class)->assertSet('activeViewId', null)->assertSet('filters', []);
+        Livewire::test(ExplorePage::class)->assertSet('activeViewId', null)->assertSet('filters', []);
         $this->actingAs($this->dataEntry);
 
         // Filters in the address win over the default view (query params stay set for the rest of this test).
-        Livewire::withQueryParams(['f' => ['stage' => ['op' => 'in', 'values' => ['full']]]])->test(ProjectsIndex::class)
+        Livewire::withQueryParams(['f' => ['stage' => ['op' => 'in', 'values' => ['full']]]])->test(ExplorePage::class)
             ->assertSet('activeViewId', null)->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['full']]]);
 
         // Toggling again removes the default.
-        Livewire::test(ProjectsIndex::class)->call('toggleDefaultView', $prelim->id);
+        Livewire::test(ExplorePage::class)->call('toggleDefaultView', $prelim->id);
         $this->assertFalse($prelim->fresh()->is_default);
     }
 
@@ -202,15 +202,15 @@ class SavedViewScenarioTest extends TestCase
                 'not a filter',
             ], 'sort' => [['field' => 'nope', 'dir' => 'sideways']]]]);
 
-        Livewire::test(ProjectsIndex::class)->assertOk()->assertSet('activeViewId', $view->id)
+        Livewire::test(ExplorePage::class)->assertOk()->assertSet('activeViewId', $view->id)
             ->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['full']], 'state' => ['op' => 'in', 'values' => [$financed]]])
             ->assertSet('textFilters', [])->assertSet('viewNotice', __('hc.view_filters_dropped'))->assertSee(__('hc.view_filters_dropped'));
 
         // A spec that is not even a filter list opens an unfiltered list with the notice.
         DB::table('saved_views')->where('id', $view->id)->update(['spec' => json_encode('broken')]);
-        $list = Livewire::test(ProjectsIndex::class)->assertOk()->assertSet('filters', [])->assertSet('viewNotice', __('hc.view_filters_dropped'));
-        $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), $list->viewData('projects')->total());
+        $list = Livewire::test(ExplorePage::class)->assertOk()->assertSet('filters', [])->assertSet('viewNotice', __('hc.view_filters_dropped'));
+        $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), $list->viewData('rowsPage')->total());
 
-        $this->get('/ar/projects')->assertOk()->assertSee(__('hc.views_mine'));
+        $this->get('/ar/explore')->assertOk()->assertSee(__('hc.views_mine'));
     }
 }

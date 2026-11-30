@@ -77,8 +77,8 @@ class AccountAdminScenarioTest extends TestCase
         $this->get('/ar/projects')->assertRedirect('/ar/account/password');
         $this->get('/ar/account/password')->assertOk()->assertSee(__('account.first_login', [], 'ar'));
         $this->post('/ar/account/password', ['password' => 'a-new-long-password-1', 'password_confirmation' => 'a-new-long-password-1'])->assertRedirect();
-        $this->get('/ar/projects')->assertOk();
-        $this->get('/ar/admin/accounts')->assertForbidden();
+        $this->followingRedirects()->get('/ar/projects')->assertOk();
+        $this->followingRedirects(false)->get('/ar/admin/accounts')->assertForbidden();
     }
 
     public function test_duplicate_desktop_users_become_one_account_after_review(): void

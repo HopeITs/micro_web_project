@@ -42,7 +42,7 @@ final class WorkspaceListExport
         return $this->cities($account, $dataset) !== [];
     }
 
-    /** @param  array{dataset: string, format: string, spec: array<string, mixed>, columns: list<string>}  $payload */
+    /** @param  array{dataset: string, format: string, spec: array<string, mixed>, columns: list<string>, search?: string}  $payload */
     public function issue(WebAccount $account, array $payload): string
     {
         $token = \Illuminate\Support\Str::random(40);
@@ -71,7 +71,8 @@ final class WorkspaceListExport
         $format = TableExport::format((string) ($payload['format'] ?? 'xlsx'));
         @set_time_limit(0);
         $fields = array_map(fn ($c) => $dataset->field($c), $columns);
-        $query = $spec->apply($dataset->query()->whereIn($dataset->cityColumn(), $cities), $dataset, [], false);
+        $query = $dataset->search($dataset->query()->whereIn($dataset->cityColumn(), $cities), (string) ($payload['search'] ?? ''));
+        $query = $spec->apply($query, $dataset, [], false);
         $count = (int) (clone $query)->toBase()->count();
         $sensitive = array_values(array_map(fn ($f) => $f->key, array_filter($fields, fn ($f) => $f->sensitive)));
         $this->audit->record($account->id, 'reports.exported', 'succeeded', decision: implode('/', array_filter([

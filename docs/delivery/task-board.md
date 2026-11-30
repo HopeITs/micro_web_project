@@ -1,5 +1,16 @@
 # Delivery task board
 
+## X6: simpler search, filtering, reports and home — requested 30 November 2026
+
+Proposal and mockup: [x6-simple-ui](../planning/x6-simple-ui/README.md). No site code changes until the owner approves it.
+
+| Task | Depends on | State |
+|---|---|---|
+| X6.0 Study the HR system, measure our pages, mockup | — | **done 30 Nov**, checked locally at desktop and phone width on invented data; **awaiting the owner's approval** |
+| X6.1 "Data" page: one table, stage tabs, column filters, one download dialog | X6.0 approved | todo |
+| X6.2 Home, sidebar groups, phone bottom bar | X6.0 approved | todo |
+| X6.3 "Reports" page, with X5.7 and X5.8 | X6.1; the reports table needs schema approval | todo |
+
 ## X5: one search page, any download, any report, real sample data online — requested 30 November 2026
 
 Plan and the owner's decisions of 30 Nov: [x5-search-reports-real-data.md](../planning/x5-search-reports-real-data.md). It comes before the rest of X4 W3.

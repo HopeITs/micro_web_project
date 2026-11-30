@@ -24,6 +24,12 @@ final class MeetingsSearchDataset extends SearchTypeDataset
         return 'profession_meetings.city_id';
     }
 
+    /** A meeting belongs to a career and a city, never to a project. */
+    public function projectColumn(): ?string
+    {
+        return null;
+    }
+
     public function query(): Builder
     {
         return ProfessionMeeting::query()->join('cities as ci', 'ci.id', '=', 'profession_meetings.city_id')

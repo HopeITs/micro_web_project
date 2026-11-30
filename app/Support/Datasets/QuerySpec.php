@@ -281,7 +281,7 @@ final class QuerySpec
 
     private static function compare(Builder $query, Field $field, string $operator, mixed $value): void
     {
-        $field->type === 'date' ? $query->whereDate($field->sql, $operator, $value) : $query->where($field->expression(), $operator, $value);
+        $field->type === 'date' ? $query->whereDate($field->expression(), $operator, $value) : $query->where($field->expression(), $operator, $value);
     }
 
     private static function between(Builder $query, Field $field, array $values): void
@@ -291,10 +291,10 @@ final class QuerySpec
         }
         [$from, $to] = $values;
         if ($from !== null && $from !== '') {
-            $field->type === 'date' ? $query->whereDate($field->sql, '>=', $from) : $query->where($field->expression(), '>=', $from);
+            $field->type === 'date' ? $query->whereDate($field->expression(), '>=', $from) : $query->where($field->expression(), '>=', $from);
         }
         if ($to !== null && $to !== '') {
-            $field->type === 'date' ? $query->whereDate($field->sql, '<=', $to) : $query->where($field->expression(), '<=', $to);
+            $field->type === 'date' ? $query->whereDate($field->expression(), '<=', $to) : $query->where($field->expression(), '<=', $to);
         }
     }
 }

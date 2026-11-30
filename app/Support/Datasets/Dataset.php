@@ -4,6 +4,7 @@ namespace App\Support\Datasets;
 
 use App\Support\ContactAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -202,6 +203,32 @@ abstract class Dataset
     public function cityColumn(): string
     {
         return $this->query()->getModel()->qualifyColumn('city_id');
+    }
+
+    // ---------------------------------------------------------------- the shared filters of "All data" (X5.6)
+
+    /** The column of the base query that holds the row's project id; null when the row is not tied to one project column. */
+    public function projectColumn(): ?string
+    {
+        return null;
+    }
+
+    /** How the rows belong to projects: 'project' (a project column), 'person' (through its beneficiaries) or 'none'. */
+    public function projectLink(): string
+    {
+        return $this->projectColumn() === null ? 'none' : 'project';
+    }
+
+    /**
+     * Keeps only the rows that belong to the given projects (a query selecting project ids). A source that is not tied to any
+     * project leaves the query as it is.
+     */
+    public function narrowToProjects(Builder $query, QueryBuilder $projectIds): void
+    {
+        $column = $this->projectColumn();
+        if ($column !== null) {
+            $query->whereIn($column, $projectIds);
+        }
     }
 
     // ---------------------------------------------------------------- reports (smart-search plan, phase 3)

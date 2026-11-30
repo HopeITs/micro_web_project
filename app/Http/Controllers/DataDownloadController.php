@@ -46,4 +46,13 @@ class DataDownloadController
 
         return $export->download($account, $token);
     }
+
+    /** X5.6: the "All data" file the page prepared, once. */
+    public function allData(Request $request, \App\Services\Reports\AllDataExport $export, string $locale, string $token): StreamedResponse
+    {
+        $account = $request->user();
+        abort_unless($account instanceof WebAccount, 403);
+
+        return $export->download($account, $token);
+    }
 }

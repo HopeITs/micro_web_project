@@ -1,29 +1,7 @@
 <div>
     {{-- X4 W2: one card for "what data" (source switch), "ask in words" and the ready questions. --}}
     <x-hc.card :flush="true" class="hc-ws-top" style="margin-block-end:16px">
-        <div class="hc-ws-sources" role="radiogroup" aria-label="{{ __('explore.dataset') }}">
-            @foreach($datasets as $key => $label)
-                <button type="button" role="radio" class="hc-ws-source" aria-checked="{{ $source === $key ? 'true' : 'false' }}" wire:click="$set('source', '{{ $key }}')" wire:key="src-{{ $key }}">
-                    <x-hc.icon :name="['projects' => 'folder', 'people' => 'users', 'installments' => 'coins', 'family_members' => 'home-heart'][$key] ?? 'table'" :size="17"/>{{ $label }}
-                </button>
-            @endforeach
-            @if($searchSources !== [])
-                {{-- X4 W2b part 2: the desktop's search types as further sources, grouped as on the Search page. --}}
-                <label @class(['hc-ws-more', 'is-current' => $inSearch])>
-                    <x-hc.icon name="layers" :size="17"/>
-                    <select wire:change="$set('source', $event.target.value)" aria-label="{{ __('data.more_sources') }}">
-                        <option value="" @selected(! $inSearch) disabled>{{ __('data.more_sources') }}</option>
-                        @foreach($searchSources as $group => $items)
-                            <optgroup label="{{ __('search.groups.'.$group) }}">
-                                @foreach($items as $key => $label)
-                                    <option value="{{ $key }}" @selected($source === $key)>{{ $label }}</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
-                </label>
-            @endif
-        </div>
+        @include('explore.partials.sources')
         {{-- X5.4: folded, so the page opens on the search and the list; the choice stays open while you work. --}}
         <details class="hc-calc hc-ws-help" wire:ignore.self>
             <summary><x-hc.icon name="spark" :size="16"/>{{ __('data.help_title') }}</summary>

@@ -11,6 +11,7 @@ use App\Services\People\PeopleService;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -44,6 +45,18 @@ final class FamilyMembersDataset extends Dataset
             ->join('families as f', fn ($j) => $j->on('f.id', '=', 'family_members.family_id')->whereNull('f.deleted_at'))
             ->join('cities as c', 'c.id', '=', 'family_members.city_id')
             ->leftJoin('people as hp', 'hp.id', '=', DB::raw(Households::keySql('family_members')));
+    }
+
+    public function projectLink(): string
+    {
+        return 'person';
+    }
+
+    /** The households headed by an applicant of the projects. */
+    public function narrowToProjects(Builder $query, QueryBuilder $projectIds): void
+    {
+        $applicants = DB::table('project_applicants as sa')->whereNull('sa.deleted_at')->whereIn('sa.project_id', $projectIds)->select('sa.person_id');
+        $query->whereIn(DB::raw(Households::keySql('family_members')), $applicants);
     }
 
     protected function define(): array

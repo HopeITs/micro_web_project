@@ -199,6 +199,11 @@ final class ProjectsDataset extends Dataset
         return 'projects.city_id';
     }
 
+    public function projectColumn(): ?string
+    {
+        return 'projects.id';
+    }
+
     /**
      * Terms (see SearchTerms) are OR'ed. A term that is a project number (DAM-1001, DAM 1001 or 1001) matches
      * that number (in that city when the code is given) or, when bare, a national number written exactly so;

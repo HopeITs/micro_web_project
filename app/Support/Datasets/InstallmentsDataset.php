@@ -34,6 +34,11 @@ final class InstallmentsDataset extends Dataset
         return ['applications.view', 'finance.view'];
     }
 
+    public function projectColumn(): ?string
+    {
+        return 'p.id';
+    }
+
     public function currencyField(): ?string
     {
         return 'currency';

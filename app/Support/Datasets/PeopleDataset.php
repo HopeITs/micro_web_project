@@ -14,6 +14,7 @@ use App\Support\ArabicSearch;
 use App\Support\CityContext;
 use App\Support\ProjectStatus;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -57,6 +58,19 @@ final class PeopleDataset extends Dataset
             ->leftJoinSub($own, 'own', 'own.person_id', '=', 'people.id')->leftJoin('family_members as fm', 'fm.id', '=', 'own.member_id')->leftJoin('families as f', 'f.id', '=', 'fm.family_id')
             ->leftJoinSub($projects, 'pa', 'pa.person_id', '=', 'people.id')
             ->leftJoinSub($latestEducation, 'le', 'le.person_id', '=', 'people.id')->leftJoin('person_educations as pe', 'pe.id', '=', 'le.education_id');
+    }
+
+    public function projectLink(): string
+    {
+        return 'person';
+    }
+
+    /** The applicants of the projects and the members of the households they head. */
+    public function narrowToProjects(Builder $query, QueryBuilder $projectIds): void
+    {
+        $applicants = DB::table('project_applicants as sa')->whereNull('sa.deleted_at')->whereIn('sa.project_id', $projectIds)->select('sa.person_id');
+        $members = DB::table('family_members as sm')->whereNull('sm.deleted_at')->whereIn(DB::raw(Households::keySql('sm')), $applicants)->select('sm.person_id');
+        $query->where(fn (Builder $any) => $any->whereIn('people.id', $applicants)->orWhereIn('people.id', $members));
     }
 
     protected function define(): array

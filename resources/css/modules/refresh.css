@@ -262,6 +262,37 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 .hc-downbar .hc-hint { flex-basis: 100%; margin: 0; }
 @media (max-width: 560px) { .hc-downbar-item { flex-basis: 100%; justify-content: space-between; } }
 
+/* X5.6 "All data": the groups, the shared filters and the progress of the file. */
+a.hc-ws-source { text-decoration: none; }
+.hc-all-intro { margin: 0; padding: 0 22px 14px; }
+.hc-all-h { margin: 0; font-size: 1rem; }
+.hc-all-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.hc-all-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 16px 24px; padding: 14px 22px 18px; }
+.hc-all-section { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hc-all-section legend { font-weight: 700; font-size: .85rem; color: var(--muted); padding: 0 0 6px; }
+.hc-all-check, .hc-all-options label { display: flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; }
+.hc-all-check small { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hc-all-filters { align-items: flex-start; }
+.hc-all-stages, .hc-city-chips:has(> .hc-label) { align-items: center; }
+.hc-all-stages { margin-inline-start: 18px; }
+.hc-all-pick > summary.is-set { background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+.hc-all-pick { min-width: 0; }
+.hc-all-pick > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.hc-all-pick > summary::-webkit-details-marker { display: none; }
+.hc-all-pick[open] { flex-basis: 100%; }
+.hc-all-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 0 18px; max-height: 280px; overflow: auto; margin-block-start: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.hc-all-options .hc-all-actions { grid-column: 1 / -1; margin: 0; }
+.hc-all-options .hc-hint { margin: 0; }
+.hc-all-years { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.hc-all-years legend { float: inline-start; font-weight: 600; font-size: .88rem; padding: 0; margin-inline-end: 8px; }
+.hc-all-years label { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.hc-all-years .hc-input { width: 96px; min-height: 36px; }
+@media (max-width: 560px) { .hc-all-years legend { inline-size: 100%; margin-block-end: 6px; } .hc-all-stages { margin-inline-start: 0; } }
+.hc-all-notes { padding: 0 22px 14px; }
+.hc-all-notes .hc-hint { margin: 0 0 4px; }
+.hc-all-progress, .hc-all-ready { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex-basis: 100%; }
+.hc-all-progress .hc-progress { flex: 1 1 220px; }
+
 /* workspace top card: source switch, ask in words, ready questions */
 .hc-ws-sources { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 22px 10px; }
 .hc-ws-source { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; transition: border-color .15s var(--ease), background .15s var(--ease), color .15s var(--ease), box-shadow .15s var(--ease); }

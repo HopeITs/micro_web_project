@@ -67,6 +67,11 @@ abstract class SearchTypeDataset extends Dataset
         return $this->pj.'.city_id';
     }
 
+    public function projectColumn(): ?string
+    {
+        return $this->pj.'.id';
+    }
+
     /** Joins the project with its city, its state in force and its beneficiary; `$on` holds the project id (null: the base is projects). */
     protected function withProject(Builder $query, ?string $on): Builder
     {

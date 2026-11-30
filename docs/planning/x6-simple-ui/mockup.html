@@ -342,7 +342,8 @@ $('#groups').innerHTML=['المشاريع','الأشخاص','أقساط القر
 $('#tasks').innerHTML=rows.filter(r=>r.stage==='دراسة').slice(-4).reverse().map(r=>`<div class="task"><div><b>${r.name}</b> · ${r.type}<div class="muted">${r.id} · ${r.city} · طلب بتاريخ ${r.date}</div></div><button>راجع</button></div>`).join('');
 $('#homeBars').innerHTML=plan.map(p=>`<div class="bar"><span>${p[0]}</span><span><i style="width:${p[3]/90*100}%"></i></span><b>${p[3]}</b></div>`).join('');
 head();draw();report();pageList();
-go(['home','data','reports'].includes(location.hash.slice(1))?location.hash.slice(1):'home');
+const fromHash=()=>go(['home','data','reports'].includes(location.hash.slice(1))?location.hash.slice(1):'home');
+addEventListener('hashchange',fromHash);fromHash();
 </script>
 </body>
 </html>

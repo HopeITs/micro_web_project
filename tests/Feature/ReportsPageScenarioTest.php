@@ -7,7 +7,9 @@ use App\Models\Report;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
+use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\Builder\ReportTemplates;
+use App\Services\Reports\Document\Elements\Table;
 use App\Services\Reports\Saved\ReportStore;
 use App\Support\DataHub;
 use Database\Seeders\DatabaseSeeder;
@@ -238,5 +240,109 @@ class ReportsPageScenarioTest extends TestCase
         $this->assertSame(0, $this->audits($reader, 'reports.downloaded'));
         $this->actingAs($reader)->get(route('reports.saved.document', ['locale' => 'ar', 'report' => $id, 'format' => 'pptx']))->assertNotFound();
         $this->assertNotNull($theirs);
+    }
+
+    /** @return array{0: int, 1: int} the page and item index of the first table or chart the test accepts */
+    private function findItem(array $pages, \Closure $accept): array
+    {
+        foreach ($pages as $p => $page) {
+            foreach ($page['items'] ?? [] as $j => $item) {
+                if (in_array($item['type'], ['table', 'chart'], true) && $accept($item)) {
+                    return [$p, $j];
+                }
+            }
+        }
+        $this->fail('No such table or chart.');
+    }
+
+    public function test_a_question_table_is_edited_switched_to_a_chart_cancelled_and_refused_outside_the_rules(): void
+    {
+        app()->setLocale('en');
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)
+            ->set('question', 'number of projects by status')->set('questionKind', 'table')->call('ask')->call('addAnswer', true);
+        $p = $page->get('current');
+        $before = $page->get('pages')[$p]['items'][0];
+        $this->assertSame('state', $before['data']['rows']['field']);
+
+        // Edit: rows by project type, a second measure (beneficiaries each once, as a share of the total).
+        $page->call('editItem', 0)->assertSet('editing', 0)->assertSee(__('reports_page.edit_apply'))
+            ->set('draft.rows.field', 'project_type')->call('addMeasure')->set('draft.measures.1.type', 'persons')->set('draft.measures.1.percent', 'total')
+            ->call('applyEdit')->assertSet('editing', null)->assertSet('draftError', null)->assertSet('dirty', true);
+        $item = $page->get('pages')[$p]['items'][0];
+        $this->assertSame('project_type', $item['data']['rows']['field']);
+        $this->assertSame(['count', 'persons'], array_column($item['data']['measures'], 'type'));
+        // The computed table follows: one row per project type, the two measures and the share.
+        $document = app(ReportOutput::class)->preview($this->admin, [], [$page->get('pages')[$p]], 'en');
+        $table = collect($document->pages[0]->elements)->first(fn ($e) => $e instanceof Table);
+        $this->assertCount(4, $table->headers);
+        $types = DB::table('projects')->whereNull('deleted_at')->distinct()->pluck('project_type_id')->filter()->count();
+        $this->assertCount($types, $table->rows);
+        $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), $table->total[1]);
+
+        // Table to chart.
+        $page->call('editItem', 0)->set('draft.kind', 'hbar')->call('applyEdit');
+        $this->assertSame(['type' => 'chart', 'chart' => 'hbar'], array_intersect_key($page->get('pages')[$p]['items'][0], ['type' => 1, 'chart' => 1]));
+        $chart = $page->get('pages')[$p]['items'][0];
+
+        // Cancel leaves it as it was.
+        $page->call('editItem', 0)->set('draft.rows.field', 'stage')->set('draft.kind', 'pie')->call('cancelEdit')->assertSet('editing', null);
+        $this->assertSame($chart, $page->get('pages')[$p]['items'][0]);
+
+        // A field a report may not use (national number) and the same field twice are refused; nothing changes.
+        $page->call('editItem', 0)->set('draft.rows.field', 'national_number')->call('applyEdit')
+            ->assertSet('draftError', __('reports_page.edit_not_allowed'))->assertSet('editing', 0);
+        $page->set('draft.rows.field', 'stage')->set('draft.columns.field', 'stage')->call('applyEdit')->assertSet('draftError', __('reports_page.edit_same_field'));
+        $page->call('cancelEdit');
+        $this->assertSame($chart, $page->get('pages')[$p]['items'][0]);
+
+        // A source the account may not read: a projects-only account cannot move the chart to family members.
+        $limited = $this->account('report.limited', 'communication', $this->first);
+        Livewire::actingAs($limited)->test(ReportsPage::class)
+            ->set('question', 'number of projects by status')->call('ask')->call('addAnswer', true)
+            ->call('editItem', 0)->assertSet('editing', 0)
+            ->set('draft.source', 'family_members')->assertSet('draftError', __('reports_page.edit_not_allowed'))
+            ->call('applyEdit')->assertSet('draftError', __('reports_page.edit_not_allowed'));
+    }
+
+    public function test_template_elements_keep_their_bands_groups_and_conditions_when_edited(): void
+    {
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'city_statistical');
+        // The applicants' ages: bands of a number field.
+        [$p, $j] = $this->findItem($page->get('pages'), fn ($i) => $i['type'] === 'table' && ($i['data']['rows']['field'] ?? null) === 'owner_years');
+        $original = $page->get('pages')[$p]['items'][$j];
+        $page->call('selectPage', $p)->call('editItem', $j);
+        $this->assertCount(3, $page->get('draft')['rows']['bands']);
+        $page->set('draft.rows.bands.2.label', '60 فأكثر')->call('addBand', 'rows')->set('draft.rows.bands.3.from', '80')->call('applyEdit')->assertSet('draftError', null);
+        $bands = $page->get('pages')[$p]['items'][$j]['data']['rows']['bands'];
+        $this->assertCount(4, $bands);
+        $this->assertSame(['from' => 19, 'to' => 43, 'label' => '19-42'], $bands[0]);
+        $this->assertSame('60 فأكثر', $bands[2]['label']);
+        $this->assertSame($original['data']['measures'][1]['filters'], $page->get('pages')[$p]['items'][$j]['data']['measures'][1]['filters']);
+
+        // Value groups (ongoing / closed) and the data's own condition (funded only) survive an edit of the chart kind.
+        [$p, $j] = $this->findItem($page->get('pages'), fn ($i) => ! empty($i['data']['rows']['groups']) && ! empty($i['data']['filters']));
+        $original = $page->get('pages')[$p]['items'][$j];
+        $page->call('selectPage', $p)->call('editItem', $j)->set('draft.kind', 'bar')->call('applyEdit')->assertSet('draftError', null);
+        $edited = $page->get('pages')[$p]['items'][$j];
+        $this->assertSame('bar', $edited['chart']);
+        $this->assertSame($original['data']['rows']['groups'], $edited['data']['rows']['groups']);
+        $this->assertSame($original['data']['filters'], $edited['data']['filters']);
+        // The edited report is still a valid definition that saves.
+        $page->set('name', 'معدّل')->call('save')->assertSet('error', null)->assertSet('dirty', false);
+    }
+
+    public function test_a_shared_report_cannot_be_edited_by_someone_else(): void
+    {
+        $template = ReportTemplates::make('city_statistical', 'ar');
+        $report = app(ReportStore::class)->create($this->admin, 'مشترك', 'city_statistical', [], $template['pages']);
+        app(ReportStore::class)->share($this->admin, $report->id);
+        $colleague = $this->account('report.reader2', 'data-entry', $this->second);
+        [$p, $j] = $this->findItem($report->pages, fn ($i) => $i['type'] === 'table');
+        $theirs = Livewire::actingAs($colleague)->withQueryParams(['r' => (string) $report->id])->test(ReportsPage::class)
+            ->assertSet('own', false)->call('selectPage', $p)->assertDontSee(__('reports_page.edit_data'))
+            ->call('editItem', $j)->assertSet('editing', null)
+            ->set('draft', ['kind' => 'pie'])->call('applyEdit')->call('save');
+        $this->assertSame($report->pages, $theirs->get('pages'));
+        $this->assertSame($report->pages, $report->fresh()->pages);
     }
 }

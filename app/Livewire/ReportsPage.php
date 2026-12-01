@@ -4,12 +4,14 @@ namespace App\Livewire;
 
 use App\Models\WebAccount;
 use App\Services\Reports\Builder\ReportComputer;
+use App\Services\Reports\Builder\ReportItemEditor;
 use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\Builder\ReportQuestion;
 use App\Services\Reports\Builder\ReportTemplates;
 use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
 use App\Support\Datasets\DatasetRegistry;
+use App\Support\Datasets\ReportSpec;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -78,6 +80,14 @@ class ReportsPage extends Component
 
     public bool $dirty = false;
 
+    /** X6.3 R3c: the table or chart of the current page being edited (its index), and its form (ReportItemEditor::draft()). */
+    public ?int $editing = null;
+
+    /** @var array<string, mixed> */
+    public array $draft = [];
+
+    public ?string $draftError = null;
+
     public ?string $message = null;
 
     public ?string $error = null;
@@ -133,6 +143,7 @@ class ReportsPage extends Component
         $this->shared = false;
         $this->owner = null;
         $this->templateKey = $template['template_key'];
+        $this->cancelEdit();
         $this->outOfScope = false;
         $this->name = $template['name'];
         $this->pages = $template['pages'];
@@ -157,6 +168,7 @@ class ReportsPage extends Component
         $this->shared = (bool) $report->is_shared;
         $this->owner = $opened->own ? null : (string) $report->account?->username;
         $this->templateKey = $report->template_key;
+        $this->cancelEdit();
         $this->outOfScope = $opened->outOfScope;
         $this->name = (string) $report->name;
         $this->pages = array_values((array) $report->pages);
@@ -178,6 +190,7 @@ class ReportsPage extends Component
 
     public function selectPage(int $index): void
     {
+        $this->cancelEdit();
         if (isset($this->pages[$index])) {
             $this->current = $index;
         }
@@ -200,6 +213,7 @@ class ReportsPage extends Component
 
     public function removePage(int $index): void
     {
+        $this->cancelEdit();
         if (! $this->editable() || ! isset($this->pages[$index]) || count($this->pages) <= 1) {
             return;
         }
@@ -210,6 +224,7 @@ class ReportsPage extends Component
 
     public function movePage(int $index, int $delta): void
     {
+        $this->cancelEdit();
         $to = $index + ($delta < 0 ? -1 : 1);
         if (! $this->editable() || ! isset($this->pages[$index], $this->pages[$to])) {
             return;
@@ -246,6 +261,7 @@ class ReportsPage extends Component
 
     public function removeItem(int $index): void
     {
+        $this->cancelEdit();
         $p = $this->contentPage();
         if (! $this->editable() || $p === null || ! isset($this->pages[$p]['items'][$index])) {
             return;
@@ -256,6 +272,7 @@ class ReportsPage extends Component
 
     public function moveItem(int $index, int $delta): void
     {
+        $this->cancelEdit();
         $p = $this->contentPage();
         $to = $index + ($delta < 0 ? -1 : 1);
         if (! $this->editable() || $p === null || ! isset($this->pages[$p]['items'][$index], $this->pages[$p]['items'][$to])) {
@@ -279,6 +296,119 @@ class ReportsPage extends Component
         } else {
             $this->pages[$p]['items'][$index][$part] = $lines;
         }
+        $this->changed();
+    }
+
+    // ---------------------------------------------------------------- editing a table or chart (X6.3 R3c)
+
+    private function editor(): ReportItemEditor
+    {
+        return app(ReportItemEditor::class);
+    }
+
+    public function editItem(int $index): void
+    {
+        $p = $this->contentPage();
+        $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
+        if (! $this->editable() || ! in_array($item['type'] ?? null, ['table', 'chart'], true)) {
+            return;
+        }
+        $this->editing = $index;
+        $this->draft = $this->editor()->draft($item);
+        $this->draftError = null;
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->editing = null;
+        $this->draft = [];
+        $this->draftError = null;
+    }
+
+    /** A new source resets the fields and conditions; a new row or column field resets its grain, groups and bands. */
+    public function updatedDraft(mixed $value, ?string $key = null): void
+    {
+        if ($this->editing === null || ! $this->editable()) {
+            return;
+        }
+        $dataset = DatasetRegistry::find((string) ($this->draft['source'] ?? ''));
+        if ($dataset === null || ! isset($this->editor()->sources($this->account())[$dataset->key()])) {
+            $this->draftError = __('reports_page.edit_not_allowed');
+
+            return;
+        }
+        $this->draftError = null;
+        if ($key === 'source') {
+            $this->draft = $this->editor()->withSource($this->draft, $dataset);
+        } elseif (in_array($key, ['rows.field', 'columns.field'], true)) {
+            $this->draft = $this->editor()->withField($this->draft, explode('.', $key)[0], $dataset);
+        } elseif (preg_match('/\Ameasures\.(\d+)\.type\z/', $key, $m) === 1 && isset($this->draft['measures'][(int) $m[1]])) {
+            $measure = &$this->draft['measures'][(int) $m[1]];
+            if (! in_array($measure['type'], ReportSpec::FIELD_MEASURES, true)) {
+                $measure['field'] = '';
+            } elseif ($measure['field'] === '') {
+                $measure['field'] = (string) array_key_first($this->editor()->measureFields($dataset));
+            }
+            if (! ReportItemEditor::percentable($measure['type'])) {
+                $measure['percent'] = '';
+            }
+        }
+    }
+
+    public function addMeasure(): void
+    {
+        if ($this->editing !== null && count($this->draft['measures'] ?? []) < ReportSpec::MAX_MEASURES) {
+            $this->draft['measures'][] = ['key' => '', 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', 'filters' => []];
+        }
+    }
+
+    public function removeMeasure(int $index): void
+    {
+        if ($this->editing !== null && count($this->draft['measures'] ?? []) > 1 && isset($this->draft['measures'][$index])) {
+            array_splice($this->draft['measures'], $index, 1);
+        }
+    }
+
+    public function addBand(string $dimension): void
+    {
+        if ($this->editing !== null && in_array($dimension, ['rows', 'columns'], true) && count($this->draft[$dimension]['bands']) < ReportSpec::MAX_BANDS) {
+            $this->draft[$dimension]['bands'][] = ['from' => '', 'to' => '', 'label' => ''];
+        }
+    }
+
+    public function removeBand(string $dimension, int $index): void
+    {
+        if ($this->editing !== null && in_array($dimension, ['rows', 'columns'], true) && isset($this->draft[$dimension]['bands'][$index])) {
+            array_splice($this->draft[$dimension]['bands'], $index, 1);
+        }
+    }
+
+    /** The value groups back to one row per value. */
+    public function clearGroups(string $dimension): void
+    {
+        if ($this->editing !== null && in_array($dimension, ['rows', 'columns'], true)) {
+            $this->draft[$dimension]['groups'] = [];
+        }
+    }
+
+    /** Checks the form (sources and fields the account may read, then ReportDefinition) and only then replaces the item. */
+    public function applyEdit(): void
+    {
+        $p = $this->contentPage();
+        if (! $this->editable() || $p === null || $this->editing === null || ! isset($this->pages[$p]['items'][$this->editing])) {
+            $this->cancelEdit();
+
+            return;
+        }
+        try {
+            $item = $this->editor()->item($this->account(), $this->draft);
+        } catch (ValidationException $e) {
+            $this->draftError = collect($e->errors())->flatten()->first();
+
+            return;
+        }
+        $this->pages[$p]['items'][$this->editing] = $item;
+        $this->cancelEdit();
         $this->changed();
     }
 
@@ -540,6 +670,24 @@ class ReportsPage extends Component
         };
     }
 
+    /** The choices of the table or chart editor: only sources the account reads and fields a report may use. */
+    private function editOptions(): ?array
+    {
+        if ($this->editing === null || $this->draft === []) {
+            return null;
+        }
+        $editor = $this->editor();
+        $sources = $editor->sources($this->account());
+        $dataset = $sources[(string) $this->draft['source']] ?? null;
+
+        return [
+            'sources' => array_map(fn ($d) => $d->label(), $sources),
+            'fields' => $dataset === null ? [] : $editor->dimensionFields($dataset),
+            'types' => $dataset === null ? [] : $editor->measureTypes($dataset),
+            'measureFields' => $dataset === null ? [] : $editor->measureFields($dataset),
+        ];
+    }
+
     public function render(): View
     {
         $account = $this->account();
@@ -576,6 +724,7 @@ class ReportsPage extends Component
             'editable' => $this->editable(),
             'canExport' => $this->canExport(),
             'currentPage' => $this->pages[$this->current] ?? null,
+            'editOptions' => $this->editOptions(),
         ]);
     }
 }

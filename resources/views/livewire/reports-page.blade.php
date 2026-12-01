@@ -32,6 +32,11 @@
         .rp-preview .rd-sheet{width:auto;min-height:0;margin:8px 0;padding:16px}
         .rp-preview .rd-cover{min-height:260px}
         .rp-answer .rd-sheet{box-shadow:none;border:1px solid var(--line)}
+        .rp-editor{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+        .rp-editor .hc-select,.rp-editor .hc-input{width:100%;min-width:0}
+        .rp-dim,.rp-measure{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:var(--radius-sm);padding:8px}
+        .rp-band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}
+        .rp-check{display:flex;gap:6px;align-items:center;font-size:.9rem}
         .rp-state{font-size:.85rem;color:var(--muted)}
         @media (max-width:980px){.rp-grid{grid-template-columns:minmax(0,1fr)}}
     </style>
@@ -216,6 +221,102 @@
                                     @if(in_array($item['type'], ['section', 'table', 'chart'], true))
                                         <label class="sr-only" for="rp-it-{{ $j }}">{{ __('reports_page.item_title') }}</label>
                                         <input id="rp-it-{{ $j }}" type="text" class="hc-input" maxlength="200" wire:model.blur="pages.{{ $current }}.items.{{ $j }}.title" placeholder="{{ __('reports_page.item_title') }}">
+                                        @if($item['type'] !== 'section' && ! ($editing === $j && $editOptions))
+                                            <div><x-hc.button variant="secondary" size="sm" icon="edit" wire:click="editItem({{ $j }})">{{ __('reports_page.edit_data') }}</x-hc.button></div>
+                                        @elseif($item['type'] !== 'section')
+                                            {{-- X6.3 R3c: the data of this table or chart; applied only after ReportItemEditor and ReportDefinition accept it. --}}
+                                            <div class="rp-editor" wire:key="editor-{{ $current }}-{{ $j }}" role="group" aria-label="{{ __('reports_page.edit_data') }}">
+                                                @if($draftError)<x-hc.alert type="danger">{{ $draftError }}</x-hc.alert>@endif
+                                                <div class="rp-row" role="group" aria-label="{{ __('reports_page.question_kind') }}">
+                                                    @foreach(\App\Services\Reports\Builder\ReportItemEditor::KINDS as $kind)
+                                                        <button type="button" class="hc-chip" wire:click="$set('draft.kind', '{{ $kind }}')" aria-pressed="{{ $draft['kind'] === $kind ? 'true' : 'false' }}">{{ __('reports_page.kind.'.$kind) }}</button>
+                                                    @endforeach
+                                                </div>
+                                                <x-hc.field :label="__('reports_page.edit_source')" for="rp-ed-source">
+                                                    <select id="rp-ed-source" class="hc-select" wire:model.live="draft.source">
+                                                        @foreach($editOptions['sources'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                                                    </select>
+                                                </x-hc.field>
+                                                @if($draft['dropped'])<p class="hc-hint">{{ __('reports_page.edit_conditions_dropped') }}</p>@endif
+                                                @if($draft['filters'] !== [])<p class="hc-hint">{{ __('reports_page.edit_conditions_kept', ['count' => count($draft['filters'])]) }}</p>@endif
+                                                @foreach(['rows', 'columns'] as $dim)
+                                                    @php($chosen = $editOptions['fields'][$draft[$dim]['field']] ?? null)
+                                                    <div class="rp-dim">
+                                                        <x-hc.field :label="__('reports_page.edit_'.$dim)" for="rp-ed-{{ $dim }}">
+                                                            <select id="rp-ed-{{ $dim }}" class="hc-select" wire:model.live="draft.{{ $dim }}.field">
+                                                                @if($dim === 'columns')<option value="">{{ __('reports_page.edit_no_columns') }}</option>@endif
+                                                                @foreach($editOptions['fields'] as $key => $f)
+                                                                    <option value="{{ $key }}">{{ $f['label'] }}{{ $f['bands'] ? ' '.__('reports_page.edit_by_bands') : '' }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                        </x-hc.field>
+                                                        @if($chosen['date'] ?? false)
+                                                            <x-hc.field :label="__('report_builder.grain')" for="rp-ed-{{ $dim }}-grain">
+                                                                <select id="rp-ed-{{ $dim }}-grain" class="hc-select" wire:model="draft.{{ $dim }}.grain">
+                                                                    <option value="year">{{ __('report_builder.grain_year') }}</option><option value="month">{{ __('report_builder.grain_month') }}</option>
+                                                                </select>
+                                                            </x-hc.field>
+                                                        @endif
+                                                        @if($draft[$dim]['groups'] !== [])
+                                                            <p class="hc-label">{{ __('reports_page.edit_groups') }}</p>
+                                                            @foreach($draft[$dim]['groups'] as $g => $group)
+                                                                <label class="sr-only" for="rp-ed-{{ $dim }}-g{{ $g }}">{{ __('reports_page.edit_group_label') }}</label>
+                                                                <input id="rp-ed-{{ $dim }}-g{{ $g }}" type="text" class="hc-input" maxlength="80" wire:model="draft.{{ $dim }}.groups.{{ $g }}.label">
+                                                            @endforeach
+                                                            <p class="hc-hint">{{ __('reports_page.edit_groups_hint') }}</p>
+                                                            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearGroups('{{ $dim }}')">{{ __('reports_page.edit_clear_groups') }}</x-hc.button>
+                                                        @endif
+                                                        @if($chosen['bands'] ?? false)
+                                                            <p class="hc-label">{{ __('reports_page.edit_bands') }}</p>
+                                                            @foreach($draft[$dim]['bands'] as $b => $band)
+                                                                <div class="rp-band" wire:key="band-{{ $dim }}-{{ $b }}">
+                                                                    <input type="number" step="any" class="hc-input" wire:model="draft.{{ $dim }}.bands.{{ $b }}.from" placeholder="{{ __('reports_page.edit_band_from') }}" aria-label="{{ __('reports_page.edit_band_from') }}">
+                                                                    <input type="number" step="any" class="hc-input" wire:model="draft.{{ $dim }}.bands.{{ $b }}.to" placeholder="{{ __('reports_page.edit_band_to') }}" aria-label="{{ __('reports_page.edit_band_to') }}">
+                                                                    <input type="text" class="hc-input" maxlength="80" wire:model="draft.{{ $dim }}.bands.{{ $b }}.label" placeholder="{{ __('reports_page.edit_band_label') }}" aria-label="{{ __('reports_page.edit_band_label') }}">
+                                                                    <button type="button" class="rp-mini" wire:click="removeBand('{{ $dim }}', {{ $b }})" aria-label="{{ __('reports_page.remove') }}" title="{{ __('reports_page.remove') }}">✕</button>
+                                                                </div>
+                                                            @endforeach
+                                                            <p class="hc-hint">{{ __('reports_page.edit_bands_hint') }}</p>
+                                                            <x-hc.button variant="ghost" size="sm" icon="plus" wire:click="addBand('{{ $dim }}')">{{ __('reports_page.edit_add_band') }}</x-hc.button>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                                <p class="hc-label">{{ __('reports_page.edit_measures_title') }}</p>
+                                                @foreach($draft['measures'] as $m => $measure)
+                                                    <div class="rp-measure" wire:key="measure-{{ $m }}">
+                                                        <select class="hc-select" wire:model.live="draft.measures.{{ $m }}.type" aria-label="{{ __('report_builder.measure') }}">
+                                                            @foreach($editOptions['types'] as $type)<option value="{{ $type }}">{{ __('report_builder.measure_'.$type) }}</option>@endforeach
+                                                        </select>
+                                                        @if(in_array($measure['type'], \App\Support\Datasets\ReportSpec::FIELD_MEASURES, true))
+                                                            <select class="hc-select" wire:model="draft.measures.{{ $m }}.field" aria-label="{{ __('report_builder.measure_field') }}">
+                                                                @foreach($editOptions['measureFields'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                                                            </select>
+                                                        @endif
+                                                        @if(\App\Services\Reports\Builder\ReportItemEditor::percentable($measure['type']))
+                                                            <select class="hc-select" wire:model="draft.measures.{{ $m }}.percent" aria-label="{{ __('reports_page.edit_percent') }}">
+                                                                <option value="">{{ __('reports_page.edit_no_percent') }}</option>
+                                                                @foreach(\App\Support\Datasets\ReportSpec::PERCENTS as $percent)<option value="{{ $percent }}">{{ __('report_builder.percent_'.$percent) }}</option>@endforeach
+                                                            </select>
+                                                        @endif
+                                                        <input type="text" class="hc-input" maxlength="80" wire:model="draft.measures.{{ $m }}.label" placeholder="{{ __('reports_page.edit_measure_label') }}" aria-label="{{ __('reports_page.edit_measure_label') }}">
+                                                        @if($measure['filters'] !== [])<p class="hc-hint">{{ __('reports_page.edit_conditions_kept', ['count' => count($measure['filters'])]) }}</p>@endif
+                                                        @if(count($draft['measures']) > 1)
+                                                            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="removeMeasure({{ $m }})">{{ __('reports_page.remove') }}</x-hc.button>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                                <div><x-hc.button variant="ghost" size="sm" icon="plus" wire:click="addMeasure">{{ __('reports_page.edit_add_measure') }}</x-hc.button></div>
+                                                @if($draft['kind'] === 'table')
+                                                    <label class="rp-check"><input type="checkbox" class="hc-check" wire:model="draft.total">{{ __('reports_page.edit_total') }}</label>
+                                                @else
+                                                    <label class="rp-check"><input type="checkbox" class="hc-check" wire:model="draft.percent">{{ __('reports_page.edit_chart_percent') }}</label>
+                                                @endif
+                                                <div class="rp-row">
+                                                    <x-hc.button icon="check" wire:click="applyEdit">{{ __('reports_page.edit_apply') }}</x-hc.button>
+                                                    <x-hc.button variant="secondary" wire:click="cancelEdit">{{ __('reports_page.edit_cancel') }}</x-hc.button>
+                                                </div>
+                                            </div>
+                                        @endif
                                     @elseif($item['type'] === 'note')
                                         <label class="sr-only" for="rp-it-{{ $j }}">{{ __('reports_page.note_text') }}</label>
                                         <textarea id="rp-it-{{ $j }}" class="hc-textarea" rows="2" maxlength="2000" wire:model.blur="pages.{{ $current }}.items.{{ $j }}.text"></textarea>

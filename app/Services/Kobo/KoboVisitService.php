@@ -25,8 +25,8 @@ use Illuminate\Validation\ValidationException;
  * and plan the next reminder ({@see KoboSchedule}).
  *
  * Form definitions come from `kobo_forms` (city, type, category, fixed stage, the project-number / stage / vehicle fields) and the question
- * catalogue ({@see KoboCatalog}). Four kinds of field are not asked: the project number and the beneficiary name (taken from the project),
- * and the companion lists (replaced by the visitor accounts). Form errors are keyed `a.{index}` (flat field) and `r.{group}.{row}.{index}`
+ * catalogue ({@see KoboCatalog}). Not asked: the project number and the beneficiary name (taken from the project), the companion lists
+ * (replaced by the visitor accounts) and what the project file answers read-only ({@see KoboAutofill}). Form errors are keyed `a.{index}` (flat field) and `r.{group}.{row}.{index}`
  * (repeat group) so the page can show them beside the field; indexes are the field's position in {@see spec()}.
  *
  * Capabilities per city: `visits.manage` / `visits.delete` for opening forms, `me_visits.manage` / `me_visits.delete` for monitoring and
@@ -41,7 +41,7 @@ final class KoboVisitService
     /** Desktop `IsNetProfit`: the three wordings of the monthly net income question. */
     private const NET_INCOME = ['ما هو متوسط صافي الدخل الشهري خلال الفترة السابقة ؟', 'ما هو متوسط صافي الدخل الشهري خلال ال الفترة السابقة ؟', 'ما هو صافي الدخل الشهري خلال ال 6 اشهر الماضية؟'];
 
-    public function __construct(private VisitSupport $support, private AccountAuditTrail $audit, private KoboSchedule $schedule) {}
+    public function __construct(private VisitSupport $support, private AccountAuditTrail $audit, private KoboSchedule $schedule, private KoboAutofill $autofill) {}
 
     // ---------------------------------------------------------------- the form
 
@@ -51,9 +51,52 @@ final class KoboVisitService
         $suggested = $this->category($project);
         $rows = DB::table('kobo_forms')->where('city_id', $project->city_id)->where('is_active', true)->whereNull('deleted_at')->get(['form_uid', 'form_name', 'visit_type', 'visit_category']);
         $vehicle = $this->support->classify($project)['vehicle'];
+        $opened = DB::table('visits')->where('project_id', $project->id)->whereNull('deleted_at')->pluck('kind')->all();
+        $taken = fn ($f) => $f->visit_type === 'opening' && in_array($f->visit_category === 'vehicle' ? 'V-op' : 'O-op', $opened, true);
 
-        return $rows->filter(fn ($f) => $this->fits($f, $vehicle))->sortBy(fn ($f) => [$f->visit_category === $suggested ? 0 : 1, ['opening' => 0, 'monitoring' => 1, 'final' => 2][$f->visit_type] ?? 3, $f->form_name])
-            ->map(fn ($f) => (object) ['uid' => $f->form_uid, 'name' => (string) $f->form_name, 'type' => (string) $f->visit_type, 'category' => (string) $f->visit_category, 'suggested' => $f->visit_category === $suggested])->values()->all();
+        return $rows->filter(fn ($f) => $this->fits($f, $vehicle))->sortBy(fn ($f) => [$taken($f) ? 1 : 0, $f->visit_category === $suggested ? 0 : 1, ['opening' => 0, 'monitoring' => 1, 'final' => 2][$f->visit_type] ?? 3, $f->form_name])
+            ->map(fn ($f) => (object) ['uid' => $f->form_uid, 'name' => (string) $f->form_name, 'type' => (string) $f->visit_type, 'category' => (string) $f->visit_category, 'suggested' => $f->visit_category === $suggested, 'taken' => $taken($f)])->values()->all();
+    }
+
+    /** Why the project takes no new Kobo visit ('rehab' or 'not_funded'), or null when it does. */
+    public function blocked(object $project): ?string
+    {
+        return match (true) {
+            $this->support->classify($project)['rehab'] => 'rehab',
+            ! $this->support->funded($this->support->current((int) $project->id)) => 'not_funded',
+            default => null,
+        };
+    }
+
+    /**
+     * What already rules out saving a new monitoring or final visit of this person on this date, in words, so the page says it before the
+     * questions are answered. Null when nothing does (or it cannot be told yet).
+     *
+     * @param  array<int, mixed>  $a  the page's answers (a form with a stage question)
+     */
+    public function warning(object $project, string $formUid, int $personId, string $date, array $a): ?string
+    {
+        $form = $this->formRow((int) $project->city_id, $formUid);
+        if ($form->visit_type === 'opening' || $personId < 1 || ! Fields::isDate($date)) {
+            return null;
+        }
+        $category = $this->visitCategory($form, $project);
+        if ($form->visit_type === 'final') {
+            $stage = 4;
+        } elseif (KoboSchedule::production($category)) {
+            [$stage, $error] = $this->productionNext($category, (int) $project->id, $personId, $date, 0);
+            if ($error !== null) {
+                return __('kobo.errors.'.$error);
+            }
+        } elseif ($form->fixed_stage !== null) {
+            $stage = (int) $form->fixed_stage;
+        } else {
+            $field = $form->stage_field === null ? null : collect($this->spec($form)['fields'])->firstWhere('path', $form->stage_field);
+            $stage = $field === null ? null : $this->stageNumber((string) (is_scalar($a[$field['index']] ?? null) ? $a[$field['index']] : ''));
+        }
+        $kind = $form->visit_category === 'vehicle' ? 'v' : 'o';
+
+        return $stage !== null && $this->numberUsed((int) $project->id, $personId, $kind, (string) $stage, null) ? __('kobo.errors.number_used', ['number' => $stage]) : null;
     }
 
     /** Vehicle forms belong to vehicle projects and the other forms to the rest (the desktop's V/O visit kinds). */
@@ -75,7 +118,8 @@ final class KoboVisitService
 
     /**
      * The form's questions in order. Each: index, path, label, kind, choices, section, group (repeat group path or null), role
-     * (null = asked; 'project', 'person', 'visitor' = filled by the page; 'plate', 'stage' = asked and used).
+     * (null = asked; 'project', 'person', 'visitor' = filled by the page; 'plate', 'stage' = asked and used), auto (the project-file
+     * source that answers it, see {@see KoboAutofill}, or null).
      *
      * @return array{fields: list<array<string, mixed>>, groups: array<string, int>}
      */
@@ -92,7 +136,7 @@ final class KoboVisitService
                 $path === $form->visitor_choice_field, $path === $form->visitor_text_field, str_contains((string) $field['type'], ' Names_') => 'visitor',
                 $path === $form->vehicle_number_field => 'plate',
                 $path === $form->stage_field => 'stage',
-                default => null,
+                default => KoboAutofill::role((string) $form->form_uid, $field),
             };
             $group = null;
             if (! empty($field['repeat'])) {
@@ -100,7 +144,7 @@ final class KoboVisitService
                 $groups[$group] ??= count($groups);
             }
             $fields[] = ['index' => $index, 'path' => $path, 'label' => (string) $field['label'], 'kind' => $kind, 'choices' => $field['choices'] ?? [], 'section' => (string) ($field['section'] ?? ''),
-                'group' => $group, 'role' => $role];
+                'group' => $group, 'role' => $role, 'auto' => KoboAutofill::source((string) $form->form_uid, $field)];
         }
 
         return ['uid' => (string) $form->form_uid, 'fields' => $fields, 'groups' => $groups];
@@ -153,9 +197,13 @@ final class KoboVisitService
 
         $stored = $record?->visit_date ?? ($submission !== null && $submission->local_table === 'visits' ? DB::table('visits')->where('id', $submission->local_record_id)->value('visit_date') : null);
 
+        $spec = $form === null ? null : $this->spec($form);
+
         return [
             'date' => Fields::day($stored ?? ($raw['today'] ?? null)),
-            'project' => $project, 'header' => $this->support->header($project), 'city' => $city, 'forms' => $this->forms($project), 'form' => $form, 'spec' => $form === null ? null : $this->spec($form),
+            'auto' => $spec === null ? [] : $this->autofill->fill($project, $spec, $raw),
+            'blocked' => $submission === null ? $this->blocked($project) : null,
+            'project' => $project, 'header' => $this->support->header($project), 'city' => $city, 'forms' => $this->forms($project), 'form' => $form, 'spec' => $spec,
             'people' => $this->support->people($project), 'submission' => $submission, 'raw' => $raw, 'record' => $record, 'synced' => $synced, 'locked' => $locked,
             'canManage' => $this->support->can($account, $city, $capability.'.manage') && ! $locked,
             'canDelete' => $submission !== null && $this->support->can($account, $city, $capability.'.delete') && ! $locked,
@@ -204,7 +252,9 @@ final class KoboVisitService
             $visitors = $this->support->visitors($city, (array) ($input['visitors'] ?? []), self::MAX_VISITORS,
                 $existing === null ? [] : DB::table('kobo_visit_visitors')->where('kobo_submission_id', $existing->id)->whereNull('deleted_at')->pluck('account_id')->filter()->map(fn ($id) => (int) $id)->all());
             $spec = $this->spec($form);
-            [$answers, $labelled] = $this->answers($spec, $input);
+            $stored = $existing === null ? [] : (json_decode((string) $existing->raw_json, true) ?: []);
+            $fixed = array_filter($this->autofill->fill($project, $spec, $stored), fn ($a) => $a['locked']);
+            [$answers, $labelled] = $this->answers($spec, $input, array_map(fn ($a) => $a['value'], $fixed));
 
             $people = $this->support->people($project);
             $person = null;
@@ -214,7 +264,7 @@ final class KoboVisitService
                 $person = $people->firstWhere('id', $personId);
                 $person === null && $this->fail('person', 'person');
             }
-            $category = KoboSchedule::finalCategory((string) $form->visit_category, (string) $form->visit_type, (string) (DB::table('project_types')->where('id', $project->project_type_id ?? 0)->value('name_ar') ?? ''));
+            $category = $this->visitCategory($form, $project);
             $kind = $opening ? ($form->visit_category === 'vehicle' ? 'V-op' : 'O-op') : ($form->visit_category === 'vehicle' ? 'v' : 'o');
             $plate = '';
             foreach ($spec['fields'] as $field) {
@@ -226,7 +276,7 @@ final class KoboVisitService
                 $this->fail('a', 'plate');
             }
             $stage = $opening ? null : $this->stage($form, $spec, $answers, $category, $projectId, (int) $person->id, $date, (int) ($existing->id ?? 0));
-            $raw = $this->raw($form, $project, $person, $answers, $date, $existing);
+            $raw = $this->raw($form, $spec, $project, $person, $person ?? $people->first(), $answers, $date, $existing);
             $actor = mb_substr((string) $account->username, 0, 100);
             $now = now();
             $name = $person->name ?? '';
@@ -276,14 +326,15 @@ final class KoboVisitService
      * required question must be answered, a constraint is checked on answered questions. Returns the raw layout (flat paths; repeat groups
      * as lists of repetitions) and the audit comparison map.
      *
+     * @param  array<int, string>  $fixed  the read-only answers of the project file, by field index: not taken from the page
      * @return array{0: array<string, mixed>, 1: array<string, array{label: string, text: string}>}
      */
-    private function answers(array $spec, array $input): array
+    private function answers(array $spec, array $input, array $fixed): array
     {
         $uid = (string) $spec['uid'];
         $flat = (array) ($input['a'] ?? []);
         $repeats = (array) ($input['r'] ?? []);
-        $asked = fn (array $field) => ! in_array($field['role'], ['project', 'person', 'visitor'], true);
+        $asked = fn (array $field) => ! in_array($field['role'], KoboAutofill::ROLES, true) && ! isset($fixed[$field['index']]);
         $flatFields = array_values(array_filter($spec['fields'], fn ($f) => $f['group'] === null && $asked($f)));
         $given = [];
         foreach ($flatFields as $field) {
@@ -305,7 +356,15 @@ final class KoboVisitService
                 }
             }
             count($rows) <= 30 || $this->fail('r', 'repeat_max');
-            $rows === [] || $out[$group] = $rows;
+            if ($rows === []) {
+                // As in Kobo, a shown repeat group needs its first row.
+                $this->applyRules($uid, $groupFields, [], $out, fn (array $f) => "r.$g.0.".$f['index']);
+            } else {
+                $out[$group] = $rows;
+            }
+        }
+        foreach ($spec['fields'] as $field) {
+            isset($fixed[$field['index']]) && $out[$field['path']] = $fixed[$field['index']];
         }
 
         return [$out, $this->labelled($spec, $out)];
@@ -368,7 +427,8 @@ final class KoboVisitService
     /**
      * What the page hides right now, from its current (not yet saved) answers: field indexes of the page and, per repeat group row, of the row.
      *
-     * @return array{flat: array<int, true>, rows: array<int, array<int, array<int, true>>>}
+     * @return array{flat: array<int, true>, rows: array<int, array<int, array<int, true>>>, groups: array<int, true>} `groups` = repeat
+     *                                                                                                                 groups with nothing to ask
      */
     public function hidden(array $spec, array $a, array $r): array
     {
@@ -381,13 +441,16 @@ final class KoboVisitService
         }
         $byPath = array_column($spec['fields'], 'index', 'path');
         $hiddenFlat = $this->hiddenPaths($uid, $flatFields, $given);
-        $out = ['flat' => [], 'rows' => []];
+        $out = ['flat' => [], 'rows' => [], 'groups' => []];
         foreach ($hiddenFlat as $path => $_) {
             $out['flat'][$byPath[$path]] = true;
         }
         $outer = array_diff_key($given, $hiddenFlat);
         foreach ($spec['groups'] as $group => $g) {
             $groupFields = array_values(array_filter($spec['fields'], fn ($f) => $f['group'] === $group));
+            if (count($this->hiddenPaths($uid, $groupFields, [], $outer)) === count($groupFields)) {
+                $out['groups'][$g] = true;
+            }
             foreach (array_values((array) ($r[$g] ?? [])) as $i => $row) {
                 $values = [];
                 foreach ($groupFields as $field) {
@@ -402,12 +465,48 @@ final class KoboVisitService
         return $out;
     }
 
+    /**
+     * A stored visit's answered questions by section, for printing: plain questions as rows, each repeat group as a table.
+     *
+     * @return array<string, array{rows: list<array{label: string, value: string}>, tables: array<string, array{head: array<int, string>, body: list<array<int, string>>}>}>
+     */
+    public function paper(array $form): array
+    {
+        $out = [];
+        if ($form['spec'] === null) {
+            return $out;
+        }
+        $show = fn (array $field, mixed $value) => KoboCatalog::display(['type' => $field['kind'], 'choices' => $field['choices']], $value);
+        foreach ($form['spec']['fields'] as $field) {
+            if (in_array($field['role'], KoboAutofill::ROLES, true)) {
+                continue;
+            }
+            $section = $field['section'] ?: __('kobo.visit.other_section');
+            if ($field['group'] === null) {
+                $text = $show($field, KoboCatalog::lookup($form['raw'], $field['path']));
+                if ($text !== '') {
+                    $out[$section] ??= ['rows' => [], 'tables' => []];
+                    $out[$section]['rows'][] = ['label' => $field['label'], 'value' => $text];
+                }
+
+                continue;
+            }
+            foreach (array_values((array) ($form['raw'][$field['group']] ?? [])) as $i => $row) {
+                $out[$section] ??= ['rows' => [], 'tables' => []];
+                $out[$section]['tables'][$field['group']]['head'][$field['index']] = $field['label'];
+                $out[$section]['tables'][$field['group']]['body'][$i][$field['index']] = $show($field, KoboCatalog::lookup((array) $row, $field['path']));
+            }
+        }
+
+        return $out;
+    }
+
     /** @return array<string, array{label: string, text: string}> `q{field index}` => the question and its displayed answer, for the audit comparison */
     private function labelled(array $spec, array $raw): array
     {
         $out = [];
         foreach ($spec['fields'] as $field) {
-            if (in_array($field['role'], ['project', 'person', 'visitor'], true)) {
+            if (in_array($field['role'], KoboAutofill::ROLES, true)) {
                 continue;
             }
             $value = KoboCatalog::lookup($raw, $field['path']);
@@ -468,7 +567,7 @@ final class KoboVisitService
                 return $text;
             case 'integer':
             case 'decimal':
-                $text = strtr($text, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9', ',' => '', '٬' => '']);
+                $text = strtr($text, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9', '٫' => '.', ',' => '', '٬' => '']);
                 preg_match($kind === 'integer' ? '/\A-?\d{1,15}\z/' : '/\A-?\d{1,15}(\.\d{1,4})?\z/', $text) === 1 || $this->fail($key, 'number');
 
                 return $text;
@@ -484,17 +583,28 @@ final class KoboVisitService
     }
 
     /** What the page sends to Kobo-style storage: the answers plus the identity the form itself carries. */
-    private function raw(object $form, object $project, ?object $person, array $answers, string $date, ?object $existing): array
+    private function raw(object $form, array $spec, object $project, ?object $person, ?object $named, array $answers, string $date, ?object $existing): array
     {
         $raw = $existing === null ? [] : (json_decode((string) $existing->raw_json, true) ?: []);
         // Keep what the form does not own (Kobo's own metadata of a synced visit); replace every answer the form owns.
-        foreach (KoboCatalog::forms()[$form->form_uid]['fields'] ?? [] as $field) {
+        foreach (KoboCatalog::forms()[$form->form_uid]['fields'] ?? [] as $index => $field) {
+            // A companion list Kobo sent stays; the page does not ask it.
+            if (($spec['fields'][$index]['role'] ?? null) === 'visitor') {
+                continue;
+            }
             unset($raw[$field['path']]);
             if (! empty($field['repeat'])) {
                 unset($raw[substr((string) $field['path'], 0, (int) strrpos((string) $field['path'], '/'))]);
             }
         }
         $raw = [...$raw, ...$answers, 'today' => $date];
+        foreach ($spec['fields'] as $field) {
+            if ($field['role'] === 'project') {
+                $raw[$field['path']] = (string) $project->project_number;
+            } elseif ($field['role'] === 'person' && $named !== null) {
+                $raw[$field['path']] = $named->name;
+            }
+        }
         $form->project_number_field && $raw[$form->project_number_field] = (string) $project->project_number;
         $person !== null && $raw[self::BENEFICIARY_FIELD] = $person->name;
 
@@ -510,41 +620,69 @@ final class KoboVisitService
             return 4;
         }
         if (KoboSchedule::production($category)) {
-            return $this->productionStage($category, $answers, $projectId, $personId, $date, $submissionId, (string) $form->visit_category);
+            return $this->productionStage($category, $answers, $projectId, $personId, $date, $submissionId);
         }
         if ($form->fixed_stage !== null) {
             return (int) $form->fixed_stage;
         }
         $form->stage_field !== null || $this->fail('a', 'stage_missing');
-        $value = strtoupper(trim((string) ($answers[$form->stage_field] ?? '')));
-        for ($stage = 1; $stage <= 4; $stage++) {
-            if ($value === 'M'.$stage || $value === 'M&E_'.$stage) {
-                return $stage;
-            }
+        $number = $this->stageNumber((string) ($answers[$form->stage_field] ?? ''));
+        if ($number !== null) {
+            return $number;
         }
         $index = collect($spec['fields'])->firstWhere('path', $form->stage_field)['index'] ?? 0;
         $this->fail('a.'.$index, 'stage');
     }
 
-    private function productionStage(string $category, array $answers, int $projectId, int $personId, string $date, int $submissionId, string $formCategory): int
+    /** "M2" or "M&E_2" → 2. */
+    private function stageNumber(string $value): ?int
+    {
+        return preg_match('/\A(?:M|M&E_)([1-4])\z/', strtoupper(trim($value)), $m) === 1 ? (int) $m[1] : null;
+    }
+
+    private function visitCategory(object $form, object $project): string
+    {
+        return KoboSchedule::finalCategory((string) $form->visit_category, (string) $form->visit_type, (string) (DB::table('project_types')->where('id', $project->project_type_id ?? 0)->value('name_ar') ?? ''));
+    }
+
+    private function productionStage(string $category, array $answers, int $projectId, int $personId, string $date, int $submissionId): int
+    {
+        [$stage, $error, $first] = $this->productionNext($category, $projectId, $personId, $date, $submissionId);
+        $error !== null && $this->fail('visit', $error);
+        $first && KoboSchedule::started($answers, $category) === null && $this->fail('a', 'production_started');
+
+        return (int) $stage;
+    }
+
+    /** @return array{0: int|null, 1: string|null, 2: bool} the stage after the person's previous visit, or why there is none; true = first visit */
+    private function productionNext(string $category, int $projectId, int $personId, string $date, int $submissionId): array
     {
         $earlier = DB::table('kobo_monitoring_records as r')->join('kobo_submissions as s', 's.id', '=', 'r.kobo_submission_id')->join('kobo_forms as f', fn ($j) => $j->on('f.form_uid', '=', 's.form_uid')->on('f.city_id', '=', 's.city_id'))
             ->where('r.project_id', $projectId)->where('r.person_id', $personId)->where('s.id', '<>', $submissionId)->where('r.visit_date', '<', $date)->whereNull('r.deleted_at')->whereNull('s.deleted_at')
             ->where('s.sync_status', '<>', 'review_replaced')->where(fn ($q) => $q->where('f.visit_category', $category)->orWhere(fn ($w) => $w->where('f.visit_type', 'final')->where('f.visit_category', 'general')))
             ->orderByDesc('r.visit_date')->orderByDesc('s.id')->first(['r.visit_number', 's.raw_json', 's.sync_status']);
         if ($earlier === null) {
-            KoboSchedule::started($answers, $category) !== null || $this->fail('a', 'production_started');
-
-            return 1;
+            return [1, null, true];
         }
-        in_array($earlier->sync_status, ['local_inserted', 'local_updated'], true) || $this->fail('visit', 'previous_unconfirmed');
-        ctype_digit((string) $earlier->visit_number) || $this->fail('visit', 'previous_number');
+        if (! in_array($earlier->sync_status, ['local_inserted', 'local_updated'], true)) {
+            return [null, 'previous_unconfirmed', false];
+        }
+        if (! ctype_digit((string) $earlier->visit_number)) {
+            return [null, 'previous_number', false];
+        }
         $next = KoboSchedule::next((int) $earlier->visit_number, KoboSchedule::started(json_decode((string) $earlier->raw_json, true) ?: [], $category));
-        $next === 0 && $this->fail('visit', 'production_next');
-        $next === 4 && $this->fail('visit', 'production_final');
-        unset($formCategory);
 
-        return $next;
+        return match ($next) {
+            0 => [null, 'production_next', false],
+            4 => [null, 'production_final', false],
+            default => [$next, null, false],
+        };
+    }
+
+    private function numberUsed(int $projectId, int $personId, string $kind, string $number, ?int $except): bool
+    {
+        return DB::table('me_visits')->where('project_id', $projectId)->where('person_id', $personId)->where('kind', $kind)->where('visit_number', $number)->whereNull('deleted_at')
+            ->when($except, fn ($q) => $q->where('id', '<>', $except))->exists();
     }
 
     // ---------------------------------------------------------------- the visit rows
@@ -572,8 +710,7 @@ final class KoboVisitService
     {
         $now = now();
         $localId = $record === null || $record->me_visit_id === null ? null : (int) $record->me_visit_id;
-        DB::table('me_visits')->where('project_id', $projectId)->where('person_id', $personId)->where('kind', $kind)->where('visit_number', $number)->whereNull('deleted_at')
-            ->when($localId, fn ($q) => $q->where('id', '<>', $localId))->exists() && $this->fail('visit', 'number_used', ['number' => $number]);
+        $this->numberUsed($projectId, $personId, $kind, $number, $localId) && $this->fail('visit', 'number_used', ['number' => $number]);
         $columns = ['visit_number' => $number, 'visit_date' => $date, 'profit' => $this->income($form, $raw)];
         if ($localId === null || ! DB::table('me_visits')->where('id', $localId)->whereNull('deleted_at')->exists()) {
             $localId = (int) DB::table('me_visits')->insertGetId($columns + ['city_id' => $city, 'person_id' => $personId, 'project_id' => $projectId, 'kind' => $kind, 'type' => null, 'result' => 0,

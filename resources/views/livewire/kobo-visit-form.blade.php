@@ -7,6 +7,7 @@
     $opening = $f && $f->visit_type === 'opening';
     $submission = $form['submission'];
     $category = fn ($c) => trans()->has('kobo.categories.'.$c) ? __('kobo.categories.'.$c) : $c;
+    $blocked = $form['blocked'];
     $stageNote = $f && ! $opening && ($f->visit_type === 'final' || $f->fixed_stage !== null || in_array($f->visit_category, ['agriculture', 'livestock'], true));
 @endphp
 <div class="hc-grid">
@@ -34,7 +35,9 @@
         @if($submission)<p class="hc-hint" style="margin:12px 0 0">{{ __('kobo.submitted', ['by' => $submission->submitted_by ?: '—', 'at' => substr((string) $submission->submitted_at, 0, 16)]) }} @if($form['synced'])· {{ __('kobo.visit.from_kobo') }}@else · {{ __('kobo.visit.from_web') }}@endif</p>@endif
     </x-hc.card>
 
-    @if(! $submission)
+    @if($blocked)
+        <x-hc.alert type="danger"><strong>{{ __('kobo.visit.blocked_title') }}</strong> {{ __('kobo.errors.'.$blocked) }}</x-hc.alert>
+    @elseif(! $submission)
         <x-hc.card :title="__('kobo.visit.choose_form')">
             @if($form['forms'] === [])
                 <x-hc.empty :title="__('kobo.visit.no_forms')">{{ __('kobo.visit.no_forms_hint') }}</x-hc.empty>
@@ -43,7 +46,7 @@
                     <select class="hc-select" id="kv-form" wire:model.live="formUid">
                         <option value="">—</option>
                         @foreach($form['forms'] as $option)
-                            <option value="{{ $option->uid }}">{{ $option->name }} · {{ __('kobo.types.'.$option->type) }} · {{ $category($option->category) }}@if($option->suggested) ★@endif</option>
+                            <option value="{{ $option->uid }}" @disabled($option->taken)>{{ $option->name }} · {{ __('kobo.types.'.$option->type) }} · {{ $category($option->category) }}@if($option->taken) — {{ __('kobo.visit.opening_taken') }}@elseif($option->suggested) ★@endif</option>
                         @endforeach
                     </select>
                 </x-hc.field>
@@ -57,19 +60,20 @@
         </x-hc.card>
     @endif
 
-    @if($f && $spec)
+    @if($f && $spec && ! $blocked)
+    @if($warning)<x-hc.alert type="danger">{{ $warning }}</x-hc.alert>@endif
     <form wire:submit="save" class="hc-grid">
         <x-hc.card :title="__('kobo.visit.basics')">
             <div class="hc-form-grid">
                 <x-hc.field :label="__('visits.fields.date')" for="kv-date" :error="$errors->first('date')" required>
-                    <input class="hc-input num ltr" type="date" id="kv-date" wire:model="date" max="{{ now()->toDateString() }}" @disabled(! $manage)>
+                    <input class="hc-input num ltr" type="date" id="kv-date" @if($submission || $opening) wire:model="date" @else wire:model.live="date" @endif @if($h['loan_date']) min="{{ $h['loan_date'] }}" @endif max="{{ now()->toDateString() }}" @disabled(! $manage)>
                 </x-hc.field>
                 @if(! $opening)
                     @if($submission)
                         <div class="hc-field"><span class="hc-label">{{ __('kobo.visit.person') }}</span><p style="margin:0">{{ $form['people']->firstWhere('id', (int) $person)->name ?? '—' }}</p></div>
                     @else
                         <x-hc.field :label="__('kobo.visit.person')" for="kv-person" :error="$errors->first('person')" required>
-                            <select class="hc-select" id="kv-person" wire:model="person">
+                            <select class="hc-select" id="kv-person" wire:model.live="person">
                                 @foreach($form['people'] as $p)<option value="{{ $p->id }}">{{ $p->name }}@if(! $p->beneficiary) · {{ $p->role ?: __('visits.me.partner') }}@endif</option>@endforeach
                             </select>
                         </x-hc.field>
@@ -81,14 +85,14 @@
 
         @php $section = null; $shown = []; @endphp
         @foreach($spec['fields'] as $field)
-            @continue(in_array($field['role'], ['project', 'person', 'visitor'], true) || ($field['group'] !== null && isset($shown[$field['group']])) || ($field['group'] === null && isset($hidden['flat'][$field['index']])))
+            @continue(in_array($field['role'], \App\Services\Kobo\KoboAutofill::ROLES, true) || ($field['group'] !== null && (isset($shown[$field['group']]) || isset($hidden['groups'][$spec['groups'][$field['group']]]))) || ($field['group'] === null && isset($hidden['flat'][$field['index']])))
             @if($field['section'] !== $section)
                 @if($section !== null)</div></div></section>@endif
                 @php $section = $field['section']; @endphp
                 <section class="hc-card"><header class="hc-card-head"><div><h2>{{ $section ?: __('kobo.visit.other_section') }}</h2></div></header><div class="hc-card-body"><div class="hc-form-grid">
             @endif
             @if($field['group'] === null)
-                @include('livewire.partials.kobo-field', ['field' => $field, 'model' => 'a.'.$field['index'], 'manage' => $manage, 'uid' => $spec['uid']])
+                @include('livewire.partials.kobo-field', ['field' => $field, 'model' => 'a.'.$field['index'], 'manage' => $manage, 'uid' => $spec['uid'], 'auto' => $form['auto'][$field['index']] ?? null])
             @else
                 @php $g = $spec['groups'][$field['group']]; $shown[$field['group']] = true; $groupFields = array_values(array_filter($spec['fields'], fn ($x) => $x['group'] === $field['group'])); @endphp
                 <div style="grid-column:1/-1" class="hc-grid" wire:key="group-{{ $g }}">
@@ -97,10 +101,10 @@
                             <div class="hc-form-grid">
                                 @foreach($groupFields as $gf)
                                     @continue(isset($hidden['rows'][$g][$row][$gf['index']]))
-                                    @include('livewire.partials.kobo-field', ['field' => $gf, 'model' => 'r.'.$g.'.'.$row.'.'.$gf['index'], 'manage' => $manage, 'uid' => $spec['uid']])
+                                    @include('livewire.partials.kobo-field', ['field' => $gf, 'model' => 'r.'.$g.'.'.$row.'.'.$gf['index'], 'manage' => $manage, 'uid' => $spec['uid'], 'auto' => null])
                                 @endforeach
                             </div>
-                            @if($manage)<x-hc.button variant="ghost" size="sm" icon="x" type="button" wire:click="removeRow({{ $g }}, {{ $row }})">{{ __('kobo.visit.remove_row') }}</x-hc.button>@endif
+                            @if($manage && count($r[$g]) > 1)<x-hc.button variant="ghost" size="sm" icon="x" type="button" wire:click="removeRow({{ $g }}, {{ $row }})">{{ __('kobo.visit.remove_row') }}</x-hc.button>@endif
                         </div>
                     @endforeach
                     @if($manage)<div><x-hc.button variant="ghost" size="sm" icon="plus" type="button" wire:click="addRow({{ $g }})">{{ __('kobo.visit.add_row') }}</x-hc.button></div>@endif
@@ -124,7 +128,7 @@
 
         @if($manage)
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <x-hc.button type="submit" icon="check" wire:loading.attr="disabled" wire:target="save">{{ __('visits.save') }}</x-hc.button>
+                <x-hc.button type="submit" icon="check" wire:loading.attr="disabled" wire:target="save" :disabled="(bool) $warning">{{ __('visits.save') }}</x-hc.button>
                 @if($form['canDelete'])
                     <x-hc.button variant="ghost" icon="x" type="button" wire:click="delete" wire:confirm="{{ __('kobo.visit.delete_confirm') }}" wire:loading.attr="disabled" wire:target="delete">{{ __('visits.delete') }}</x-hc.button>
                 @endif
@@ -183,6 +187,17 @@
         Livewire.interceptRequest(({ onFailure }) => { onFailure(() => window.dispatchEvent(new Event('kobo-draft-lost'))); });
     }
     window.addEventListener('kobo-draft-lost', lost);
+    // Number questions take digits only, as in Kobo. Capture phase: the box is cleaned before Livewire reads it.
+    $wire.$el.addEventListener('input', (event) => {
+        const input = event.target;
+        const kind = input.dataset ? input.dataset.numeric : undefined;
+        if (!kind) { return; }
+        const refused = kind === 'integer' ? /[^0-9٠-٩-]/g : /[^0-9٠-٩.٫-]/g;
+        const cleaned = input.value.replace(refused, '');
+        const hint = input.parentElement.querySelector('[data-numeric-hint]');
+        if (hint) { hint.hidden = cleaned === input.value; }
+        if (cleaned !== input.value) { input.value = cleaned; }
+    }, true);
     $wire.on('kobo-saved', () => { store.clear(); baseline = JSON.stringify(snapshot()); hide(); });
 </script>
 @endscript

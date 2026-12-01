@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Livewire\KoboIndex;
 use App\Livewire\KoboVisitForm;
+use App\Livewire\ProjectPicker;
 use App\Models\WebAccount;
+use App\Services\Finance\FinanceService;
 use App\Services\Kobo\KoboCatalog;
 use App\Services\Kobo\KoboRules;
 use App\Services\Kobo\KoboVisitService;
@@ -199,7 +201,7 @@ class KoboVisitScenarioTest extends TestCase
         $this->assertSame('local_inserted', $submission->sync_status);
         $raw = json_decode($submission->raw_json, true);
         $this->assertSame((string) $project->project_number, $raw['group_mo5jr41/text_fw08u96']);
-        $this->assertSame('ACN', $raw['group_mo5jr41/Doner']);
+        $this->assertSame('Sample donor A', $raw['group_mo5jr41/Doner'], 'The donor of the project file, not what the page sent.');
         $this->assertSame('2026-02-01', $raw['today']);
         $visit = DB::table('visits')->where('id', $submission->local_record_id)->first();
         $this->assertSame('O-op', $visit->kind);
@@ -246,6 +248,7 @@ class KoboVisitScenarioTest extends TestCase
         $this->page($project, self::OPENING)->set('date', '2999-01-01')->set('visitors.0', (string) $this->visitor())->call('save')->assertHasErrors('date');
         $this->page($project, self::OPENING)->set('date', '2025-12-01')->set('visitors.0', (string) $this->visitor())->call('save')->assertHasErrors('date');
         $this->page($project, self::OPENING)->set('date', '2026-02-01')->set('visitors.0', (string) WebAccount::where('username', 'role.guest')->value('id'))->call('save')->assertHasErrors('visitors');
+        DB::table('projects')->where('id', $project->id)->update(['donor_id' => null]);
         $this->page($project, self::OPENING)->set('date', '2026-02-01')->set('visitors.0', (string) $this->visitor())
             ->set('a.'.$this->index(self::OPENING, 'group_mo5jr41/Doner'), 'not-a-donor')->call('save')->assertHasErrors('a.'.$this->index(self::OPENING, 'group_mo5jr41/Doner'));
         $this->monitoring($project, 'M5')->assertHasErrors('a.'.$this->index(self::MONITORING, '__010'));
@@ -430,6 +433,117 @@ class KoboVisitScenarioTest extends TestCase
 
         // The device draft banner is on the page.
         $this->page($project, self::MONITORING)->assertSeeHtml('id="kobo-draft"');
+    }
+
+    public function test_the_project_file_answers_what_it_holds(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        // A form with no desktop field configuration: the questions are recognised from the form itself.
+        DB::table('kobo_forms')->where('form_uid', self::AGRI_OPENING)->update(['project_number_field' => null, 'visitor_choice_field' => null]);
+        $acn = DB::table('donors')->insertGetId(['name_ar' => 'ACN', 'name_en' => 'ACN', 'created_at' => now(), 'updated_at' => now()]);
+        $career = DB::table('careers')->insertGetId(['name_ar' => 'مزارع', 'created_at' => now(), 'updated_at' => now()]);
+        $street = DB::table('streets')->insertGetId(['city_id' => $project->city_id, 'name_ar' => 'متنقل', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('projects')->where('id', $project->id)->update(['donor_id' => $acn, 'career_id' => $career, 'street_id' => $street, 'place_address' => 'قرب الساحة', 'address_after_fund' => null]);
+        $at = fn (string $path) => $this->index(self::AGRI_OPENING, 'group_vv6uu79/'.$path);
+
+        $page = $this->page($project, self::AGRI_OPENING)
+            ->assertSet('a.'.$at('__004'), 'region_59')->assertSet('a.'.$at('__005'), 'قرب الساحة')
+            ->assertSee(__('kobo.visit.from_file'))->assertSee('مزارع')
+            ->assertDontSeeHtml('id="k-a-'.$at('__001').'"')->assertDontSeeHtml('id="k-a-'.$at('__002').'"')->assertDontSeeHtml('id="k-a-'.$at('__006').'"');
+        $page->set('date', '2026-02-01')->set('visitors.0', (string) $this->visitor())->set('a.'.$at('__005'), 'عنوان مصحح');
+        $this->complete($page, self::AGRI_OPENING)->assertHasNoErrors();
+        $raw = json_decode((string) DB::table('kobo_submissions')->whereNull('kobo_submission_id')->value('raw_json'), true);
+        $beneficiary = DB::table('people')->where('id', $this->beneficiary($project))->value('first_name');
+        $this->assertSame('ACN', $raw['group_vv6uu79/Doner']);
+        $this->assertSame((string) $project->project_number, $raw['group_vv6uu79/__001']);
+        $this->assertStringContainsString((string) $beneficiary, $raw['group_vv6uu79/__002']);
+        $this->assertSame('مزارع', $raw['group_vv6uu79/__003']);
+        $this->assertSame('عنوان مصحح', $raw['group_vv6uu79/__005']);
+
+        // The stored read-only answers stay as they were when the project file changes later.
+        DB::table('careers')->where('id', $career)->update(['name_ar' => 'نجار']);
+        $submission = (int) DB::table('kobo_submissions')->whereNull('kobo_submission_id')->value('id');
+        $this->page($project, self::AGRI_OPENING, $submission)->call('save')->assertHasNoErrors();
+        $this->assertSame('مزارع', json_decode((string) DB::table('kobo_submissions')->where('id', $submission)->value('raw_json'), true)['group_vv6uu79/__003']);
+    }
+
+    public function test_multiple_choices_are_lists_and_their_repeat_groups_appear_with_a_row(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $kind = $this->index(self::AGRI_OPENING, 'intervention_details/intervention_type');
+        $machine = $this->index(self::AGRI_OPENING, 'intervention_details/plowing_repeat/machine_name');
+        $count = $this->index(self::AGRI_OPENING, 'intervention_details/plowing_repeat/machine_count');
+        $seedling = $this->index(self::AGRI_OPENING, 'intervention_details/seedlings_repeat/seedling_type');
+        $groups = app(KoboVisitService::class)->spec(DB::table('kobo_forms')->where('form_uid', self::AGRI_OPENING)->first())['groups'];
+        $plowing = $groups['intervention_details/plowing_repeat'];
+
+        $page = $this->page($project, self::AGRI_OPENING)->assertSet('a.'.$kind, [])->assertDontSeeHtml('id="k-r-'.$plowing.'-0-'.$machine.'"');
+        $page->set('a.'.$kind, ['plowing'])->assertSet('a.'.$kind, ['plowing'])->assertSeeHtml('id="k-r-'.$plowing.'-0-'.$machine.'"')
+            ->assertDontSeeHtml('-0-'.$seedling.'"');
+        // A boolean left in an old device draft is turned back into a list.
+        $this->page($project, self::AGRI_OPENING)->set('a.'.$kind, true)->assertSet('a.'.$kind, []);
+
+        // The shown group needs its row; numbers refuse letters and accept Arabic digits.
+        $page->set('date', '2026-02-01')->set('visitors.0', (string) $this->visitor());
+        $a = (array) $page->get('a');
+        foreach (KoboCatalog::forms()[self::AGRI_OPENING]['fields'] as $i => $field) {
+            if ((KoboRules::for(self::AGRI_OPENING, $field['path'])['required'] ?? false) && empty($field['repeat']) && $i !== $kind && in_array($a[$i] ?? '', ['', []], true)) {
+                $a[$i] = $this->sample($field);
+            }
+        }
+        $a[$this->index(self::AGRI_OPENING, 'general_info/current_use')] = 'uncultivated';
+        $area = $this->index(self::AGRI_OPENING, 'benefit_scope/benefited_area');
+        $a[$area] = '11بب';
+        $page->set('a', $a)->call('save')->assertHasErrors('a.'.$area);
+        $page->set('a.'.$area, '١١')->call('save');
+        $page->assertHasErrors('r.'.$plowing.'.0.'.$machine);
+        $page->set('r.'.$plowing.'.0.'.$machine, 'جرار')->set('r.'.$plowing.'.0.'.$count, '2')->call('save')->assertHasNoErrors();
+    }
+
+    public function test_what_cannot_be_saved_is_said_before_the_questions(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $this->monitoring($project, 'M&E_1')->assertHasNoErrors();
+        $this->page($project, self::MONITORING)->set('date', '2026-08-01')->set('a.'.$this->index(self::MONITORING, '__010'), 'M&E_1')
+            ->assertSee(__('kobo.errors.number_used', ['number' => 1]));
+        $this->opening($project)->assertHasNoErrors();
+        $forms = collect(app(KoboVisitService::class)->forms($project));
+        $this->assertTrue($forms->firstWhere('uid', self::OPENING)->taken);
+        $this->assertFalse($forms->firstWhere('uid', self::MONITORING)->taken);
+
+        // A project that is not funded shows why and offers no form; the picker lists it without a link.
+        DB::table('project_state_history')->where('project_id', $project->id)->delete();
+        app(LifecycleService::class)->recordInitial($project, 'Accepted');
+        DB::table('project_state_history')->where('project_id', $project->id)->update(['project_state_id' => DB::table('project_states')->whereNotIn('name_en', FinanceService::FUNDED)->value('id')]);
+        $this->get('/ar/kobo/visits/new/'.$project->id)->assertOk()->assertSee(__('kobo.errors.not_funded'))->assertDontSee('id="kv-form"', false);
+        $number = (string) $project->project_number;
+        Livewire::test(ProjectPicker::class, ['target' => 'kobo.visit.create', 'capability' => 'visits.manage', 'label' => 'x'])->set('term', $number)
+            ->assertSee(__('kobo.blocked.not_funded'))->assertDontSeeHtml('href="'.route('kobo.visit.create', ['locale' => 'ar', 'project' => $project->id]).'"');
+    }
+
+    public function test_a_visit_prints_with_its_answers_and_repeat_tables(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $this->opening($project)->assertHasNoErrors();
+        $submission = (int) DB::table('kobo_submissions')->whereNull('kobo_submission_id')->value('id');
+        $this->get('/ar/kobo/visits/'.$submission)->assertOk()->assertSee('/ar/kobo/visits/'.$submission.'/print');
+        $this->get('/ar/kobo/visits/'.$submission.'/print')->assertOk()->assertSee('شارع الجلاء')->assertSee(__('kobo.visit.paper_title'))->assertSee('window.print()', false);
+        $this->get('/en/kobo/visits/'.$submission.'/print')->assertOk();
+
+        $crop = $this->index(self::AGRI_OPENING, 'general_info/land_inventory/crop_type');
+        $page = $this->page($project, self::AGRI_OPENING);
+        DB::table('visits')->where('project_id', $project->id)->update(['deleted_at' => now()]);
+        $page = $this->page($project, self::AGRI_OPENING)->set('date', '2026-02-01')->set('visitors.0', (string) $this->visitor())->set('r.0.0.'.$crop, 'زيتون');
+        $this->complete($page, self::AGRI_OPENING)->assertHasNoErrors();
+        $agri = (int) DB::table('kobo_submissions')->whereNull('kobo_submission_id')->where('form_uid', self::AGRI_OPENING)->value('id');
+        $this->get('/ar/kobo/visits/'.$agri.'/print')->assertOk()->assertSee('زيتون');
+
+        $this->as('role.guest');
+        $this->get('/ar/kobo/visits/'.$submission.'/print')->assertForbidden();
     }
 
     public function test_the_rule_expressions_of_the_xlsforms(): void

@@ -37,7 +37,12 @@ return [
         'geopoint' => 'latitude longitude', 'locate' => 'My location', 'locate_failed' => 'The location could not be read.', 'add_row' => 'Add a row', 'remove_row' => 'Remove row', 'delete_confirm' => 'Delete this visit?',
         'from_kobo' => 'downloaded from Kobo by the desktop', 'from_web' => 'entered on the website',
         'synced_locked' => 'The desktop downloaded this visit from Kobo and it stays read only until the sync is retired. After that it is corrected and deleted here.',
+        'blocked_title' => 'No visit can be added to this project.', 'opening_taken' => 'opening visit already recorded', 'from_file' => 'From the project file',
+        'prefilled' => 'Filled from the project file; correct it if needed.', 'digits_only' => 'This box takes numbers only.',
+        'print' => 'Print the visit', 'print_now' => 'Print', 'paper_title' => 'Visit report', 'paper_empty' => 'No saved answers.', 'printed' => 'Printed by :by on :at',
+        'visit_date' => 'Visit date', 'signature' => 'Visitor signature',
     ],
+    'blocked' => ['not_funded' => 'Not funded: no visit can be added', 'rehab' => 'Rehabilitation project: no Kobo visits'],
     'errors' => [
         'required' => 'This question is required.', 'constraint' => 'This value is not accepted.',
         'form' => 'Choose one of the city forms.', 'form_kind' => 'Vehicle forms are for vehicle projects only, the others for the rest.', 'visit' => 'The visit could not be saved.',

@@ -15,11 +15,12 @@
                 <div class="hc-cmdk-group" role="group" aria-label="{{ __('hc.cmdk_projects') }}">
                     <p class="hc-cmdk-label">{{ __('hc.picker_choose') }}</p>
                     @foreach($results as $item)
-                        <a class="hc-cmdk-item" role="option" href="{{ $item['url'] }}" wire:key="pick-{{ $item['project'] }}">
+                        @php($blocked = $item['blocked'] ?? null)
+                        <{{ $blocked ? 'div' : 'a' }} class="hc-cmdk-item" role="option" @if($blocked) aria-disabled="true" style="opacity:.6;cursor:not-allowed" @else href="{{ $item['url'] }}" @endif wire:key="pick-{{ $item['project'] }}">
                             <span class="hc-cmdk-icon"><x-hc.icon name="folder" :size="18"/></span>
-                            <span class="hc-cmdk-text"><strong>{{ $item['title'] }}</strong>@if(! empty($item['meta']))<small>{{ $item['meta'] }}</small>@endif</span>
+                            <span class="hc-cmdk-text"><strong>{{ $item['title'] }}</strong>@if(! empty($item['meta']))<small>{{ $item['meta'] }}</small>@endif@if($blocked)<small>{{ $blocked }}</small>@endif</span>
                             @if(! empty($item['state']))<x-hc.badge :tone="$item['tone']" :icon="$item['stateIcon']">{{ $item['state'] }}</x-hc.badge>@endif
-                        </a>
+                        </{{ $blocked ? 'div' : 'a' }}>
                     @endforeach
                 </div>
             @elseif(trim($term) !== '')

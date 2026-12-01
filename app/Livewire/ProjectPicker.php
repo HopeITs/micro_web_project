@@ -2,8 +2,10 @@
 
 namespace App\Livewire;
 
+use App\Services\Kobo\KoboVisitService;
 use App\Services\Search\GlobalSearch;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -49,6 +51,17 @@ class ProjectPicker extends Component
         $locale = app()->getLocale();
         foreach ($results as &$item) {
             $item['url'] = route($this->target, ['locale' => $locale, 'project' => $item['project']] + $this->query);
+        }
+
+        unset($item);
+        // A project that cannot take a Kobo visit (unfunded, rehabilitation) is listed last with the reason, and not offered.
+        if ($this->target === 'kobo.visit.create' && $results !== []) {
+            $projects = DB::table('projects')->whereIn('id', array_column($results, 'project'))->get()->keyBy('id');
+            foreach ($results as $i => $result) {
+                $reason = app(KoboVisitService::class)->blocked($projects[$result['project']]);
+                $results[$i]['blocked'] = $reason === null ? null : __('kobo.blocked.'.$reason);
+            }
+            usort($results, fn ($a, $b) => ($a['blocked'] !== null) <=> ($b['blocked'] !== null));
         }
 
         return view('livewire.project-picker', ['results' => $results]);

@@ -46,6 +46,16 @@ final class KoboController
         return view('kobo.visit', ['project' => $form['project'], 'number' => $visits->number($form['project']), 'submission' => $submission, 'formUid' => '']);
     }
 
+    /** The printable report of a stored visit, for whoever may open it. */
+    public function paper(Request $request, string $locale, int $submission, KoboVisitService $visits): View
+    {
+        $project = $visits->projectOf($request->user(), $submission);
+        $form = $visits->form($request->user(), $project, $submission);
+        $this->audit($request, $form);
+
+        return view('kobo.print', ['form' => $form, 'sections' => $visits->paper($form)]);
+    }
+
     private function audit(Request $request, array $form): void
     {
         app(AccountAuditTrail::class)->record($request->user()->id, 'kobo.view', 'succeeded', (int) $form['project']->city_id, subjectType: 'application_entity', subjectId: (int) $form['project']->id);

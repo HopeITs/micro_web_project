@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Services\Kobo\KoboAutofill;
 use App\Services\Kobo\KoboCatalog;
 use App\Services\Kobo\KoboVisitService;
 use Illuminate\Contracts\View\View;
@@ -86,12 +87,21 @@ class KoboVisitForm extends Component
         $this->person = $form['record'] ? (string) $form['record']->person_id : ($this->person !== '' ? $this->person : (string) ($form['people']->first()->id ?? ''));
         $visitors = $form['visitors']->pluck('account_id')->filter()->map(fn ($id) => (string) $id)->all();
         $this->visitors = array_pad($visitors ?: $this->visitors, KoboVisitService::MAX_VISITORS, '');
-        if ($form['spec'] === null || $submission === null) {
+        if ($form['spec'] === null) {
+            return;
+        }
+        if ($submission === null) {
+            // A new visit starts from what the project file already knows.
+            foreach ($form['auto'] as $index => $auto) {
+                $auto['locked'] || $this->a[$index] = $auto['value'];
+            }
+            $this->normalise($form);
+
             return;
         }
         $raw = $form['raw'];
         foreach ($form['spec']['fields'] as $field) {
-            if ($field['group'] === null && ! in_array($field['role'], ['project', 'person', 'visitor'], true)) {
+            if ($field['group'] === null && ! in_array($field['role'], KoboAutofill::ROLES, true)) {
                 $this->a[$field['index']] = $this->answer($field, KoboCatalog::lookup($raw, $field['path']));
             }
         }
@@ -108,11 +118,56 @@ class KoboVisitForm extends Component
             }
             $this->r[$g] = $rows;
         }
+        $this->normalise($form);
+    }
+
+    /**
+     * Every multiple-choice question holds a list (Livewire binds checkboxes that have no list to one yes/no, so ticking one ticked
+     * all), and a shown repeat group has its first row.
+     */
+    private function normalise(array $form): void
+    {
+        $spec = $form['spec'];
+        foreach (array_filter($spec['fields'], fn ($f) => $f['kind'] === 'select_multiple') as $field) {
+            if ($field['group'] === null) {
+                $this->a[$field['index']] = is_array($this->a[$field['index']] ?? null) ? $this->a[$field['index']] : [];
+
+                continue;
+            }
+            $g = $spec['groups'][$field['group']];
+            foreach (array_keys($this->r[$g] ?? []) as $row) {
+                $value = $this->r[$g][$row][$field['index']] ?? null;
+                $this->r[$g][$row][$field['index']] = is_array($value) ? $value : [];
+            }
+        }
+        if (! $form['canManage']) {
+            return;
+        }
+        $hidden = $this->service()->hidden($spec, $this->a, $this->r)['groups'];
+        foreach ($spec['groups'] as $g) {
+            if (! isset($hidden[$g]) && ($this->r[$g] ?? []) === []) {
+                $this->r[$g] = [$this->blankRow($spec, $g)];
+            }
+        }
+    }
+
+    /** @return array<int, mixed> */
+    private function blankRow(array $spec, int $g): array
+    {
+        $row = [];
+        foreach ($spec['fields'] as $field) {
+            if ($field['group'] !== null && $spec['groups'][$field['group']] === $g && $field['kind'] === 'select_multiple') {
+                $row[$field['index']] = [];
+            }
+        }
+
+        return $row;
     }
 
     public function addRow(int $group): void
     {
-        count($this->r[$group] ?? []) < 30 && $this->r[$group][] = [];
+        $spec = $this->service()->form(auth()->user(), $this->projectId, $this->submissionId, $this->formUid)['spec'];
+        $spec !== null && count($this->r[$group] ?? []) < 30 && $this->r[$group][] = $this->blankRow($spec, $group);
     }
 
     public function removeRow(int $group, int $row): void
@@ -173,6 +228,11 @@ class KoboVisitForm extends Component
     {
         $form = $this->service()->form(auth()->user(), $this->projectId, $this->submissionId, $this->formUid);
 
-        return view('livewire.kobo-visit-form', ['form' => $form, 'hidden' => $form['spec'] === null ? ['flat' => [], 'rows' => []] : $this->service()->hidden($form['spec'], $this->a, $this->r)]);
+        $form['spec'] !== null && $this->normalise($form);
+        $warning = $this->submissionId === null && $form['spec'] !== null && $form['blocked'] === null
+            ? $this->service()->warning($form['project'], $this->formUid, (int) $this->person, $this->date, $this->a) : null;
+
+        return view('livewire.kobo-visit-form', ['form' => $form, 'warning' => $warning,
+            'hidden' => $form['spec'] === null ? ['flat' => [], 'rows' => [], 'groups' => []] : $this->service()->hidden($form['spec'], $this->a, $this->r)]);
     }
 }

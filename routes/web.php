@@ -9,6 +9,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ChecklistListController;
+use App\Http\Controllers\DataDownloadController;
 use App\Http\Controllers\ExecutiveFileController;
 use App\Http\Controllers\FamiliesController;
 use App\Http\Controllers\FinanceController;
@@ -41,6 +42,9 @@ use App\Http\Controllers\VisitController;
 use App\Http\Middleware\RequireCurrentAccount;
 use App\Http\Middleware\RestrictToPermittedCities;
 use App\Http\Middleware\SetLocale;
+use App\Services\AccountAccess;
+use App\Services\Reports\FullExtract;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -77,7 +81,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // Smart-search phase 2: Excel/CSV of the list as shown; the single-use token carries the search server-side (DatasetExport rechecks reports.export per city).
             Route::get('/projects/export/{token}', ProjectExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('projects.export');
             // The component catalogue is a build aid: administrators only.
-            Route::get('/design', function (\Illuminate\Http\Request $request, \App\Services\AccountAccess $access) {
+            Route::get('/design', function (Request $request, AccountAccess $access) {
                 abort_if($access->cities($request->user(), 'accounts.manage')->isEmpty(), 403);
 
                 return view('design');
@@ -105,14 +109,14 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/explore', fn () => view('explore.index'))->name('explore.index');
             // X4 W2: full extracts (all application forms, all families with members, all projects, people and payments). FullExtract
             // checks the extract's view and export capabilities per city and audits before the first byte; downloads are POST (CSRF).
-            Route::get('/data/downloads', [\App\Http\Controllers\DataDownloadController::class, 'index'])->name('data.downloads');
-            Route::post('/data/downloads/{extract}', [\App\Http\Controllers\DataDownloadController::class, 'download'])
-                ->whereIn('extract', \App\Services\Reports\FullExtract::KEYS)->middleware('throttle:6,1')->name('data.download');
+            Route::get('/data/downloads', [DataDownloadController::class, 'index'])->name('data.downloads');
+            Route::post('/data/downloads/{extract}', [DataDownloadController::class, 'download'])
+                ->whereIn('extract', FullExtract::KEYS)->middleware('throttle:6,1')->name('data.download');
             // X4 W2b part 2: a workspace list of a search type, by the single-use token the workspace issued (WorkspaceListExport).
-            Route::get('/data/list-export/{token}', [\App\Http\Controllers\DataDownloadController::class, 'listExport'])
+            Route::get('/data/list-export/{token}', [DataDownloadController::class, 'listExport'])
                 ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:12,1')->name('data.list-export');
             // X5.6 "All data": the file the page prepared (AllDataExport rechecks every group's cities, audits and removes it).
-            Route::get('/data/all/{token}', [\App\Http\Controllers\DataDownloadController::class, 'allData'])
+            Route::get('/data/all/{token}', [DataDownloadController::class, 'allData'])
                 ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:12,1')->name('data.all');
             Route::view('/reports', 'reports.builder')->name('reports.index');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
@@ -121,6 +125,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // M4.14b the Kobo visit forms on the web (KoboVisitService rechecks visits.manage / me_visits.manage and the delete capabilities per city).
             Route::get('/kobo/visits/new/{project}', [KoboController::class, 'create'])->whereNumber('project')->name('kobo.visit.create');
             Route::get('/kobo/visits/{submission}', [KoboController::class, 'show'])->whereNumber('submission')->name('kobo.visit.show');
+            Route::get('/kobo/visits/{submission}/print', [KoboController::class, 'paper'])->whereNumber('submission')->name('kobo.visit.print');
             Route::get('/kobo/export', [KoboController::class, 'export'])->middleware('throttle:10,1')->name('kobo.export');
 
             // M4.12 visits (VisitService / MonitoringVisitService / VisitScheduleService / VisitResultsService / VisitorStatisticsService recheck the capabilities per city).

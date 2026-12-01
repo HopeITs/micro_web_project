@@ -50,6 +50,17 @@ final class EducationsSearchDataset extends SearchTypeDataset
         ];
     }
 
+    /** A member appears once per education row and application; these count them once. */
+    public function personKey(): ?string
+    {
+        return 'family_members.person_id';
+    }
+
+    public function familyKey(): ?string
+    {
+        return self::householdOfRowSql('family_members');
+    }
+
     public function defaultColumns(): array
     {
         return ['number', 'person', 'relation', 'sex', 'education_level', 'degree', 'specialization', 'city'];

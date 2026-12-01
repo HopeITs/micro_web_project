@@ -2,13 +2,23 @@
 
 namespace App\Support\Datasets;
 
+use App\Models\AssetType;
 use App\Models\City;
 use App\Models\Donor;
+use App\Models\EducationLevel;
 use App\Models\FundType;
+use App\Models\MaritalStatus;
+use App\Models\Parish;
 use App\Models\Project;
+use App\Models\ProjectCategory;
 use App\Models\ProjectState;
+use App\Models\ProjectSubcategory;
+use App\Models\ProjectSubtype;
 use App\Models\ProjectType;
+use App\Services\People\Households;
 use App\Services\ProjectNumberAllocator;
+use App\Services\Reports\ProjectReportFilters;
+use App\Services\Reports\StatisticsService;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
 use App\Support\ProjectStatus;
@@ -128,8 +138,7 @@ final class ProjectsDataset extends Dataset
     private function statisticsAxes(\Closure $lookup): array
     {
         $sqlite = DB::getDriverName() === 'sqlite';
-        $role = \App\Services\Reports\ProjectReportFilters::BENEFICIARY_ROLE; // a constant of ours
-        $owner = "(SELECT oa.person_id FROM project_applicants oa WHERE oa.id = (SELECT MIN(ob.id) FROM project_applicants ob WHERE ob.project_id = projects.id AND ob.deleted_at IS NULL AND ob.role = '{$role}'))";
+        $owner = self::ownerSql();
         $ownerValue = fn (string $column) => "(SELECT ow.{$column} FROM people ow WHERE ow.id = {$owner} AND ow.deleted_at IS NULL)";
         $years = $sqlite
             ? "(CAST(strftime('%Y', projects.request_date) AS INTEGER) - CAST(strftime('%Y', ow.birth_date) AS INTEGER) - (strftime('%m-%d', projects.request_date) < strftime('%m-%d', ow.birth_date)))"
@@ -149,23 +158,35 @@ final class ProjectsDataset extends Dataset
             ." WHEN {$yrs} >= 2 AND {$yrs} < 3 THEN 'y2' WHEN {$yrs} >= 3 AND {$yrs} < 4 THEN 'y3' WHEN {$yrs} >= 4 AND {$yrs} < 5 THEN 'y4' ELSE 'ymore' END"
             ." FROM loans ls WHERE ls.id = {$loan} AND ls.taken_on IS NOT NULL)";
         $partnership = 'CASE WHEN COALESCE(projects.partnership, 0) < 1 THEN 1 ELSE projects.partnership END';
-        $funded = "CASE WHEN st.name_en IN ('".implode("', '", \App\Services\Reports\StatisticsService::FUNDED)."') THEN 'funded' ELSE 'not_funded' END";
+        $funded = "CASE WHEN st.name_en IN ('".implode("', '", StatisticsService::FUNDED)."') THEN 'funded' ELSE 'not_funded' END";
 
         return [
             new Field('funded', 'statistics.series.funded', 'enum', $funded, groupable: true,
                 options: fn () => ['funded' => __('statistics.series.funded'), 'not_funded' => __('data.not_funded')]),
-            new Field('subtype', 'statistics.axes.subtype', 'lookup', 'projects.project_subtype_id', groupable: true, options: $lookup(\App\Models\ProjectSubtype::class)),
-            new Field('category', 'statistics.axes.category', 'lookup', 'projects.project_category_id', groupable: true, options: $lookup(\App\Models\ProjectCategory::class)),
-            new Field('subcategory', 'statistics.axes.subcategory', 'lookup', 'projects.project_subcategory_id', groupable: true, options: $lookup(\App\Models\ProjectSubcategory::class)),
+            new Field('subtype', 'statistics.axes.subtype', 'lookup', 'projects.project_subtype_id', groupable: true, options: $lookup(ProjectSubtype::class)),
+            new Field('category', 'statistics.axes.category', 'lookup', 'projects.project_category_id', groupable: true, options: $lookup(ProjectCategory::class)),
+            new Field('subcategory', 'statistics.axes.subcategory', 'lookup', 'projects.project_subcategory_id', groupable: true, options: $lookup(ProjectSubcategory::class)),
             new Field('partnership', 'statistics.axes.partnership', 'enum', $partnership, groupable: true,
                 options: fn () => collect(range(1, 10))->mapWithKeys(fn ($n) => [(string) $n => $n === 1 ? __('statistics.individual') : __('statistics.partners', ['count' => $n])])->all()),
-            new Field('owner_parish', 'statistics.axes.parish', 'lookup', $ownerValue('parish_id'), groupable: true, options: $lookup(\App\Models\Parish::class)),
+            new Field('owner_parish', 'statistics.axes.parish', 'lookup', $ownerValue('parish_id'), groupable: true, options: $lookup(Parish::class)),
             new Field('owner_sex', 'data.owner_sex', 'enum', $ownerValue('sex'), groupable: true,
                 options: fn () => ['male' => __('hc.sex_male'), 'female' => __('hc.sex_female')]),
-            new Field('owner_marital', 'statistics.axes.marital', 'lookup', $ownerValue('marital_status_id'), groupable: true, options: $lookup(\App\Models\MaritalStatus::class)),
+            new Field('owner_marital', 'statistics.axes.marital', 'lookup', $ownerValue('marital_status_id'), groupable: true, options: $lookup(MaritalStatus::class)),
             new Field('owner_age', 'statistics.axes.age', 'lookup', $ageRange, groupable: true,
                 options: fn () => DB::table('age_ranges')->orderBy('min_age')->get(['id', 'name_ar', 'name_en'])
                     ->mapWithKeys(fn ($r) => [$r->id => app()->isLocale('en') && $r->name_en ? $r->name_en : $r->name_ar])->all()),
+            // X6.3 R1: the owner's education (their own household row, else their latest education record, as the family page reads it),
+            // whether they work (the application's "do you work", project_applicants.has_work of the owner's row) and their home type
+            // (people.home_ownership_id, the person form's "home type", a lookup of asset_types).
+            new Field('owner_education', 'report_builder.field_owner_education', 'lookup',
+                "COALESCE((SELECT ofm.education_level_id FROM family_members ofm WHERE ofm.person_id = {$owner} AND ofm.deleted_at IS NULL AND "
+                .Households::keySql('ofm').' = ofm.person_id ORDER BY ofm.id LIMIT 1),'
+                ." (SELECT oe.education_level_id FROM person_educations oe WHERE oe.person_id = {$owner} AND oe.deleted_at IS NULL ORDER BY oe.id DESC LIMIT 1))",
+                groupable: true, options: $lookup(EducationLevel::class)),
+            new Field('owner_works', 'report_builder.field_owner_works', 'bool',
+                '(SELECT ohw.has_work FROM project_applicants ohw WHERE ohw.id = '.self::ownerApplicantSql().')', groupable: true),
+            new Field('owner_home', 'report_builder.field_owner_home', 'lookup', $ownerValue('home_ownership_id'), groupable: true,
+                options: $lookup(AssetType::class)),
             new Field('fund_date', 'statistics.axes.fund_year', 'date', "(SELECT ly.taken_on FROM loans ly WHERE ly.id = {$loan})", groupable: true),
             new Field('fund_amount', 'statistics.axes.fund_amount', 'enum', $amountBands, groupable: true, options: fn () => [
                 'norate' => __('statistics.no_rate'), 'zero' => __('statistics.zero_or_less'),
@@ -176,6 +197,31 @@ final class ProjectsDataset extends Dataset
                 'y0' => __('statistics.under', ['value' => 1]), 'y1' => '1 - 2', 'y2' => '2 - 3', 'y3' => '3 - 4', 'y4' => '4 - 5', 'ymore' => __('statistics.over', ['value' => 5]),
             ]),
         ];
+    }
+
+    /** The project's owner application row: its first applicant with the beneficiary role (StatisticsService's owner). */
+    private static function ownerApplicantSql(): string
+    {
+        $role = ProjectReportFilters::BENEFICIARY_ROLE; // a constant of ours
+
+        return "(SELECT MIN(ob.id) FROM project_applicants ob WHERE ob.project_id = projects.id AND ob.deleted_at IS NULL AND ob.role = '{$role}')";
+    }
+
+    /** The project's owner person id. */
+    private static function ownerSql(): string
+    {
+        return '(SELECT oa.person_id FROM project_applicants oa WHERE oa.id = '.self::ownerApplicantSql().')';
+    }
+
+    /** The owner, else (no applicant with the beneficiary role) the first applicant: a project counts its beneficiary once. */
+    public function personKey(): ?string
+    {
+        return 'COALESCE('.self::ownerSql().', p.id)';
+    }
+
+    public function familyKey(): ?string
+    {
+        return self::householdOfPersonSql((string) $this->personKey());
     }
 
     public function defaultColumns(): array

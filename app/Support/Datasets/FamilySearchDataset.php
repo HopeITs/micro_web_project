@@ -65,6 +65,17 @@ final class FamilySearchDataset extends SearchTypeDataset
         ];
     }
 
+    /** A person with several family links or projects appears once for each; these count them once. */
+    public function personKey(): ?string
+    {
+        return 'family_members.person_id';
+    }
+
+    public function familyKey(): ?string
+    {
+        return self::householdOfRowSql('family_members');
+    }
+
     public function defaultColumns(): array
     {
         return ['person_number', 'family_number', 'person', 'father', 'relation', 'sex', 'birth_date', 'works', 'project_number'];

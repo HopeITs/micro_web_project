@@ -98,6 +98,25 @@ final class DetailRowsDataset extends SearchTypeDataset
         return [...$lead, ...$own, ...$this->projectFields('project', ['city', 'state', 'career', 'category', 'subcategory', 'donor'])];
     }
 
+    /**
+     * A person type: the person of the detail row (who repeats once per family row and per application of the provider); their household
+     * is the family row of that line, else their own. A project type: the project's beneficiary (SearchTypeDataset).
+     */
+    public function personKey(): ?string
+    {
+        return $this->person() ? 'pe.id' : parent::personKey();
+    }
+
+    public function familyKey(): ?string
+    {
+        if (! $this->person()) {
+            return parent::familyKey();
+        }
+        $own = DB::getDriverName() === 'sqlite' ? "('p' || pe.id)" : "CONCAT('p', pe.id)";
+
+        return '(CASE WHEN fm.id IS NULL THEN '.$own.' ELSE '.self::householdOfRowSql('fm').' END)';
+    }
+
     public function defaultColumns(): array
     {
         $own = array_map(fn ($c) => $c[0], DetailSearch::DEFINITIONS[$this->type][2]);

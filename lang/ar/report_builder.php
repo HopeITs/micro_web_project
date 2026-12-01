@@ -19,4 +19,9 @@ return [
     'no_links' => 'فلتر نصي (اسم أو رقم وطني) في التقرير يمنع روابط الأرقام، فهذه القيم لا تُوضع في العنوان.',
     'truncated' => 'يعرض الجدول أول :rows صفاً و:cols عموداً؛ الإجماليات تشمل كل القيم.',
     'chart_table' => 'جدول بديل للرسم',
+    // X6.3 R1: statistical report measures, bands and fields.
+    'measure_persons' => 'عدد المستفيدين (دون تكرار)', 'measure_families' => 'عدد العائلات (دون تكرار)',
+    'percent_row' => 'النسبة من الصف %', 'percent_column' => 'النسبة من العمود %', 'percent_total' => 'النسبة من الإجمالي %',
+    'band_range' => 'من :from إلى أقل من :to', 'band_from' => ':from فأكثر', 'band_under' => 'أقل من :to', 'band_outside' => 'خارج الفئات',
+    'field_owner_education' => 'تعليم المتقدم', 'field_owner_works' => 'المتقدم يعمل', 'field_owner_home' => 'طبيعة سكن المتقدم',
 ];

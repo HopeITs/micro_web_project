@@ -9,7 +9,9 @@ use App\Services\AccountAccess;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\Field;
 use App\Support\Datasets\InvalidQuerySpec;
+use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,6 +51,9 @@ final class ReportQuery
     public function run(WebAccount $account, Dataset $dataset, ReportSpec $spec, array $extraCapabilities = [], string $search = ''): ReportResult
     {
         $spec->validate($dataset);
+        if ($spec->isExtended()) {
+            throw new InvalidQuerySpec(['spec: groups, bands, "exclude not set", several measures or measure conditions are computed by ReportQuery::table()']);
+        }
         $cities = $this->cityIds($account, $dataset, $extraCapabilities);
         if ($cities === []) {
             return new ReportResult($spec, $dataset, [], [], [], false);
@@ -86,6 +91,320 @@ final class ReportQuery
         $rows = $base->select($select)->groupBy(...$group)->get();
 
         return $this->shape($spec, $dataset, $rowField, $colField, $currency !== null, $rows);
+    }
+
+    // ---------------------------------------------------------------- X6.3 R1: the statistical report table
+
+    /**
+     * Every measure of the spec side by side over the same rows (and columns), each with its own conditions, as a ReportTable.
+     *
+     * Totals are never added up from the cells: the same SELECT runs once per grouping (rows x columns, rows, columns, everything), so a
+     * distinct count (records, persons, families) is exact in every total and every percent of a row, column or grand total.
+     * The cities, the search words and the report's filters are those of run(); a measure's conditions only narrow that measure,
+     * inside the same city-scoped rows (CASE WHEN ... inside the aggregate), so they can never reach another city's rows, and the
+     * national and mobile numbers read as empty outside the cities where the signed-in account manages people (ContactAccess).
+     *
+     * @param  list<string>  $extraCapabilities  further per-city capabilities the covered cities must hold
+     * @param  string  $search  the words of a page's search box, applied as the dataset searches its list
+     *
+     * @throws InvalidQuerySpec
+     */
+    public function table(WebAccount $account, Dataset $dataset, ReportSpec $spec, array $extraCapabilities = [], string $search = ''): ReportTable
+    {
+        $spec->validate($dataset);
+        $measures = $spec->measureList();
+        $rowField = $dataset->field($spec->rows);
+        $colField = $spec->columns === null ? null : $dataset->field($spec->columns);
+        $cities = $this->cityIds($account, $dataset, $extraCapabilities);
+        if ($cities === []) {
+            return new ReportTable($spec, $dataset, $measures, [], [], [], $colField !== null, []);
+        }
+
+        $money = false;
+        foreach ($measures as $m) {
+            $money = $money || ($m['field'] !== null && $dataset->field($m['field'])?->type === 'money');
+        }
+        $currency = $money ? $dataset->field((string) $dataset->currencyField()) : null;
+        $rowDim = self::dimensionSql($dataset, $rowField, $spec->grain($dataset, 'rows'), $spec->options('rows'));
+        $colDim = $colField === null ? null : self::dimensionSql($dataset, $colField, $spec->grain($dataset, 'columns'), $spec->options('columns'));
+        $aggregates = [];
+        foreach ($measures as $i => $m) {
+            $aggregates[$m['key']] = self::measureSql($dataset, $m, "a{$i}");
+        }
+
+        $sets = $colField === null ? ['r' => [true, false], '' => [false, false]]
+            : ['rc' => [true, true], 'r' => [true, false], 'c' => [false, true], '' => [false, false]];
+        $found = [];
+        foreach ($sets as $set => [$byRow, $byCol]) {
+            $parts = [];
+            $bindings = [];
+            $group = [];
+            if ($byRow) {
+                [$parts[], $more] = [$rowDim[0].' as g_r', $rowDim[1]];
+                array_push($bindings, ...$more);
+                $group[] = 'g_r';
+            }
+            if ($byCol) {
+                [$parts[], $more] = [$colDim[0].' as g_c', $colDim[1]];
+                array_push($bindings, ...$more);
+                $group[] = 'g_c';
+            }
+            if ($currency !== null) {
+                $parts[] = "{$currency->sql} as g_cur";
+                $group[] = 'g_cur';
+            }
+            $parts[] = 'COUNT(*) as g_n';
+            foreach ($aggregates as [$sql, $more]) {
+                $parts[] = $sql;
+                array_push($bindings, ...$more);
+            }
+            $query = $this->tableBase($dataset, $spec, $cities, $search)->select([])->selectRaw(implode(', ', $parts), $bindings);
+            if ($group !== []) {
+                $query->groupBy(...$group);
+            }
+            foreach ($query->get() as $row) {
+                if ((int) $row->g_n === 0) {
+                    continue; // the grand total of no rows
+                }
+                $slice = $currency === null ? '' : self::key($row->g_cur);
+                $values = [];
+                foreach ($measures as $i => $m) {
+                    $values[$m['key']] = self::measureValue($m['type'], $row, "a{$i}");
+                }
+                $found[$slice][$set][$byRow ? self::key($row->g_r) : ''][$byCol ? self::key($row->g_c) : ''] = $values;
+            }
+        }
+
+        return $this->shapeTable($spec, $dataset, $measures, $rowField, $colField, $currency !== null, $found, $cities);
+    }
+
+    /** The city-scoped, searched and filtered rows of a table, without the rows whose dimension is excluded as "not set". */
+    private function tableBase(Dataset $dataset, ReportSpec $spec, array $cities, string $search): Builder
+    {
+        $query = $dataset->query()->whereIn($dataset->cityColumn(), $cities);
+        $dataset->search($query, $search);
+        $spec->filters->apply($query, $dataset, [], false);
+        foreach (['rows' => $spec->rows, 'columns' => $spec->columns] as $dimension => $key) {
+            if ($key === null || ($spec->options($dimension)['empty'] ?? 'show') !== 'exclude') {
+                continue;
+            }
+            $field = $dataset->field($key);
+            $query->whereRaw("({$field->sql}) IS NOT NULL");
+            if ($field->type === 'enum') {
+                $query->whereRaw("({$field->sql}) <> ''");
+            }
+        }
+
+        return $query->toBase()->reorder();
+    }
+
+    /**
+     * SQL (and bindings) grouping a dimension: the field (a date by its grain), or with groups "#g:<n>" for a value of group n and the
+     * value itself otherwise, or with bands "#b:<n>" for band n (the first band that holds the number) and "#b:out" for a number in
+     * none. NULL stays NULL ("not set").
+     *
+     * @return array{0: string, 1: list<int|float|string>}
+     */
+    public static function dimensionSql(Dataset $dataset, Field $field, ?string $grain, array $options): array
+    {
+        $sql = $dataset->groupSql($field, $grain);
+        $bindings = [];
+        if (isset($options['groups'])) {
+            $text = DB::connection()->getDriverName() === 'sqlite' ? 'TEXT' : 'CHAR';
+            $cases = [];
+            foreach (array_values($options['groups']) as $i => $group) {
+                // Ids and numeric codes compare as numbers (an expression has no column type to convert a text value on SQLite).
+                $values = array_map(fn ($v) => is_int($v) || ctype_digit((string) $v) ? (int) $v : (string) $v, $group['values']);
+                $cases[] = "WHEN ({$sql}) IN (".implode(', ', array_fill(0, count($values), '?')).") THEN '#g:{$i}'";
+                array_push($bindings, ...$values);
+            }
+
+            return ["(CASE WHEN ({$sql}) IS NULL THEN NULL ".implode(' ', $cases)." ELSE CAST(({$sql}) AS {$text}) END)", $bindings];
+        }
+        if (isset($options['bands'])) {
+            $cases = [];
+            foreach (array_values($options['bands']) as $i => $band) {
+                $test = [];
+                foreach (['from' => '>=', 'to' => '<'] as $side => $operator) {
+                    if (($band[$side] ?? null) !== null) {
+                        $test[] = "({$sql}) {$operator} ?";
+                        $bindings[] = $band[$side] + 0;
+                    }
+                }
+                $cases[] = 'WHEN '.implode(' AND ', $test)." THEN '#b:{$i}'";
+            }
+
+            return ["(CASE WHEN ({$sql}) IS NULL THEN NULL ".implode(' ', $cases)." ELSE '#b:out' END)", $bindings];
+        }
+
+        return [$sql, []];
+    }
+
+    /**
+     * The aggregates of one measure as select items named "<alias>" (and "<alias>_c" for an average's count), with its conditions inside.
+     *
+     * @return array{0: string, 1: list<mixed>}
+     */
+    private static function measureSql(Dataset $dataset, array $m, string $alias): array
+    {
+        [$condition, $bindings] = self::conditionSql($dataset, $m['filters']);
+        $when = fn (string $value) => $condition === null ? $value : "CASE WHEN {$condition} THEN {$value} END";
+        $twice = [...$bindings, ...$bindings];
+        $field = $m['field'] === null ? null : $dataset->field($m['field'])->sql;
+
+        return match ($m['type']) {
+            'count', 'share' => [$condition === null ? "COUNT(*) as {$alias}" : "SUM(CASE WHEN {$condition} THEN 1 ELSE 0 END) as {$alias}", $bindings],
+            'distinct' => ['COUNT(DISTINCT '.$when($dataset->measureKey()).") as {$alias}", $bindings],
+            'persons' => ['COUNT(DISTINCT '.$when((string) $dataset->personKey()).") as {$alias}", $bindings],
+            'families' => ['COUNT(DISTINCT '.$when((string) $dataset->familyKey()).") as {$alias}", $bindings],
+            'sum' => ['SUM('.$when($field).") as {$alias}", $bindings],
+            'avg' => ['SUM('.$when($field).") as {$alias}, COUNT(".$when($field).") as {$alias}_c", $twice],
+            'min' => ['MIN('.$when($field).") as {$alias}", $bindings],
+            'max' => ['MAX('.$when($field).") as {$alias}", $bindings],
+        };
+    }
+
+    /**
+     * A measure's conditions as one SQL predicate on the dataset's base query (the same compiled WHERE the report's own filters make),
+     * or null when it has none.
+     *
+     * @param  list<array>  $filters  already validated
+     * @return array{0: ?string, 1: list<mixed>}
+     */
+    private static function conditionSql(Dataset $dataset, array $filters): array
+    {
+        if ($filters === []) {
+            return [null, []];
+        }
+        $query = $dataset->query()->getModel()->newModelQuery();
+        (new QuerySpec($filters))->apply($query, $dataset, [], false);
+        $base = $query->toBase();
+        $sql = preg_replace('/\Awhere\s+/i', '', $base->getGrammar()->compileWheres($base));
+
+        return ["({$sql})", $base->getBindings()];
+    }
+
+    private static function measureValue(string $type, object $row, string $alias): ?float
+    {
+        $value = $row->{$alias} ?? null;
+
+        return match ($type) {
+            'count', 'share', 'distinct', 'persons', 'families' => (float) ($value ?? 0),
+            'avg' => (int) ($row->{$alias.'_c'} ?? 0) > 0 ? (float) $value / (int) $row->{$alias.'_c'} : null,
+            default => $value === null ? null : (float) $value,
+        };
+    }
+
+    /** @param  array<string, array<string, array<string, array<string, array<string, ?float>>>>>  $found  slice => set => row => column => measure => value */
+    private function shapeTable(ReportSpec $spec, Dataset $dataset, array $measures, Field $rowField, ?Field $colField, bool $byCurrency, array $found, array $cities): ReportTable
+    {
+        $rowOptions = $spec->options('rows');
+        $colOptions = $spec->options('columns');
+        $rowKeys = [];
+        $colKeys = [];
+        foreach ($found as $sets) {
+            foreach (array_keys($sets['r'] ?? []) as $r) {
+                $rowKeys[(string) $r] = true;
+            }
+            foreach (array_keys($sets['c'][''] ?? []) as $c) {
+                $colKeys[(string) $c] = true;
+            }
+        }
+        $rowOrder = self::groupOrder($rowField, $rowOptions, array_keys($rowKeys));
+        $colOrder = $colField === null ? [] : self::groupOrder($colField, $colOptions, array_keys($colKeys));
+        $rowLabels = [];
+        foreach ($rowOrder as $key) {
+            $rowLabels[$key] = self::groupLabel($rowField, $rowOptions, $key);
+        }
+        $colLabels = [];
+        foreach ($colOrder as $key) {
+            $colLabels[$key] = self::groupLabel($colField, $colOptions, $key);
+        }
+
+        ksort($found);
+        $slices = [];
+        foreach ($found as $currency => $sets) {
+            if (! isset($sets['r'])) {
+                continue;
+            }
+            $cells = [];
+            foreach ($sets['rc'] ?? [] as $r => $byCol) {
+                foreach ($byCol as $c => $values) {
+                    $cells[(string) $r][(string) $c] = $values;
+                }
+            }
+            $rowTotals = [];
+            foreach ($sets['r'] as $r => $byCol) {
+                $rowTotals[(string) $r] = $byCol[''];
+            }
+            $colTotals = [];
+            foreach ($sets['c'] ?? [] as $byCol) {
+                foreach ($byCol as $c => $values) {
+                    $colTotals[(string) $c] = $values;
+                }
+            }
+            $slices[] = [
+                'currency' => $byCurrency ? (string) $currency : null,
+                'rows' => array_values(array_filter($rowOrder, fn ($r) => isset($rowTotals[$r]))),
+                'cols' => array_values(array_filter($colOrder, fn ($c) => isset($colTotals[$c]))),
+                'cells' => $cells,
+                'rowTotals' => $rowTotals,
+                'colTotals' => $colTotals,
+                'grand' => $sets['']['']['']
+                    ?? array_fill_keys(array_column($measures, 'key'), null),
+            ];
+        }
+
+        return new ReportTable($spec, $dataset, $measures, $slices, $rowLabels, $colLabels, $colField !== null, $cities);
+    }
+
+    /** Label of a group key of a dimension with groups or bands (see dimensionSql()); otherwise as label(). */
+    public static function groupLabel(Field $field, array $options, string $key): string
+    {
+        if (preg_match('/\A#g:(\d+)\z/', $key, $m) === 1 && isset($options['groups'][(int) $m[1]])) {
+            return trim((string) $options['groups'][(int) $m[1]]['label']);
+        }
+        if ($key === '#b:out') {
+            return __('report_builder.band_outside');
+        }
+        if (preg_match('/\A#b:(\d+)\z/', $key, $m) === 1 && isset($options['bands'][(int) $m[1]])) {
+            $band = $options['bands'][(int) $m[1]];
+            if (($band['label'] ?? null) !== null && trim((string) $band['label']) !== '') {
+                return trim((string) $band['label']);
+            }
+            $number = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
+
+            return match (true) {
+                ($band['from'] ?? null) === null => __('report_builder.band_under', ['to' => $number($band['to'])]),
+                ($band['to'] ?? null) === null => __('report_builder.band_from', ['from' => $number($band['from'])]),
+                default => __('report_builder.band_range', ['from' => $number($band['from']), 'to' => $number($band['to'])]),
+            };
+        }
+
+        return self::label($field, $key);
+    }
+
+    /**
+     * Groups first in their order, then bands in theirs and "outside the bands", then the plain values as order() puts them, "not set" last.
+     *
+     * @param  list<string|int>  $keys
+     * @return list<string>
+     */
+    public static function groupOrder(Field $field, array $options, array $keys): array
+    {
+        $keys = array_map('strval', $keys);
+        $special = [];
+        $plain = [];
+        foreach ($keys as $key) {
+            if (preg_match('/\A#(g|b):(\d+|out)\z/', $key, $m) === 1) {
+                $special[$key] = $m[2] === 'out' ? PHP_INT_MAX : (int) $m[2];
+            } else {
+                $plain[] = $key;
+            }
+        }
+        asort($special);
+
+        return [...array_map('strval', array_keys($special)), ...self::order($field, $plain)];
     }
 
     private function shape(ReportSpec $spec, Dataset $dataset, Field $rowField, ?Field $colField, bool $byCurrency, iterable $rows): ReportResult

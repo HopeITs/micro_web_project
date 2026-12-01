@@ -72,6 +72,17 @@ abstract class SearchTypeDataset extends Dataset
         return $this->pj.'.id';
     }
 
+    /** The row's project beneficiary (bp, see withProject()): a beneficiary repeated by the source counts once. */
+    public function personKey(): ?string
+    {
+        return 'bp.id';
+    }
+
+    public function familyKey(): ?string
+    {
+        return self::householdOfPersonSql('bp.id');
+    }
+
     /** Joins the project with its city, its state in force and its beneficiary; `$on` holds the project id (null: the base is projects). */
     protected function withProject(Builder $query, ?string $on): Builder
     {

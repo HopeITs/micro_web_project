@@ -2,6 +2,7 @@
 
 namespace App\Support\Datasets;
 
+use App\Services\People\Households;
 use App\Support\ContactAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -308,6 +309,57 @@ abstract class Dataset
     public function measureKey(): string
     {
         return $this->query()->getModel()->getQualifiedKeyName();
+    }
+
+    // ---------------------------------------------------------------- statistical reports (X6.3 R1)
+    //
+    //   - bandable() number fields may be grouped only through user bands (ReportSpec "bands"); a raw number never becomes a group.
+    //   - personKey() / familyKey() are the SQL the measures "persons" and "families" count DISTINCT, so a beneficiary (or a household)
+    //     repeated by the source's joins (several applications, family rows or detail rows) counts once. null: the source offers neither.
+    //     A family is the desktop's household (see App\Services\People\Households): "<family id>-<head person id>"; a person without a
+    //     family row is a household of their own ("p<person id>").
+
+    /** @return array<string, Field> number fields a report may group by user-defined bands (ages, counts) */
+    public function bandable(): array
+    {
+        return array_filter($this->fields(), fn (Field $f) => $f->type === 'number' && $f->filterable && ! $f->sensitive);
+    }
+
+    /** SQL of the beneficiary (person id) a row stands for, or null when the source has no person. */
+    public function personKey(): ?string
+    {
+        return null;
+    }
+
+    /** SQL of the household a row stands for (text key), or null when the source has no person. */
+    public function familyKey(): ?string
+    {
+        return null;
+    }
+
+    /** SQL joining the parts as text ('a-b'), on SQLite and MySQL. */
+    protected static function concatSql(string ...$parts): string
+    {
+        return DB::getDriverName() === 'sqlite' ? '('.implode(" || '-' || ", $parts).')' : 'CONCAT('.implode(", '-', ", $parts).')';
+    }
+
+    /** The household key of a family row alias: "<family id>-<head id>" (head 0: the book's rows without a recorded provider). */
+    protected static function householdOfRowSql(string $alias): string
+    {
+        return self::concatSql("{$alias}.family_id", Households::keySql($alias));
+    }
+
+    /**
+     * The household key of a person given by SQL: the household they head, else their first family row's household, else their own
+     * ("p<id>"). NULL when the person is NULL.
+     */
+    protected static function householdOfPersonSql(string $person): string
+    {
+        $key = Households::keySql('hk');
+        $own = DB::getDriverName() === 'sqlite' ? "('p' || {$person})" : "CONCAT('p', {$person})";
+
+        return '(COALESCE((SELECT '.self::householdOfRowSql('hk').' FROM family_members hk JOIN families hkf ON hkf.id = hk.family_id AND hkf.deleted_at IS NULL'
+            ." WHERE hk.person_id = {$person} AND hk.deleted_at IS NULL ORDER BY CASE WHEN {$key} = hk.person_id THEN 0 ELSE 1 END, hk.id LIMIT 1), {$own}))";
     }
 
     /** SQL that groups a field: the expression itself, or a date's year ("2026") / month ("2026-03"). */

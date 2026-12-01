@@ -12,6 +12,19 @@ use JsonException;
  * validate() is as strict as QuerySpec::validate(): an unknown field or measure, a field that cannot be grouped or
  * measured, a grain on a non-date, or an invalid filter is refused, so a spec from a URL or a stored view can never
  * reach SQL unchecked. The grouping SQL comes only from the dataset's own field registry.
+ *
+ * X6.3 R1 (statistical reports) adds, all optional, so every stored spec reads as before:
+ *   - a dimension may carry "groups" (named sets of option values: [{"label": "New", "values": [1, 4]}]) or, for a bandable number
+ *     field, "bands" ([{"from": 0, "to": 18, "label": "Children"}], from inclusive, to exclusive, either open), and "empty": "exclude"
+ *     to leave out the rows where the field is not recorded (by default "not set" is a visible group). Values in no group keep their
+ *     own group; numbers in no band fall in one "outside the bands" group.
+ *   - "measures": several measures side by side, each {"key", "type", "field"?, "filters"?, "percent"?, "label"?}: types are the
+ *     MEASURES plus "persons" / "families" (distinct beneficiaries / households, Dataset::personKey() / familyKey()); "filters" are
+ *     conditions of that measure only (QuerySpec filters, the same rules as the report's filters); "percent" is "row", "column" or
+ *     "total" (the share of the row's, column's or grand total of the same measure).
+ * A spec using any of these is "extended" (isExtended()) and is computed by ReportQuery::table(), never by the single-measure run().
+ * Group, band and measure labels are the only free text; they are short and refuse long runs of digits (no national or mobile number
+ * can be stored in a report definition).
  */
 final class ReportSpec
 {
@@ -20,8 +33,37 @@ final class ReportSpec
     /** Measures that read a number or money field. */
     public const FIELD_MEASURES = ['sum', 'avg', 'min', 'max'];
 
+    /** X6.3 R1: distinct beneficiaries and households (only in "measures"). */
+    public const KEY_MEASURES = ['persons', 'families'];
+
+    public const PERCENTS = ['row', 'column', 'total'];
+
+    public const EMPTY = ['show', 'exclude'];
+
+    public const MAX_MEASURES = 8;
+
+    public const MAX_MEASURE_FILTERS = 10;
+
+    public const MAX_GROUPS = 30;
+
+    public const MAX_BANDS = 20;
+
+    public const MAX_LABEL = 80;
+
+    /** A spec in JSON is never longer than this. */
+    public const MAX_JSON = 65536;
+
+    private const DIMENSION_KEYS = ['field', 'grain', 'groups', 'bands', 'empty'];
+
+    private const MEASURE_KEYS = ['key', 'type', 'field', 'filters', 'percent', 'label'];
+
     public readonly QuerySpec $filters;
 
+    /**
+     * @param  array{groups?: list<array{label: string, values: list<string|int>}>, bands?: list<array{from: int|float|null, to: int|float|null, label?: string}>, empty?: string}  $rowOptions
+     * @param  array{groups?: list<array{label: string, values: list<string|int>}>, bands?: list<array{from: int|float|null, to: int|float|null, label?: string}>, empty?: string}  $columnOptions
+     * @param  list<array{key: string, type: string, field: ?string, filters: list<array>, percent: ?string, label: ?string}>  $measures  empty: the single legacy measure
+     */
     public function __construct(
         public readonly string $rows,
         public readonly ?string $rowGrain = null,
@@ -30,6 +72,9 @@ final class ReportSpec
         public readonly string $measure = 'count',
         public readonly ?string $measureField = null,
         ?QuerySpec $filters = null,
+        public readonly array $rowOptions = [],
+        public readonly array $columnOptions = [],
+        public readonly array $measures = [],
     ) {
         $this->filters = $filters ?? new QuerySpec;
     }
@@ -40,19 +85,36 @@ final class ReportSpec
         $dimension = function (string $name) use ($data): array {
             $value = $data[$name] ?? null;
             if ($value === null || $value === '') {
-                return [null, null];
+                return [null, null, []];
             }
             if (is_string($value)) {
-                return [$value, null];
+                return [$value, null, []];
             }
             if (! is_array($value) || ! is_string($value['field'] ?? null) || ! (is_string($value['grain'] ?? null) || ($value['grain'] ?? null) === null)) {
                 throw new InvalidQuerySpec(["{$name}: a field key (and optional grain) is needed"]);
             }
+            if (($unknown = array_diff(array_map('strval', array_keys($value)), self::DIMENSION_KEYS)) !== []) {
+                throw new InvalidQuerySpec(["{$name}: unknown key [".implode(', ', $unknown).']']);
+            }
+            $options = [];
+            foreach (['groups', 'bands'] as $list) {
+                if (array_key_exists($list, $value) && $value[$list] !== null) {
+                    if (! is_array($value[$list]) || ! array_is_list($value[$list])) {
+                        throw new InvalidQuerySpec(["{$name}.{$list}: a list is needed"]);
+                    }
+                    if ($value[$list] !== []) {
+                        $options[$list] = $value[$list];
+                    }
+                }
+            }
+            if (($value['empty'] ?? null) !== null) {
+                $options['empty'] = $value['empty'];
+            }
 
-            return [$value['field'], ($value['grain'] ?? '') === '' ? null : $value['grain']];
+            return [$value['field'], ($value['grain'] ?? '') === '' ? null : $value['grain'], $options];
         };
-        [$rows, $rowGrain] = $dimension('rows');
-        [$columns, $columnGrain] = $dimension('columns');
+        [$rows, $rowGrain, $rowOptions] = $dimension('rows');
+        [$columns, $columnGrain, $columnOptions] = $dimension('columns');
         $measure = $data['measure'] ?? 'count';
         if (is_string($measure)) {
             $measure = ['type' => $measure];
@@ -65,11 +127,57 @@ final class ReportSpec
             throw new InvalidQuerySpec(['filters: a list of filters is needed']);
         }
 
-        return new self($rows ?? '', $rowGrain, $columns, $columnGrain, $measure['type'], ($measure['field'] ?? '') === '' ? null : $measure['field'], QuerySpec::fromArray(['filters' => $filters]));
+        $measures = [];
+        if (($data['measures'] ?? null) !== null) {
+            if (! is_array($data['measures']) || ! array_is_list($data['measures'])) {
+                throw new InvalidQuerySpec(['measures: a list of measures is needed']);
+            }
+            if (count($data['measures']) > self::MAX_MEASURES) {
+                throw new InvalidQuerySpec(['measures: at most '.self::MAX_MEASURES.' measures']);
+            }
+            foreach ($data['measures'] as $i => $item) {
+                if (! is_array($item) || ! is_string($item['type'] ?? null)) {
+                    throw new InvalidQuerySpec(["measures.{$i}: an object with a type is needed"]);
+                }
+                if (($unknown = array_diff(array_map('strval', array_keys($item)), self::MEASURE_KEYS)) !== []) {
+                    throw new InvalidQuerySpec(["measures.{$i}: unknown key [".implode(', ', $unknown).']']);
+                }
+                $conditions = $item['filters'] ?? [];
+                if (! is_array($conditions) || ! array_is_list($conditions)) {
+                    throw new InvalidQuerySpec(["measures.{$i}.filters: a list of filters is needed"]);
+                }
+                if (count($conditions) > self::MAX_MEASURE_FILTERS) {
+                    throw new InvalidQuerySpec(["measures.{$i}.filters: at most ".self::MAX_MEASURE_FILTERS.' conditions']);
+                }
+                foreach (['key', 'field', 'percent', 'label'] as $text) {
+                    if (($item[$text] ?? null) !== null && ! is_string($item[$text])) {
+                        throw new InvalidQuerySpec(["measures.{$i}.{$text}: text is needed"]);
+                    }
+                }
+                $measures[] = [
+                    'key' => ($item['key'] ?? '') === '' ? 'm'.($i + 1) : $item['key'],
+                    'type' => $item['type'],
+                    'field' => ($item['field'] ?? '') === '' ? null : $item['field'],
+                    'filters' => QuerySpec::fromArray(['filters' => $conditions])->filters,
+                    'percent' => ($item['percent'] ?? '') === '' ? null : $item['percent'],
+                    'label' => ($item['label'] ?? '') === '' ? null : $item['label'],
+                ];
+            }
+            if ($measures !== []) {
+                // The legacy pair reads as the first measure (old screens, the audit trail).
+                $measure = ['type' => $measures[0]['type'], 'field' => $measures[0]['field']];
+            }
+        }
+
+        return new self($rows ?? '', $rowGrain, $columns, $columnGrain, $measure['type'], ($measure['field'] ?? '') === '' ? null : $measure['field'],
+            QuerySpec::fromArray(['filters' => $filters]), $rowOptions, $columnOptions, $measures);
     }
 
     public static function fromJson(string $json): self
     {
+        if (strlen($json) > self::MAX_JSON) {
+            throw new InvalidQuerySpec(['spec: too long']);
+        }
         try {
             $data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
@@ -81,17 +189,23 @@ final class ReportSpec
 
     public function toArray(): array
     {
-        return [
-            'rows' => array_filter(['field' => $this->rows, 'grain' => $this->rowGrain]),
-            'columns' => $this->columns === null ? null : array_filter(['field' => $this->columns, 'grain' => $this->columnGrain]),
+        $out = [
+            'rows' => [...array_filter(['field' => $this->rows, 'grain' => $this->rowGrain]), ...$this->rowOptions],
+            'columns' => $this->columns === null ? null : [...array_filter(['field' => $this->columns, 'grain' => $this->columnGrain]), ...$this->columnOptions],
             'measure' => ['type' => $this->measure, 'field' => $this->measureField],
             'filters' => $this->filters->filters,
         ];
+        if ($this->measures !== []) {
+            $out['measures'] = $this->measures;
+        }
+
+        return $out;
     }
 
     public function withFilters(QuerySpec $filters): self
     {
-        return new self($this->rows, $this->rowGrain, $this->columns, $this->columnGrain, $this->measure, $this->measureField, $filters);
+        return new self($this->rows, $this->rowGrain, $this->columns, $this->columnGrain, $this->measure, $this->measureField, $filters,
+            $this->rowOptions, $this->columnOptions, $this->measures);
     }
 
     /** The grain a date dimension is grouped by ("year" when none was chosen); null for any other field. */
@@ -101,6 +215,38 @@ final class ReportSpec
         $grain = $dimension === 'rows' ? $this->rowGrain : $this->columnGrain;
 
         return $dataset->field((string) $key)?->type === 'date' ? ($grain ?? 'year') : null;
+    }
+
+    /** @return array{groups?: list<array>, bands?: list<array>, empty?: string} the groups, bands and "not set" choice of a dimension */
+    public function options(string $dimension): array
+    {
+        return $dimension === 'rows' ? $this->rowOptions : $this->columnOptions;
+    }
+
+    /**
+     * The measures to compute: the "measures" list, or the single legacy measure as one item (key "m1").
+     *
+     * @return list<array{key: string, type: string, field: ?string, filters: list<array>, percent: ?string, label: ?string}>
+     */
+    public function measureList(): array
+    {
+        return $this->measures !== [] ? $this->measures
+            : [['key' => 'm1', 'type' => $this->measure, 'field' => $this->measureField, 'filters' => [], 'percent' => null, 'label' => null]];
+    }
+
+    /** True when the spec uses anything only ReportQuery::table() computes (groups, bands, "exclude not set", several or conditional measures). */
+    public function isExtended(): bool
+    {
+        if ($this->rowOptions !== [] || $this->columnOptions !== [] || count($this->measures) > 1) {
+            return true;
+        }
+        foreach ($this->measures as $m) {
+            if ($m['filters'] !== [] || $m['percent'] !== null || $m['label'] !== null || in_array($m['type'], self::KEY_MEASURES, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<string> the fields the report reads (dataset-side names, never values), for the audit trail */
@@ -115,6 +261,14 @@ final class ReportSpec
         foreach ($this->filters->filters as $filter) {
             $fields[] = $filter['field'];
         }
+        foreach ($this->measures as $m) {
+            if ($m['field'] !== null) {
+                $fields[] = $m['field'];
+            }
+            foreach ($m['filters'] as $filter) {
+                $fields[] = $filter['field'];
+            }
+        }
 
         return array_values(array_unique($fields));
     }
@@ -124,7 +278,8 @@ final class ReportSpec
     {
         $errors = [];
         $groupable = $dataset->groupable();
-        foreach (['rows' => [$this->rows, $this->rowGrain], 'columns' => [$this->columns, $this->columnGrain]] as $name => [$key, $grain]) {
+        $bandable = $dataset->bandable();
+        foreach (['rows' => [$this->rows, $this->rowGrain, $this->rowOptions], 'columns' => [$this->columns, $this->columnGrain, $this->columnOptions]] as $name => [$key, $grain, $options]) {
             if ($key === null || $key === '') {
                 if ($name === 'rows') {
                     $errors[] = 'rows: a field is needed';
@@ -132,29 +287,48 @@ final class ReportSpec
 
                 continue;
             }
-            $field = $groupable[$key] ?? null;
+            $hasBands = isset($options['bands']);
+            $field = $hasBands ? ($bandable[$key] ?? null) : ($groupable[$key] ?? null);
             if ($field === null) {
-                $errors[] = "{$name}: field [{$key}] cannot be grouped";
+                $errors[] = isset($bandable[$key]) && ! $hasBands
+                    ? "{$name}: number field [{$key}] is grouped only by bands"
+                    : "{$name}: field [{$key}] cannot be grouped".($hasBands ? ' by bands' : '');
 
                 continue;
             }
             if ($grain !== null && ($field->type !== 'date' || ! in_array($grain, Dataset::GRAINS, true))) {
                 $errors[] = "{$name}: grain [{$grain}] does not apply to {$field->type} field [{$key}]";
             }
+            foreach (self::optionErrors($field, $options) as $error) {
+                $errors[] = "{$name}.{$error}";
+            }
         }
         if ($this->columns !== null && $this->columns === $this->rows) {
             $errors[] = 'columns: the same field as the rows';
         }
 
-        if (! in_array($this->measure, self::MEASURES, true)) {
-            $errors[] = "measure: unknown measure [{$this->measure}]";
-        } elseif (in_array($this->measure, self::FIELD_MEASURES, true)) {
-            $field = $this->measureField === null ? null : ($dataset->measurable()[$this->measureField] ?? null);
-            if ($field === null) {
-                $errors[] = 'measure: '.$this->measure.' needs a number or money field of this dataset'.($this->measureField !== null ? " (not [{$this->measureField}])" : '');
+        if ($this->measures === []) {
+            if (! in_array($this->measure, self::MEASURES, true)) {
+                $errors[] = "measure: unknown measure [{$this->measure}]";
+            } elseif (in_array($this->measure, self::FIELD_MEASURES, true)) {
+                $field = $this->measureField === null ? null : ($dataset->measurable()[$this->measureField] ?? null);
+                if ($field === null) {
+                    $errors[] = 'measure: '.$this->measure.' needs a number or money field of this dataset'.($this->measureField !== null ? " (not [{$this->measureField}])" : '');
+                }
+            } elseif ($this->measureField !== null) {
+                $errors[] = "measure: {$this->measure} takes no field";
             }
-        } elseif ($this->measureField !== null) {
-            $errors[] = "measure: {$this->measure} takes no field";
+        } else {
+            $keys = [];
+            foreach ($this->measures as $i => $m) {
+                foreach (self::measureErrors($dataset, $m) as $error) {
+                    $errors[] = "measures.{$i}: {$error}";
+                }
+                if (isset($keys[$m['key']])) {
+                    $errors[] = "measures.{$i}: key [{$m['key']}] is used twice";
+                }
+                $keys[$m['key']] = true;
+            }
         }
 
         foreach ($this->filters->errors($dataset) as $error) {
@@ -162,6 +336,154 @@ final class ReportSpec
         }
 
         return $errors;
+    }
+
+    /** @return list<string> */
+    private static function measureErrors(Dataset $dataset, array $m): array
+    {
+        $errors = [];
+        if (! is_string($m['key']) || preg_match('/\A[a-z][a-z0-9_]{0,31}\z/', $m['key']) !== 1) {
+            $errors[] = 'key: lower-case letters, digits and "_" only, starting with a letter (at most 32)';
+        }
+        $type = $m['type'];
+        if (! in_array($type, [...self::MEASURES, ...self::KEY_MEASURES], true)) {
+            return [...$errors, "unknown measure [{$type}]"];
+        }
+        if (in_array($type, self::FIELD_MEASURES, true)) {
+            if ($m['field'] === null || ! isset($dataset->measurable()[$m['field']])) {
+                $errors[] = "{$type} needs a number or money field of this dataset".($m['field'] !== null ? " (not [{$m['field']}])" : '');
+            }
+        } elseif ($m['field'] !== null) {
+            $errors[] = "{$type} takes no field";
+        }
+        if ($type === 'persons' && $dataset->personKey() === null) {
+            $errors[] = 'this data has no beneficiary to count';
+        }
+        if ($type === 'families' && $dataset->familyKey() === null) {
+            $errors[] = 'this data has no family to count';
+        }
+        if ($m['percent'] !== null) {
+            if (! in_array($m['percent'], self::PERCENTS, true)) {
+                $errors[] = "unknown percent [{$m['percent']}]";
+            } elseif (! in_array($type, ['count', 'distinct', 'sum', ...self::KEY_MEASURES], true)) {
+                $errors[] = "a percent does not apply to {$type}";
+            }
+        }
+        if ($m['label'] !== null && ($error = self::labelError($m['label'])) !== null) {
+            $errors[] = "label: {$error}";
+        }
+        foreach ($m['filters'] as $j => $filter) {
+            foreach (QuerySpec::filterErrors($dataset, $filter) as $error) {
+                $errors[] = "filters.{$j}: {$error}";
+            }
+        }
+
+        return $errors;
+    }
+
+    /** @return list<string> problems of a dimension's groups, bands and "not set" choice */
+    private static function optionErrors(Field $field, array $options): array
+    {
+        $errors = [];
+        if (isset($options['empty']) && ! in_array($options['empty'], self::EMPTY, true)) {
+            $errors[] = 'empty: "show" or "exclude"';
+        }
+        if (isset($options['groups'], $options['bands'])) {
+            return [...$errors, 'groups: groups and bands cannot be combined'];
+        }
+        if (isset($options['groups'])) {
+            $groups = $options['groups'];
+            if (! $field->hasOptions()) {
+                return [...$errors, "groups: field [{$field->key}] has no list of values to group"];
+            }
+            if (count($groups) > self::MAX_GROUPS) {
+                return [...$errors, 'groups: at most '.self::MAX_GROUPS.' groups'];
+            }
+            $allowed = $field->options();
+            $seen = [];
+            $labels = [];
+            $total = 0;
+            foreach ($groups as $i => $group) {
+                if (! is_array($group) || array_diff(array_map('strval', array_keys($group)), ['label', 'values']) !== []
+                    || ! is_array($group['values'] ?? null) || ! array_is_list($group['values']) || $group['values'] === []) {
+                    $errors[] = "groups.{$i}: a label and a non-empty list of values are needed";
+
+                    continue;
+                }
+                if (($error = self::labelError($group['label'] ?? null)) !== null) {
+                    $errors[] = "groups.{$i}.label: {$error}";
+                } elseif (isset($labels[trim($group['label'])])) {
+                    $errors[] = "groups.{$i}.label: used twice";
+                } else {
+                    $labels[trim($group['label'])] = true;
+                }
+                foreach ($group['values'] as $value) {
+                    if (! is_string($value) && ! is_int($value) || ! array_key_exists((string) $value, $allowed)) {
+                        $errors[] = "groups.{$i}: value [".(is_scalar($value) ? $value : '?')."] is not an option of [{$field->key}]";
+
+                        continue 2;
+                    }
+                    if (isset($seen[(string) $value])) {
+                        $errors[] = "groups.{$i}: value [{$value}] is already in another group";
+
+                        continue 2;
+                    }
+                    $seen[(string) $value] = true;
+                }
+                $total += count($group['values']);
+            }
+            if ($total > QuerySpec::MAX_VALUES) {
+                $errors[] = 'groups: too many values';
+            }
+        }
+        if (isset($options['bands'])) {
+            $bands = $options['bands'];
+            if (count($bands) > self::MAX_BANDS) {
+                return [...$errors, 'bands: at most '.self::MAX_BANDS.' bands'];
+            }
+            foreach ($bands as $i => $band) {
+                if (! is_array($band) || array_diff(array_map('strval', array_keys($band)), ['from', 'to', 'label']) !== []) {
+                    $errors[] = "bands.{$i}: from, to and an optional label are needed";
+
+                    continue;
+                }
+                $from = $band['from'] ?? null;
+                $to = $band['to'] ?? null;
+                $number = fn ($v) => $v === null || ((is_int($v) || is_float($v)) && is_finite((float) $v) && abs((float) $v) <= 1e12);
+                if (! $number($from) || ! $number($to) || ($from === null && $to === null)) {
+                    $errors[] = "bands.{$i}: from and to are numbers (one may be open)";
+                } elseif ($from !== null && $to !== null && $from >= $to) {
+                    $errors[] = "bands.{$i}: from must be below to";
+                }
+                if (array_key_exists('label', $band) && $band['label'] !== null && ($error = self::labelError($band['label'])) !== null) {
+                    $errors[] = "bands.{$i}.label: {$error}";
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    /** A user's label: short plain text without control characters and without a long run of digits (a national or mobile number). */
+    public static function labelError(mixed $label): ?string
+    {
+        if (! is_string($label) || trim($label) === '') {
+            return 'text is needed';
+        }
+        if (! mb_check_encoding($label, 'UTF-8')) {
+            return 'not valid text';
+        }
+        if (mb_strlen($label) > self::MAX_LABEL) {
+            return 'at most '.self::MAX_LABEL.' characters';
+        }
+        if (preg_match('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $label) === 1) {
+            return 'no control characters';
+        }
+        if (preg_match('/(?:\p{Nd}[\s\-.\/]*){7,}/u', $label) === 1) {
+            return 'no long numbers (a national or mobile number is never stored in a report)';
+        }
+
+        return null;
     }
 
     /** @throws InvalidQuerySpec */

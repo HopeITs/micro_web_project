@@ -2,6 +2,7 @@
 
 namespace App\Support\Datasets;
 
+use App\Models\AssetType;
 use App\Models\City;
 use App\Models\EducationLevel;
 use App\Models\MaritalStatus;
@@ -131,6 +132,8 @@ final class PeopleDataset extends Dataset
             new Field('birth_date', 'hc.birth_date', 'date', 'people.birth_date'),
             new Field('marital_status', 'hc.marital_status', 'lookup', 'people.marital_status_id', groupable: true, options: $lookup(MaritalStatus::class)),
             new Field('education', 'hc.education_level', 'lookup', 'pe.education_level_id', groupable: true, options: $lookup(EducationLevel::class)),
+            // X6.3 R1: the person form's "home type" (people.home_ownership_id, a lookup of asset_types).
+            new Field('home_ownership', 'people.fields.home_ownership_id', 'lookup', 'people.home_ownership_id', groupable: true, options: $lookup(AssetType::class)),
             new Field('has_projects', 'people.projects_filter', 'enum', "CASE WHEN pa.n IS NULL THEN 'without' ELSE 'with' END", groupable: true,
                 options: fn () => ['with' => __('people.with_projects'), 'without' => __('people.without_projects')]),
             new Field('projects_count', 'people.projects', 'number', "CAST(COALESCE(pa.n, 0) AS {$int})", aggregatable: true,
@@ -148,6 +151,19 @@ final class PeopleDataset extends Dataset
                 with: ['row_state_en' => "(SELECT st2.name_en FROM project_states st2 WHERE st2.id = {$latestState})"],
                 cell: fn (object $row) => $row->col_latest_state === null ? [] : ['badge' => true, 'tone' => ProjectStatus::tone($row->row_state_en), 'icon' => ProjectStatus::icon($row->row_state_en)]),
         ];
+    }
+
+    public function personKey(): ?string
+    {
+        return 'people.id';
+    }
+
+    /** The person's own household row (the one they head, else their first), else a household of their own. */
+    public function familyKey(): ?string
+    {
+        $own = DB::getDriverName() === 'sqlite' ? "('p' || people.id)" : "CONCAT('p', people.id)";
+
+        return '(CASE WHEN fm.id IS NULL THEN '.$own.' ELSE '.self::householdOfRowSql('fm').' END)';
     }
 
     private static function familyUrl(object $row): string

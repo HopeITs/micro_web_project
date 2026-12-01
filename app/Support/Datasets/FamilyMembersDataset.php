@@ -116,6 +116,16 @@ final class FamilyMembersDataset extends Dataset
         ];
     }
 
+    public function personKey(): ?string
+    {
+        return 'family_members.person_id';
+    }
+
+    public function familyKey(): ?string
+    {
+        return self::householdOfRowSql('family_members');
+    }
+
     public function defaultColumns(): array
     {
         return ['family_number', 'head', 'member', 'relation', 'sex', 'age', 'city', 'is_beneficiary'];

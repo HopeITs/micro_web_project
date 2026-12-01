@@ -30,6 +30,17 @@ final class MeetingsSearchDataset extends SearchTypeDataset
         return null;
     }
 
+    /** Meetings have no beneficiary. */
+    public function personKey(): ?string
+    {
+        return null;
+    }
+
+    public function familyKey(): ?string
+    {
+        return null;
+    }
+
     public function query(): Builder
     {
         return ProfessionMeeting::query()->join('cities as ci', 'ci.id', '=', 'profession_meetings.city_id')

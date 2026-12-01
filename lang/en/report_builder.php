@@ -19,4 +19,9 @@ return [
     'no_links' => 'A text filter (a name or national number) in the report turns the number links off: those values never go in an address.',
     'truncated' => 'The table lists the first :rows rows and :cols columns; the totals cover every value.',
     'chart_table' => 'Table alternative to the chart',
+    // X6.3 R1: statistical report measures, bands and fields.
+    'measure_persons' => 'Beneficiaries (each once)', 'measure_families' => 'Families (each once)',
+    'percent_row' => '% of row', 'percent_column' => '% of column', 'percent_total' => '% of total',
+    'band_range' => ':from to under :to', 'band_from' => ':from and over', 'band_under' => 'Under :to', 'band_outside' => 'Outside the bands',
+    'field_owner_education' => 'Applicant education', 'field_owner_works' => 'Applicant works', 'field_owner_home' => 'Applicant home type',
 ];

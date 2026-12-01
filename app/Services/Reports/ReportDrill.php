@@ -20,7 +20,8 @@ final class ReportDrill
 {
     public static function canLink(Dataset $dataset, ReportSpec $spec): bool
     {
-        if ($dataset->listRoute() === null) {
+        // A named group, a band or a measure's own conditions have no list address yet (X6.3 R1).
+        if ($dataset->listRoute() === null || $spec->isExtended()) {
             return false;
         }
         foreach ($spec->filters->filters as $filter) {

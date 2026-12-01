@@ -8,7 +8,7 @@ return [
     'synthetic_notice' => 'نسخة تجريبية: كل الأسماء والأرقام في هذه البيئة وهمية لأغراض البناء والاختبار.',
     'real_data_notice' => 'تجربة نقل: البيانات حقيقية وخاصة، منسوخة من البرنامج. لا تشاركها ولا تصوّر الشاشة، وما تُدخله هنا لن يُحفظ في النظام النهائي.',
     'group_applications' => 'الطلبات', 'group_finance' => 'المالية', 'group_field' => 'المتابعة والتقييم', 'group_tools' => 'أدوات العمل', 'group_data' => 'البيانات والتقارير', 'group_admin' => 'الإدارة',
-    'bottom_navigation' => 'التنقل السريع', 'bottom_home' => 'الرئيسية', 'bottom_data' => 'البيانات', 'bottom_new_application' => 'طلب جديد', 'bottom_tasks' => 'المهام', 'bottom_notifications' => 'الإشعارات', 'bottom_more' => 'المزيد',
+    'bottom_navigation' => 'التنقل السريع', 'bottom_home' => 'الرئيسية', 'bottom_data' => 'البيانات', 'bottom_new_application' => 'طلب جديد', 'bottom_reports' => 'التقارير', 'bottom_tasks' => 'المهام', 'bottom_notifications' => 'الإشعارات', 'bottom_more' => 'المزيد',
     'nav_home' => 'الرئيسية', 'nav_projects' => 'المشاريع', 'nav_new_application' => 'طلب جديد', 'nav_people' => 'الأشخاص والعائلات',
     'nav_checklist' => 'Checklist', 'nav_national_number' => 'فحص الرقم الوطني', 'nav_loans' => 'القروض والدفعات', 'nav_payments' => 'جدول الدفعات',
     'nav_attachments' => 'المرفقات', 'nav_visits' => 'جدول الزيارات', 'nav_visit_results' => 'نتائج الزيارات', 'nav_visitor_statistics' => 'إحصائيات الزوار', 'nav_special_cases' => 'الحالات الخاصة', 'nav_kobo' => 'الزيارات', 'nav_meetings' => 'اجتماعات المهن',

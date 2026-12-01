@@ -104,8 +104,9 @@ final class Navigation
     }
 
     /**
-     * X6.2: the phone's bottom bar: home, data, a new application in the middle, then the task board or else the notices; each only
-     * when the sidebar offers it. The fifth button ("more") opens the sidebar and is drawn by the layout.
+     * X6.2: the phone's bottom bar: home, data, a new application in the middle, then the Reports page (X6.3; it shares the data
+     * item's rule), or else the task board, or else the notices; each only when the sidebar offers it. The fifth button ("more")
+     * opens the sidebar and is drawn by the layout.
      *
      * @param  array<string, list<array{key:string, icon:string, url:?string, current:bool, task:?string}>>  $nav
      * @return list<array{key:string, icon:string, url:string, current:bool}>
@@ -114,6 +115,11 @@ final class Navigation
     {
         $items = collect($nav)->flatten(1)->filter(fn (array $item) => $item['url'] !== null)->keyBy('key');
         $second = $items->has('tasks') ? 'tasks' : 'notifications';
+        if ($items->has('data') && Route::has('reports.documents')) {
+            $onReports = request()->routeIs('reports.documents', 'reports.saved.document', 'reports.document');
+            $items->put('data', ['current' => $items['data']['current'] && ! $onReports] + $items['data']);
+            $items->put($second = 'reports', ['key' => 'reports', 'icon' => 'chart', 'url' => route('reports.documents', ['locale' => app()->getLocale()]), 'current' => $onReports]);
+        }
 
         return collect(['home', 'data', 'new_application', $second])->map(fn (string $key) => $items->get($key))->filter()->values()->all();
     }

@@ -178,7 +178,10 @@ class HomePageScenarioTest extends TestCase
         $admin = $this->as('administrator');
         $menu = Navigation::for($admin);
         $this->assertNotContains('design', collect($menu)->flatten(1)->pluck('key')->all());
-        $this->assertSame(['home', 'data', 'new_application', 'tasks'], array_column(Navigation::bottomBar($menu), 'key'));
+        $this->assertSame(['home', 'data', 'new_application', 'reports'], array_column(Navigation::bottomBar($menu), 'key'));
+        // On the Reports page its own slot is the current one, not the data slot.
+        preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get('/ar/reports/documents')->assertOk()->getContent(), $current);
+        $this->assertSame(['reports'], $current[1]);
 
         $html = $this->get('/ar/payments')->assertOk()->getContent();
         preg_match_all('~<div class="hc-nav-section( is-open)?" data-nav-group="([a-z]+)"~', $html, $groups, PREG_SET_ORDER);

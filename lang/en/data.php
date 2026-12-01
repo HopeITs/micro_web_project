@@ -8,13 +8,13 @@ return [
         'explore' => 'Workspace',
         'statistics' => 'Statistics',
         'search' => 'Search reports',
-        'reports' => 'Report builder',
+        'reports' => 'Reports',
     ],
     'tab_hint' => [
         'explore' => 'Pick the data, narrow it with filters and conditions, then show it as a table, a pivot or a chart, with how every number is calculated.',
         'statistics' => 'The desktop\'s fifteen statistics axes, split by city, with charts.',
         'search' => 'The desktop\'s twenty-two search types, with export.',
-        'reports' => 'A free pivot: rows, columns and a measure of your choice.',
+        'reports' => 'Reports of pages: start from a template or a question, preview, save and share, and download PDF, PowerPoint, Word and Excel.',
     ],
     'extract' => [
         'applications' => 'All application forms',
@@ -103,6 +103,7 @@ return [
     'summary' => 'Summary',
     'report_menu' => 'Report',
     'report_pivot' => 'Pivot table of these results',
+    'report_pages' => 'Reports page: a report of pages to save, share and download',
     'report_chart' => 'Chart of these results',
     'back_to_table' => 'Back to the table',
     'filters_button' => 'Filters',

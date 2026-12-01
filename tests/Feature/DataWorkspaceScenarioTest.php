@@ -66,7 +66,8 @@ class DataWorkspaceScenarioTest extends TestCase
         // X4 W2b: statistics is no longer a tab (its axes are workspace questions); its page stays reachable with a notice.
         // X4 W2b part 2: search and the report builder are workspace sources and views too; their pages stay reachable with a notice.
         // X5.5: the Downloads tab is gone too, so there is nothing to switch between.
-        $this->assertSame(['explore'], array_column(DataHub::tabs($admin), 'key'));
+        // X6.3 R3: the Reports page is the hub's second tab.
+        $this->assertSame(['explore', 'reports'], array_column(DataHub::tabs($admin), 'key'));
         $this->get(route('statistics.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.statistics_moved'));
         $this->get(route('search.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.search_moved'));
         $this->get(route('reports.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.reports_moved'));
@@ -75,7 +76,7 @@ class DataWorkspaceScenarioTest extends TestCase
             foreach (['ar', 'en'] as $locale) {
                 app()->setLocale($locale);
                 $this->get(route($route, ['locale' => $locale]))->assertOk()
-                    ->assertSee(__('data.title'))->assertDontSee('hc-hub-tabs', false);
+                    ->assertSee(__('data.title'))->assertSee(route('reports.documents', ['locale' => $locale]), false);
             }
         }
     }

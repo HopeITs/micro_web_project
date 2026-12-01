@@ -40,6 +40,8 @@
                 <div class="hc-dropdown hc-report-menu" x-show="open" x-cloak>
                     <button type="button" wire:click="setShow('pivot')" @click="open = false" aria-pressed="{{ $show === 'pivot' ? 'true' : 'false' }}"><x-hc.icon name="table" :size="16"/>{{ __('data.report_pivot') }}</button>
                     <button type="button" wire:click="setShow('chart')" @click="open = false" aria-pressed="{{ $show === 'chart' ? 'true' : 'false' }}"><x-hc.icon name="chart" :size="16"/>{{ __('data.report_chart') }}</button>
+                    {{-- X6.3 R3: the Reports page (paged reports to save, share, print and download). --}}
+                    <a href="{{ route('reports.documents', ['locale' => app()->getLocale()]) }}" data-reports-page><x-hc.icon name="file" :size="16"/>{{ __('data.report_pages') }}</a>
                     @if($axes !== [])
                         {{-- X4 W2b: the statistics page's 15 axes, each one click away (same rules as StatisticsService). --}}
                         <div class="hc-report-group">

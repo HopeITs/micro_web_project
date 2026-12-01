@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
  *   explore    the workspace (list, pivot, chart over the datasets)      — at least one dataset readable
  *   statistics the 15 desktop axes                                       — applications.view in some city
  *   search     the desktop's 22 search types                             — SearchService offers at least one type
- *   reports    the pivot report builder                                  — at least one dataset readable
+ *   reports    the Reports page (X6.3; the old pivot builder page stays by address) — at least one dataset readable
  * X5.5: the downloads are on the workspace itself (as shown, or a whole source), no longer a tab.
  */
 final class DataHub
@@ -25,6 +25,8 @@ final class DataHub
         // reachable by its address, with a notice, until the owner accepts the move. It is no longer a tab.
         // X4 W2b part 2: the 22 search types are workspace sources (same rows and values, SearchTypeParityTest) and the workspace pivot is
         // the report builder's; both old pages stay reachable by their address, with a notice, until the owner accepts the move.
+        // X6.3 R3: the Reports page (paged reports from a template or a question; ReportStore's rule: some dataset readable in some city).
+        'reports' => ['route' => 'reports.documents', 'icon' => 'chart', 'match' => 'reports.documents'],
     ];
 
     /** Route patterns that belong to the hub (the sidebar marks its one item as current on any of them). */

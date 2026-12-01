@@ -33,6 +33,7 @@ use App\Http\Controllers\ProjectExportController;
 use App\Http\Controllers\PurchasePaperController;
 use App\Http\Controllers\PurchasingController;
 use App\Http\Controllers\ReportBuilderExportController;
+use App\Http\Controllers\ReportDocumentController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SpecialCaseController;
 use App\Http\Controllers\StatisticsController;
@@ -43,6 +44,7 @@ use App\Http\Middleware\RequireCurrentAccount;
 use App\Http\Middleware\RestrictToPermittedCities;
 use App\Http\Middleware\SetLocale;
 use App\Services\AccountAccess;
+use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\FullExtract;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -120,6 +122,14 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
                 ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:12,1')->name('data.all');
             Route::view('/reports', 'reports.builder')->name('reports.index');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
+            // X6.3 R3 + R4b: the Reports page (ReportsPage: ReportStore rules, values computed per city at view time).
+            Route::view('/reports/documents', 'reports.documents')->name('reports.documents');
+            // X6.3 R3a: the print view (landscape A4) and the PowerPoint, Word and Excel files of a report, saved (by id, ReportStore rules)
+            // or not (single-use token). ReportOutput covers only the cities holding reports.export (finance.export for money) and audits.
+            Route::get('/reports/saved/{report}/{format}', [ReportDocumentController::class, 'saved'])->whereNumber('report')
+                ->whereIn('format', ReportOutput::FORMATS)->middleware('throttle:10,1')->name('reports.saved.document');
+            Route::get('/reports/document/{token}', [ReportDocumentController::class, 'token'])->where('token', '[A-Za-z0-9]{40}')
+                ->middleware('throttle:10,1')->name('reports.document');
             // M4.14 Kobo, read and review only (KoboReadService / KoboResultsService recheck visits.manage and reports.export per city).
             Route::get('/kobo', [KoboController::class, 'index'])->name('kobo.index');
             // M4.14b the Kobo visit forms on the web (KoboVisitService rechecks visits.manage / me_visits.manage and the delete capabilities per city).

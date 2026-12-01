@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Livewire\AttachmentsIndex;
 use App\Livewire\AttachmentsPanel;
+use App\Livewire\ProjectFinance;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
+use App\Services\AccountAuditTrail;
 use App\Services\AccountProvisioner;
+use App\Services\Lifecycle\LifecycleService;
 use App\Support\CityContext;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,6 +120,79 @@ class AttachmentScenarioTest extends TestCase
         $this->assertSame('application_entity', $event->subject_type);
         $this->assertSame($project->id, (int) $event->subject_id);
         $this->assertStringContainsString('هوية.png', $event->details);
+    }
+
+    /** A Financed project of Aleppo with a loan of 300 in two instalments, optionally with both paid and the payments saved on the website. */
+    private function financedProject(bool $paid = false, bool $saved = true): object
+    {
+        $project = $this->project();
+        DB::table('project_state_history')->where('project_id', $project->id)->delete();
+        DB::table('web_notices')->where('project_id', $project->id)->delete();
+        app(LifecycleService::class)->recordInitial($project, 'Financed');
+        $loan = DB::table('loans')->insertGetId(['city_id' => $project->city_id, 'project_id' => $project->id, 'currency' => 'USD', 'amount' => 300, 'returned_amount' => 300,
+            'installment_amount' => 150, 'installments_count' => 2, 'taken_on' => '2026-01-10', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([['2026-02-10', $paid], ['2026-03-10', $paid]] as [$due, $isPaid]) {
+            DB::table('loan_installments')->insert(['city_id' => $project->city_id, 'loan_id' => $loan, 'amount' => 150, 'due_on' => $due, 'is_paid' => $isPaid,
+                'received_on' => $isPaid ? $due : null, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        if ($saved) {
+            app(AccountAuditTrail::class)->record((int) WebAccount::where('username', 'role.financial')->value('id'), 'finance.payments_saved', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: $project->id);
+        }
+
+        return $project;
+    }
+
+    private function state(int $projectId): ?string
+    {
+        return DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->where('h.project_id', $projectId)->where('h.is_current', true)->value('s.name_en');
+    }
+
+    public function test_the_clearance_attachment_finishes_a_financed_project(): void
+    {
+        $project = $this->financedProject(paid: true);
+        $this->as('role.legal');
+        [$id] = $this->upload('project', $project->id, $this->type('Clearance'), [$this->pdf('براءة.pdf')]);
+        $this->assertSame('Finished', $this->state($project->id));
+        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->where('body', 'like', '%منتهي%')->count());
+        $event = DB::table('account_audit_events')->where('event_type', 'attachments.uploaded')->where('decision_locator', 'attachment:'.$id)->first();
+        $this->assertStringContainsString('"field":"state"', (string) $event->details);
+
+        // Deleting it, or adding a second one, changes nothing.
+        $this->as('role.administrator');
+        Livewire::test(AttachmentsPanel::class, ['owner' => 'project', 'ownerId' => $project->id])->call('delete', $id);
+        $this->assertSame('Finished', $this->state($project->id));
+        $this->assertSame(1, DB::table('project_state_history')->where('project_id', $project->id)->whereIn('project_state_id', DB::table('project_states')->where('name_en', 'Finished')->select('id'))->count());
+    }
+
+    public function test_the_clearance_attachment_finishes_a_project_with_unpaid_instalments_and_the_finance_page_says_so(): void
+    {
+        $project = $this->financedProject(paid: false);
+        $this->as('role.legal');
+        $this->upload('project', $project->id, $this->type('Clearance'), [$this->pdf()]);
+        $this->assertSame('Finished', $this->state($project->id));
+        $this->as('role.financial');
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.finished_not_repaid'));
+    }
+
+    public function test_other_attachments_and_other_states_do_not_change_the_state(): void
+    {
+        $project = $this->financedProject(paid: true);
+        $this->as('role.legal');
+        $this->upload('project', $project->id, $this->type('Contracts and Approvals'), [$this->pdf()]);
+        $this->assertSame('Financed', $this->state($project->id));
+
+        DB::table('project_state_history')->where('project_id', $project->id)->delete();
+        app(LifecycleService::class)->recordInitial($project, 'Accepted');
+        $this->upload('project', $project->id, $this->type('Clearance'), [$this->pdf()]);
+        $this->assertSame('Accepted', $this->state($project->id));
+    }
+
+    public function test_an_imported_finished_project_shows_no_clearance_notes(): void
+    {
+        $project = $this->financedProject(paid: true, saved: false);
+        app(LifecycleService::class)->enterNamed($project, 'Finished');
+        $this->as('role.financial');
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertDontSee(__('finance.completion.no_clearance'))->assertDontSee(__('finance.completion.no_paper'));
     }
 
     public function test_files_that_are_not_allowed_are_refused(): void

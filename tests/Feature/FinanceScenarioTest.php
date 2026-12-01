@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Livewire\PaymentSchedule;
 use App\Livewire\ProjectFinance;
 use App\Models\WebAccount;
+use App\Services\Attachments\AttachmentService;
 use App\Services\Finance\Money;
 use App\Services\Lifecycle\LifecycleService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -119,27 +122,49 @@ class FinanceScenarioTest extends TestCase
         $this->assertSame('2026-02-12', substr((string) $first->received_on, 0, 10));
         $this->assertSame(0, DB::table('web_notices')->where('loan_installment_id', $first->id)->where('seen', false)->count(), 'A paid instalment\'s notices are seen.');
 
+        // Paying the last instalment no longer finishes the project: it sends the clearance notice and the page asks for the clearance attachment.
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.3.is_paid', true)->call('savePayments')->assertHasNoErrors();
-        $this->assertSame('Finished', $this->current($project->id));
+        $this->assertSame('Financed', $this->current($project->id));
         $this->assertSame(1, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'clearance')->count());
         $this->assertSame('2026-05-11', (string) DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'clearance')->value('notice_date'));
         $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'trophy')->count());
         $event = DB::table('account_audit_events')->where('event_type', 'finance.payments_saved')->latest('id')->first();
-        $this->assertStringContainsString('"field":"state"', (string) $event->details);
+        $this->assertStringNotContainsString('"field":"state"', (string) $event->details);
 
-        // Saving again does not finish twice.
+        // Saving again neither sends a second notice nor changes the state.
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.3.note', 'تم')->call('savePayments')->assertHasNoErrors();
-        $this->assertSame(1, DB::table('project_state_history')->where('project_id', $project->id)->whereIn('project_state_id', DB::table('project_states')->where('name_en', 'Finished')->select('id'))->count());
+        $this->assertSame('Financed', $this->current($project->id));
+        $this->assertSame(1, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'clearance')->count());
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.repaid_not_finished'))->assertDontSee(__('finance.completion.no_clearance'))->assertDontSee(__('finance.completion.finished_not_repaid'));
 
-        // Finished goes with the end of the instalments and the clearance notice; where they disagree the page says so and changes nothing.
-        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertDontSee(__('finance.completion.finished_not_repaid'))->assertDontSee(__('finance.completion.no_clearance'));
-        // A loan with no instalment amount and nothing left to pay is complete too.
+        // The legal account adds the clearance attachment: the project is Finished, with a state notice and the move in the audit details.
+        Storage::fake('local');
+        $legal = $this->as('role.legal');
+        $type = (int) DB::table('attachment_types')->where('name_en', 'Clearance')->value('id');
+        [$paper] = app(AttachmentService::class)->upload($legal, 'project', $project->id, $type, [UploadedFile::fake()->createWithContent('clearance.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")]);
+        $this->assertSame('Finished', $this->current($project->id));
+        $this->assertSame(1, DB::table('project_state_history')->where('project_id', $project->id)->whereIn('project_state_id', DB::table('project_states')->where('name_en', 'Finished')->select('id'))->count());
+        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->where('body', 'like', '%منتهي%')->count());
+        $this->assertStringContainsString('"field":"state"', (string) DB::table('account_audit_events')->where('event_type', 'attachments.uploaded')->latest('id')->value('details'));
+
+        // Complete instalments, Finished, the notice and the paper: no note. A loan with no instalment amount and nothing left to pay is complete too.
+        $this->as('role.financial');
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertDontSee(__('finance.completion.finished_not_repaid'))->assertDontSee(__('finance.completion.no_clearance'))->assertDontSee(__('finance.completion.no_paper'));
         $amount = DB::table('loans')->where('project_id', $project->id)->value('installment_amount');
         DB::table('loans')->where('project_id', $project->id)->update(['installment_amount' => 0, 'returned_amount' => DB::table('loan_installments')->whereIn('loan_id', DB::table('loans')->where('project_id', $project->id)->select('id'))->whereNull('deleted_at')->sum('amount')]);
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertDontSee(__('finance.completion.finished_not_repaid'));
         DB::table('loans')->where('project_id', $project->id)->update(['installment_amount' => $amount]);
         DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'clearance')->delete();
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.no_clearance'));
+
+        // Deleting the paper keeps the project Finished and the page notes the missing paper.
+        $this->as('role.legal');
+        app(AttachmentService::class)->delete($legal, $paper);
+        $this->as('role.financial');
+        $this->assertSame('Finished', $this->current($project->id));
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.no_paper'));
+
+        // Unpaying the last instalment changes nothing but the note.
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.3.is_paid', false)->call('savePayments')->assertHasNoErrors();
         $this->assertSame('Finished', $this->current($project->id));
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.finished_not_repaid'))->assertDontSee(__('finance.completion.no_clearance'));

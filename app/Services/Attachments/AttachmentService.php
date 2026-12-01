@@ -7,6 +7,8 @@ namespace App\Services\Attachments;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
+use App\Services\Lifecycle\LifecycleService;
+use App\Services\Staff\ProjectNotices;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +38,10 @@ final class AttachmentService
     /** The desktop's personal photo type (`imagetype.Name_en` "Profile"): set from the person page only, never from the list. */
     public const PHOTO = 'Profile';
 
-    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit) {}
+    /** The clearance paper ("براءة ذمة"): adding it to a Financed project moves the project to Finished (owner decision, 1 Dec 2026). */
+    public const CLEARANCE = 'Clearance';
+
+    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private LifecycleService $lifecycle, private ProjectNotices $projectNotices) {}
 
     // ---------------------------------------------------------------- access
 
@@ -355,10 +360,12 @@ final class AttachmentService
                         'legacy_source' => 'image', 'uploaded_by_account_id' => $account->id, 'uploaded_at' => $now, 'created_at' => $now, 'updated_at' => $now,
                     ]);
                     $ids[] = $id;
+                    $moved = $this->finishOnClearance($account, $kind, $owner, $type);
                     $this->audit->record($account->id, 'attachments.uploaded', 'succeeded', (int) $owner->city_id, subjectType: self::OWNERS[$kind]['subject'],
                         subjectId: (int) $owner->id, decision: 'attachment:'.$id, details: [
                             ['field' => 'attachment.original_name', 'before' => null, 'after' => $this->cleanName($file->getClientOriginalName())],
                             ['field' => 'attachment.type', 'before' => null, 'after' => $this->typeName($type)],
+                            ...$moved,
                         ]);
                 }
             });
@@ -370,6 +377,27 @@ final class AttachmentService
         }
 
         return $ids;
+    }
+
+    /**
+     * A clearance attachment on a Financed project moves it to Finished, whatever the instalments say (the finance page shows a note).
+     * Other states and other types change nothing. Returns the audit detail of the move.
+     *
+     * @return list<array{field: string, before: ?string, after: ?string}>
+     */
+    private function finishOnClearance(WebAccount $account, string $kind, object $owner, int $type): array
+    {
+        if ($kind !== 'project' || DB::table('attachment_types')->where('id', $type)->value('name_en') !== self::CLEARANCE) {
+            return [];
+        }
+        $current = $this->lifecycle->currentState((int) $owner->id);
+        if ($current?->state_en !== LifecycleService::FINANCED || ! $this->lifecycle->enterNamed($owner, LifecycleService::FINISHED)) {
+            return [];
+        }
+        $state = DB::table('project_states')->where('name_en', LifecycleService::FINISHED)->first();
+        $state !== null && $this->projectNotices->stateChanged($owner, $state, $account->id);
+
+        return [['field' => 'state', 'before' => $current->state_ar, 'after' => $state?->name_ar]];
     }
 
     public function delete(WebAccount $account, int $id): void

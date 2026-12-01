@@ -5763,6 +5763,13 @@
                 "name_en": "Budget proposal",
                 "sort_order": 0,
                 "category": "أوراق مالية - Financial"
+            },
+            {
+                "legacy_id": 14,
+                "name_ar": "براءة ذمة",
+                "name_en": "Clearance",
+                "sort_order": 0,
+                "category": "أوراق قانونية - Legal"
             }
         ],
         "special_case_types": [

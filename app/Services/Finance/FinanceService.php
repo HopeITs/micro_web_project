@@ -7,6 +7,7 @@ namespace App\Services\Finance;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
+use App\Services\Attachments\AttachmentService;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\Staff\ProjectNotices;
 use Carbon\CarbonImmutable;
@@ -181,11 +182,15 @@ final class FinanceService
         // Complete: the last instalment is paid and either the desktop's test holds or nothing is left (a loan with no instalment amount).
         $repaid = $model['last_paid'] && ($model['summary']['near_end'] || bccomp($model['summary']['remaining'], '0', 8) <= 0);
         $finished = $current?->state_en === LifecycleService::FINISHED;
+        // Only projects whose payments were saved on the website: imported ones never had the clearance notice or paper recorded here.
+        $saved = DB::table('account_audit_events')->where('event_type', 'finance.payments_saved')->where('subject_type', 'application_entity')->where('subject_id', $project->id)->exists();
 
         return array_keys(array_filter([
             'finished_not_repaid' => $finished && ! $repaid,
             'repaid_not_finished' => $repaid && $current?->state_en === LifecycleService::FINANCED,
-            'no_clearance' => $repaid && ! $this->projectNotices->hasClearance($project),
+            'no_clearance' => $repaid && $saved && ! $this->projectNotices->hasClearance($project),
+            'no_paper' => $finished && $saved && ! DB::table('attachments as a')->join('attachment_types as t', 't.id', '=', 'a.attachment_type_id')
+                ->where('a.project_id', $project->id)->where('t.name_en', AttachmentService::CLEARANCE)->whereNull('a.deleted_at')->exists(),
         ]));
     }
 
@@ -440,7 +445,7 @@ final class FinanceService
     /**
      * Saves the grid of the loan's instalments. Each row: id?, amount, due_on, is_paid, received_on, note. Unchanged rows are not written.
      * A new unpaid row sends its payment notice; a changed row's notices follow it. A paid last row with less than one and a half
-     * instalments left finishes a Financed project once and sends the clearance notices.
+     * instalments left sends the clearance notices once; the project is finished by its clearance attachment.
      */
     public function savePayments(WebAccount $account, int $projectId, array $rows, string $version): void
     {
@@ -486,9 +491,7 @@ final class FinanceService
             if ($details === []) {
                 return;
             }
-            if ($this->finishWhenRepaid($project, $current, $loan, $account->id)) {
-                $details[] = ['field' => 'state', 'before' => $current->state_ar, 'after' => $this->stateName(LifecycleService::FINISHED)];
-            }
+            $this->noticeWhenRepaid($project, $current, $loan, $account->id);
             $this->audit->record($account->id, 'finance.payments_saved', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: $projectId, details: $details);
         });
     }
@@ -518,8 +521,8 @@ final class FinanceService
         return ['amount' => Money::canonical($amount) ?? '0', 'due_on' => $due, 'is_paid' => $paid, 'received_on' => $paid ? ($received !== '' ? $received : $due) : null, 'note' => $note === '' ? null : $note];
     }
 
-    /** SavePayments_button_Click:1125–1145: a paid last row with less than one and a half instalments left finishes the project (once). */
-    private function finishWhenRepaid(object $project, ?object $current, object $loan, int $sender): bool
+    /** SavePayments_button_Click:1125–1145: a paid last row with less than one and a half instalments left sends the clearance notices (once, by date). The state moves only with the clearance attachment. */
+    private function noticeWhenRepaid(object $project, ?object $current, object $loan, int $sender): bool
     {
         if ($current?->state_en !== LifecycleService::FINANCED) {
             return false;
@@ -527,13 +530,12 @@ final class FinanceService
         $fresh = DB::table('loans')->where('id', $loan->id)->first();
         $installments = $this->installments($fresh);
         $model = $this->model($fresh, $installments);
-        if (! $model['last_paid'] || ! $model['summary']['near_end'] || ! $this->lifecycle->enterNamed($project, LifecycleService::FINISHED)) {
+        if (! $model['last_paid'] || ! $model['summary']['near_end']) {
             return false;
         }
         $last = $installments->last();
-        $this->projectNotices->clearance($project, $last->received_on ?: $last->due_on, $sender);
 
-        return true;
+        return $this->projectNotices->clearance($project, $last->received_on ?: $last->due_on, $sender);
     }
 
     /** Soft-deletes one unpaid instalment (owner decision 2) and its payment notices. */

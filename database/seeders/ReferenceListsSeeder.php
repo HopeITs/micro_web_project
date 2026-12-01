@@ -38,6 +38,17 @@ final class ReferenceListsSeeder extends Seeder
                     continue;
                 }
                 if (DB::table($table)->exists()) {
+                    // The attachment types may gain rows after the first load (e.g. "Clearance"): add the missing ones by English name only.
+                    if ($table === 'attachment_types') {
+                        $have = DB::table($table)->pluck('name_en')->all();
+                        $next = (int) DB::table($table)->max('sort_order');
+                        foreach ($rows as $row) {
+                            if (! in_array($row['name_en'], $have, true)) {
+                                unset($row['legacy_id']);
+                                DB::table($table)->insert(array_merge($row, ['sort_order' => ++$next, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]));
+                            }
+                        }
+                    }
                     $done[$table] = true;
 
                     continue;

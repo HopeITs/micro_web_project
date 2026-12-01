@@ -130,6 +130,14 @@ class FinanceScenarioTest extends TestCase
         // Saving again does not finish twice.
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.3.note', 'تم')->call('savePayments')->assertHasNoErrors();
         $this->assertSame(1, DB::table('project_state_history')->where('project_id', $project->id)->whereIn('project_state_id', DB::table('project_states')->where('name_en', 'Finished')->select('id'))->count());
+
+        // Finished goes with the end of the instalments and the clearance notice; where they disagree the page says so and changes nothing.
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertDontSee(__('finance.completion.finished_not_repaid'))->assertDontSee(__('finance.completion.no_clearance'));
+        DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'clearance')->delete();
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.no_clearance'));
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.3.is_paid', false)->call('savePayments')->assertHasNoErrors();
+        $this->assertSame('Finished', $this->current($project->id));
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.finished_not_repaid'))->assertDontSee(__('finance.completion.no_clearance'));
     }
 
     public function test_invalid_amounts_and_an_unfunded_project_are_refused(): void

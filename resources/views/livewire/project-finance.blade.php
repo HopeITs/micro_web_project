@@ -14,6 +14,7 @@
     @error('version')<x-hc.alert type="danger">{{ $message }}</x-hc.alert>@enderror
     @if(! $manage)<x-hc.alert type="info">{{ __('finance.read_only') }}</x-hc.alert>@endif
     @if($panel['visitNoticesMissing'])<x-hc.alert type="warning">{{ __('finance.visit_notices_missing') }}</x-hc.alert>@endif
+    @foreach($panel['completionNotes'] as $note)<x-hc.alert type="warning">{{ __('finance.completion.'.$note) }}</x-hc.alert>@endforeach
 
     <div class="hc-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items:start">
         {{-- Donor --}}

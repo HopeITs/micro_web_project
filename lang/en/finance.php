@@ -41,6 +41,7 @@ return [
         'none' => 'No instalments match', 'none_hint' => 'Change the view or the filters.', 'clear' => 'Clear', 'export_xlsx' => 'Excel', 'export_csv' => 'CSV', 'open' => 'Finance',
         'columns' => ['city' => 'City', 'number' => 'Project', 'beneficiary' => 'Beneficiary', 'group' => 'Group', 'currency' => 'Currency', 'amount' => 'Amount', 'due' => 'Due date', 'status' => 'Status', 'received' => 'Received on', 'loan_amount' => 'Loan amount', 'installment_no' => 'Instalment no.', 'days_overdue' => 'Days overdue', 'donor' => 'Donor'],
     ],
+    'completion' => ['finished_not_repaid' => 'The project is Finished but its instalments are not complete. Check the payments or the project state.', 'repaid_not_finished' => 'The instalments are complete but the project is not Finished. Check the project state.', 'no_clearance' => 'The instalments are complete and this project has no clearance notice.'],
     'visit_notices_missing' => 'This project has no visit notices. They are created with its first loan, and only when the city has monitoring-and-evaluation staff.',
     'errors' => [
         'stale' => 'The finance data changed since this page was opened. Reload the page before saving.',

@@ -146,6 +146,7 @@ final class FinanceService
             'loan' => $loan, 'installments' => $installments, 'model' => $loan === null ? null : $this->model($loan, $installments),
             'version' => $this->version($project, $history, $loan, $installments),
             'visitNoticesMissing' => $loan !== null && ! $this->projectNotices->hasVisitNotices($project),
+            'completionNotes' => $loan === null ? [] : $this->completionNotes($project, $current, $loan, $installments),
             'donors' => $canManage ? $this->donors($project) : collect(),
             'groups' => $canManage ? DB::table('donor_groups')->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $project->donor_group_id ?? 0))
                 ->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en', 'donor_id']) : collect(),
@@ -166,6 +167,25 @@ final class FinanceService
             'opposite' => Money::isZero($values['rate_exchange']) ? null : LoanMath::opposite((string) $loan->currency, $values['amount'], $values['rate_exchange']),
             'last_paid' => $installments->isNotEmpty() && $installments->last()->is_paid,
         ];
+    }
+
+    /**
+     * Owner decision, 1 Dec 2026: a project is Finished with the end of its instalments and its clearance notice together. Where the three
+     * disagree the finance page says so (finance.completion.* keys); nothing is changed by itself.
+     *
+     * @return list<string>
+     */
+    public function completionNotes(object $project, ?object $current, object $loan, Collection $installments): array
+    {
+        $model = $this->model($loan, $installments);
+        $repaid = $model['last_paid'] && $model['summary']['near_end'];
+        $finished = $current?->state_en === LifecycleService::FINISHED;
+
+        return array_keys(array_filter([
+            'finished_not_repaid' => $finished && ! $repaid,
+            'repaid_not_finished' => $repaid && $current?->state_en === LifecycleService::FINANCED,
+            'no_clearance' => $repaid && ! $this->projectNotices->hasClearance($project),
+        ]));
     }
 
     /** Active donors, plus the project's own one even when hidden since. */

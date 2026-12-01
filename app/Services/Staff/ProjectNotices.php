@@ -38,6 +38,12 @@ final class ProjectNotices
         return $this->notices->ofProject($project)->whereIn('kind', NoticeService::SHARED)->exists();
     }
 
+    /** The project has its clearance notice (sent with the last instalment). */
+    public function hasClearance(object $project): bool
+    {
+        return $this->notices->ofProject($project)->whereNull('account_id')->where('kind', NoticeService::CLEARANCE)->exists();
+    }
+
     /**
      * Visit notices of a new loan (`Loans_Form.generate_me_*_visits_notifications`), once per project: none is created when the project
      * already has any, or when the city has no account with the monitoring-and-evaluation duty (the desktop refused with a message). They

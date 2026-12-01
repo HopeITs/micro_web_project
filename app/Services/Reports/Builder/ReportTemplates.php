@@ -233,6 +233,8 @@ final class ReportTemplates
         // shares have the base of the model (every member who is not an applicant).
         $notApplicant = ['field' => 'is_beneficiary', 'op' => 'in', 'values' => ['no']];
         $jobs = $members('family_members', ['field' => 'work_type', 'empty_label' => $this->t('city_statistical.unspecified')], 'persons', 'total', [$notApplicant]);
+        // Only the members with work information (a current work record); "unspecified" = those whose record has no type.
+        $jobs['where'] = ['join' => 'and', 'groups' => [['join' => 'and', 'items' => [['relation' => 'current_work', 'op' => 'has']]]]];
         $residence = $members('family_members', ['field' => 'residence'], 'persons', 'total');
         // Living with the applicant: every member but those whose residence state is "non-resident" or "travelling".
         $away = $this->residenceIds(self::AWAY);

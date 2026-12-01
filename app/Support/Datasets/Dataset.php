@@ -400,6 +400,9 @@ abstract class Dataset
                 'sql' => 'SELECT 1 FROM project_applicants rel_pa JOIN projects rel_pp ON rel_pp.id = rel_pa.project_id AND rel_pp.deleted_at IS NULL'
                     ." WHERE rel_pa.person_id = {$person} AND rel_pa.deleted_at IS NULL"];
             // A household the person heads with at least one other live member (Households: the provider of the rows).
+            // X6.3: a current work record (work information), whatever its type.
+            $out['current_work'] = ['label' => 'report_builder.relation_current_work', 'capabilities' => ['people.view'],
+                'sql' => "SELECT 1 FROM person_work_experiences rel_cw WHERE rel_cw.person_id = {$person} AND rel_cw.deleted_at IS NULL AND LOWER(rel_cw.status) = 'yes'"];
             $out['family_members'] = ['label' => 'report_builder.relation_family_members', 'capabilities' => ['people.view'],
                 'sql' => 'SELECT 1 FROM family_members rel_fm JOIN people rel_fp ON rel_fp.id = rel_fm.person_id AND rel_fp.deleted_at IS NULL'
                     ." WHERE rel_fm.deleted_at IS NULL AND rel_fm.person_id <> {$person} AND ".Households::keySql('rel_fm')." = {$person}"];

@@ -34,4 +34,5 @@ return [
     'field_work_type' => 'نوع العمل الحالي',
     'field_residence' => 'مكان الإقامة',
     'not_educated' => 'غير متعلم',
+    'relation_current_work' => 'سجل عمل حالي',
 ];

@@ -405,13 +405,21 @@ class ReportComputeScenarioTest extends TestCase
         $this->assertSame($members->count() - 2, $this->card($document, $t('c_lives_with')));
         $this->assertTrue(collect($this->elements($document))->contains(fn ($e) => $e instanceof Note && $e->text === $t('residence_note')));
 
-        // Members' work: those without a work type stay as "Unspecified"; the shares are of every member who is not an applicant.
-        $jobs = $this->tableTitled($document, $t('job_type_title'));
-        $this->assertNotNull(collect($jobs->rows)->firstWhere(0, $t('unspecified')));
-        $notApplicants = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->join('families as f', 'f.id', '=', 'm.family_id')
+        // Members' work: only the members with work information (a current work record); those whose record has no type are "Unspecified".
+        $nonApplicants = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->join('families as f', 'f.id', '=', 'm.family_id')
             ->whereNull('m.deleted_at')->whereNull('p.deleted_at')->whereNull('f.deleted_at')
-            ->whereNotExists(fn ($q) => $q->from('project_applicants as a')->whereColumn('a.person_id', 'm.person_id')->whereNull('a.deleted_at'))->distinct()->count('m.person_id');
-        $this->assertSame($notApplicants, $jobs->total[1]);
+            ->whereNotExists(fn ($q) => $q->from('project_applicants as a')->whereColumn('a.person_id', 'm.person_id')->whereNull('a.deleted_at'))->distinct()->orderBy('m.person_id')->pluck('m.person_id');
+        $workType = DB::table('work_types')->insertGetId(['name_ar' => 'عمل', 'name_en' => 'Work', 'sort_order' => 99, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $city = (int) DB::table('people')->where('id', $nonApplicants[3])->value('city_id');
+        DB::table('person_work_experiences')->insert([
+            ['city_id' => $city, 'person_id' => $nonApplicants[3], 'work_type_id' => null, 'status' => 'yes', 'created_at' => $now, 'updated_at' => $now],
+            ['city_id' => $city, 'person_id' => $nonApplicants[4], 'work_type_id' => $workType, 'status' => 'yes', 'created_at' => $now, 'updated_at' => $now],
+        ]);
+        $withWork = DB::table('person_work_experiences')->whereNull('deleted_at')->whereRaw('LOWER(status) = ?', ['yes'])->whereIn('person_id', $nonApplicants)->distinct()->count('person_id');
+        $jobs = $this->tableTitled(app(ReportOutput::class)->preview($this->admin, [], $this->template('en')['pages'], 'en'), $t('job_type_title'));
+        $this->assertNotNull(collect($jobs->rows)->firstWhere(0, $t('unspecified')));
+        $this->assertSame($withWork, $jobs->total[1]);
+        $this->assertLessThan($nonApplicants->count(), $jobs->total[1]);
 
         // Ages by sex with the share of the grand total.
         $ages = $this->tableTitled($document, $t('member_ages_title'));
@@ -426,6 +434,9 @@ class ReportComputeScenarioTest extends TestCase
         foreach (array_filter($illness->rows, fn ($r) => $r[0] === $notSet) as $row) {
             $this->assertNull($row[2]);
         }
+        // The total row is the documented total at 100 %.
+        $this->assertEqualsWithDelta(100.0, (float) $illness->total[2], 0.0001);
+        $this->assertLessThanOrEqual(array_sum(array_map(fn ($r) => $r[1], $documented)), $illness->total[1]);
 
         // Education: the type with "not educated" as its own row, and the type by the level.
         $level = DB::table('education_levels')->whereRaw('LOWER(name_en) = ?', ['not educated'])->value('id')

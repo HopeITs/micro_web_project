@@ -109,6 +109,10 @@ final class ReportTable
             foreach ($this->measures as $m) {
                 $value = $this->raw($data, $m['key'], $r, $c);
                 $kind = $this->percentKind($m);
+                // X6.3: with the base "set", the total row is the documented total (100 %), not the total with "not set" in it.
+                if ($r === null && ($m['base'] ?? null) === 'set' && $kind !== null && $kind !== 'row') {
+                    $value = $c === null ? ($data['setGrand'][$m['key']] ?? null) : ($data['setColTotals'][$c][$m['key']] ?? null);
+                }
                 $out[$m['key']] = ['value' => $value, 'pct' => $kind === null ? null : $this->percent($data, $m, $value, $r, $c, $kind)];
             }
 

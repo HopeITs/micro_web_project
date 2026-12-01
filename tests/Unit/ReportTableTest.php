@@ -486,6 +486,10 @@ class ReportTableTest extends TestCase
         $this->assertNull($rows['']['total']['set']['pct']);
         $this->assertNotNull($rows['']['total']['all']['pct']);
         $documented = $rows->except('');
+        // The total row: the documented total and 100 % (a count adds up), the plain share keeps the whole total.
+        $this->assertSame((float) $documented->sum(fn ($r) => $r['total']['set']['value']), (float) $pivot['grand']['set']['value']);
+        $this->assertEqualsWithDelta(100.0, $pivot['grand']['set']['pct'], 0.0001);
+        $this->assertSame((float) $rows->sum(fn ($r) => $r['total']['all']['value']), (float) $pivot['grand']['all']['value']);
         $this->assertEqualsWithDelta(100.0, $documented->sum(fn ($r) => $r['total']['set']['pct']), 0.0001);
         $this->assertLessThan(100.0, $rows->sum(fn ($r) => $r['total']['all']['pct'] ?? 0) - $rows['']['total']['all']['pct'] + 0.0);
         foreach ($pivot['cols'] as $col) {

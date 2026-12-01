@@ -34,4 +34,5 @@ return [
     'field_work_type' => 'Current work type',
     'field_residence' => 'Place of living',
     'not_educated' => 'Not educated',
+    'relation_current_work' => 'a current work record',
 ];

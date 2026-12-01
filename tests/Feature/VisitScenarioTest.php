@@ -35,6 +35,7 @@ class VisitScenarioTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['field.legacy_visit_entry' => true]); // these scenarios test the old forms (V-OLD: off by default)
         $this->seed(DatabaseSeeder::class);
     }
 

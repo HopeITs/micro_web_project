@@ -7,6 +7,7 @@ namespace App\Services\Field;
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
+use App\Services\Kobo\KoboVisitService;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\Staff\ProjectNotices;
 use Illuminate\Support\Collection;
@@ -54,6 +55,7 @@ final class VisitService
             'project' => $project, 'header' => $this->support->header($project), 'class' => $class, 'current' => $current, 'funded' => $this->support->funded($current),
             'canVisits' => $canVisits, 'canMe' => $canMe, 'cards' => $this->cards($visits), 'addable' => $canVisits ? $this->addable($account, $project, $visits, $class, $current) : [],
             'people' => $canMe ? $me->people($project) : collect(), 'meCreatable' => $canMe && $me->creatable($account, $project, $class),
+            'legacy' => (bool) config('field.legacy_visit_entry'), 'koboNew' => $this->support->can($account, $city, 'visits.manage') && app(KoboVisitService::class)->blocked($project) === null,
         ];
     }
 
@@ -93,7 +95,7 @@ final class VisitService
     /** Which kinds the account may still add to the project (an empty list when it may not write or the project is not funded). */
     public function addable(WebAccount $account, object $project, Collection $visits, array $class, ?object $current): array
     {
-        if (! $this->support->can($account, (int) $project->city_id, 'visits.manage') || ! $this->support->funded($current)) {
+        if (! config('field.legacy_visit_entry') || ! $this->support->can($account, (int) $project->city_id, 'visits.manage') || ! $this->support->funded($current)) {
             return [];
         }
         $out = [];
@@ -148,7 +150,8 @@ final class VisitService
             'questions' => $this->wording($kind), 'answers' => $this->keyed($answers), 'visitors' => $chosen,
             'visitorOptions' => $this->support->visitorOptions($city, $chosen), 'kobo' => $kobo,
             'koboVisitors' => $kobo ? ($this->support->koboVisitorNames('visits', [(int) $visit->id])[(int) $visit->id] ?? []) : [],
-            'canManage' => $canManage && ! $kobo, 'canDelete' => $visit !== null && ! $kobo && $this->support->can($account, $city, 'visits.delete'),
+            'canManage' => $canManage && ! $kobo && $this->support->legacyOpen($account, $city, $visit !== null),
+            'canDelete' => $visit !== null && ! $kobo && $this->support->can($account, $city, 'visits.delete') && $this->support->legacyOpen($account, $city, true),
             'version' => $this->version($project, $visits),
             'streets' => ($definition['place'] ?? false) ? DB::table('streets')->where('city_id', $city)->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $project->street_id ?? 0))
                 ->orderBy('name_ar')->get(['id', 'name_ar', 'name_en']) : collect(),
@@ -198,6 +201,7 @@ final class VisitService
         VisitKinds::has($kind) || abort(404);
         $project = $this->support->project($account, $projectId, 'visits.view');
         $this->support->require($account, (int) $project->city_id, 'visits.manage');
+        $this->support->requireLegacy($account, (int) $project->city_id, $this->visits($projectId)->contains(fn ($v) => $v->kind === $kind));
 
         return DB::transaction(function () use ($account, $projectId, $kind, $input, $version) {
             $project = $this->support->lock($projectId);
@@ -472,6 +476,7 @@ final class VisitService
         VisitKinds::has($kind) || abort(404);
         $project = $this->support->project($account, $projectId, 'visits.view');
         $this->support->require($account, (int) $project->city_id, 'visits.delete');
+        $this->support->requireLegacy($account, (int) $project->city_id, true);
         DB::transaction(function () use ($account, $projectId, $kind, $version) {
             $project = $this->support->lock($projectId);
             $visits = $this->visits($projectId);

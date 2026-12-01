@@ -142,8 +142,8 @@ final class MonitoringVisitService
             'next' => $this->next($visits->where('person_id', $personId)), 'kobo' => $kobo,
             'koboVisitors' => $kobo ? ($this->support->koboVisitorNames('me_visits', [(int) $visit->id])[(int) $visit->id] ?? []) : [],
             'evaluation' => $visit === null ? null : $this->evaluation($visit->result === null ? null : (int) $visit->result),
-            'canManage' => $this->support->can($account, $city, 'me_visits.manage') && ! $kobo,
-            'canDelete' => $visit !== null && ! $kobo && $this->support->can($account, $city, 'me_visits.delete'),
+            'canManage' => $this->support->can($account, $city, 'me_visits.manage') && ! $kobo && $this->support->legacyOpen($account, $city, $visit !== null),
+            'canDelete' => $visit !== null && ! $kobo && $this->support->can($account, $city, 'me_visits.delete') && $this->support->legacyOpen($account, $city, true),
             'version' => $this->version($visits),
         ];
     }
@@ -151,7 +151,7 @@ final class MonitoringVisitService
     /** New M&E visits: me_visits.manage, a funded project that is not a rehabilitation grant. */
     public function creatable(WebAccount $account, object $project, array $class): bool
     {
-        return $this->support->can($account, (int) $project->city_id, 'me_visits.manage') && ! $class['rehab'] && $this->support->funded($this->support->current((int) $project->id));
+        return (bool) config('field.legacy_visit_entry') && $this->support->can($account, (int) $project->city_id, 'me_visits.manage') && ! $class['rehab'] && $this->support->funded($this->support->current((int) $project->id));
     }
 
     /** The other people of the project who have no visit of this number yet (the desktop's `Partners_MessageBox`). */
@@ -172,6 +172,7 @@ final class MonitoringVisitService
     {
         $project = $this->support->project($account, $projectId, 'me_visits.view');
         $this->support->require($account, (int) $project->city_id, 'me_visits.manage');
+        $this->support->requireLegacy($account, (int) $project->city_id, $visitId !== null);
 
         return DB::transaction(function () use ($account, $projectId, $personId, $visitId, $input, $version) {
             $project = $this->support->lock($projectId);
@@ -374,6 +375,7 @@ final class MonitoringVisitService
     {
         $project = $this->support->project($account, $projectId, 'me_visits.view');
         $this->support->require($account, (int) $project->city_id, 'me_visits.delete');
+        $this->support->requireLegacy($account, (int) $project->city_id, true);
         DB::transaction(function () use ($account, $projectId, $visitId, $version) {
             $project = $this->support->lock($projectId);
             $visits = $this->visits($projectId);

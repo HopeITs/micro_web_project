@@ -11,6 +11,12 @@
     $card = function ($visit) use ($locale, $pid) { return route('visits.show', ['locale' => $locale, 'project' => $pid, 'kind' => $visit->kind]); };
 @endphp
 <div class="hc-grid">
+    @if(! $hub['legacy'])
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <p class="hc-hint" style="margin:0">{{ __('visits.archive_note') }}</p>
+        @if($hub['koboNew'])<x-hc.button icon="plus" :href="route('kobo.visit.create', ['locale' => $locale, 'project' => $pid])">{{ __('kobo.new_visit') }}</x-hc.button>@endif
+    </div>
+    @endif
     <x-hc.card>
         <dl class="hc-dl">
             <div><dt>{{ __('visits.header.number') }}</dt><dd class="ltr num">{{ $h['number'] }}</dd></div>
@@ -31,7 +37,7 @@
             <x-hc.card :title="$visit ? __('visits.kinds.'.$visit->kind) : __('visits.phases.'.$phase)">
                 @if($visit)
                     <dl class="hc-dl">
-                        <div><dt>{{ __('visits.fields.date') }}</dt><dd class="num">{{ $visit->date ?: '—' }}</dd></div>
+                        <div><dt>{{ __('visits.fields.date') }}</dt><dd class="num">{{ $visit->date ?: '—' }} @if(! $hub['legacy'])<x-hc.badge tone="ok">{{ __('visits.done') }}</x-hc.badge>@endif</dd></div>
                         <div><dt>{{ __('visits.fields.visitors') }}</dt><dd>{{ $visit->visitors ? implode('، ', $visit->visitors) : '—' }}</dd></div>
                     </dl>
                     <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -41,7 +47,7 @@
                 @else
                     <p class="muted">{{ __('visits.none') }}</p>
                     @php($kind = collect($hub['addable'])->first(fn ($k) => \App\Services\Field\VisitKinds::phase($k) === $phase))
-                    @if($kind)
+                    @if($kind && $hub['legacy'])
                         <x-hc.button icon="plus" variant="secondary" :href="route('visits.show', ['locale' => $locale, 'project' => $pid, 'kind' => $kind])">{{ __('visits.add.'.($kind === 'R-cl' ? 'rehab' : $phase)) }}</x-hc.button>
                     @endif
                 @endif
@@ -56,7 +62,7 @@
             <div style="padding:16px 20px;border-block-end:1px solid var(--line)" wire:key="person-{{ $person->id }}">
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
                     <strong>{{ $person->name }} @if(! $person->beneficiary)<span class="muted">· {{ $person->role ?: __('visits.me.partner') }}</span>@endif</strong>
-                    @if($hub['meCreatable'] && $person->linked)
+                    @if($hub['legacy'] && $hub['meCreatable'] && $person->linked)
                         <x-hc.button size="sm" variant="secondary" icon="plus" :href="route('visits.me.create', ['locale' => $locale, 'project' => $pid, 'person' => $person->id])">{{ __('visits.add.me') }} · M{{ $person->next }}</x-hc.button>
                     @endif
                 </div>
@@ -70,7 +76,7 @@
                         @foreach($person->visits as $v)
                             <tr wire:key="me-{{ $v->id }}">
                                 <td data-label="{{ __('visits.me.number') }}"><span class="ltr">M{{ $v->number }}</span> @if($v->kobo)<x-hc.badge tone="info" icon="sync">{{ __('visits.kobo') }}</x-hc.badge>@endif</td>
-                                <td data-label="{{ __('visits.fields.date') }}" class="num">{{ $v->date ?: '—' }}</td>
+                                <td data-label="{{ __('visits.fields.date') }}" class="num">{{ $v->date ?: '—' }} @if(! $hub['legacy'])<x-hc.badge tone="ok">{{ __('visits.done') }}</x-hc.badge>@endif</td>
                                 <td data-label="{{ __('visits.me.result') }}" class="num">{{ $v->result ?? '—' }}</td>
                                 <td data-label="{{ __('visits.me.evaluation') }}">{{ $v->evaluation ? ($en && $v->evaluation->name_en ? $v->evaluation->name_en : $v->evaluation->name_ar) : '—' }}</td>
                                 <td data-label="{{ __('visits.fields.visitors') }}">{{ $v->visitors ? implode('، ', $v->visitors) : '—' }}</td>

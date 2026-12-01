@@ -49,6 +49,24 @@ final class VisitSupport
         return $this->access->check($account, $city, $capability);
     }
 
+    /**
+     * Old visit forms (see config/field.php): with the switch on they work as before M4.14b; off, nobody adds a visit through them and only
+     * the administrator (`accounts.manage` in the city) edits or deletes an old one.
+     */
+    public function legacyOpen(WebAccount $account, int $city, bool $exists): bool
+    {
+        return (bool) config('field.legacy_visit_entry') || ($exists && $this->access->check($account, $city, 'accounts.manage'));
+    }
+
+    /** Refuses like a missing capability (audited, 403) when the old forms may not write here. */
+    public function requireLegacy(WebAccount $account, int $city, bool $exists): void
+    {
+        if (! $this->legacyOpen($account, $city, $exists)) {
+            $this->audit->record($account->id, 'access.denied', 'denied', $city);
+            abort(403);
+        }
+    }
+
     /** Refuses (and records the refusal) before any transaction, so the audit row is not rolled back. */
     public function require(WebAccount $account, int $city, string $capability): void
     {

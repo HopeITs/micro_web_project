@@ -4,7 +4,7 @@
 return [
     'open_person' => 'Open the person page', 'call' => 'Call', 'copy' => 'Copy :what', 'copied' => 'Copied', 'no_applicant' => 'No applicant is recorded for this project.',
     'current_state' => 'Current state',
-    'modules' => 'Project sections', 'needs_attention' => 'Needs attention',
+    'modules' => 'Project sections', 'other_sections' => 'Other sections', 'needs_attention' => 'Needs attention',
     'next_installment' => 'Next instalment', 'show_installments' => 'Show instalments (:count)',
     'tabs' => ['label' => 'Project content', 'overview' => 'Overview', 'progress' => 'State and tasks', 'attachments' => 'Attachments', 'papers' => 'Papers'],
     'attention' => [

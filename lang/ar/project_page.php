@@ -4,7 +4,7 @@
 return [
     'open_person' => 'فتح صفحة الشخص', 'call' => 'اتصال', 'copy' => 'نسخ :what', 'copied' => 'تم النسخ', 'no_applicant' => 'لا يوجد مقدم طلب مسجل لهذا المشروع.',
     'current_state' => 'الحالة الحالية',
-    'modules' => 'أقسام المشروع', 'needs_attention' => 'يحتاج إلى انتباه',
+    'modules' => 'أقسام المشروع', 'other_sections' => 'أقسام أخرى', 'needs_attention' => 'يحتاج إلى انتباه',
     'next_installment' => 'القسط القادم', 'show_installments' => 'عرض الأقساط (:count)',
     'tabs' => ['label' => 'محتوى المشروع', 'overview' => 'نظرة عامة', 'progress' => 'الحالة والمهام', 'attachments' => 'المرفقات', 'papers' => 'الأوراق'],
     'attention' => [

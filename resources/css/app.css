@@ -520,3 +520,4 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/refresh.css';
 @import './modules/data.css';
 @import './modules/shell.css';
+@import './modules/guided.css';

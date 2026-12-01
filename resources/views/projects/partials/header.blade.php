@@ -5,7 +5,6 @@
         <div class="hc-pj-titleline">
             <h1><x-hc.project-number :code="$project->city->code" :number="$project->project_number"/> <span class="hc-pj-name" dir="auto">{{ $project->name }}</span></h1>
             <x-project.copy :value="$number" :label="__('hc.number')"/>
-            @if($page['status'])<x-hc.badge :tone="$page['status']['tone']" :icon="$page['status']['icon']" class="hc-pj-status" data-project-status title="{{ __('hc.state') }}">{{ $page['status']['label'] }}</x-hc.badge>@endif
         </div>
 
         @if($applicant)

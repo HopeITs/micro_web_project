@@ -1,7 +1,8 @@
 {{--
-    The project page. Order of reading: who and what (header, the one place of the status and the applicant) · where the application
-    stands and the next step · what needs attention · the project's modules · tabs for the content itself. Every fact appears once;
-    the data and every permission come from App\Support\ProjectWorkspace.
+    The project page (X7 T1, docs/planning/x7-guided-work): the path is the spine of the page. Who and what (header) · the path beside
+    the work of the current stage: its name and state, the next step with its one action, what needs attention, the sections that
+    belong to this stage (the others one line below) · tabs for the content itself. Every fact appears once; the data and every
+    permission come from App\Support\ProjectWorkspace.
 --}}
 @php($number = \App\Services\ProjectNumberAllocator::display($project->city->code, (int) $project->project_number))
 <x-layouts.hc :title="$number">
@@ -12,15 +13,23 @@
 
         @if(session('status'))<x-hc.alert type="success">{{ session('status') }}</x-hc.alert>@endif
 
-        @if($page['status'] || $page['tracks'])
-        <div class="hc-pj-journey">
-            @if($page['status'])<x-hc.stage-bar :current="$page['status']['path']['current']" :mode="$page['status']['path']['mode']" :tone="$page['status']['path']['tone']"/>@endif
-            @if($page['tracks'])<livewire:project-next-step :project-id="$project->id" />@endif
-        </div>
+        <div @class(['hc-pj-file', 'has-path' => $page['status']])>
+        @if($page['status'])
+            <aside class="hc-pj-path" aria-label="{{ __('hc.path_title') }}">
+                <x-hc.stage-bar :current="$page['status']['path']['current']" :mode="$page['status']['path']['mode']" :tone="$page['status']['path']['tone']" :dates="$page['status']['dates']"/>
+            </aside>
         @endif
+        <div class="hc-pj-work">
+            @if($page['status'])
+            <div class="hc-pj-stage-head">
+                <h2>{{ $page['status']['path']['current'] ? __('hc.path_'.$page['status']['path']['current']) : __('project_page.current_state') }}</h2>
+                <x-hc.badge :tone="$page['status']['tone']" :icon="$page['status']['icon']" class="hc-pj-status" data-project-status title="{{ __('hc.state') }}">{{ $page['status']['label'] }}</x-hc.badge>
+            </div>
+            @endif
+            @if($page['tracks'])<livewire:project-next-step :project-id="$project->id" />@endif
 
-        @include('projects.partials.attention')
-        @include('projects.partials.modules')
+            @include('projects.partials.attention')
+            @include('projects.partials.modules')
 
         <div class="hc-pj-body">
             <div class="hc-pj-tabs" role="tablist" aria-label="{{ __('project_page.tabs.label') }}" @keydown="key($event)">
@@ -56,6 +65,8 @@
                 @include('projects.partials.papers')
             </div>
             @endif
+        </div>
+        </div>
         </div>
     </div>
 </x-layouts.hc>

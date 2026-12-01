@@ -1,5 +1,16 @@
 # Delivery task board
 
+## X7: guided work — project file, new application, command bar — approved 1 December 2026
+
+Proposal and mockup: [x7-guided-work](../planning/x7-guided-work/README.md). The owner approved it on 1 December ("Yes, start": T4, then T1).
+
+| Task | Depends on | State |
+|---|---|---|
+| X7 T4 Style guide: type and corner tokens, dark-mode contrast of the brand red | — | **built 1 Dec, pushed, not yet deployed.** Full local suite: 781 tests, no failures |
+| X7 T1 Project file on the path: the path beside the work of the current stage, its sections as tiles and the others in one line | T4 | **built 1 Dec, pushed, not yet deployed.** Checked locally on invented data: AR/EN, light/dark, 1440 and 375 wide; two new tests. Not built: the full "what this stage needs" checklist and the side drawer of the mockup (they need per-stage rules) |
+| X7 T2 Guided new application | T1 | todo |
+| X7 T3 Command bar that runs actions | T1 | todo |
+
 ## Fix: error pages without styles — found 30 November 2026
 
 | Task | Depends on | State |

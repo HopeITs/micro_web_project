@@ -301,4 +301,50 @@ class ProjectPageScenarioTest extends TestCase
         }
         $this->assertStringNotContainsString('/ar/applications/'.$this->project.'/edit', $html);
     }
+
+    /** X7 T1: puts the project in a state with an earlier one before it, so the path has two reached stages with their days. */
+    private function history(string $earlier, string $earlierOn, string $current, string $currentOn): void
+    {
+        $state = fn (string $en) => (int) DB::table('project_states')->where('name_en', $en)->value('id');
+        DB::table('project_state_history')->where('project_id', $this->project)->delete();
+        foreach ([[$earlier, $earlierOn, false], [$current, $currentOn, true]] as [$en, $on, $now]) {
+            DB::table('project_state_history')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'project_state_id' => $state($en),
+                'changed_on' => $on, 'is_current' => $now, 'created_at' => now(), 'updated_at' => now()]);
+        }
+    }
+
+    public function test_the_path_stands_beside_the_work_of_the_current_stage_with_the_day_each_stage_was_reached(): void
+    {
+        $this->history('Waiting', '2024-01-10', 'Financed', '2024-03-05');
+        $this->signIn('super.admin');
+
+        $html = $this->page();
+        $this->assertStringContainsString('class="hc-pj-file has-path"', $html);
+        $this->assertStringContainsString('<aside class="hc-pj-path"', $html);
+        $this->assertMatchesRegularExpression('#<h2>\s*'.preg_quote(__('hc.path_followup', [], 'ar'), '#').'\s*</h2>#u', $html);
+        $this->assertStringContainsString('<span class="hc-stage-date num">2024-01-10</span>', $html);
+        $this->assertStringContainsString('<span class="hc-stage-date num">2024-03-05</span>', $html);
+        // A stage not reached yet carries no day.
+        $this->assertSame(2, substr_count($html, 'hc-stage-date'));
+        $this->assertSame(1, substr_count($html, 'data-project-status='));
+    }
+
+    public function test_the_sections_of_the_current_stage_are_tiles_and_the_others_one_line_below(): void
+    {
+        $this->history('Waiting', '2024-01-10', 'Financed', '2024-03-05');
+        $this->signIn('super.admin');
+
+        // Follow-up: finance and visits are this stage's work; the checklist stays one click away.
+        $html = $this->page('en');
+        $this->assertMatchesRegularExpression('#class="hc-pj-tile[^"]*" href="[^"]+" data-module="finance"#', $html);
+        $this->assertMatchesRegularExpression('#class="hc-pj-tile[^"]*" href="[^"]+" data-module="visits"#', $html);
+        $this->assertMatchesRegularExpression('#class="hc-pj-modlink[^"]*" href="[^"]+" data-module="checklist"#', $html);
+        $this->assertStringContainsString('Other sections', $html);
+
+        // Assessment: the checklist moves up into the tiles and finance into the line.
+        $this->history('Waiting', '2024-01-10', 'Under Review', '2024-02-01');
+        $html = $this->page('en');
+        $this->assertMatchesRegularExpression('#class="hc-pj-tile[^"]*" href="[^"]+" data-module="checklist"#', $html);
+        $this->assertMatchesRegularExpression('#class="hc-pj-modlink[^"]*" href="[^"]+" data-module="finance"#', $html);
+    }
 }

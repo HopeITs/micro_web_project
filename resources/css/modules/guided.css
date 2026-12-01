@@ -1,0 +1,19 @@
+/* X7 T4 (docs/planning/x7-guided-work): the compact style guide. Imported last by ../app.css, so it refines the tokens above it.
+ * Type scale of five steps, corners by layer, and the dark-mode contrast of the brand red:
+ * - red text and lines in dark mode use a lighter red (#ef5f64, 5.2:1 on the dark surface; #e0474c was 4.2:1);
+ * - every red fill that carries white text keeps the light-mode red (#be1f24, white text 6.3:1; #e0474c gave 4:1).
+ */
+:root {
+    --t-xs: .75rem; --t-sm: .875rem; --t-md: 1rem; --t-lg: 1.25rem; --t-xl: 1.75rem;
+    --r-field: 8px; --r-section: 12px; --r-layer: 14px;
+    --brand-fill: #be1f24; --brand-fill-hover: #9c171b;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --brand: #ef5f64; --brand-hover: #f47a7e; }
+}
+:root[data-theme="dark"] { --brand: #ef5f64; --brand-hover: #f47a7e; }
+
+.hc-btn-primary, .skip-link, .hc-auth-art, .hc-icon-btn .dot, .hc-view-chip.is-active, .hc-count-dot { background: var(--brand-fill); }
+.hc-view-chip.is-active { border-color: var(--brand-fill); }
+.hc-btn-primary:hover:not(:disabled) { background: var(--brand-fill-hover); }
+.hc-bottombar > .is-add .hc-bottombar-icon { background: var(--brand-fill); }

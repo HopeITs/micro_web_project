@@ -24,6 +24,16 @@ use Illuminate\Support\Facades\DB;
  */
 final class ProjectWorkspace
 {
+    /** X7 T1: the sections that belong to the work of each stage of the path; the others stay one click away under the stage. */
+    public const STAGE_MODULES = [
+        'intake' => ['annex', 'checklist'],
+        'assessment' => ['checklist', 'visits', 'annex'],
+        'decision' => ['checklist', 'visits'],
+        'funding' => ['finance', 'purchasing'],
+        'followup' => ['finance', 'visits', 'special-cases', 'executive', 'purchasing'],
+        'closing' => ['finance', 'executive'],
+    ];
+
     /** @var array<string, bool> */
     private array $held = [];
 
@@ -75,9 +85,11 @@ final class ProjectWorkspace
         $papers = $this->papers((int) $project->id, $flags);
 
         $tabs = array_keys(array_filter(['overview' => true, 'progress' => $flags['tracks'], 'attachments' => $files !== null, 'papers' => $papers !== []]));
+        $status = $this->status($project);
 
         return $flags + [
-            'status' => $this->status($project),
+            'status' => $status,
+            'focus' => self::STAGE_MODULES[$status['path']['current'] ?? 'intake'] ?? [],
             'applicant' => $applicant,
             'money' => $money,
             'loan' => $loan,
@@ -118,12 +130,21 @@ final class ProjectWorkspace
         $state = $current->projectState;
         $english = $state?->name_en;
         $earlier = $project->projectStateHistory->reject(fn ($h) => $h->is_current)->map(fn ($h) => $h->projectState?->name_en)->values()->all();
+        // X7 T1: the day the project first reached each stage of the path, shown under the stage.
+        $dates = [];
+        foreach ($project->projectStateHistory as $entry) {
+            $stage = ProjectStatus::stage($entry->projectState?->name_en);
+            if ($stage !== null && $entry->changed_on !== null && ! isset($dates[$stage])) {
+                $dates[$stage] = CarbonImmutable::parse($entry->changed_on)->format('Y-m-d');
+            }
+        }
 
         return [
             'label' => $state ? ($this->locale === 'en' && $state->name_en ? $state->name_en : $state->name_ar) : __('hc.not_set'),
             'tone' => ProjectStatus::tone($english),
             'icon' => ProjectStatus::icon($english),
             'path' => ProjectStatus::path($english, $earlier),
+            'dates' => $dates,
         ];
     }
 

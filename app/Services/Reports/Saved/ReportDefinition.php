@@ -4,39 +4,46 @@ namespace App\Services\Reports\Saved;
 
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
-use App\Support\Datasets\Field;
-use App\Support\Datasets\QuerySpec;
+use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\ReportSpec;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The shape a saved report's `pages` may have (docs/planning/x6-simple-ui/reports-plan.md §2). It is a strict whitelist: author
- * text and data definitions only, so computed values and records have nowhere to go. An optional key may be left out or null.
+ * The ONE shape of a report's `pages` (docs/planning/x6-simple-ui/reports-plan.md §2), shared by the saved reports (ReportStore), the
+ * computer (App\Services\Reports\Builder\ReportComputer) and the templates. It is a strict whitelist: author text and data definitions
+ * only, so computed values and records have nowhere to go. An optional key may be left out or null; any other key is refused.
  *
- *   pages   [cover | contents | page]
- *   cover   {type, title, subtitle?}
- *   contents{type}                                          drawn from the section items
- *   page    {type, title, items: [item]}
- *   item    {type: section, title}
- *           {type: note, text}
- *           {type: text, paragraphs?: [text], bullets?: [text], numbers?: [{key, data: value}]}   "{{n:key}}" in the text
- *           {type: cards, cards: [{label, data: value}]}
- *           {type: table, data: series, title?, total?: bool}
- *           {type: chart, chart: bar|hbar|pie, data: series, title?}
- *   series  {source, rows: dimension, columns?: dimension, measures: [measure], filters?: [filter]}
- *   value   {source, measures: [one measure], filters?: [filter]}
- *   dimension {field, grain?: year|month, groups?: [{label, values: [id]}], bands?: [{label, from?: int, to?: int}]}
- *   measure {type, field?, label?, of?: total|row|column (share only), filters?: [filter]}
- *   filter  {field, op, values?}                            never the city (a report parameter), a text or a sensitive field
+ *   pages    [cover | contents | page]
+ *   cover    {type, title, subtitle?}                          the computer adds the cities and years actually used
+ *   contents {type, title?}                                   drawn from the section items
+ *   page     {type, title, items: [item]}
+ *   item     {type: section, title}
+ *            {type: note, text, numbers?: [number]}
+ *            {type: text, paragraphs?: [text], bullets?: [text], numbers?: [number]}   "{{n:key}}" in the text
+ *            {type: cards, cards: [{label, ...ref}]}           one card per definition
+ *            {type: cards, data, measure?}                     one card per row of the data
+ *            {type: table, data, title?, total?: bool}
+ *            {type: chart, chart: bar|hbar|pie, data, title?, percent?: bool}
+ *   number   {key, ...ref}
+ *   ref      {data, measure?: key, row?: group key | "#top", column?: group key, show?: value|percent|label}
+ *   data     {source, rows?, columns?, measures, filters?}     = a ReportSpec (App\Support\Datasets\ReportSpec) plus its source:
+ *            rows / columns {field, grain?, groups?: [{label, values: [option]}], bands?: [{from?, to?, label?}], empty?: show|exclude}
+ *            measures [{key?, type, field?, filters?, percent?: row|column|total, label?}]
+ *            filters  [{field, op, values?}]
+ *            A table, a chart or a "cards per row" needs rows; a single value may leave them out (its grand total is used).
  *
- * Sources and field keys are checked against the dataset registry, filter values as QuerySpec checks them. Every text the author
- * types is refused when it holds a national or mobile number.
+ * The data is checked by ReportSpec itself (fields, groups, bands, measures and filters of the source), plus the report rules: no field
+ * may be sensitive or a national / mobile number (so a report can never group, filter or count by them), no filter on free text or on
+ * the city (the cities are the report's parameter). Every text the author types is refused when it holds a national or mobile number.
  */
 final class ReportDefinition
 {
     public const CHARTS = ['bar', 'hbar', 'pie'];
 
-    public const SHARE_OF = ['total', 'row', 'column'];
+    public const SHOW = ['value', 'percent', 'label'];
+
+    /** The row of a reference that holds the largest value of its measure. */
+    public const TOP = '#top';
 
     public const MAX_BYTES = 262144;
 
@@ -56,18 +63,33 @@ final class ReportDefinition
 
     public const MAX_CARDS = 12;
 
-    public const MAX_MEASURES = 8;
-
     public const MAX_FILTERS = 20;
 
-    public const MAX_GROUPS = 30;
-
     private const KEY = '/\A[a-z][a-z0-9_]{0,31}\z/';
+
+    private const DATA_KEYS = ['source', 'rows', 'columns', 'measures', 'filters'];
 
     private int $page = 0;
 
     /** @var array<string, Dataset> */
     private array $datasets = [];
+
+    /**
+     * The spec of a data definition (already validated by validate()): a value without rows reads its grand total, so any groupable
+     * field of the source serves as rows (the city when there is one).
+     *
+     * @throws InvalidQuerySpec
+     */
+    public static function spec(Dataset $dataset, array $data): ReportSpec
+    {
+        unset($data['source']);
+        if (($data['rows'] ?? null) === null) {
+            $groupable = $dataset->groupable();
+            $data['rows'] = isset($groupable['city']) ? 'city' : (string) array_key_first($groupable);
+        }
+
+        return ReportSpec::fromArray($data);
+    }
 
     /** @throws ValidationException on `pages`, naming the page and the part */
     public function validate(mixed $pages): void
@@ -91,7 +113,7 @@ final class ReportDefinition
     {
         match (is_array($page) ? ($page['type'] ?? null) : null) {
             'cover' => $this->cover($page),
-            'contents' => $this->keys($page, 'page', ['type']),
+            'contents' => $this->contents($page),
             'page' => $this->contentPage($page),
             default => $this->refuse('type'),
         };
@@ -103,6 +125,14 @@ final class ReportDefinition
         $this->text($page['title'], 'title', self::MAX_TITLE);
         if (isset($page['subtitle'])) {
             $this->text($page['subtitle'], 'subtitle', self::MAX_TITLE);
+        }
+    }
+
+    private function contents(array $page): void
+    {
+        $this->keys($page, 'contents', ['type'], ['title']);
+        if (isset($page['title'])) {
+            $this->text($page['title'], 'title', self::MAX_TITLE);
         }
     }
 
@@ -123,18 +153,25 @@ final class ReportDefinition
                 $this->text($item['title'], "{$at}.title", self::MAX_TITLE);
                 break;
             case 'note':
-                $this->keys($item, $at, ['type', 'text']);
-                $this->text($item['text'], "{$at}.text", self::MAX_TEXT);
+                $this->keys($item, $at, ['type', 'text'], ['numbers']);
+                $numbers = $this->numbers($item['numbers'] ?? [], "{$at}.numbers");
+                $this->line($item['text'], "{$at}.text", $numbers);
                 break;
             case 'text':
                 $this->textItem($item, $at);
                 break;
             case 'cards':
+                if (array_key_exists('data', $item)) {
+                    $this->keys($item, $at, ['type', 'data'], ['measure']);
+                    $spec = $this->data($item['data'], "{$at}.data", true);
+                    $this->measureKey($spec, $item['measure'] ?? null, "{$at}.measure");
+                    break;
+                }
                 $this->keys($item, $at, ['type', 'cards']);
                 foreach ($this->items($item['cards'], "{$at}.cards", self::MAX_CARDS, 1) as $i => $card) {
-                    $this->keys($card, "{$at}.cards.{$i}", ['label', 'data']);
+                    $this->keys($card, "{$at}.cards.{$i}", ['label', 'data'], ['measure', 'row', 'column', 'show']);
                     $this->text($card['label'], "{$at}.cards.{$i}.label", self::MAX_LABEL);
-                    $this->data($card['data'], "{$at}.cards.{$i}.data", false);
+                    $this->reference($card, "{$at}.cards.{$i}");
                 }
                 break;
             case 'table':
@@ -145,9 +182,12 @@ final class ReportDefinition
                 $this->titled($item, $at);
                 break;
             case 'chart':
-                $this->keys($item, $at, ['type', 'chart', 'data'], ['title']);
+                $this->keys($item, $at, ['type', 'chart', 'data'], ['title', 'percent']);
                 if (! in_array($item['chart'], self::CHARTS, true)) {
                     $this->refuse("{$at}.chart");
+                }
+                if (isset($item['percent']) && ! is_bool($item['percent'])) {
+                    $this->refuse("{$at}.percent");
                 }
                 $this->titled($item, $at);
                 break;
@@ -167,27 +207,11 @@ final class ReportDefinition
     private function textItem(array $item, string $at): void
     {
         $this->keys($item, $at, ['type'], ['paragraphs', 'bullets', 'numbers']);
-        $numbers = [];
-        foreach ($this->items($item['numbers'] ?? [], "{$at}.numbers", self::MAX_NUMBERS) as $i => $number) {
-            $this->keys($number, "{$at}.numbers.{$i}", ['key', 'data']);
-            $key = $number['key'];
-            if (! is_string($key) || preg_match(self::KEY, $key) !== 1 || isset($numbers[$key])) {
-                $this->refuse("{$at}.numbers.{$i}.key");
-            }
-            $this->contactFree($key);
-            $numbers[$key] = true;
-            $this->data($number['data'], "{$at}.numbers.{$i}.data", false);
-        }
+        $numbers = $this->numbers($item['numbers'] ?? [], "{$at}.numbers");
         $lines = 0;
         foreach (['paragraphs', 'bullets'] as $part) {
             foreach ($this->items($item[$part] ?? [], "{$at}.{$part}", self::MAX_LINES) as $i => $line) {
-                $this->text($line, "{$at}.{$part}.{$i}", self::MAX_TEXT);
-                preg_match_all('/\{\{(.*?)\}\}/su', $line, $found);
-                foreach ($found[1] as $placeholder) {
-                    if (! str_starts_with($placeholder, 'n:') || ! isset($numbers[substr($placeholder, 2)])) {
-                        $this->refuse("{$at}.{$part}.{$i}");
-                    }
-                }
+                $this->line($line, "{$at}.{$part}.{$i}", $numbers);
                 $lines++;
             }
         }
@@ -196,132 +220,139 @@ final class ReportDefinition
         }
     }
 
-    /** @param  bool  $series  rows (and optionally columns) are grouped; otherwise the data is one value */
-    private function data(mixed $data, string $at, bool $series): void
+    /** @return array<string, true> the keys of the numbers */
+    private function numbers(mixed $numbers, string $at): array
     {
-        $this->keys($data, $at, $series ? ['source', 'rows', 'measures'] : ['source', 'measures'], $series ? ['columns', 'filters'] : ['filters']);
+        $keys = [];
+        foreach ($this->items($numbers, $at, self::MAX_NUMBERS) as $i => $number) {
+            $this->keys($number, "{$at}.{$i}", ['key', 'data'], ['measure', 'row', 'column', 'show']);
+            $key = $number['key'];
+            if (! is_string($key) || preg_match(self::KEY, $key) !== 1 || isset($keys[$key])) {
+                $this->refuse("{$at}.{$i}.key");
+            }
+            $keys[$key] = true;
+            $this->reference($number, "{$at}.{$i}");
+        }
+
+        return $keys;
+    }
+
+    /** A line of text whose every "{{...}}" is a "{{n:key}}" of a defined number. */
+    private function line(mixed $line, string $at, array $numbers): void
+    {
+        $this->text($line, $at, self::MAX_TEXT);
+        preg_match_all('/\{\{(.*?)\}\}/su', $line, $found);
+        foreach ($found[1] as $placeholder) {
+            if (! str_starts_with($placeholder, 'n:') || ! isset($numbers[substr($placeholder, 2)])) {
+                $this->refuse($at);
+            }
+        }
+    }
+
+    /** One value of a data definition: a measure (default the first), a row and a column (default their totals), shown as a value, a percent or the row's label. */
+    private function reference(array $ref, string $at): void
+    {
+        $spec = $this->data($ref['data'], "{$at}.data", false);
+        $this->measureKey($spec, $ref['measure'] ?? null, "{$at}.measure");
+        foreach (['row', 'column'] as $part) {
+            $key = $ref[$part] ?? null;
+            if ($key !== null && (! is_string($key) || mb_strlen($key) > 64)) {
+                $this->refuse("{$at}.{$part}");
+            }
+        }
+        $hasRows = ($ref['data']['rows'] ?? null) !== null;
+        if (isset($ref['row']) && ! $hasRows) {
+            $this->refuse("{$at}.row");
+        }
+        if (isset($ref['column']) && ($ref['data']['columns'] ?? null) === null) {
+            $this->refuse("{$at}.column");
+        }
+        $show = $ref['show'] ?? 'value';
+        if (! in_array($show, self::SHOW, true) || ($show === 'label' && ($ref['row'] ?? null) === null)) {
+            $this->refuse("{$at}.show");
+        }
+    }
+
+    private function measureKey(ReportSpec $spec, mixed $key, string $at): void
+    {
+        if ($key !== null && (! is_string($key) || ! in_array($key, array_column($spec->measureList(), 'key'), true))) {
+            $this->refuse($at);
+        }
+    }
+
+    /** @param  bool  $grouped  rows are required (a table, a chart, cards per row) */
+    private function data(mixed $data, string $at, bool $grouped): ReportSpec
+    {
+        $this->keys($data, $at, $grouped ? ['source', 'rows', 'measures'] : ['source', 'measures'], self::DATA_KEYS);
         $dataset = is_string($data['source']) ? ($this->datasets[$data['source']] ??= DatasetRegistry::find($data['source'])) : null;
         if ($dataset === null) {
             $this->refuse("{$at}.source");
         }
-        if ($series) {
-            $rows = $this->dimension($dataset, $data['rows'], "{$at}.rows");
-            if (isset($data['columns']) && $this->dimension($dataset, $data['columns'], "{$at}.columns") === $rows) {
-                $this->refuse("{$at}.columns");
+        if ($grouped && $data['rows'] === null) {
+            $this->refuse("{$at}.rows");
+        }
+        foreach (['rows', 'columns'] as $dimension) {
+            if (($data[$dimension] ?? null) !== null && ! is_array($data[$dimension])) {
+                $this->refuse("{$at}.{$dimension}");
             }
         }
-        foreach ($this->items($data['measures'], "{$at}.measures", $series ? self::MAX_MEASURES : 1, 1) as $i => $measure) {
-            $this->measure($dataset, $measure, "{$at}.measures.{$i}");
+        if (! is_array($data['measures']) || ! array_is_list($data['measures']) || $data['measures'] === []) {
+            $this->refuse("{$at}.measures");
         }
-        $this->filters($dataset, $data['filters'] ?? [], "{$at}.filters");
-    }
-
-    /** @return string the field key */
-    private function dimension(Dataset $dataset, mixed $dimension, string $at): string
-    {
-        $this->keys($dimension, $at, ['field'], ['grain', 'groups', 'bands']);
-        $field = $this->field($dataset, $dimension['field'], "{$at}.field");
-        [$grain, $groups, $bands] = [$dimension['grain'] ?? null, $dimension['groups'] ?? null, $dimension['bands'] ?? null];
-        if ($bands !== null) {
-            // User-defined ranges over a number, such as ages.
-            if ($field->type !== 'number' || $grain !== null || $groups !== null) {
-                $this->refuse("{$at}.bands");
-            }
-            foreach ($this->items($bands, "{$at}.bands", self::MAX_GROUPS, 1) as $i => $band) {
-                $this->band($band, "{$at}.bands.{$i}");
-            }
-
-            return $field->key;
+        if (isset($data['filters']) && (! is_array($data['filters']) || count($data['filters']) > self::MAX_FILTERS)) {
+            $this->refuse("{$at}.filters");
         }
-        if (! isset($dataset->groupable()[$field->key])) {
-            $this->refuse("{$at}.field");
-        }
-        if ($grain !== null && ($field->type !== 'date' || ! in_array($grain, Dataset::GRAINS, true))) {
-            $this->refuse("{$at}.grain");
-        }
-        if ($groups !== null) {
-            // Listed values merged under one name.
-            if (! $field->hasOptions()) {
-                $this->refuse("{$at}.groups");
-            }
-            foreach ($this->items($groups, "{$at}.groups", self::MAX_GROUPS, 1) as $i => $group) {
-                $this->keys($group, "{$at}.groups.{$i}", ['label', 'values']);
-                $this->text($group['label'], "{$at}.groups.{$i}.label", self::MAX_LABEL);
-                if (QuerySpec::filterErrors($dataset, ['field' => $field->key, 'op' => 'in', 'values' => $group['values']]) !== []) {
-                    $this->refuse("{$at}.groups.{$i}.values");
+        // The labels the author typed: a contact number is named as such before any other check.
+        foreach (['rows', 'columns'] as $dimension) {
+            foreach (['groups', 'bands'] as $list) {
+                foreach ((array) ($data[$dimension][$list] ?? []) as $item) {
+                    if (is_array($item) && is_string($item['label'] ?? null)) {
+                        $this->text($item['label'], "{$at}.{$dimension}.{$list}", self::MAX_LABEL);
+                    }
                 }
             }
         }
+        foreach ($data['measures'] as $m) {
+            if (is_array($m) && is_string($m['label'] ?? null)) {
+                $this->text($m['label'], "{$at}.measures", self::MAX_LABEL);
+            }
+        }
+        try {
+            $spec = self::spec($dataset, $data);
+            $errors = $spec->errors($dataset);
+        } catch (InvalidQuerySpec) {
+            $this->refuse($at);
+        }
+        if ($errors !== []) {
+            $this->refuse($at);
+        }
 
-        return $field->key;
-    }
-
-    private function band(mixed $band, string $at): void
-    {
-        $this->keys($band, $at, ['label'], ['from', 'to']);
-        $this->text($band['label'], "{$at}.label", self::MAX_LABEL);
-        [$from, $to] = [$band['from'] ?? null, $band['to'] ?? null];
-        foreach ([$from, $to] as $bound) {
-            if ($bound !== null && (! is_int($bound) || abs($bound) > 1_000_000_000)) {
+        // Sensitive and contact fields never, anywhere: a report cannot group, filter or count by them.
+        foreach ($spec->fieldKeys() as $key) {
+            $field = $dataset->field($key);
+            if ($field === null || $field->sensitive || $field->contact) {
                 $this->refuse($at);
             }
         }
-        if (($from === null && $to === null) || ($from !== null && $to !== null && $from > $to)) {
-            $this->refuse($at);
+        // Free text could hold a name; cities are chosen in the report's parameters.
+        $filters = $spec->filters->filters;
+        foreach ($spec->measureList() as $m) {
+            array_push($filters, ...$m['filters']);
         }
-    }
-
-    private function measure(Dataset $dataset, mixed $measure, string $at): void
-    {
-        $this->keys($measure, $at, ['type'], ['field', 'label', 'of', 'filters']);
-        $type = $measure['type'];
-        if (! in_array($type, ReportSpec::MEASURES, true)) {
-            $this->refuse("{$at}.type");
-        }
-        $field = $measure['field'] ?? null;
-        if (in_array($type, ReportSpec::FIELD_MEASURES, true)
-            ? ! is_string($field) || ! isset($dataset->measurable()[$field])
-            : $field !== null) {
-            $this->refuse("{$at}.field");
-        }
-        if (isset($measure['of']) && ($type !== 'share' || ! in_array($measure['of'], self::SHARE_OF, true))) {
-            $this->refuse("{$at}.of");
-        }
-        if (isset($measure['label'])) {
-            $this->text($measure['label'], "{$at}.label", self::MAX_LABEL);
-        }
-        $this->filters($dataset, $measure['filters'] ?? [], "{$at}.filters");
-    }
-
-    private function filters(Dataset $dataset, mixed $filters, string $at): void
-    {
-        foreach ($this->items($filters, $at, self::MAX_FILTERS) as $i => $filter) {
-            $this->keys($filter, "{$at}.{$i}", ['field', 'op'], ['values']);
-            $field = $this->field($dataset, $filter['field'], "{$at}.{$i}.field");
-            // Free text could hold a name; cities are chosen in the report's parameters.
+        foreach ($filters as $filter) {
+            $field = $dataset->field($filter['field']);
             if ($field->type === 'text' || $field->key === 'city') {
-                $this->refuse("{$at}.{$i}.field");
-            }
-            if (! is_string($filter['op']) || QuerySpec::filterErrors($dataset, ['field' => $field->key, 'op' => $filter['op'], 'values' => $filter['values'] ?? []]) !== []) {
-                $this->refuse("{$at}.{$i}");
+                $this->refuse("{$at}.filters");
             }
         }
-    }
 
-    private function field(Dataset $dataset, mixed $key, string $at): Field
-    {
-        $field = is_string($key) ? $dataset->field($key) : null;
-        if ($field === null || $field->sensitive || $field->contact) {
-            $this->refuse($at);
-        }
-
-        return $field;
+        return $spec;
     }
 
     /** An object holding every required key and nothing outside the two lists. */
     private function keys(mixed $value, string $at, array $required, array $optional = []): void
     {
-        if (! is_array($value)
+        if (! is_array($value) || ($value !== [] && array_is_list($value))
             || array_diff($required, array_keys($value)) !== []
             || array_diff(array_keys($value), $required, $optional) !== []) {
             $this->refuse($at);

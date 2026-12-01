@@ -23,5 +23,6 @@ return [
     'measure_persons' => 'Beneficiaries (each once)', 'measure_families' => 'Families (each once)',
     'percent_row' => '% of row', 'percent_column' => '% of column', 'percent_total' => '% of total',
     'band_range' => ':from to under :to', 'band_from' => ':from and over', 'band_under' => 'Under :to', 'band_outside' => 'Outside the bands',
+    'field_owner_years' => 'Applicant age (years)',
     'field_owner_education' => 'Applicant education', 'field_owner_works' => 'Applicant works', 'field_owner_home' => 'Applicant home type',
 ];

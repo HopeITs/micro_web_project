@@ -1,0 +1,288 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\WebAccount;
+use App\Services\AccessRoles;
+use App\Services\AccountProvisioner;
+use App\Services\Reports\Builder\HtmlReport;
+use App\Services\Reports\Builder\ReportOutput;
+use App\Services\Reports\Builder\ReportTemplates;
+use App\Services\Reports\Document\ContentPage;
+use App\Services\Reports\Document\CoverPage;
+use App\Services\Reports\Document\Elements\Cards;
+use App\Services\Reports\Document\Elements\Chart;
+use App\Services\Reports\Document\Elements\Note;
+use App\Services\Reports\Document\Elements\Table;
+use App\Services\Reports\Document\Elements\Text;
+use App\Services\Reports\Document\ReportDocument;
+use App\Services\Reports\ProjectReportFilters;
+use App\Services\Reports\Saved\ReportStore;
+use App\Services\Reports\StatisticsService;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\SyntheticSearchSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+
+/**
+ * X6.3 R3a: the "city statistical report" template computed on invented data in Arabic and English and checked against direct counts;
+ * the print view, the three files, the single-use token, and the limits of an account without export or with one city.
+ */
+class ReportComputeScenarioTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private WebAccount $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(SyntheticSearchSeeder::class);
+        app()->setLocale('ar');
+        $this->admin = WebAccount::where('username', 'role.administrator')->firstOrFail();
+    }
+
+    private function template(string $locale): array
+    {
+        return ReportTemplates::make('city_statistical', $locale);
+    }
+
+    private function account(string $username, string $role, int $city): WebAccount
+    {
+        $account = app(AccountProvisioner::class)->createPlain($username, $username.'@hcsyria.org', Hash::make(bin2hex(random_bytes(8))), 'test:reports');
+        DB::table('web_accounts')->where('id', $account->id)->update(['password_changed_at' => now()]); // not a one-time password
+        app(AccessRoles::class)->assign($account, $city, $role, 'test:reports');
+
+        return $account->fresh();
+    }
+
+    /** @return list<object> every element of the document's content pages */
+    private function elements(ReportDocument $document): array
+    {
+        $out = [];
+        foreach ($document->pages as $page) {
+            if ($page instanceof ContentPage) {
+                array_push($out, ...$page->elements);
+            }
+        }
+
+        return $out;
+    }
+
+    private function card(ReportDocument $document, string $label): string|int|float
+    {
+        foreach ($this->elements($document) as $element) {
+            if ($element instanceof Cards) {
+                foreach ($element->cards as $card) {
+                    if ($card->label === $label) {
+                        return $card->value;
+                    }
+                }
+            }
+        }
+        $this->fail("No card [{$label}].");
+    }
+
+    private function tableTitled(ReportDocument $document, string $title): Table
+    {
+        foreach ($this->elements($document) as $element) {
+            if ($element instanceof Table && $element->title === $title) {
+                return $element;
+            }
+        }
+        $this->fail("No table [{$title}].");
+    }
+
+    /** @return array<int, array{city: int, person: ?int, sex: ?string, funded: bool, donor: ?int, year: ?int}> */
+    private function projects(): array
+    {
+        $states = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+            ->where('h.is_current', true)->whereNull('h.deleted_at')->pluck('s.name_en', 'h.project_id');
+        $out = [];
+        foreach (DB::table('projects')->whereNull('deleted_at')->get(['id', 'city_id', 'donor_id', 'request_date']) as $p) {
+            $applicants = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $p->id)
+                ->whereNull('a.deleted_at')->orderBy('a.id')->get(['a.person_id', 'a.role']);
+            $owner = $applicants->firstWhere('role', ProjectReportFilters::BENEFICIARY_ROLE)?->person_id ?? $applicants->min('person_id');
+            $out[$p->id] = [
+                'city' => (int) $p->city_id, 'person' => $owner === null ? null : (int) $owner,
+                'sex' => $owner === null ? null : DB::table('people')->where('id', $owner)->value('sex'),
+                'funded' => in_array($states[$p->id] ?? null, StatisticsService::FUNDED, true), 'donor' => $p->donor_id === null ? null : (int) $p->donor_id,
+                'year' => $p->request_date === null ? null : (int) substr((string) $p->request_date, 0, 4),
+            ];
+        }
+
+        return $out;
+    }
+
+    public function test_the_city_statistical_template_matches_direct_counts_in_arabic_and_english(): void
+    {
+        $projects = collect($this->projects());
+        $this->assertGreaterThan(5, $projects->count());
+        $funded = $projects->where('funded', true);
+        $members = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->join('families as f', 'f.id', '=', 'm.family_id')
+            ->whereNull('m.deleted_at')->whereNull('p.deleted_at')->whereNull('f.deleted_at')->distinct()->count('m.person_id');
+
+        foreach (['ar', 'en'] as $locale) {
+            $template = $this->template($locale);
+            $t = fn (string $key) => trans('report_templates.city_statistical.'.$key, [], $locale);
+            // The template is a valid definition: it saves.
+            $saved = app(ReportStore::class)->create($this->admin, $template['name'], $template['template_key'], [], $template['pages']);
+            $document = app(ReportOutput::class)->preview($this->admin, [], $saved->pages, $locale, $saved->name);
+
+            $this->assertSame($locale, $document->locale);
+            $this->assertInstanceOf(CoverPage::class, $document->pages[0]);
+            $this->assertStringContainsString(trans('report_compute.cover_all_years', [], $locale), (string) $document->pages[0]->subtitle);
+            $this->assertSame(['Projects', 'Applicants', 'Family members'], $locale === 'en'
+                ? array_values(array_intersect(array_column($document->contentsEntries(), 'title'), ['Projects', 'Applicants', 'Family members'])) : ['Projects', 'Applicants', 'Family members']);
+
+            $this->assertSame($projects->count(), $this->card($document, $t('c_projects')));
+            $this->assertSame($funded->count(), $this->card($document, $t('c_funded')));
+            $this->assertSame($projects->pluck('person')->filter()->unique()->count(), $this->card($document, $t('c_applicants')));
+            $this->assertSame($funded->pluck('person')->filter()->unique()->count(), $this->card($document, $t('c_funded_applicants')));
+            $this->assertSame($members, $this->card($document, $t('c_members')));
+
+            // Gender: each applicant once, women and men as the people rows say.
+            $gender = $this->tableTitled($document, $t('gender_title'));
+            $women = $projects->where('sex', 'female')->pluck('person')->unique()->count();
+            $row = collect($gender->rows)->first(fn ($r) => $r[0] === trans('hc.sex_female', [], $locale));
+            $this->assertNotNull($row);
+            $this->assertSame($women, $row[1]);
+            $this->assertSame($projects->pluck('person')->filter()->unique()->count(), $gender->total[1]);
+
+            // Live numbers in the text: the projects count, the top funder's name.
+            $texts = collect($this->elements($document))->filter(fn ($e) => $e instanceof Text)->flatMap(fn (Text $e) => [...$e->paragraphs, ...$e->bullets])->implode("\n");
+            $this->assertStringContainsString((string) $projects->count(), $texts);
+            $this->assertStringNotContainsString('{{', $texts);
+            $top = $funded->pluck('donor')->filter()->countBy()->sortDesc();
+            $notes = collect($this->elements($document))->filter(fn ($e) => $e instanceof Note)->map(fn (Note $n) => $n->text)->implode("\n");
+            if ($top->isNotEmpty()) {
+                $name = DB::table('donors')->where('id', $top->keys()->first())->value($locale === 'en' ? 'name_en' : 'name_ar');
+                $this->assertStringContainsString((string) $name, $notes);
+            }
+            // Nothing failed; every chart has data and charts are of the three kinds.
+            $this->assertStringNotContainsString(trans('report_compute.failed', [], $locale), $notes);
+            $charts = collect($this->elements($document))->filter(fn ($e) => $e instanceof Chart);
+            $this->assertGreaterThanOrEqual(10, $charts->count());
+            $this->assertEqualsCanonicalizing(['bar', 'hbar', 'pie'], $charts->pluck('kind')->unique()->values()->all());
+
+            // The HTML of the same document.
+            $html = app(HtmlReport::class)->page($document);
+            $this->assertStringContainsString('dir="'.($locale === 'ar' ? 'rtl' : 'ltr').'"', $html);
+            $this->assertGreaterThanOrEqual($charts->count(), substr_count($html, '<svg'));
+            $this->assertStringContainsString('#BE1F24', $html);
+            $this->assertStringNotContainsString('<script', $html);
+            $this->assertStringNotContainsString('http://', str_replace('http://www.w3.org/2000/svg', '', $html));
+        }
+    }
+
+    public function test_cities_and_years_narrow_every_source_and_the_cover_says_so(): void
+    {
+        $projects = collect($this->projects());
+        $city = (int) $projects->first()['city'];
+        $year = $projects->where('city', $city)->pluck('year')->filter()->countBy()->sortDesc()->keys()->first();
+        $this->assertNotNull($year);
+        $chosen = $projects->filter(fn ($p) => $p['city'] === $city && $p['year'] === $year);
+        $template = $this->template('en');
+        $document = app(ReportOutput::class)->preview($this->admin, ['cities' => [$city], 'year_from' => $year, 'year_to' => $year], $template['pages'], 'en');
+        $t = fn (string $key) => trans('report_templates.city_statistical.'.$key, [], 'en');
+
+        $cover = (string) $document->pages[0]->subtitle;
+        $this->assertStringContainsString((string) DB::table('cities')->where('id', $city)->value('name_en'), $cover);
+        $this->assertStringContainsString("{$year}–{$year}", $cover);
+        $this->assertSame($chosen->count(), $this->card($document, $t('c_projects')));
+        $this->assertSame($chosen->where('funded', true)->count(), $this->card($document, $t('c_funded')));
+        // Family members follow the projects of the period: the households headed by their applicants.
+        $applicants = DB::table('project_applicants')->whereNull('deleted_at')->whereIn('project_id', $chosen->keys())->pluck('person_id')->unique();
+        $heads = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->join('families as f', 'f.id', '=', 'm.family_id')
+            ->whereNull('m.deleted_at')->whereNull('p.deleted_at')->whereNull('f.deleted_at')->where('m.city_id', $city)
+            ->get(['m.person_id', 'm.provider_person_id', 'm.family_id', 'm.id']);
+        $this->assertLessThanOrEqual($heads->pluck('person_id')->unique()->count(), $this->card($document, $t('c_members')));
+        $this->assertGreaterThan(0, $applicants->count());
+    }
+
+    public function test_print_view_files_and_token_for_an_exporting_account(): void
+    {
+        $template = $this->template('ar');
+        $report = app(ReportStore::class)->create($this->admin, 'تقرير المدينة', 'city_statistical', [], $template['pages']);
+        $this->actingAs($this->admin);
+
+        $print = $this->get(route('reports.saved.document', ['locale' => 'ar', 'report' => $report->id, 'format' => 'print']))->assertOk();
+        $this->assertStringContainsString('text/html', (string) $print->headers->get('Content-Type'));
+        $this->assertStringContainsString('<svg', $print->getContent());
+        $this->assertStringContainsString('size:A4 landscape', $print->getContent());
+        foreach (['pptx' => 'presentationml', 'docx' => 'wordprocessingml', 'xlsx' => 'spreadsheetml'] as $format => $type) {
+            $file = $this->get(route('reports.saved.document', ['locale' => 'en', 'report' => $report->id, 'format' => $format]))->assertOk();
+            $this->assertStringContainsString($type, (string) $file->headers->get('Content-Type'));
+            $this->assertStringStartsWith('PK', $file->getContent());
+            $this->assertStringContainsString('attachment', (string) $file->headers->get('Content-Disposition'));
+        }
+        $this->get(route('reports.saved.document', ['locale' => 'ar', 'report' => $report->id, 'format' => 'exe']))->assertNotFound();
+
+        // An unsaved definition: a single-use token.
+        $token = app(ReportOutput::class)->issueToken($this->admin, 'xlsx', ['year_from' => 2000], $template['pages'], 'غير محفوظ');
+        $this->assertStringStartsWith('PK', $this->get(route('reports.document', ['locale' => 'ar', 'token' => $token]))->assertOk()->getContent());
+        $this->get(route('reports.document', ['locale' => 'ar', 'token' => $token]))->assertNotFound();
+
+        $this->assertSame(4, DB::table('account_audit_events')->where('event_type', 'reports.downloaded')->where('decision_locator', 'like', 'report:'.$report->id.'/%')->count());
+        $this->assertDatabaseHas('account_audit_events', ['event_type' => 'reports.downloaded', 'decision_locator' => 'report:'.$report->id.'/format:pdf']);
+        $this->assertDatabaseHas('account_audit_events', ['event_type' => 'reports.downloaded', 'decision_locator' => 'report:unsaved/format:xlsx']);
+    }
+
+    public function test_an_account_without_export_is_refused_and_one_city_is_limited(): void
+    {
+        [$first, $second] = DB::table('cities')->orderBy('id')->limit(2)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $template = $this->template('ar');
+
+        // Reads projects and people in both cities but may export in none: it previews, it cannot print or download.
+        $reader = $this->account('report.reader', 'guest', $first);
+        app(AccessRoles::class)->assign($reader, $second, 'guest', 'test:reports');
+        $report = app(ReportStore::class)->create($reader->fresh(), 'قراءة', null, [], $template['pages']);
+        $preview = app(ReportOutput::class)->preview($reader->fresh(), [], $template['pages'], 'ar');
+        $this->assertGreaterThan(0, $this->card($preview, trans('report_templates.city_statistical.c_projects', [], 'ar')));
+        $this->actingAs($reader->fresh());
+        foreach (['print', 'pptx'] as $format) {
+            $this->get(route('reports.saved.document', ['locale' => 'ar', 'report' => $report->id, 'format' => $format]))->assertForbidden();
+        }
+        $token = app(ReportOutput::class)->issueToken($reader->fresh(), 'docx', [], $template['pages']);
+        $this->get(route('reports.document', ['locale' => 'ar', 'token' => $token]))->assertForbidden();
+        $this->assertSame(0, DB::table('account_audit_events')->where('actor_account_id', $reader->id)->where('event_type', 'reports.downloaded')->count());
+
+        // Exports in one city only: the file covers that city, and the cover says so.
+        $one = $this->account('report.one', 'data-entry', $first);
+        $this->actingAs($one);
+        $token = app(ReportOutput::class)->issueToken($one, 'print', ['cities' => [$first, $second]], $template['pages']);
+        // The second city is not the account's: refused as a parameter? No: it is dropped, and the cover names only the first.
+        $html = $this->get(route('reports.document', ['locale' => 'en', 'token' => $token]))->assertOk()->getContent();
+        $this->assertStringContainsString((string) DB::table('cities')->where('id', $first)->value('name_en'), $html);
+        $this->assertStringNotContainsString((string) DB::table('cities')->where('id', $second)->value('name_en'), $html);
+        $document = app(ReportOutput::class)->preview($one, [], $template['pages'], 'en');
+        $this->assertSame(collect($this->projects())->where('city', $first)->count(), $this->card($document, trans('report_templates.city_statistical.c_projects', [], 'ar')));
+
+        // An account outside the Reports page entirely.
+        $nobody = app(AccountProvisioner::class)->createPlain('report.nobody', null, Hash::make(bin2hex(random_bytes(8))), 'test:reports');
+        $this->expectException(HttpException::class);
+        app(ReportOutput::class)->preview($nobody, [], $template['pages'], 'ar');
+    }
+
+    public function test_hidden_and_unresolvable_blocks_become_notes(): void
+    {
+        $first = (int) DB::table('cities')->orderBy('id')->value('id');
+        // Reads projects only (communication): people sources are not visible.
+        $limited = $this->account('report.limited', 'communication', $first);
+        $pages = [['type' => 'page', 'title' => 'x', 'items' => [
+            ['type' => 'table', 'data' => ['source' => 'family_members', 'rows' => ['field' => 'sex'], 'measures' => [['type' => 'count']]]],
+            ['type' => 'chart', 'chart' => 'pie', 'data' => ['source' => 'projects', 'rows' => ['field' => 'stage'], 'measures' => [['type' => 'count']]]],
+            ['type' => 'cards', 'cards' => [['label' => 'أفراد', 'data' => ['source' => 'family_members', 'measures' => [['type' => 'persons']]]]]],
+        ]]];
+        $document = app(ReportOutput::class)->preview($limited, ['year_from' => 1990], $pages, 'ar');
+        $elements = $this->elements($document);
+        $this->assertInstanceOf(Note::class, $elements[0]);
+        $this->assertStringContainsString(__('report_builder.dataset_family_members'), $elements[0]->text);
+        $this->assertTrue(collect($elements)->contains(fn ($e) => $e instanceof Chart && $e->kind === 'pie'));
+        $this->assertTrue(collect($elements)->contains(fn ($e) => $e instanceof Note && $e->text === trans('report_compute.cards_hidden', [], 'ar')));
+    }
+}

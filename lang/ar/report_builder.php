@@ -23,5 +23,6 @@ return [
     'measure_persons' => 'عدد المستفيدين (دون تكرار)', 'measure_families' => 'عدد العائلات (دون تكرار)',
     'percent_row' => 'النسبة من الصف %', 'percent_column' => 'النسبة من العمود %', 'percent_total' => 'النسبة من الإجمالي %',
     'band_range' => 'من :from إلى أقل من :to', 'band_from' => ':from فأكثر', 'band_under' => 'أقل من :to', 'band_outside' => 'خارج الفئات',
+    'field_owner_years' => 'عمر المتقدم (سنوات)',
     'field_owner_education' => 'تعليم المتقدم', 'field_owner_works' => 'المتقدم يعمل', 'field_owner_home' => 'طبيعة سكن المتقدم',
 ];

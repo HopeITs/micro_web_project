@@ -106,16 +106,23 @@ final class ReportQuery
      *
      * @param  list<string>  $extraCapabilities  further per-city capabilities the covered cities must hold
      * @param  string  $search  the words of a page's search box, applied as the dataset searches its list
+     * @param  list<int>|null  $onlyCities  X6.3 R3a: a report's chosen cities; only ever narrows the account's own (null: all of them)
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder): void)|null  $narrow  X6.3 R3a: a further condition on the source's rows
+     *                                                                                (a report's years, see SharedFilters / Dataset::narrowToProjects())
      *
      * @throws InvalidQuerySpec
      */
-    public function table(WebAccount $account, Dataset $dataset, ReportSpec $spec, array $extraCapabilities = [], string $search = ''): ReportTable
+    public function table(WebAccount $account, Dataset $dataset, ReportSpec $spec, array $extraCapabilities = [], string $search = '',
+        ?array $onlyCities = null, ?\Closure $narrow = null): ReportTable
     {
         $spec->validate($dataset);
         $measures = $spec->measureList();
         $rowField = $dataset->field($spec->rows);
         $colField = $spec->columns === null ? null : $dataset->field($spec->columns);
         $cities = $this->cityIds($account, $dataset, $extraCapabilities);
+        if ($onlyCities !== null) {
+            $cities = array_values(array_intersect($cities, array_map('intval', $onlyCities)));
+        }
         if ($cities === []) {
             return new ReportTable($spec, $dataset, $measures, [], [], [], $colField !== null, []);
         }
@@ -158,7 +165,7 @@ final class ReportQuery
                 $parts[] = $sql;
                 array_push($bindings, ...$more);
             }
-            $query = $this->tableBase($dataset, $spec, $cities, $search)->select([])->selectRaw(implode(', ', $parts), $bindings);
+            $query = $this->tableBase($dataset, $spec, $cities, $search, $narrow)->select([])->selectRaw(implode(', ', $parts), $bindings);
             if ($group !== []) {
                 $query->groupBy(...$group);
             }
@@ -179,9 +186,12 @@ final class ReportQuery
     }
 
     /** The city-scoped, searched and filtered rows of a table, without the rows whose dimension is excluded as "not set". */
-    private function tableBase(Dataset $dataset, ReportSpec $spec, array $cities, string $search): Builder
+    private function tableBase(Dataset $dataset, ReportSpec $spec, array $cities, string $search, ?\Closure $narrow = null): Builder
     {
         $query = $dataset->query()->whereIn($dataset->cityColumn(), $cities);
+        if ($narrow !== null) {
+            $narrow($query);
+        }
         $dataset->search($query, $search);
         $spec->filters->apply($query, $dataset, [], false);
         foreach (['rows' => $spec->rows, 'columns' => $spec->columns] as $dimension => $key) {

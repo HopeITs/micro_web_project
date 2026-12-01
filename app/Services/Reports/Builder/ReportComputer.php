@@ -1,0 +1,568 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Reports\Builder;
+
+use App\Models\WebAccount;
+use App\Services\AccountAccess;
+use App\Services\Reports\Document\Limits;
+use App\Services\Reports\Document\NumberFormat;
+use App\Services\Reports\Document\ReportDocument;
+use App\Services\Reports\ReportQuery;
+use App\Services\Reports\ReportTable;
+use App\Services\Reports\Saved\ReportDefinition;
+use App\Services\Reports\Saved\ReportStore;
+use App\Support\Datasets\Dataset;
+use App\Support\Datasets\DatasetRegistry;
+use App\Support\Datasets\ProjectsDataset;
+use App\Support\SharedFilters;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * X6.3 R3a: turns a report definition (ReportDefinition: the author's pages) into a computed ReportDocument for one viewer.
+ *
+ *   $scope = $computer->scope($account, ['cities' => [1, 2], 'year_from' => 2020, 'year_to' => 2024], export: false);
+ *   $document = $computer->compute($account, $scope, $pages, 'ar', 'My report');
+ *
+ * - Every data block runs through the engine (ReportQuery::table()) inside the scope's cities AND the cities where the viewer holds
+ *   the source's view capabilities (plus its export capabilities when the result is a file). A block covering fewer cities says so.
+ * - The years are request years: every source keeps the rows of the projects requested in them (SharedFilters::projectSpec() +
+ *   Dataset::narrowToProjects()); a source not tied to projects says in the document that it counts every year.
+ * - A block the viewer may not see, an empty or an unresolvable one becomes a short note, never an error.
+ * - Money is never added across currencies: a money table, chart or card comes once per currency.
+ * - The cover states the cities and years actually used.
+ */
+final class ReportComputer
+{
+    /** @var array<string, array{0: ?ReportTable, 1: list<string>, 2: ?Dataset}> */
+    private array $cache = [];
+
+    private int $charts = 0;
+
+    private int $dataElements = 0;
+
+    private int $cells = 0;
+
+    /** @var array<int, string> */
+    private array $cityNames = [];
+
+    public function __construct(
+        private ReportQuery $query,
+        private ReportStore $store,
+        private AccountAccess $access,
+        private ReportDefinition $definition,
+    ) {}
+
+    /**
+     * The cities and years a report covers for the account: the chosen cities it may see (none chosen: all it may see), narrowed to
+     * those where it holds reports.export when the result is a file. The years in order.
+     *
+     * @param  array{cities?: list<int|string>, year_from?: int|string|null, year_to?: int|string|null}  $params
+     * @return array{cities: list<int>, chosen: bool, year_from: ?int, year_to: ?int, export: bool}
+     */
+    public function scope(WebAccount $account, array $params, bool $export = false): array
+    {
+        $visible = $this->store->cities($account);
+        $chosen = array_values(array_unique(array_map('intval', array_filter((array) ($params['cities'] ?? []), 'is_numeric'))));
+        $cities = $chosen === [] ? $visible : array_values(array_intersect($visible, $chosen));
+        if ($export) {
+            $exporting = $this->access->citiesWithAll($account, ['reports.export'])->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $cities = array_values(array_intersect($cities, $exporting));
+        }
+        sort($cities);
+        $year = fn (mixed $v) => is_numeric($v) && (int) $v >= ReportStore::FIRST_YEAR && (int) $v <= ReportStore::LAST_YEAR ? (int) $v : null;
+        [$from, $to] = [$year($params['year_from'] ?? null), $year($params['year_to'] ?? null)];
+        if ($from !== null && $to !== null && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        return ['cities' => $cities, 'chosen' => $chosen !== [], 'year_from' => $from, 'year_to' => $to, 'export' => $export];
+    }
+
+    /**
+     * @param  array{cities: list<int>, chosen: bool, year_from: ?int, year_to: ?int, export: bool}  $scope  from scope()
+     * @param  list<array<string, mixed>>  $pages  a ReportDefinition
+     *
+     * @throws ValidationException when the pages are not a valid definition
+     */
+    public function compute(WebAccount $account, array $scope, array $pages, string $locale, ?string $title = null): ReportDocument
+    {
+        $locale = in_array($locale, ReportDocument::LOCALES, true) ? $locale : 'ar';
+        $previous = app()->getLocale();
+        app()->setLocale($locale);
+        try {
+            $this->definition->validate($pages);
+            $this->cache = [];
+            $this->charts = $this->dataElements = $this->cells = 0;
+            $this->cityNames = DB::table('cities')->whereIn('id', $scope['cities'] ?: [0])->orderBy('id')->get(['id', 'name_ar', 'name_en'])
+                ->mapWithKeys(fn ($c) => [(int) $c->id => $locale === 'en' && (string) $c->name_en !== '' ? $c->name_en : $c->name_ar])->all();
+
+            $numbers = [];
+            $out = [];
+            foreach ($pages as $p => $page) {
+                if ($page['type'] === 'cover') {
+                    $out[] = ['type' => 'cover', 'title' => $page['title'], 'subtitle' => $this->coverLine($scope, $page['subtitle'] ?? null)];
+                } elseif ($page['type'] === 'contents') {
+                    $out[] = array_filter(['type' => 'contents', 'title' => $page['title'] ?? null], fn ($v) => $v !== null);
+                } else {
+                    $elements = [];
+                    foreach ($page['items'] as $i => $item) {
+                        array_push($elements, ...$this->item($account, $scope, $item, "p{$p}i{$i}", $numbers));
+                    }
+                    foreach (array_chunk($elements, Limits::ELEMENTS_PER_PAGE) ?: [[]] as $n => $chunk) {
+                        $out[] = ['type' => 'page', 'title' => $n === 0 ? $page['title']
+                            : mb_substr(trans('report_doc.continued', ['title' => $page['title']], $locale), 0, Limits::TITLE), 'elements' => $chunk];
+                    }
+                }
+            }
+            foreach ($pages as $page) {
+                $title ??= $page['type'] === 'contents' ? null : $page['title'];
+            }
+
+            return ReportDocument::fromArray([
+                'title' => mb_substr($title === null || trim($title) === '' ? __('report_compute.untitled') : $title, 0, Limits::TITLE),
+                'subtitle' => $this->coverLine($scope, null),
+                'locale' => $locale,
+                'numbers' => $numbers,
+                'pages' => $out,
+            ]);
+        } finally {
+            app()->setLocale($previous);
+        }
+    }
+
+    // ---------------------------------------------------------------- items
+
+    /**
+     * @param  array<string, string|int|float>  $numbers  the document's live numbers, filled here
+     * @return list<array<string, mixed>> the document elements of one item
+     */
+    private function item(WebAccount $account, array $scope, array $item, string $prefix, array &$numbers): array
+    {
+        return match ($item['type']) {
+            'section' => [['type' => 'section', 'title' => $item['title']]],
+            'note' => $this->note($account, $scope, $item, $prefix, $numbers),
+            'text' => $this->text($account, $scope, $item, $prefix, $numbers),
+            'cards' => isset($item['data']) ? $this->rowCards($account, $scope, $item) : $this->cards($account, $scope, $item),
+            'table' => $this->table($account, $scope, $item),
+            'chart' => $this->chart($account, $scope, $item),
+        };
+    }
+
+    private function note(WebAccount $account, array $scope, array $item, string $prefix, array &$numbers): array
+    {
+        [$text, $notes] = $this->withNumbers($account, $scope, [$item['text']], $item['numbers'] ?? [], $prefix, $numbers);
+
+        return [['type' => 'note', 'text' => $text[0]], ...$this->notes($notes)];
+    }
+
+    private function text(WebAccount $account, array $scope, array $item, string $prefix, array &$numbers): array
+    {
+        $paragraphs = $item['paragraphs'] ?? [];
+        $bullets = $item['bullets'] ?? [];
+        [$lines, $notes] = $this->withNumbers($account, $scope, [...$paragraphs, ...$bullets], $item['numbers'] ?? [], $prefix, $numbers);
+
+        return [array_filter([
+            'type' => 'text',
+            'paragraphs' => array_slice($lines, 0, count($paragraphs)),
+            'bullets' => array_slice($lines, count($paragraphs)),
+        ], fn ($v) => $v !== []), ...$this->notes($notes)];
+    }
+
+    /**
+     * Resolves an item's numbers into the document's numbers under keys of their own (two items may use the same key).
+     *
+     * @param  list<string>  $lines
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function withNumbers(WebAccount $account, array $scope, array $lines, array $defined, string $prefix, array &$numbers): array
+    {
+        $notes = [];
+        foreach ($defined as $number) {
+            [$value, $more] = $this->reference($account, $scope, $number);
+            $numbers["{$prefix}.{$number['key']}"] = $value ?? __('report_compute.no_value');
+            array_push($notes, ...$more);
+        }
+        $lines = array_map(fn (string $line) => (string) preg_replace('/\{\{n:([a-z][a-z0-9_]*)\}\}/', '{{n:'.$prefix.'.$1}}', $line), $lines);
+
+        return [$lines, $notes];
+    }
+
+    private function cards(WebAccount $account, array $scope, array $item): array
+    {
+        $cards = [];
+        $hidden = false;
+        $notes = [];
+        foreach ($item['cards'] as $card) {
+            [$value, $more] = $this->reference($account, $scope, $card, false);
+            if ($value === null && $more !== []) {
+                $hidden = true;
+
+                continue;
+            }
+            array_push($notes, ...$more);
+            $cards[] = ['value' => $value ?? __('report_compute.no_value'), 'label' => $card['label']];
+        }
+        if ($hidden) {
+            $notes[] = __('report_compute.cards_hidden');
+        }
+
+        return [...($cards === [] ? [] : [['type' => 'cards', 'cards' => $cards]]), ...$this->notes($notes)];
+    }
+
+    /** One card per row of the data (per currency for money). */
+    private function rowCards(WebAccount $account, array $scope, array $item): array
+    {
+        [$table, $notes] = $this->run($account, $scope, $item['data']);
+        if ($table === null || $table->isEmpty()) {
+            return $this->notes($table === null ? $notes : [...$notes, __('report_compute.no_data')]);
+        }
+        $measure = $item['measure'] ?? $table->measures[0]['key'];
+        $cards = [];
+        foreach (array_keys($table->slices) as $s) {
+            $pivot = $table->pivot($s);
+            foreach ($pivot['rows'] as $row) {
+                $label = $table->byCurrency() ? __('report_compute.in_currency', ['label' => $row['label'], 'currency' => $pivot['currency']]) : $row['label'];
+                $cards[] = ['value' => self::number($row['total'][$measure]['value'] ?? 0) ?? 0, 'label' => mb_substr($label, 0, Limits::LABEL)];
+            }
+        }
+        if (count($cards) > Limits::CARDS) {
+            $notes[] = __('report_compute.truncated_rows', ['rows' => Limits::CARDS]);
+            $cards = array_slice($cards, 0, Limits::CARDS);
+        }
+
+        return [['type' => 'cards', 'cards' => $cards], ...$this->notes($notes)];
+    }
+
+    private function table(WebAccount $account, array $scope, array $item): array
+    {
+        [$table, $notes] = $this->run($account, $scope, $item['data']);
+        if ($table === null || $table->isEmpty()) {
+            return $this->notes($table === null ? $notes : [...$notes, __('report_compute.no_data')]);
+        }
+        $out = [];
+        $rowHead = $this->dimensionLabel($table->dataset, $table->spec->rows);
+        foreach (array_keys($table->slices) as $s) {
+            $pivot = $table->pivot($s);
+            $measures = $pivot['measures'];
+            $headers = [$rowHead];
+            $formats = ['auto'];
+            $pick = [];
+            $add = function (string $header, ?string $col, string $measure, bool $pct) use (&$headers, &$formats, &$pick) {
+                $headers[] = $header;
+                $formats[] = $pct ? 'percent' : 'auto';
+                $pick[] = [$col, $measure, $pct];
+            };
+            $several = count($measures) > 1;
+            $truncated = false;
+            if ($table->hasColumns) {
+                foreach ($pivot['cols'] as $col) {
+                    foreach ($measures as $m) {
+                        $add($several ? $col['label'].' · '.$m['label'] : $col['label'], $col['key'], $m['key'], false);
+                        if ($m['percent'] !== null) {
+                            $add(__('report_compute.percent_header', ['measure' => $several ? $col['label'].' · '.$m['label'] : $col['label']]), $col['key'], $m['key'], true);
+                        }
+                    }
+                }
+                foreach ($measures as $m) {
+                    $add($several ? __('report_builder.total').' · '.$m['label'] : __('report_builder.total'), null, $m['key'], false);
+                }
+                // Keep the row label and the totals; drop the columns that do not fit.
+                $totals = count($measures);
+                if (count($headers) > Limits::TABLE_COLUMNS) {
+                    $keep = Limits::TABLE_COLUMNS - 1 - $totals;
+                    $headers = [$headers[0], ...array_slice($headers, 1, $keep), ...array_slice($headers, -$totals)];
+                    $formats = [$formats[0], ...array_slice($formats, 1, $keep), ...array_slice($formats, -$totals)];
+                    $pick = [...array_slice($pick, 0, $keep), ...array_slice($pick, -$totals)];
+                    $truncated = true;
+                }
+            } else {
+                foreach ($measures as $m) {
+                    $add($m['label'], null, $m['key'], false);
+                    if ($m['percent'] !== null) {
+                        $add(__('report_compute.percent_header', ['measure' => $m['label']]), null, $m['key'], true);
+                    }
+                }
+                $headers = array_slice($headers, 0, Limits::TABLE_COLUMNS);
+                $formats = array_slice($formats, 0, Limits::TABLE_COLUMNS);
+                $pick = array_slice($pick, 0, Limits::TABLE_COLUMNS - 1);
+            }
+            $cell = function (array $source, ?string $col, string $measure, bool $pct) {
+                $pair = $col === null ? ($source['total'] ?? $source) : ($source['cells'][$col] ?? null);
+                $value = $pair[$measure] ?? null;
+
+                return self::number($value === null ? null : ($pct ? $value['pct'] : $value['value']));
+            };
+            $rows = [];
+            foreach ($pivot['rows'] as $row) {
+                $rows[] = [mb_substr($row['label'], 0, Limits::LABEL), ...array_map(fn ($p) => $cell($row, ...$p), $pick)];
+            }
+            $grand = ['total' => $pivot['grand'], 'cells' => $pivot['colTotals']];
+            $total = ($item['total'] ?? true) ? [__('report_builder.total'), ...array_map(fn ($p) => $cell($grand, ...$p), $pick)] : null;
+            if (! $this->room(false, count($headers) * (count($rows) + 2))) {
+                return $this->notes([...$notes, __('report_compute.too_many')]);
+            }
+            $out[] = array_filter([
+                'type' => 'table',
+                'title' => $this->title($item['title'] ?? null, $pivot['currency']),
+                'headers' => $headers,
+                'rows' => $rows,
+                'total' => $total,
+                'formats' => $formats,
+            ], fn ($v) => $v !== null);
+            if ($pivot['truncated']) {
+                $notes[] = __('report_compute.truncated_rows', ['rows' => ReportQuery::MAX_ROWS]);
+            }
+            if ($truncated) {
+                $notes[] = __('report_compute.truncated_columns');
+            }
+        }
+
+        return [...$out, ...$this->notes(array_values(array_unique($notes)))];
+    }
+
+    private function chart(WebAccount $account, array $scope, array $item): array
+    {
+        [$table, $notes] = $this->run($account, $scope, $item['data']);
+        if ($table === null || $table->isEmpty()) {
+            return $this->notes($table === null ? $notes : [...$notes, __('report_compute.no_data')]);
+        }
+        $percent = (bool) ($item['percent'] ?? false);
+        $out = [];
+        foreach (array_keys($table->slices) as $s) {
+            $pivot = $table->pivot($s);
+            $kind = $item['chart'];
+            $max = $kind === 'pie' ? Limits::PIE_CATEGORIES : Limits::CATEGORIES;
+            $rows = $pivot['rows'];
+            if (count($rows) > $max) {
+                $rows = array_slice($rows, 0, $max);
+                $notes[] = __('report_compute.truncated_categories', ['count' => $max]);
+            }
+            $first = $pivot['measures'][0];
+            $value = fn (?array $pair) => $pair === null ? null : self::number($percent ? ($pair['pct'] ?? null) : $pair['value']);
+            $series = [];
+            if ($kind === 'pie') {
+                $series[] = ['name' => $first['label'], 'values' => array_map(fn ($r) => $value($r['total'][$first['key']] ?? null) ?? 0, $rows)];
+            } elseif ($table->hasColumns) {
+                foreach (array_slice($pivot['cols'], 0, Limits::SERIES) as $col) {
+                    $series[] = ['name' => mb_substr($col['label'], 0, Limits::LABEL),
+                        'values' => array_map(fn ($r) => $value($r['cells'][$col['key']][$first['key']] ?? null), $rows)];
+                }
+            } else {
+                foreach (array_slice($pivot['measures'], 0, Limits::SERIES) as $m) {
+                    $series[] = ['name' => $m['label'], 'values' => array_map(fn ($r) => $value($r['total'][$m['key']] ?? null), $rows)];
+                }
+            }
+            if ($kind === 'pie' && min($series[0]['values']) < 0) {
+                $kind = 'bar';
+            }
+            if (! $this->room(true, (count($rows) + 1) * (count($series) + 1))) {
+                return $this->notes([...$notes, __('report_compute.too_many')]);
+            }
+            $out[] = array_filter([
+                'type' => 'chart',
+                'kind' => $kind,
+                'title' => $this->title($item['title'] ?? null, $pivot['currency']),
+                'category_label' => mb_substr($this->dimensionLabel($table->dataset, $table->spec->rows), 0, Limits::LABEL),
+                'categories' => array_map(fn ($r) => mb_substr($r['label'], 0, Limits::LABEL), $rows),
+                'series' => $series,
+                'format' => $percent ? 'percent' : 'auto',
+            ], fn ($v) => $v !== null);
+        }
+
+        return [...$out, ...$this->notes(array_values(array_unique($notes)))];
+    }
+
+    // ---------------------------------------------------------------- data
+
+    /**
+     * One value of a data definition (ReportDefinition "ref"): text for a live number, a number or text for a card; null when it cannot be read.
+     *
+     * @return array{0: string|int|float|null, 1: list<string>}
+     */
+    private function reference(WebAccount $account, array $scope, array $ref, bool $asText = true): array
+    {
+        [$table, $notes] = $this->run($account, $scope, $ref['data']);
+        if ($table === null) {
+            return [null, $notes];
+        }
+        $measure = $ref['measure'] ?? $table->measures[0]['key'];
+        $type = collect($table->measures)->firstWhere('key', $measure)['type'] ?? 'count';
+        $show = $ref['show'] ?? 'value';
+        if ($table->isEmpty()) {
+            $zero = in_array($type, ['count', 'distinct', 'share', 'persons', 'families'], true) && $show !== 'label';
+
+            return [$zero ? ($asText ? '0' : 0) : null, $notes];
+        }
+        $row = $ref['row'] ?? null;
+        if ($row === ReportDefinition::TOP) {
+            $row = null;
+            $best = null;
+            foreach ($table->pivot(0, true)['rows'] as $r) {
+                $v = $r['total'][$measure]['value'] ?? null;
+                if ($r['key'] !== '' && $v !== null && ($best === null || $v > $best)) {
+                    [$best, $row] = [$v, $r['key']];
+                }
+            }
+            if ($row === null) {
+                return [null, $notes];
+            }
+        }
+        $col = $ref['column'] ?? null;
+        if ($show === 'label') {
+            return [$row === null ? null : ($table->rowLabels[$row] ?? null), $notes];
+        }
+        $parts = [];
+        foreach (array_keys($table->slices) as $s) {
+            $value = $table->number($measure, $row, $col, $s, $show === 'percent');
+            if ($value === null && $show === 'value' && in_array($type, ['count', 'distinct', 'share', 'persons', 'families'], true)) {
+                $value = 0.0;
+            }
+            if ($value === null) {
+                continue;
+            }
+            $text = $show === 'percent' ? NumberFormat::Percent->text($value) : NumberFormat::Auto->text(self::number($value));
+            $parts[] = $table->byCurrency() ? $text.' '.$table->slices[$s]['currency'] : $text;
+        }
+        if ($parts === []) {
+            return [null, $notes];
+        }
+        if (! $asText && count($parts) === 1 && ! $table->byCurrency() && $show === 'value') {
+            return [self::number($table->number($measure, $row, $col, 0)) ?? 0, $notes];
+        }
+
+        return [implode(' · ', $parts), $notes];
+    }
+
+    /**
+     * Computes a data definition once per report (the same definition in a chart, a table and a text shares one result).
+     *
+     * @return array{0: ?ReportTable, 1: list<string>} null and the reason when the block cannot be shown
+     */
+    private function run(WebAccount $account, array $scope, array $data): array
+    {
+        $key = md5((string) json_encode($data));
+        if (isset($this->cache[$key])) {
+            return [$this->cache[$key][0], $this->cache[$key][1]];
+        }
+        $dataset = DatasetRegistry::find((string) $data['source']);
+        $notes = [];
+        $table = null;
+        try {
+            $extra = $scope['export'] ? $dataset->exportCapabilities() : [];
+            $covered = array_values(array_intersect($this->query->cityIds($account, $dataset, $extra), $scope['cities']));
+            if ($covered === []) {
+                $notes[] = __($scope['export'] ? 'report_compute.not_exported' : 'report_compute.not_visible', ['source' => $dataset->label()]);
+            } else {
+                if (count($covered) < count($scope['cities'])) {
+                    $notes[] = __('report_compute.cities_only', ['source' => $dataset->label(), 'cities' => $this->cityList($covered)]);
+                }
+                $narrow = null;
+                if ($scope['year_from'] !== null || $scope['year_to'] !== null) {
+                    if ($dataset->projectLink() === 'none') {
+                        $notes[] = __('report_compute.years_not_applied', ['source' => $dataset->label()]);
+                    } else {
+                        $years = array_filter(['request_from' => $scope['year_from'], 'request_to' => $scope['year_to']], fn ($v) => $v !== null);
+                        $narrow = function (Builder $query) use ($dataset, $years) {
+                            $projects = new ProjectsDataset;
+                            $ids = SharedFilters::projectSpec($years)->apply($projects->query(), $projects, [], false)->select('projects.id')->toBase();
+                            $dataset->narrowToProjects($query, $ids);
+                        };
+                    }
+                }
+                $table = $this->query->table($account, $dataset, ReportDefinition::spec($dataset, $data), $extra, '', $covered, $narrow);
+            }
+        } catch (Throwable $e) {
+            report($e);
+            $table = null;
+            $notes = [__('report_compute.failed')];
+        }
+        $this->cache[$key] = [$table, $notes, $dataset];
+
+        return [$table, $notes];
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /** Whether one more table or chart of this size fits the document's limits (counted when it does). */
+    private function room(bool $chart, int $cells): bool
+    {
+        if ($this->dataElements + 1 > Limits::DATA_ELEMENTS || ($chart && $this->charts + 1 > Limits::CHARTS) || $this->cells + $cells > Limits::CELLS) {
+            return false;
+        }
+        $this->dataElements++;
+        $this->charts += $chart ? 1 : 0;
+        $this->cells += $cells;
+
+        return true;
+    }
+
+    /** @return list<array{type: string, text: string}> */
+    private function notes(array $notes): array
+    {
+        return array_map(fn (string $text) => ['type' => 'note', 'text' => $text], array_values(array_unique($notes)));
+    }
+
+    private function title(?string $title, ?string $currency): ?string
+    {
+        if ($currency === null) {
+            return $title;
+        }
+
+        return mb_substr(__('report_compute.in_currency', ['label' => $title ?? '', 'currency' => $currency]), 0, Limits::TITLE);
+    }
+
+    private function dimensionLabel(Dataset $dataset, string $key): string
+    {
+        return (string) $dataset->field($key)?->label();
+    }
+
+    /** "Cities: …" and the years, as the cover and the document's subtitle state them. */
+    private function coverLine(array $scope, ?string $subtitle): string
+    {
+        $years = match (true) {
+            $scope['year_from'] !== null && $scope['year_to'] !== null => __('report_compute.cover_years', ['from' => $scope['year_from'], 'to' => $scope['year_to']]),
+            $scope['year_from'] !== null => __('report_compute.cover_from', ['from' => $scope['year_from']]),
+            $scope['year_to'] !== null => __('report_compute.cover_to', ['to' => $scope['year_to']]),
+            default => __('report_compute.cover_all_years'),
+        };
+        $budget = Limits::TITLE - mb_strlen($years) - 6 - ($subtitle === null ? 0 : mb_strlen($subtitle) + 3);
+        $cities = __('report_compute.cover_cities', ['cities' => $this->cityList($scope['cities'], max(20, $budget - 12))]);
+        $line = ($subtitle === null ? '' : $subtitle.' — ').$cities.' · '.$years;
+
+        return mb_strlen($line) > Limits::TITLE ? mb_substr($line, 0, Limits::TITLE - 1).'…' : $line;
+    }
+
+    /** The names of the cities, shortened to "A, B and 3 more" when they do not fit. */
+    private function cityList(array $ids, int $max = 400): string
+    {
+        $names = array_values(array_filter(array_map(fn ($id) => $this->cityNames[(int) $id] ?? null, $ids)));
+        $separator = app()->isLocale('ar') ? '، ' : ', ';
+        $all = implode($separator, $names);
+        if (mb_strlen($all) <= $max) {
+            return $all;
+        }
+        for ($n = count($names) - 1; $n >= 1; $n--) {
+            $text = __('report_compute.more', ['list' => implode($separator, array_slice($names, 0, $n)), 'count' => count($names) - $n]);
+            if (mb_strlen($text) <= $max) {
+                return $text;
+            }
+        }
+
+        return __('report_compute.more', ['list' => $names[0] ?? '', 'count' => count($names) - 1]);
+    }
+
+    /** A whole float as an int, so it prints without decimals; null stays null. */
+    private static function number(int|float|null $value): int|float|null
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return is_float($value) && floor($value) === $value && abs($value) < PHP_INT_MAX ? (int) $value : $value;
+    }
+}

@@ -175,6 +175,10 @@ final class ProjectsDataset extends Dataset
             new Field('owner_age', 'statistics.axes.age', 'lookup', $ageRange, groupable: true,
                 options: fn () => DB::table('age_ranges')->orderBy('min_age')->get(['id', 'name_ar', 'name_en'])
                     ->mapWithKeys(fn ($r) => [$r->id => app()->isLocale('en') && $r->name_en ? $r->name_en : $r->name_ar])->all()),
+            // X6.3 R3a: the owner's age in whole years at the request date (the same rule as owner_age), for a report's own age bands.
+            new Field('owner_years', 'report_builder.field_owner_years', 'number',
+                "(SELECT CAST({$years} AS ".($sqlite ? 'INTEGER' : 'SIGNED').") FROM people ow WHERE ow.id = {$owner} AND ow.deleted_at IS NULL"
+                .' AND ow.birth_date IS NOT NULL AND projects.request_date IS NOT NULL)'),
             // X6.3 R1: the owner's education (their own household row, else their latest education record, as the family page reads it),
             // whether they work (the application's "do you work", project_applicants.has_work of the owner's row) and their home type
             // (people.home_ownership_id, the person form's "home type", a lookup of asset_types).

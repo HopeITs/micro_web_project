@@ -325,6 +325,7 @@ final class ReportItemEditor
                 'label' => (string) ($b['label'] ?? '')], (array) ($d['bands'] ?? [])),
             'empty' => (string) ($d['empty'] ?? ''),
             'basis' => (string) ($d['basis'] ?? ''),
+            'emptyLabel' => (string) ($d['empty_label'] ?? ''),
             'lost' => '',
         ];
     }
@@ -359,7 +360,7 @@ final class ReportItemEditor
             'columns' => $columns,
             'measures' => array_map(fn ($m) => [
                 'key' => (string) ($m['key'] ?? ''), 'type' => (string) $m['type'], 'field' => (string) ($m['field'] ?? ''),
-                'percent' => (string) ($m['percent'] ?? ''), 'label' => (string) ($m['label'] ?? ''),
+                'percent' => (string) ($m['percent'] ?? ''), 'label' => (string) ($m['label'] ?? ''), 'base' => (string) ($m['base'] ?? ''),
                 ...self::conditionsDraft(array_values((array) ($m['filters'] ?? [])), $m['where'] ?? null),
             ], (array) $data['measures']),
             ...self::conditionsDraft(array_values((array) ($data['filters'] ?? [])), $data['where'] ?? null),
@@ -387,7 +388,7 @@ final class ReportItemEditor
         foreach (['rows', 'columns'] as $dimension) {
             $draft[$dimension]['lost'] = self::carried($draft['original'][$dimension] ?? null);
         }
-        $draft['measures'] = [['key' => '', 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', ...self::conditionsDraft([], null), 'reset' => true]];
+        $draft['measures'] = [['key' => '', 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', 'base' => '', ...self::conditionsDraft([], null), 'reset' => true]];
         $draft = [...$draft, ...self::conditionsDraft([], null), 'reset' => true];
 
         return $draft;
@@ -451,7 +452,7 @@ final class ReportItemEditor
             $n++;
         }
 
-        return ['key' => 'm'.$n, 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', ...self::conditionsDraft([], null)];
+        return ['key' => 'm'.$n, 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', 'base' => '', ...self::conditionsDraft([], null)];
     }
 
     private function freshDimension(string $key, ?array $field): array
@@ -520,6 +521,8 @@ final class ReportItemEditor
                 'label' => trim((string) ($m['label'] ?? '')),
                 'filters' => $filters,
                 'where' => $where,
+                // X6.3: the share of the documented rows only (the "not set" row left out of the base).
+                'base' => ($m['base'] ?? '') === 'set' && self::percentable($type) && in_array($percent, ['total', 'column'], true) ? 'set' : '',
             ], fn ($v) => $v !== '' && $v !== [] && $v !== null);
         }
         if ($measures === [] || count($measures) > ReportSpec::MAX_MEASURES) {
@@ -630,6 +633,9 @@ final class ReportItemEditor
         }
         if ($bands !== [] && $field['bands']) {
             $out['bands'] = $bands;
+        }
+        if (trim((string) ($d['emptyLabel'] ?? '')) !== '') {
+            $out['empty_label'] = trim((string) $d['emptyLabel']);
         }
         if (($d['basis'] ?? '') === 'report' && $field['basis']) {
             $out['basis'] = 'report';

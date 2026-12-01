@@ -61,12 +61,15 @@ final class ReportSpec
     /** A spec in JSON is never longer than this. */
     public const MAX_JSON = 65536;
 
-    private const DIMENSION_KEYS = ['field', 'grain', 'groups', 'bands', 'empty', 'basis'];
+    private const DIMENSION_KEYS = ['field', 'grain', 'groups', 'bands', 'empty', 'basis', 'empty_label'];
 
     /** X6.3: the date an age is counted at ("request": the field as it is; "report": today, Dataset::reportDateSql()). */
     public const BASES = ['request', 'report'];
 
-    private const MEASURE_KEYS = ['key', 'type', 'field', 'filters', 'percent', 'label', 'where'];
+    private const MEASURE_KEYS = ['key', 'type', 'field', 'filters', 'percent', 'label', 'where', 'base'];
+
+    /** X6.3: the base of a measure's share: "set" leaves out the rows whose first row field is not recorded ("share of documented"). */
+    public const BASES_OF_SHARE = ['set'];
 
     public readonly QuerySpec $filters;
 
@@ -124,6 +127,9 @@ final class ReportSpec
             }
             if (($value['basis'] ?? null) !== null) {
                 $options['basis'] = $value['basis'];
+            }
+            if (($value['empty_label'] ?? null) !== null) {
+                $options['empty_label'] = $value['empty_label'];
             }
 
             return [$value['field'], ($value['grain'] ?? '') === '' ? null : $value['grain'], $options];
@@ -197,6 +203,7 @@ final class ReportSpec
                     'percent' => ($item['percent'] ?? '') === '' ? null : $item['percent'],
                     'label' => ($item['label'] ?? '') === '' ? null : $item['label'],
                     'where' => $item['where'] ?? null,
+                    'base' => ($item['base'] ?? '') === '' ? null : $item['base'],
                 ];
             }
             if ($measures !== []) {
@@ -304,7 +311,7 @@ final class ReportSpec
     public function measureList(): array
     {
         return $this->measures !== [] ? $this->measures
-            : [['key' => 'm1', 'type' => $this->measure, 'field' => $this->measureField, 'filters' => [], 'percent' => null, 'label' => null, 'where' => null]];
+            : [['key' => 'm1', 'type' => $this->measure, 'field' => $this->measureField, 'filters' => [], 'percent' => null, 'label' => null, 'where' => null, 'base' => null]];
     }
 
     /** True when the spec uses anything only ReportQuery::table() computes (groups, bands, "exclude not set", several or conditional measures). */
@@ -314,7 +321,7 @@ final class ReportSpec
             return true;
         }
         foreach ($this->measures as $m) {
-            if ($m['filters'] !== [] || ($m['where'] ?? null) !== null || $m['percent'] !== null || $m['label'] !== null || in_array($m['type'], self::KEY_MEASURES, true)) {
+            if ($m['filters'] !== [] || ($m['where'] ?? null) !== null || $m['percent'] !== null || $m['label'] !== null || ($m['base'] ?? null) !== null || in_array($m['type'], self::KEY_MEASURES, true)) {
                 return true;
             }
         }
@@ -382,6 +389,9 @@ final class ReportSpec
             if (isset($options['basis']) && (! in_array($options['basis'], self::BASES, true)
                 || ($options['basis'] === 'report' && $dataset->reportDateSql($key) === null))) {
                 $errors[] = "{$name}.basis: field [{$key}] has no age at the report date";
+            }
+            if (isset($options['empty_label']) && ($error = self::labelError($options['empty_label'])) !== null) {
+                $errors[] = "{$name}.empty_label: {$error}";
             }
             foreach (self::optionErrors($field, $options) as $error) {
                 $errors[] = "{$name}.{$error}";
@@ -458,6 +468,9 @@ final class ReportSpec
         }
         if ($type === 'families' && $dataset->familyKey() === null) {
             $errors[] = 'this data has no family to count';
+        }
+        if (($m['base'] ?? null) !== null && (! in_array($m['base'], self::BASES_OF_SHARE, true) || ($m['percent'] === null && $type !== 'share'))) {
+            $errors[] = 'base: "set" and only with a share';
         }
         if ($m['percent'] !== null) {
             if (! in_array($m['percent'], self::PERCENTS, true)) {

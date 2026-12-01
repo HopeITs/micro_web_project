@@ -155,8 +155,17 @@ final class ReportQuery
             $sets[] = [0, true];
         }
         $sets[] = [0, false];
+        // X6.3: a share of the documented rows needs the totals of the rows whose first row field is recorded (one or two more queries).
+        if (array_filter($measures, fn ($m) => ($m['base'] ?? null) === 'set') !== []) {
+            if ($colField !== null) {
+                $sets[] = [0, true, true];
+            }
+            $sets[] = [0, false, true];
+        }
         $found = [];
-        foreach ($sets as [$depth, $byCol]) {
+        foreach ($sets as $set) {
+            [$depth, $byCol] = $set;
+            $setOnly = $set[2] ?? false;
             $parts = [];
             $bindings = [];
             $group = [];
@@ -180,6 +189,9 @@ final class ReportQuery
                 array_push($bindings, ...$more);
             }
             $query = $this->tableBase($dataset, $spec, $cities, $search, $narrow)->select([])->selectRaw(implode(', ', $parts), $bindings);
+            if ($setOnly) {
+                $query->whereRaw('('.$rowDims[0][0].') IS NOT NULL', $rowDims[0][1]);
+            }
             if ($group !== []) {
                 $query->groupBy(...$group);
             }
@@ -196,7 +208,7 @@ final class ReportQuery
                 for ($l = 0; $l < $depth; $l++) {
                     $path[] = self::key($row->{"g_r{$l}"});
                 }
-                $found[$slice][$depth][$byCol ? 'c' : '-'][implode(ReportTable::SEPARATOR, $path)][$byCol ? self::key($row->g_c) : ''] = $values;
+                $found[$slice][$setOnly ? 'set' : $depth][$byCol ? 'c' : '-'][implode(ReportTable::SEPARATOR, $path)][$byCol ? self::key($row->g_c) : ''] = $values;
             }
         }
 
@@ -416,6 +428,8 @@ final class ReportQuery
                 'colTotals' => $colTotals,
                 'grand' => $sets[0]['-']['']['']
                     ?? array_fill_keys(array_column($measures, 'key'), null),
+                'setGrand' => $sets['set']['-'][''][''] ?? null,
+                'setColTotals' => array_map(fn ($byCol) => $byCol, $sets['set']['c'][''] ?? []),
             ];
         }
 
@@ -425,6 +439,9 @@ final class ReportQuery
     /** Label of a group key of a dimension with groups or bands (see dimensionSql()); otherwise as label(). */
     public static function groupLabel(Field $field, array $options, string $key): string
     {
+        if ($key === '' && trim((string) ($options['empty_label'] ?? '')) !== '') {
+            return trim((string) $options['empty_label']); // X6.3: "not set" under a name of the report's own ("unspecified")
+        }
         if (preg_match('/\A#g:(\d+)\z/', $key, $m) === 1 && isset($options['groups'][(int) $m[1]])) {
             return trim((string) $options['groups'][(int) $m[1]]['label']);
         }

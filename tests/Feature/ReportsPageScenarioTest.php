@@ -432,4 +432,23 @@ class ReportsPageScenarioTest extends TestCase
             }
         }
     }
+
+    public function test_the_share_base_and_the_name_of_the_not_set_row_are_edited(): void
+    {
+        app()->setLocale('en');
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)
+            ->set('question', 'number of projects by status')->set('questionKind', 'table')->call('ask')->call('addAnswer', true);
+        $p = $page->get('current');
+        $page->call('editItem', 0)->set('draft.measures.0.percent', 'total')->assertSee(__('reports_page.edit_share_base'))
+            ->set('draft.measures.0.base', 'set')->set('draft.rows.emptyLabel', 'Unspecified')->call('applyEdit')->assertSet('draftError', null);
+        $item = $page->get('pages')[$p]['items'][0];
+        $this->assertSame('set', $item['data']['measures'][0]['base']);
+        $this->assertSame('Unspecified', $item['data']['rows']['empty_label']);
+        // Without a share the base goes; an empty name goes too.
+        $page->call('editItem', 0)->assertSet('draft.measures.0.base', 'set')->assertSet('draft.rows.emptyLabel', 'Unspecified')
+            ->set('draft.measures.0.percent', '')->set('draft.rows.emptyLabel', '')->call('applyEdit')->assertSet('draftError', null);
+        $item = $page->get('pages')[$p]['items'][0];
+        $this->assertArrayNotHasKey('base', $item['data']['measures'][0]);
+        $this->assertArrayNotHasKey('empty_label', $item['data']['rows']);
+    }
 }

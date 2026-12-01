@@ -471,4 +471,37 @@ class ReportTableTest extends TestCase
         // Where a member lives: the residence state of the person.
         $this->assertSame('p.person_state_id', (new FamilyMembersDataset)->field('residence')->sql);
     }
+
+    public function test_a_share_of_the_documented_rows_and_a_named_not_set_row(): void
+    {
+        DB::table('projects')->whereIn('id', DB::table('projects')->orderBy('id')->limit(3)->pluck('id'))->update(['donor_id' => null]);
+        $table = $this->table('role.administrator', new ProjectsDataset, ['rows' => ['field' => 'donor', 'empty_label' => 'Unspecified'], 'columns' => 'stage', 'measures' => [
+            ['key' => 'all', 'type' => 'count', 'percent' => 'total'],
+            ['key' => 'set', 'type' => 'count', 'percent' => 'total', 'base' => 'set'],
+            ['key' => 'col', 'type' => 'count', 'percent' => 'column', 'base' => 'set'],
+        ]]);
+        $pivot = $table->pivot(0, true);
+        $rows = collect($pivot['rows'])->keyBy('key');
+        $this->assertSame('Unspecified', $rows['']['label']);
+        $this->assertNull($rows['']['total']['set']['pct']);
+        $this->assertNotNull($rows['']['total']['all']['pct']);
+        $documented = $rows->except('');
+        $this->assertEqualsWithDelta(100.0, $documented->sum(fn ($r) => $r['total']['set']['pct']), 0.0001);
+        $this->assertLessThan(100.0, $rows->sum(fn ($r) => $r['total']['all']['pct'] ?? 0) - $rows['']['total']['all']['pct'] + 0.0);
+        foreach ($pivot['cols'] as $col) {
+            $sum = $documented->sum(fn ($r) => $r['cells'][$col['key']]['col']['pct'] ?? 0);
+            $this->assertTrue(abs($sum - 100.0) < 0.0001 || $sum === 0, 'Each column of the documented rows adds up to 100.');
+        }
+        // A base without a share, or an unknown one, is refused; a long number as the row's name too.
+        foreach ([['type' => 'count', 'base' => 'set'], ['type' => 'count', 'percent' => 'total', 'base' => 'all']] as $m) {
+            try {
+                ReportSpec::fromArray(['rows' => 'donor', 'measures' => [$m]])->validate(new ProjectsDataset);
+                $this->fail('Accepted '.json_encode($m));
+            } catch (InvalidQuerySpec) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->expectException(InvalidQuerySpec::class);
+        ReportSpec::fromArray(['rows' => ['field' => 'donor', 'empty_label' => '0991234567']])->validate(new ProjectsDataset);
+    }
 }

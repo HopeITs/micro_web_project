@@ -244,4 +244,8 @@ return [
     'edit_basis' => 'يُحسب العمر في',
     'edit_basis_request' => 'تاريخ الطلب',
     'edit_basis_report' => 'تاريخ التقرير (اليوم)',
+    'edit_share_base' => 'أساس النسبة',
+    'edit_share_base_all' => 'من كل الصفوف',
+    'edit_share_base_set' => 'من الصفوف المسجلة فقط (دون «غير مسجل»)',
+    'edit_empty_label' => 'اسم صف «غير مسجل» (اختياري)',
 ];

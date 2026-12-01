@@ -118,8 +118,11 @@ final class FamilyMembersDataset extends Dataset
             new Field('education_type', 'report_builder.field_education_type', 'lookup',
                 'COALESCE((SELECT fts.education_type_id FROM education_specialties fts WHERE fts.id = family_members.education_specialty_id),'
                 .' (SELECT fes.education_type_id FROM person_educations fte JOIN education_specialties fes ON fes.id = fte.education_specialty_id'
-                .' WHERE fte.person_id = family_members.person_id AND fte.deleted_at IS NULL ORDER BY fte.id DESC LIMIT 1))',
-                groupable: true, options: $lookup(EducationType::class)),
+                .' WHERE fte.person_id = family_members.person_id AND fte.deleted_at IS NULL ORDER BY fte.id DESC LIMIT 1),'
+                // X6.3: no type and the level "Not Educated" (by its English key): the row "not educated" (value 0).
+                ." (SELECT 0 FROM education_levels fnl WHERE LOWER(fnl.name_en) = 'not educated' AND fnl.id = COALESCE(family_members.education_level_id,"
+                .' (SELECT fnp.education_level_id FROM person_educations fnp WHERE fnp.person_id = family_members.person_id AND fnp.deleted_at IS NULL ORDER BY fnp.id DESC LIMIT 1))))',
+                groupable: true, options: fn () => $lookup(EducationType::class)() + [0 => __('report_builder.not_educated')]),
             // X6.3: the member's own current work (their latest work record marked current), by its type; never another person's.
             new Field('work_type', 'report_builder.field_work_type', 'lookup',
                 '(SELECT fw.work_type_id FROM person_work_experiences fw WHERE fw.person_id = family_members.person_id AND fw.deleted_at IS NULL'

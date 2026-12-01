@@ -33,4 +33,5 @@ return [
     'field_education_type' => 'Education type',
     'field_work_type' => 'Current work type',
     'field_residence' => 'Place of living',
+    'not_educated' => 'Not educated',
 ];

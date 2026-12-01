@@ -23,6 +23,10 @@
             </select>
         </x-hc.field>
     @endif
+    @if($path !== 'columns')
+        <label class="sr-only" for="{{ $id }}-empty-label">{{ __('reports_page.edit_empty_label') }}</label>
+        <input id="{{ $id }}-empty-label" type="text" class="hc-input" maxlength="80" wire:model="draft.{{ $path }}.emptyLabel" placeholder="{{ __('reports_page.edit_empty_label') }}">
+    @endif
     @if(($chosen['options'] ?? false) && $values !== [])
         @if($d['groups'] !== [])
             <p class="hc-label">{{ __('reports_page.edit_groups') }}</p>

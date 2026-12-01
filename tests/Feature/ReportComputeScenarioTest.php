@@ -337,8 +337,8 @@ class ReportComputeScenarioTest extends TestCase
             ->whereNull('p.deleted_at')->where('h.is_current', true)->whereNull('h.deleted_at')->pluck('s.name_en');
         $count = fn (array $names) => $states->filter(fn ($n) => in_array($n, $names, true))->count();
         // The status groups by the states' English keys (only the groups the data holds are shown).
-        foreach (['under_study' => ['Under Review', 'Delayed', 'Accepted'], 'funded' => StatisticsService::FUNDED, 'rejected' => ['Rejected'],
-            'withdrawn' => ['Withdrew'], 'initial' => ['Waiting', 'On Hold']] as $group => $names) {
+        foreach (['pending' => ['Under Review', 'Delayed', 'Accepted', 'Waiting'], 'funded' => StatisticsService::FUNDED, 'rejected' => ['Rejected'],
+            'withdrawn' => ['Withdrew'], 'initial' => ['On Hold']] as $group => $names) {
             if ($count($names) > 0) {
                 $this->assertSame($count($names), $this->card($document, $t('status_'.$group)), $group);
             }
@@ -374,7 +374,7 @@ class ReportComputeScenarioTest extends TestCase
         }
         $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), $byType->total[1]);
 
-        // Losses: the loss records and the families, each with its share.
+        // Losses: the loss records with their share, and the families (no share: a family can be in several rows).
         $losses = null;
         foreach ($this->elements($document) as $element) {
             if ($element instanceof Table && in_array($t('m_losses'), $element->headers, true)) {
@@ -382,10 +382,61 @@ class ReportComputeScenarioTest extends TestCase
             }
         }
         $this->assertNotNull($losses);
-        $this->assertSame(5, count($losses->headers));
+        $this->assertSame(4, count($losses->headers));
+        $this->assertEqualsWithDelta(100.0, array_sum(array_map(fn ($r) => (float) $r[2], $losses->rows)), 0.2);
         $records = DB::table('person_losses as l')->join('people as p', 'p.id', '=', 'l.person_id')->whereNull('l.deleted_at')->whereNull('p.deleted_at')->count();
         $this->assertLessThanOrEqual($records, $losses->total[1]);
         // The note on illnesses recorded as text only.
         $this->assertTrue(collect($this->elements($document))->contains(fn ($e) => $e instanceof Note && $e->text === $t('medical_note')));
+    }
+
+    public function test_family_blocks_lives_with_unspecified_work_documented_illness_shares_and_education(): void
+    {
+        // The residence states of the desktop: living with = every member but the non-resident and the travelling.
+        $now = now();
+        $away = DB::table('person_states')->insertGetId(['name_ar' => 'غير مقيم/ة', 'name_en' => null, 'type' => 'Disactive', 'sort_order' => 90, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $travel = DB::table('person_states')->insertGetId(['name_ar' => 'مسافر/ة', 'name_en' => null, 'type' => 'Disactive', 'sort_order' => 91, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $members = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->join('families as f', 'f.id', '=', 'm.family_id')
+            ->whereNull('m.deleted_at')->whereNull('p.deleted_at')->whereNull('f.deleted_at')->distinct()->orderBy('m.person_id')->pluck('m.person_id');
+        DB::table('people')->where('id', $members[0])->update(['person_state_id' => $away]);
+        DB::table('people')->where('id', $members[1])->update(['person_state_id' => $travel]);
+        $t = fn (string $key) => trans('report_templates.city_statistical.'.$key, [], 'en');
+        $document = app(ReportOutput::class)->preview($this->admin, [], $this->template('en')['pages'], 'en');
+        $this->assertSame($members->count() - 2, $this->card($document, $t('c_lives_with')));
+        $this->assertTrue(collect($this->elements($document))->contains(fn ($e) => $e instanceof Note && $e->text === $t('residence_note')));
+
+        // Members' work: those without a work type stay as "Unspecified"; the shares are of every member who is not an applicant.
+        $jobs = $this->tableTitled($document, $t('job_type_title'));
+        $this->assertNotNull(collect($jobs->rows)->firstWhere(0, $t('unspecified')));
+        $notApplicants = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->join('families as f', 'f.id', '=', 'm.family_id')
+            ->whereNull('m.deleted_at')->whereNull('p.deleted_at')->whereNull('f.deleted_at')
+            ->whereNotExists(fn ($q) => $q->from('project_applicants as a')->whereColumn('a.person_id', 'm.person_id')->whereNull('a.deleted_at'))->distinct()->count('m.person_id');
+        $this->assertSame($notApplicants, $jobs->total[1]);
+
+        // Ages by sex with the share of the grand total.
+        $ages = $this->tableTitled($document, $t('member_ages_title'));
+        $this->assertContains('percent', array_map(fn ($f) => $f->value, $ages->formats));
+
+        // Illnesses: the share of the documented cases only; "not set" has none, the documented rows add up to 100 %.
+        $illness = $this->tableTitled($document, $t('medical_title'));
+        $notSet = trans('report_builder.not_set', [], 'en');
+        $documented = array_filter($illness->rows, fn ($r) => $r[0] !== $notSet);
+        $this->assertNotEmpty($documented);
+        $this->assertEqualsWithDelta(100.0, array_sum(array_map(fn ($r) => (float) $r[2], $documented)), 0.2);
+        foreach (array_filter($illness->rows, fn ($r) => $r[0] === $notSet) as $row) {
+            $this->assertNull($row[2]);
+        }
+
+        // Education: the type with "not educated" as its own row, and the type by the level.
+        $level = DB::table('education_levels')->whereRaw('LOWER(name_en) = ?', ['not educated'])->value('id')
+            ?? DB::table('education_levels')->insertGetId(['name_ar' => 'غير متعلّم', 'name_en' => 'Not Educated', 'sort_order' => 9, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('family_members')->where('person_id', $members[2])->update(['education_level_id' => $level, 'education_specialty_id' => null]);
+        DB::table('person_educations')->where('person_id', $members[2])->delete();
+        $document = app(ReportOutput::class)->preview($this->admin, [], $this->template('en')['pages'], 'en');
+        $education = $this->tableTitled($document, $t('member_education_title'));
+        $this->assertGreaterThanOrEqual(1, collect($education->rows)->firstWhere(0, trans('report_builder.not_educated', [], 'en'))[1] ?? 0);
+        $typeByLevel = $this->tableTitled($document, $t('education_level_title'));
+        $this->assertSame(trans('report_builder.field_education_type', [], 'en'), $typeByLevel->headers[0]);
+        $this->assertGreaterThan(3, count($typeByLevel->headers));
     }
 }

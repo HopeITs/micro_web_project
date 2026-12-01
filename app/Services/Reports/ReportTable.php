@@ -173,6 +173,15 @@ final class ReportTable
         if ($value === null) {
             return null;
         }
+        // X6.3: a share of the documented rows: the "not set" row has none, and the base leaves it out.
+        if (($m['base'] ?? null) === 'set' && $kind !== 'row') {
+            if ($row !== null && explode(self::SEPARATOR, $row)[0] === '') {
+                return null;
+            }
+            $base = $kind === 'column' && $col !== null ? ($data['setColTotals'][$col][$m['key']] ?? null) : ($data['setGrand'][$m['key']] ?? null);
+
+            return $base === null || (float) $base === 0.0 ? null : $value / $base * 100;
+        }
         $base = match ($kind) {
             'row' => $row !== null ? $this->raw($data, $m['key'], $row, null) : $this->raw($data, $m['key'], null, null),
             'column' => $col !== null ? $this->raw($data, $m['key'], null, $col) : $this->raw($data, $m['key'], null, null),

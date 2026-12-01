@@ -221,18 +221,32 @@ final class ReportTemplates
     {
         $members = fn (string $source, array $rows, string $type = 'persons', ?string $percent = null, array $filters = []) => self::data($source, $rows,
             [array_filter(['key' => 'n', 'type' => $type, 'label' => $this->t('city_statistical.m_'.$type), 'percent' => $percent])], $filters);
+        $share = fn (string $type, ?string $base = null) => [array_filter(['key' => 'n', 'type' => $type, 'label' => $this->t('city_statistical.m_'.$type), 'percent' => 'total', 'base' => $base])];
         $ages = self::data('family_members', ['field' => 'age', 'bands' => [
             ['from' => 0, 'to' => 6, 'label' => '0-5'], ['from' => 6, 'to' => 19, 'label' => '6-18'], ['from' => 19, 'to' => 60, 'label' => '19-59'], ['from' => 60, 'label' => '60+'],
-        ]], [['key' => 'n', 'type' => 'persons', 'label' => $this->t('city_statistical.m_persons')]], [], ['field' => 'sex']);
+        ]], $share('persons'), [], ['field' => 'sex']);
+        // The type of education, "not educated" as its own row (the level of that name), and the type by the level (studying, graduated, ...).
         $education = $members('family_members', ['field' => 'education_type'], 'persons', 'total');
+        $typeByLevel = self::data('family_members', ['field' => 'education_type'], $share('persons'), [], ['field' => 'education']);
         $home = $members('projects', ['field' => 'owner_home'], 'families', 'total');
-        // The members' own current work only (never the applicant's), by type; members without a current work record are left out.
+        // The members' own current work only (never the applicant's), by type; members without a work type stay as "unspecified", so the
+        // shares have the base of the model (every member who is not an applicant).
         $notApplicant = ['field' => 'is_beneficiary', 'op' => 'in', 'values' => ['no']];
-        $jobs = $members('family_members', ['field' => 'work_type', 'empty' => 'exclude'], 'persons', 'total', [$notApplicant]);
-        $residence = $members('family_members', ['field' => 'residence'], 'persons', 'total', [$notApplicant]);
+        $jobs = $members('family_members', ['field' => 'work_type', 'empty_label' => $this->t('city_statistical.unspecified')], 'persons', 'total', [$notApplicant]);
+        $residence = $members('family_members', ['field' => 'residence'], 'persons', 'total');
+        // Living with the applicant: every member but those whose residence state is "non-resident" or "travelling".
+        $away = $this->residenceIds(self::AWAY);
+        $found = DB::table('person_states')->whereIn('name_ar', self::AWAY)->distinct()->count('name_ar');
+        $livesWith = $found === count(self::AWAY)
+            ? self::data('family_members', null, [['key' => 'n', 'type' => 'persons']], [['field' => 'residence', 'op' => 'not_in', 'values' => $away]])
+            : null;
+        $illness = $members('search_illness', ['field' => 'illness'], 'persons');
+        $illnessShare = self::data('search_illness', ['field' => 'illness'], $share('persons', 'set'));
+        // Loss records with their share (each record once, so the shares add up to 100 %); families without a share, since a family with
+        // several kinds of loss is in several rows; the families with any loss, each once, in a card.
         $losses = self::data('search_losses', ['field' => 'loss_type'], [
             ['key' => 'records', 'type' => 'distinct', 'label' => $this->t('city_statistical.m_losses'), 'percent' => 'total'],
-            ['key' => 'families', 'type' => 'families', 'label' => $this->t('city_statistical.m_families'), 'percent' => 'total'],
+            ['key' => 'families', 'type' => 'families', 'label' => $this->t('city_statistical.m_families')],
         ]);
 
         return [
@@ -241,16 +255,20 @@ final class ReportTemplates
                 ['type' => 'cards', 'cards' => [
                     ['label' => $this->t('city_statistical.c_members'), 'data' => self::data('family_members', null, [['key' => 'n', 'type' => 'persons']])],
                     ['label' => $this->t('city_statistical.c_families'), 'data' => self::data('family_members', null, [['key' => 'n', 'type' => 'families']])],
+                    ...($livesWith === null ? [] : [['label' => $this->t('city_statistical.c_lives_with'), 'data' => $livesWith]]),
                 ]],
                 ['type' => 'table', 'title' => $this->t('city_statistical.member_ages_title'), 'data' => $ages],
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.member_ages_title'), 'data' => $ages],
                 ['type' => 'table', 'title' => $this->t('city_statistical.residence_title'), 'data' => $residence],
+                ['type' => 'note', 'text' => $this->t($livesWith === null ? 'city_statistical.groups_missing' : 'city_statistical.residence_note')],
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.health_education_title'), 'items' => [
-                ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.medical_title'), 'data' => $members('search_illness', ['field' => 'illness'])],
+                ['type' => 'table', 'title' => $this->t('city_statistical.medical_title'), 'data' => $illnessShare],
+                ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.medical_title'), 'data' => $illness],
                 ['type' => 'note', 'text' => $this->t('city_statistical.medical_note')],
                 ['type' => 'table', 'title' => $this->t('city_statistical.member_education_title'), 'data' => $education],
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.member_education_title'), 'data' => $education],
+                ['type' => 'table', 'title' => $this->t('city_statistical.education_level_title'), 'data' => $typeByLevel],
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.work_home_title'), 'items' => [
                 ['type' => 'table', 'title' => $this->t('city_statistical.job_type_title'), 'data' => $jobs],
@@ -258,10 +276,23 @@ final class ReportTemplates
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.home_title'), 'data' => $home],
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.losses_title'), 'items' => [
+                ['type' => 'cards', 'cards' => [
+                    ['label' => $this->t('city_statistical.c_loss_families'), 'data' => self::data('search_losses', null, [['key' => 'n', 'type' => 'families']])],
+                ]],
                 ['type' => 'table', 'data' => $losses],
                 ['type' => 'chart', 'chart' => 'bar', 'title' => $this->t('city_statistical.losses_title'), 'data' => $losses],
+                ['type' => 'note', 'text' => $this->t('city_statistical.losses_note')],
             ]],
         ];
+    }
+
+    /** The residence states of a member who does not live with the applicant, by the desktop's stored values (their keys). */
+    private const AWAY = ['غير مقيم/ة', 'مسافر/ة'];
+
+    /** @return list<int> the ids of the residence states with these stored values */
+    private function residenceIds(array $keys): array
+    {
+        return DB::table('person_states')->whereIn('name_ar', $keys)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
     }
 
     /**
@@ -301,16 +332,16 @@ final class ReportTemplates
 
     /**
      * The model's application statuses as groups of the states, by their English names (the states' keys, see ProjectStatus), never
-     * their labels: under study, funded, rejected, withdrawn, initial.
+     * their labels: pending, funded, rejected, withdrawn, initial (On Hold alone).
      */
     private function statusGroups(): array
     {
         return $this->groups([
-            'under_study' => $this->stateIds(['Under Review', 'Delayed', 'Accepted']),
+            'pending' => $this->stateIds(['Under Review', 'Delayed', 'Accepted', 'Waiting']),
             'funded' => $this->stateIds(StatisticsService::FUNDED),
             'rejected' => $this->stateIds(['Rejected']),
             'withdrawn' => $this->stateIds(['Withdrew']),
-            'initial' => $this->stateIds(['Waiting', 'On Hold']),
+            'initial' => $this->stateIds(['On Hold']),
         ], 'status_');
     }
 

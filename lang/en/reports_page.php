@@ -244,4 +244,8 @@ return [
     'edit_basis' => 'Age counted at',
     'edit_basis_request' => 'the request date',
     'edit_basis_report' => 'the report date (today)',
+    'edit_share_base' => 'Base of the share',
+    'edit_share_base_all' => 'of every row',
+    'edit_share_base_set' => 'of the recorded rows only (without “not set”)',
+    'edit_empty_label' => 'Name of the “not set” row (optional)',
 ];

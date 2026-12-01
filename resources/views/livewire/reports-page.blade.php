@@ -293,6 +293,12 @@
                                                                 <option value="">{{ __('reports_page.edit_no_percent') }}</option>
                                                                 @foreach(\App\Support\Datasets\ReportSpec::PERCENTS as $percent)<option value="{{ $percent }}">{{ __('report_builder.percent_'.$percent) }}</option>@endforeach
                                                             </select>
+                                                            @if(in_array($measure['percent'], ['total', 'column'], true))
+                                                                <select class="hc-select" wire:model="draft.measures.{{ $m }}.base" aria-label="{{ __('reports_page.edit_share_base') }}">
+                                                                    <option value="">{{ __('reports_page.edit_share_base_all') }}</option>
+                                                                    <option value="set">{{ __('reports_page.edit_share_base_set') }}</option>
+                                                                </select>
+                                                            @endif
                                                         @endif
                                                         <input type="text" class="hc-input" maxlength="80" wire:model="draft.measures.{{ $m }}.label" placeholder="{{ __('reports_page.edit_measure_label') }}" aria-label="{{ __('reports_page.edit_measure_label') }}">
                                                         <details class="rp-details" @if(($measure['where']['groups'] ?? []) !== []) open @endif>

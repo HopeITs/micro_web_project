@@ -33,4 +33,5 @@ return [
     'field_education_type' => 'نوع التعليم',
     'field_work_type' => 'نوع العمل الحالي',
     'field_residence' => 'مكان الإقامة',
+    'not_educated' => 'غير متعلم',
 ];

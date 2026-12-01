@@ -70,12 +70,12 @@ final class ReportItemEditor
         $out = [];
         foreach ($dataset->groupable() as $key => $f) {
             if (self::usable($f)) {
-                $out[$key] = ['label' => $f->label(), 'date' => $f->type === 'date', 'bands' => false, 'options' => $f->hasOptions()];
+                $out[$key] = ['label' => $f->label(), 'date' => $f->type === 'date', 'bands' => false, 'options' => $f->hasOptions(), 'basis' => false];
             }
         }
         foreach ($dataset->bandable() as $key => $f) {
             if (self::usable($f) && ! isset($out[$key])) {
-                $out[$key] = ['label' => $f->label(), 'date' => false, 'bands' => true, 'options' => false];
+                $out[$key] = ['label' => $f->label(), 'date' => false, 'bands' => true, 'options' => false, 'basis' => $dataset->reportDateSql($key) !== null];
             }
         }
 
@@ -324,6 +324,7 @@ final class ReportItemEditor
             'bands' => array_map(fn ($b) => ['from' => isset($b['from']) ? (string) $b['from'] : '', 'to' => isset($b['to']) ? (string) $b['to'] : '',
                 'label' => (string) ($b['label'] ?? '')], (array) ($d['bands'] ?? [])),
             'empty' => (string) ($d['empty'] ?? ''),
+            'basis' => (string) ($d['basis'] ?? ''),
             'lost' => '',
         ];
     }
@@ -350,6 +351,8 @@ final class ReportItemEditor
             'title' => (string) ($item['title'] ?? ''),
             'total' => (bool) ($item['total'] ?? true),
             'percent' => (bool) ($item['percent'] ?? false),
+            'sort' => (string) ($item['sort']['by'] ?? ''),
+            'sortDir' => (string) ($item['sort']['dir'] ?? 'desc'),
             'source' => (string) $data['source'],
             'rows' => $rows,
             'subrows' => $subrows,
@@ -380,6 +383,7 @@ final class ReportItemEditor
         $draft['rows'] = $this->freshDimension($first, $fields[$first] ?? null);
         $draft['columns'] = $this->freshDimension('', null);
         $draft['subrows'] = [];
+        $draft['sort'] = '';
         foreach (['rows', 'columns'] as $dimension) {
             $draft[$dimension]['lost'] = self::carried($draft['original'][$dimension] ?? null);
         }
@@ -458,6 +462,7 @@ final class ReportItemEditor
             'groups' => [],
             'bands' => ($field['bands'] ?? false) ? [['from' => '', 'to' => '18', 'label' => ''], ['from' => '18', 'to' => '', 'label' => '']] : [],
             'empty' => '',
+            'basis' => '',
             'lost' => '',
         ];
     }
@@ -531,14 +536,29 @@ final class ReportItemEditor
             'where' => $where,
         ], fn ($v) => $v !== null && $v !== []);
         $title = trim((string) ($draft['title'] ?? ''));
+        // X6.3: the order of the rows: by their labels or a measure of the item, one row field only.
+        $sort = null;
+        $by = (string) ($draft['sort'] ?? '');
+        if ($by !== '') {
+            if ($subrows !== [] || ($by !== ReportDefinition::SORT_LABEL && ! in_array($by, $this->measureKeys($measures), true))) {
+                $this->refuse(__('reports_page.edit_sort_invalid'));
+            }
+            $sort = ['by' => $by, 'dir' => in_array($draft['sortDir'] ?? '', ReportDefinition::SORT_DIRS, true) ? $draft['sortDir'] : 'desc'];
+        }
         $item = $draft['kind'] === 'table'
-            ? array_filter(['type' => 'table', 'title' => $title, 'data' => $data, 'total' => ($draft['total'] ?? true) ? null : false], fn ($v) => $v !== null && $v !== '')
-            : array_filter(['type' => 'chart', 'chart' => $draft['kind'], 'title' => $title, 'data' => $data, 'percent' => ($draft['percent'] ?? false) ? true : null],
+            ? array_filter(['type' => 'table', 'title' => $title, 'data' => $data, 'total' => ($draft['total'] ?? true) ? null : false, 'sort' => $sort], fn ($v) => $v !== null && $v !== '')
+            : array_filter(['type' => 'chart', 'chart' => $draft['kind'], 'title' => $title, 'data' => $data, 'percent' => ($draft['percent'] ?? false) ? true : null, 'sort' => $sort],
                 fn ($v) => $v !== null && $v !== '');
 
         $this->check($dataset, $data, $item);
 
         return $item;
+    }
+
+    /** @return list<string> the keys the measures of a data definition read as (a keyless measure is "m<place>") */
+    public function measureKeys(array $measures): array
+    {
+        return array_map(fn ($m, $i) => ($m['key'] ?? '') === '' ? 'm'.($i + 1) : (string) $m['key'], array_values($measures), array_keys(array_values($measures)));
     }
 
     /** The engine's own check first, so a refusal names its reason (ReportDefinition only says which part); then the definition's. */
@@ -610,6 +630,9 @@ final class ReportItemEditor
         }
         if ($bands !== [] && $field['bands']) {
             $out['bands'] = $bands;
+        }
+        if (($d['basis'] ?? '') === 'report' && $field['basis']) {
+            $out['basis'] = 'report';
         }
         if (in_array($d['empty'] ?? '', ReportSpec::EMPTY, true)) {
             $out['empty'] = $d['empty'];

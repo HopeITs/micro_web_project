@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
+use App\Services\People\Households;
 use App\Services\Reports\Builder\HtmlReport;
 use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\Builder\ReportTemplates;
@@ -284,5 +285,107 @@ class ReportComputeScenarioTest extends TestCase
         $this->assertStringContainsString(__('report_builder.dataset_family_members'), $elements[0]->text);
         $this->assertTrue(collect($elements)->contains(fn ($e) => $e instanceof Chart && $e->kind === 'pie'));
         $this->assertTrue(collect($elements)->contains(fn ($e) => $e instanceof Note && $e->text === trans('report_compute.cards_hidden', [], 'ar')));
+    }
+
+    // ---------------------------------------------------------------- X6.3 acceptance fixes
+
+    private function tableWith(ReportDocument $document, string $title): ?Table
+    {
+        foreach ($this->elements($document) as $element) {
+            if ($element instanceof Table && $element->title === $title) {
+                return $element;
+            }
+        }
+
+        return null;
+    }
+
+    public function test_years_that_hold_every_project_keep_the_people_tied_to_no_project(): void
+    {
+        // A household of its own, tied to no project (a beneficiary row and one member).
+        $city = (int) DB::table('cities')->orderBy('id')->value('id');
+        $now = now();
+        $family = DB::table('families')->insertGetId(['city_id' => $city, 'family_number' => 'T-1', 'created_at' => $now, 'updated_at' => $now]);
+        $head = DB::table('people')->insertGetId(['city_id' => $city, 'first_name' => 'أ', 'last_name' => 'ب', 'created_at' => $now, 'updated_at' => $now]);
+        $child = DB::table('people')->insertGetId(['city_id' => $city, 'first_name' => 'ج', 'last_name' => 'ب', 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('family_members')->insert([
+            ['city_id' => $city, 'family_id' => $family, 'person_id' => $head, 'relation_id' => Households::beneficiaryRelationId(), 'provider_person_id' => null, 'created_at' => $now, 'updated_at' => $now],
+            ['city_id' => $city, 'family_id' => $family, 'person_id' => $child, 'relation_id' => null, 'provider_person_id' => $head, 'created_at' => $now, 'updated_at' => $now],
+        ]);
+        $t = fn (string $key) => trans('report_templates.city_statistical.'.$key, [], 'en');
+        $template = $this->template('en')['pages'];
+        $all = app(ReportOutput::class)->preview($this->admin, [], $template, 'en');
+        $years = collect($this->projects())->pluck('year')->filter();
+        $covering = app(ReportOutput::class)->preview($this->admin, ['year_from' => $years->min(), 'year_to' => $years->max()], $template, 'en');
+        $members = $this->card($all, $t('c_members'));
+        $this->assertSame($members, $this->card($covering, $t('c_members')), 'Years holding every project narrow nothing.');
+        $this->assertSame($this->card($all, $t('c_families')), $this->card($covering, $t('c_families')));
+        $notes = fn (ReportDocument $d) => collect($this->elements($d))->filter(fn ($e) => $e instanceof Note)->pluck('text');
+        $this->assertFalse($notes($covering)->contains(fn ($n) => str_contains($n, 'counts only the people')));
+
+        // Fewer years: the people of those projects only, and the family blocks say so.
+        $narrow = app(ReportOutput::class)->preview($this->admin, ['year_from' => $years->max(), 'year_to' => $years->max()], $template, 'en');
+        $this->assertLessThan($members, $this->card($narrow, $t('c_members')));
+        $this->assertTrue($notes($narrow)->contains(fn ($n) => str_contains($n, 'counts only the people')));
+    }
+
+    public function test_the_template_groups_states_sorts_funders_and_shows_shares(): void
+    {
+        $t = fn (string $key) => trans('report_templates.city_statistical.'.$key, [], 'en');
+        $document = app(ReportOutput::class)->preview($this->admin, [], $this->template('en')['pages'], 'en');
+        $states = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->join('projects as p', 'p.id', '=', 'h.project_id')
+            ->whereNull('p.deleted_at')->where('h.is_current', true)->whereNull('h.deleted_at')->pluck('s.name_en');
+        $count = fn (array $names) => $states->filter(fn ($n) => in_array($n, $names, true))->count();
+        // The status groups by the states' English keys (only the groups the data holds are shown).
+        foreach (['under_study' => ['Under Review', 'Delayed', 'Accepted'], 'funded' => StatisticsService::FUNDED, 'rejected' => ['Rejected'],
+            'withdrawn' => ['Withdrew'], 'initial' => ['Waiting', 'On Hold']] as $group => $names) {
+            if ($count($names) > 0) {
+                $this->assertSame($count($names), $this->card($document, $t('status_'.$group)), $group);
+            }
+        }
+
+        // Funders by the number of funded projects, largest first.
+        $donors = null;
+        foreach ($this->elements($document) as $element) {
+            if ($element instanceof Table && $element->headers[0] === trans('hc.donor', [], 'en')) {
+                $donors = $element;
+            }
+        }
+        $this->assertNotNull($donors);
+        $values = array_map(fn ($r) => $r[1], array_filter($donors->rows, fn ($r) => $r[0] !== trans('report_builder.not_set', [], 'en')));
+        $sorted = $values;
+        rsort($sorted);
+        $this->assertSame($sorted, array_values($values));
+        $this->assertSame(3, count($donors->headers), 'The count and its share.');
+
+        // Project kinds by subcategory: applications and funded, each with its share; taxis and other vehicles in one row.
+        $byType = null;
+        foreach ($this->elements($document) as $element) {
+            if ($element instanceof Table && $element->headers[0] === trans('statistics.axes.subcategory', [], 'en')) {
+                $byType = $element;
+            }
+        }
+        $this->assertNotNull($byType);
+        $this->assertSame(5, count($byType->headers));
+        $vehicles = DB::table('project_subcategories')->whereIn(DB::raw('LOWER(COALESCE(name_en, name_ar))'), ['taxi', 'other vehicles'])->pluck('id');
+        $inVehicles = DB::table('projects')->whereNull('deleted_at')->whereIn('project_subcategory_id', $vehicles)->count();
+        if ($inVehicles > 0) {
+            $this->assertSame($inVehicles, collect($byType->rows)->firstWhere(0, $t('vehicles'))[1]);
+        }
+        $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), $byType->total[1]);
+
+        // Losses: the loss records and the families, each with its share.
+        $losses = null;
+        foreach ($this->elements($document) as $element) {
+            if ($element instanceof Table && in_array($t('m_losses'), $element->headers, true)) {
+                $losses = $element;
+            }
+        }
+        $this->assertNotNull($losses);
+        $this->assertSame(5, count($losses->headers));
+        $records = DB::table('person_losses as l')->join('people as p', 'p.id', '=', 'l.person_id')->whereNull('l.deleted_at')->whereNull('p.deleted_at')->count();
+        $this->assertLessThanOrEqual($records, $losses->total[1]);
+        // The note on illnesses recorded as text only.
+        $this->assertTrue(collect($this->elements($document))->contains(fn ($e) => $e instanceof Note && $e->text === $t('medical_note')));
     }
 }

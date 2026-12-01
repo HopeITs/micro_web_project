@@ -80,6 +80,13 @@ final class Field
             $this->aggregatable, $this->exportable, $this->sensitive, $this->options, array_map($guard, $this->searchColumns), $this->with, $this->cell, $this->contact);
     }
 
+    /** X6.3: the same field read through other SQL (an age counted at another date). */
+    public function withSql(string $sql): self
+    {
+        return new self($this->key, $this->label, $this->type, $sql, $this->filterable, $this->sortable, $this->groupable,
+            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, $this->searchColumns, $this->with, $this->cell, $this->contact);
+    }
+
     /** @return list<string> */
     public function ops(): array
     {

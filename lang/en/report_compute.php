@@ -26,4 +26,5 @@ return [
     'print' => 'Print or save as PDF',
     'no_value' => '—',
     'subtotal' => 'Total :label',
+    'years_people' => 'With these years, “:source” counts only the people of the projects requested in them; people tied to no such project are not counted.',
 ];

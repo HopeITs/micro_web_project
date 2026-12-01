@@ -378,4 +378,97 @@ class ReportTableTest extends TestCase
         $this->expectException(InvalidQuerySpec::class);
         ReportSpec::fromJson(str_repeat(' ', ReportSpec::MAX_JSON + 1));
     }
+
+    // ---------------------------------------------------------------- X6.3 acceptance fixes
+
+    /** The owner applicant row and person of one live project. */
+    private function ownedProject(): object
+    {
+        $project = DB::table('projects as p')->join('project_applicants as a', 'a.project_id', '=', 'p.id')->whereNull('p.deleted_at')->whereNull('a.deleted_at')
+            ->where('a.role', ProjectReportFilters::BENEFICIARY_ROLE)->orderBy('a.id')->first(['p.id', 'p.city_id', 'p.project_number', 'a.id as applicant', 'a.person_id']);
+        $this->assertNotNull($project);
+
+        return $project;
+    }
+
+    public function test_an_age_band_counts_at_the_request_date_or_at_the_report_date(): void
+    {
+        $project = $this->ownedProject();
+        DB::table('projects')->where('id', $project->id)->update(['request_date' => '2015-06-01']);
+        DB::table('people')->where('id', $project->person_id)->update(['birth_date' => '1995-01-01']);
+        $today = (int) now()->format('Y') - 1995 - (now()->format('m-d') < '01-01' ? 1 : 0);
+        $one = [['field' => 'number', 'op' => 'in', 'values' => [(int) $project->project_number]], ['field' => 'city', 'op' => 'in', 'values' => [(string) $project->city_id]]];
+        $bands = [['from' => 0, 'to' => 25], ['from' => 25]];
+        $at = fn (?string $basis) => array_column($this->table('role.administrator', new ProjectsDataset,
+            ['rows' => array_filter(['field' => 'owner_years', 'bands' => $bands, 'basis' => $basis]), 'filters' => $one])->pivot(0, true)['rows'], 'key');
+        $this->assertSame(['#b:0'], $at(null), 'Aged 20 at the request date.');
+        $this->assertSame(['#b:0'], $at('request'));
+        $this->assertGreaterThanOrEqual(25, $today);
+        $this->assertSame(['#b:1'], $at('report'), 'Aged '.$today.' today.');
+        $this->assertSame((float) $today, (float) DB::selectOne('select '.(new ProjectsDataset)->reportDateSql('owner_years').' as y from projects where id = ?', [$project->id])->y);
+
+        // Only a field with an age at the report date takes the basis "report"; an unknown basis is refused.
+        foreach ([[new FamilyMembersDataset, ['field' => 'age', 'bands' => $bands, 'basis' => 'report']], [new ProjectsDataset, ['field' => 'owner_years', 'bands' => $bands, 'basis' => 'birth']]] as [$dataset, $rows]) {
+            try {
+                ReportSpec::fromArray(['rows' => $rows])->validate($dataset);
+                $this->fail('Accepted basis '.json_encode($rows));
+            } catch (InvalidQuerySpec) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_education_type_of_the_applicant_and_of_the_family_members(): void
+    {
+        $now = now();
+        $type = DB::table('education_types')->insertGetId(['name_ar' => 'نوع تجريبي', 'name_en' => 'Test type', 'sort_order' => 99, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $specialty = DB::table('education_specialties')->insertGetId(['name_ar' => 'اختصاص تجريبي', 'name_en' => 'Test specialty', 'education_type_id' => $type, 'sort_order' => 99, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $project = $this->ownedProject();
+        $ownRow = DB::table('family_members as m')->where('m.person_id', $project->person_id)->whereNull('m.deleted_at')
+            ->whereRaw(Households::keySql('m').' = m.person_id')->orderBy('m.id')->value('m.id');
+        $ownRow === null
+            ? DB::table('person_educations')->insert(['city_id' => $project->city_id, 'person_id' => $project->person_id, 'education_specialty_id' => $specialty, 'created_at' => $now, 'updated_at' => $now])
+            : DB::table('family_members')->where('id', $ownRow)->update(['education_specialty_id' => $specialty]);
+        $one = [['field' => 'number', 'op' => 'in', 'values' => [(int) $project->project_number]], ['field' => 'city', 'op' => 'in', 'values' => [(string) $project->city_id]]];
+        $rows = $this->table('role.administrator', new ProjectsDataset, ['rows' => 'owner_education_type', 'filters' => $one])->pivot(0, true)['rows'];
+        $this->assertSame([(string) $type], array_column($rows, 'key'));
+        // The level field stays as it was, beside the type.
+        $this->assertNotNull((new ProjectsDataset)->field('owner_education'));
+
+        // A family member (not an applicant): their own row's specialty, else their latest education record.
+        $member = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->whereNull('m.deleted_at')->whereNull('p.deleted_at')
+            ->whereNotExists(fn ($q) => $q->from('project_applicants as a')->whereColumn('a.person_id', 'm.person_id'))->orderBy('m.id')->first(['m.id', 'm.person_id', 'm.city_id']);
+        $this->assertNotNull($member);
+        $memberType = DB::table('education_types')->insertGetId(['name_ar' => 'نوع ثان', 'name_en' => 'Second type', 'sort_order' => 99, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $memberSpecialty = DB::table('education_specialties')->insertGetId(['name_ar' => 'اختصاص ثان', 'name_en' => 'Second specialty', 'education_type_id' => $memberType, 'sort_order' => 99, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('family_members')->where('person_id', $member->person_id)->update(['education_specialty_id' => null]);
+        DB::table('person_educations')->insert(['city_id' => $member->city_id, 'person_id' => $member->person_id, 'education_specialty_id' => $memberSpecialty, 'created_at' => $now, 'updated_at' => $now]);
+        $byType = $this->totals($this->table('role.administrator', new FamilyMembersDataset, ['rows' => 'education_type', 'measures' => [['key' => 'n', 'type' => 'persons']]]), 'n');
+        $this->assertSame(1.0, (float) $byType[(string) $memberType]);
+    }
+
+    public function test_the_members_own_current_work_by_type_never_the_applicants(): void
+    {
+        $now = now();
+        $type = DB::table('work_types')->insertGetId(['name_ar' => 'عمل تجريبي', 'name_en' => 'Test work', 'sort_order' => 99, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $member = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->whereNull('m.deleted_at')->whereNull('p.deleted_at')
+            ->whereNotExists(fn ($q) => $q->from('project_applicants as a')->whereColumn('a.person_id', 'm.person_id'))->orderBy('m.id')->first(['m.person_id', 'm.city_id']);
+        $other = DB::table('family_members as m')->join('people as p', 'p.id', '=', 'm.person_id')->whereNull('m.deleted_at')->whereNull('p.deleted_at')
+            ->whereNotExists(fn ($q) => $q->from('project_applicants as a')->whereColumn('a.person_id', 'm.person_id'))->where('m.person_id', '<>', $member->person_id)->orderBy('m.id')->first(['m.person_id', 'm.city_id']);
+        $project = $this->ownedProject();
+        $work = fn (int $person, int $city, string $status) => DB::table('person_work_experiences')->insert(['city_id' => $city, 'person_id' => $person, 'work_type_id' => $type,
+            'status' => $status, 'created_at' => $now, 'updated_at' => $now]);
+        $work((int) $member->person_id, (int) $member->city_id, 'Yes');   // the member's own current work
+        $work((int) $other->person_id, (int) $other->city_id, 'no');      // a past work: not current
+        $work((int) $project->person_id, (int) $project->city_id, 'yes'); // the applicant's work
+
+        $spec = ['rows' => ['field' => 'work_type', 'empty' => 'exclude'], 'measures' => [['key' => 'n', 'type' => 'persons']],
+            'filters' => [['field' => 'is_beneficiary', 'op' => 'in', 'values' => ['no']]]];
+        $this->assertSame(1.0, (float) $this->totals($this->table('role.administrator', new FamilyMembersDataset, $spec), 'n')[(string) $type]);
+        // Without leaving the applicants out, the applicant's own work row counts too (when the applicant has a household row).
+        unset($spec['filters']);
+        $this->assertGreaterThanOrEqual(1.0, (float) $this->totals($this->table('role.administrator', new FamilyMembersDataset, $spec), 'n')[(string) $type]);
+        // Where a member lives: the residence state of the person.
+        $this->assertSame('p.person_state_id', (new FamilyMembersDataset)->field('residence')->sql);
+    }
 }

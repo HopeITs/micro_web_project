@@ -23,8 +23,9 @@ use Illuminate\Validation\ValidationException;
  *            {type: text, paragraphs?: [text], bullets?: [text], numbers?: [number]}   "{{n:key}}" in the text
  *            {type: cards, cards: [{label, ...ref}]}           one card per definition
  *            {type: cards, data, measure?}                     one card per row of the data
- *            {type: table, data, title?, total?: bool}
- *            {type: chart, chart: bar|hbar|pie, data, title?, percent?: bool}
+ *            {type: table, data, title?, total?: bool, sort?}
+ *            {type: chart, chart: bar|hbar|pie, data, title?, percent?: bool, sort?}
+ *   sort     {by: "#label" | measure key, dir: asc|desc}   X6.3: the order of the rows (one row field only); "not set" stays last
  *   number   {key, ...ref}
  *   ref      {data, measure?: key, row?: group key | "#top", column?: group key, show?: value|percent|label}
  *   data     {source, rows?, subrows?, columns?, measures, filters?, where?}   = a ReportSpec (App\Support\Datasets\ReportSpec) plus its source:
@@ -44,6 +45,11 @@ final class ReportDefinition
     public const CHARTS = ['bar', 'hbar', 'pie'];
 
     public const SHOW = ['value', 'percent', 'label'];
+
+    /** X6.3: a table or chart sorted by its row labels (else by a measure key). */
+    public const SORT_LABEL = '#label';
+
+    public const SORT_DIRS = ['asc', 'desc'];
 
     /** The row of a reference that holds the largest value of its measure. */
     public const TOP = '#top';
@@ -178,14 +184,14 @@ final class ReportDefinition
                 }
                 break;
             case 'table':
-                $this->keys($item, $at, ['type', 'data'], ['title', 'total']);
+                $this->keys($item, $at, ['type', 'data'], ['title', 'total', 'sort']);
                 if (isset($item['total']) && ! is_bool($item['total'])) {
                     $this->refuse("{$at}.total");
                 }
                 $this->titled($item, $at, true);
                 break;
             case 'chart':
-                $this->keys($item, $at, ['type', 'chart', 'data'], ['title', 'percent']);
+                $this->keys($item, $at, ['type', 'chart', 'data'], ['title', 'percent', 'sort']);
                 if (! in_array($item['chart'], self::CHARTS, true)) {
                     $this->refuse("{$at}.chart");
                 }
@@ -204,7 +210,15 @@ final class ReportDefinition
         if (isset($item['title'])) {
             $this->text($item['title'], "{$at}.title", self::MAX_TITLE);
         }
-        $this->data($item['data'], "{$at}.data", true, $nested);
+        $spec = $this->data($item['data'], "{$at}.data", true, $nested);
+        if (array_key_exists('sort', $item)) {
+            $sort = $item['sort'];
+            $this->keys($sort, "{$at}.sort", ['by', 'dir']);
+            if (! in_array($sort['dir'], self::SORT_DIRS, true) || ! is_string($sort['by']) || $spec->subrows !== []
+                || ($sort['by'] !== self::SORT_LABEL && ! in_array($sort['by'], array_column($spec->measureList(), 'key'), true))) {
+                $this->refuse("{$at}.sort");
+            }
+        }
     }
 
     private function textItem(array $item, string $at): void

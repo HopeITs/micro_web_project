@@ -29,4 +29,8 @@ return [
     'relation_loan' => 'قرض', 'relation_visit' => 'زيارة', 'relation_me_visit' => 'زيارة متابعة وتقييم', 'relation_special_case' => 'حالة خاصة',
     'relation_attachment' => 'مرفق', 'relation_checklist' => 'قائمة تحقق', 'relation_project' => 'مشروع', 'relation_family_members' => 'أفراد عائلة',
     'relation_illness' => 'حالة مرضية', 'relation_loss' => 'خسارة',
+    'field_owner_education_type' => 'نوع تعليم المتقدم',
+    'field_education_type' => 'نوع التعليم',
+    'field_work_type' => 'نوع العمل الحالي',
+    'field_residence' => 'مكان الإقامة',
 ];

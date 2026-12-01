@@ -6,6 +6,7 @@ use App\Models\AssetType;
 use App\Models\City;
 use App\Models\Donor;
 use App\Models\EducationLevel;
+use App\Models\EducationType;
 use App\Models\FundType;
 use App\Models\MaritalStatus;
 use App\Models\Parish;
@@ -187,6 +188,14 @@ final class ProjectsDataset extends Dataset
                 .Households::keySql('ofm').' = ofm.person_id ORDER BY ofm.id LIMIT 1),'
                 ." (SELECT oe.education_level_id FROM person_educations oe WHERE oe.person_id = {$owner} AND oe.deleted_at IS NULL ORDER BY oe.id DESC LIMIT 1))",
                 groupable: true, options: $lookup(EducationLevel::class)),
+            // X6.3: the type of the owner's education (secondary, institute, university, ...): the specialty of their own household row,
+            // else of their latest education record, as the desktop's education search reads it.
+            new Field('owner_education_type', 'report_builder.field_owner_education_type', 'lookup',
+                'COALESCE((SELECT ots.education_type_id FROM family_members otm JOIN education_specialties ots ON ots.id = otm.education_specialty_id'
+                ." WHERE otm.person_id = {$owner} AND otm.deleted_at IS NULL AND ".Households::keySql('otm').' = otm.person_id ORDER BY otm.id LIMIT 1),'
+                .' (SELECT oes.education_type_id FROM person_educations ote JOIN education_specialties oes ON oes.id = ote.education_specialty_id'
+                ." WHERE ote.person_id = {$owner} AND ote.deleted_at IS NULL ORDER BY ote.id DESC LIMIT 1))",
+                groupable: true, options: $lookup(EducationType::class)),
             new Field('owner_works', 'report_builder.field_owner_works', 'bool',
                 '(SELECT ohw.has_work FROM project_applicants ohw WHERE ohw.id = '.self::ownerApplicantSql().')', groupable: true),
             new Field('owner_home', 'report_builder.field_owner_home', 'lookup', $ownerValue('home_ownership_id'), groupable: true,
@@ -215,6 +224,20 @@ final class ProjectsDataset extends Dataset
     private static function ownerSql(): string
     {
         return '(SELECT oa.person_id FROM project_applicants oa WHERE oa.id = '.self::ownerApplicantSql().')';
+    }
+
+    /** X6.3: the owner's age in whole years today (the report date), for age bands with the basis "report". */
+    public function reportDateSql(string $key): ?string
+    {
+        if ($key !== 'owner_years') {
+            return null;
+        }
+        $sqlite = DB::getDriverName() === 'sqlite';
+        $years = $sqlite
+            ? "(CAST(strftime('%Y', 'now') AS INTEGER) - CAST(strftime('%Y', ow.birth_date) AS INTEGER) - (strftime('%m-%d', 'now') < strftime('%m-%d', ow.birth_date)))"
+            : 'TIMESTAMPDIFF(YEAR, ow.birth_date, CURDATE())';
+
+        return "(SELECT CAST({$years} AS ".($sqlite ? 'INTEGER' : 'SIGNED').') FROM people ow WHERE ow.id = '.self::ownerSql().' AND ow.deleted_at IS NULL AND ow.birth_date IS NOT NULL)';
     }
 
     /** The owner, else (no applicant with the beneficiary role) the first applicant: a project counts its beneficiary once. */

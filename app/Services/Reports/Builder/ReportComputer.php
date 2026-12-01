@@ -15,9 +15,8 @@ use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
-use App\Support\Datasets\ProjectsDataset;
-use App\Support\SharedFilters;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -30,8 +29,10 @@ use Throwable;
  *
  * - Every data block runs through the engine (ReportQuery::table()) inside the scope's cities AND the cities where the viewer holds
  *   the source's view capabilities (plus its export capabilities when the result is a file). A block covering fewer cities says so.
- * - The years are request years: every source keeps the rows of the projects requested in them (SharedFilters::projectSpec() +
- *   Dataset::narrowToProjects()); a source not tied to projects says in the document that it counts every year.
+ * - The years are request years: every source keeps the rows of the projects requested in them (one plain query on the projects table,
+ *   projectsInYears(), through Dataset::narrowToProjects()); a source not tied to projects says in the document that it counts every
+ *   year. Years that hold every dated project narrow nothing and are not applied (yearsCoverAll()); otherwise a people or family
+ *   source says that people tied to no project of those years are not counted.
  * - A block the viewer may not see, an empty or an unresolvable one becomes a short note, never an error.
  * - Money is never added across currencies: a money table, chart or card comes once per currency.
  * - The cover states the cities and years actually used.
@@ -42,6 +43,9 @@ final class ReportComputer
     private array $cache = [];
 
     private int $charts = 0;
+
+    /** Whether the report's years hold every project of its cities (null: not asked yet in this computation). */
+    private ?bool $yearsCover = null;
 
     private int $dataElements = 0;
 
@@ -97,6 +101,7 @@ final class ReportComputer
         try {
             $this->definition->validate($pages);
             $this->cache = [];
+            $this->yearsCover = null;
             $this->charts = $this->dataElements = $this->cells = 0;
             $this->cityNames = DB::table('cities')->whereIn('id', $scope['cities'] ?: [0])->orderBy('id')->get(['id', 'name_ar', 'name_en'])
                 ->mapWithKeys(fn ($c) => [(int) $c->id => $locale === 'en' && (string) $c->name_en !== '' ? $c->name_en : $c->name_ar])->all();
@@ -249,7 +254,7 @@ final class ReportComputer
         $rowHeads = array_map(fn (array $level) => $this->dimensionLabel($table->dataset, $level['field']), $table->spec->rowLevels($table->dataset));
         $labelColumns = count($rowHeads);
         foreach (array_keys($table->slices) as $s) {
-            $pivot = $table->pivot($s);
+            $pivot = self::sorted($table->pivot($s, isset($item['sort'])), $item['sort'] ?? null);
             $measures = $pivot['measures'];
             $headers = $rowHeads;
             $formats = array_fill(0, $labelColumns, 'auto');
@@ -340,7 +345,7 @@ final class ReportComputer
         $percent = (bool) ($item['percent'] ?? false);
         $out = [];
         foreach (array_keys($table->slices) as $s) {
-            $pivot = $table->pivot($s);
+            $pivot = self::sorted($table->pivot($s, isset($item['sort'])), $item['sort'] ?? null);
             $kind = $item['chart'];
             $max = $kind === 'pie' ? Limits::PIE_CATEGORIES : Limits::CATEGORIES;
             $rows = $pivot['rows'];
@@ -473,13 +478,13 @@ final class ReportComputer
                 if ($scope['year_from'] !== null || $scope['year_to'] !== null) {
                     if ($dataset->projectLink() === 'none') {
                         $notes[] = __('report_compute.years_not_applied', ['source' => $dataset->label()]);
-                    } else {
-                        $years = array_filter(['request_from' => $scope['year_from'], 'request_to' => $scope['year_to']], fn ($v) => $v !== null);
-                        $narrow = function (Builder $query) use ($dataset, $years) {
-                            $projects = new ProjectsDataset;
-                            $ids = SharedFilters::projectSpec($years)->apply($projects->query(), $projects, [], false)->select('projects.id')->toBase();
-                            $dataset->narrowToProjects($query, $ids);
-                        };
+                    } elseif (! $this->yearsCoverAll($scope)) {
+                        // The projects requested in the years, as one plain indexed query on the projects table (the same rule as the
+                        // projects source's request date), not the projects source's full query.
+                        $narrow = fn (Builder $query) => $dataset->narrowToProjects($query, $this->projectsInYears($scope));
+                        if ($dataset->projectLink() === 'person') {
+                            $notes[] = __('report_compute.years_people', ['source' => $dataset->label()]);
+                        }
                     }
                 }
                 $table = $this->query->table($account, $dataset, $spec, $extra, '', $covered, $narrow);
@@ -494,7 +499,68 @@ final class ReportComputer
         return [$table, $notes];
     }
 
+    /** The ids of the live projects of the report's cities requested in its years (a query, run inside the element's own query). */
+    private function projectsInYears(array $scope): QueryBuilder
+    {
+        $query = DB::table('projects')->whereNull('projects.deleted_at')->whereIn('projects.city_id', $scope['cities'] ?: [0]);
+        if ($scope['year_from'] !== null) {
+            $query->where('projects.request_date', '>=', $scope['year_from'].'-01-01');
+        }
+        if ($scope['year_to'] !== null) {
+            $query->where('projects.request_date', '<', ($scope['year_to'] + 1).'-01-01');
+        }
+
+        return $query->select('projects.id');
+    }
+
+    /**
+     * The years hold every dated project of the report's cities: they then narrow nothing, so they are not applied at all, and people and
+     * families tied to no project (and a project without a request date) stay counted as they are without years. Asked once per
+     * computation. Otherwise a person-linked source counts only the people of the projects requested in the years, and says so.
+     */
+    private function yearsCoverAll(array $scope): bool
+    {
+        if ($this->yearsCover === null) {
+            $all = DB::table('projects')->whereNull('deleted_at')->whereIn('city_id', $scope['cities'] ?: [0])->whereNotNull('request_date')->count();
+            $this->yearsCover = $all === $this->projectsInYears($scope)->count();
+        }
+
+        return $this->yearsCover;
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * X6.3: the rows of a pivot (read whole) in the item's order: by their labels or by a measure, ascending or descending; "not set"
+     * stays last, rows of equal value keep their order. Then cut to ReportQuery::MAX_ROWS like an unsorted pivot.
+     */
+    private static function sorted(array $pivot, ?array $sort): array
+    {
+        if ($sort === null) {
+            return $pivot;
+        }
+        $rows = $pivot['rows'];
+        $sign = $sort['dir'] === 'desc' ? -1 : 1;
+        usort($rows, function (array $a, array $b) use ($sort, $sign) {
+            if (($a['key'] === '') !== ($b['key'] === '')) {
+                return $a['key'] === '' ? 1 : -1;
+            }
+            if ($sort['by'] === ReportDefinition::SORT_LABEL) {
+                return $sign * strnatcasecmp($a['label'], $b['label']);
+            }
+            $va = $a['total'][$sort['by']]['value'] ?? null;
+            $vb = $b['total'][$sort['by']]['value'] ?? null;
+            if ($va === null || $vb === null) {
+                return ($va === null) <=> ($vb === null);
+            }
+
+            return $sign * ($va <=> $vb);
+        });
+        $pivot['truncated'] = $pivot['truncated'] || count($rows) > ReportQuery::MAX_ROWS;
+        $pivot['rows'] = array_slice($rows, 0, ReportQuery::MAX_ROWS);
+
+        return $pivot;
+    }
 
     /** Whether one more table or chart of this size fits the document's limits (counted when it does). */
     private function room(bool $chart, int $cells): bool

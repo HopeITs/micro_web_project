@@ -54,6 +54,15 @@
             @endif
         </div>
     @endif
+    @if($chosen['basis'] ?? false)
+        {{-- X6.3: the date the age is counted at --}}
+        <x-hc.field :label="__('reports_page.edit_basis')" for="{{ $id }}-basis">
+            <select id="{{ $id }}-basis" class="hc-select" wire:model="draft.{{ $path }}.basis">
+                <option value="">{{ __('reports_page.edit_basis_request') }}</option>
+                <option value="report">{{ __('reports_page.edit_basis_report') }}</option>
+            </select>
+        </x-hc.field>
+    @endif
     @if($chosen['bands'] ?? false)
         <p class="hc-label">{{ __('reports_page.edit_bands') }}</p>
         @foreach($d['bands'] as $b => $band)

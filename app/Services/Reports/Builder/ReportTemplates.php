@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Reports\Builder;
 
 use App\Services\Reports\StatisticsService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -26,6 +27,8 @@ final class ReportTemplates
     private const FUNDED = ['field' => 'funded', 'op' => 'in', 'values' => ['funded']];
 
     private string $locale = 'ar';
+
+    private ?Collection $states = null;
 
     /** @return list<array{key: string, name: string}> the templates in the given language */
     public static function list(string $locale): array
@@ -91,26 +94,33 @@ final class ReportTemplates
             fn ($v) => $v !== null && $v !== []) + ['measures' => $measures];
     }
 
+    /** Applications and funded projects side by side, each with its share of its own total. */
     private function applicantsVsFunded(string $type = 'count', ?string $percent = null): array
     {
         return [
             array_filter(['key' => 'applicants', 'type' => $type, 'label' => $this->t('city_statistical.m_applicants'), 'percent' => $percent]),
-            ['key' => 'funded', 'type' => $type, 'label' => $this->t('city_statistical.m_funded'), 'filters' => [self::FUNDED]],
+            array_filter(['key' => 'funded', 'type' => $type, 'label' => $this->t('city_statistical.m_funded'), 'filters' => [self::FUNDED], 'percent' => $percent]),
         ];
     }
 
     private function projects(): array
     {
         $count = [['key' => 'projects', 'type' => 'count', 'label' => $this->t('city_statistical.m_projects')]];
+        $share = [['key' => 'projects', 'type' => 'count', 'label' => $this->t('city_statistical.m_projects'), 'percent' => 'total']];
         $partners = ['field' => 'partnership', 'op' => 'in', 'values' => array_map('strval', range(2, 10))];
-        [$kindGroups, $kindNote] = $this->subtypeGroups();
+        [$kindGroups, $kindNote] = $this->subtypeGroups(false);
+        [$headlineGroups] = $this->subtypeGroups(true);
         [$stateGroups, $stateNote] = $this->stateGroups();
-        $newExisting = self::data('projects', array_filter(['field' => 'subtype', 'groups' => $kindGroups]), $count);
+        [$statusGroups, $statusNote] = $this->statusGroups();
+        $kinds = self::data('projects', array_filter(['field' => 'subtype', 'groups' => $kindGroups]), $this->applicantsVsFunded('count', 'total'));
+        $headline = self::data('projects', array_filter(['field' => 'subtype', 'groups' => $headlineGroups]), $share);
+        $headlineFunded = self::data('projects', array_filter(['field' => 'subtype', 'groups' => $headlineGroups]), $share, [self::FUNDED]);
         $ongoing = self::data('projects', array_filter(['field' => 'state', 'groups' => $stateGroups]), $count, [self::FUNDED]);
-        $statuses = self::data('projects', ['field' => 'state'], $count);
+        $statuses = self::data('projects', array_filter(['field' => 'state', 'groups' => $statusGroups]), $share);
         $fundKind = self::data('projects', ['field' => 'fund_type'], $count, [self::FUNDED]);
-        $byType = self::data('projects', ['field' => 'project_type'], $this->applicantsVsFunded());
+        $byType = self::data('projects', array_filter(['field' => 'subcategory', 'groups' => $this->subcategoryGroups()]), $this->applicantsVsFunded('count', 'total'));
         $byDonor = self::data('projects', ['field' => 'donor'], [['key' => 'funded', 'type' => 'count', 'label' => $this->t('city_statistical.m_funded'), 'percent' => 'total']], [self::FUNDED]);
+        $byCount = ['by' => 'funded', 'dir' => 'desc'];
 
         return [
             ['type' => 'page', 'title' => $this->t('city_statistical.s1_title'), 'items' => [
@@ -125,12 +135,15 @@ final class ReportTemplates
                     ['label' => $this->t('city_statistical.c_beneficiaries'), 'data' => self::data('projects', null, [['key' => 'people', 'type' => 'sum', 'field' => 'beneficiaries']])],
                     ['label' => $this->t('city_statistical.c_funded'), 'data' => self::data('projects', null, $count, [self::FUNDED])],
                 ]],
-                ['type' => 'chart', 'chart' => 'pie', 'title' => $this->t('city_statistical.new_existing'), 'data' => $newExisting],
+                ['type' => 'chart', 'chart' => 'pie', 'title' => $this->t('city_statistical.new_existing'), 'data' => $headline],
+                ['type' => 'chart', 'chart' => 'pie', 'title' => $this->t('city_statistical.new_existing_funded'), 'data' => $headlineFunded],
+                ['type' => 'table', 'title' => $this->t('city_statistical.kinds_title'), 'data' => $kinds],
                 ...($kindNote ? [['type' => 'note', 'text' => $this->t('city_statistical.groups_missing')]] : []),
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.statuses_title'), 'items' => [
                 ['type' => 'cards', 'data' => $statuses],
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.statuses_title'), 'data' => $statuses],
+                ...($statusNote ? [['type' => 'note', 'text' => $this->t('city_statistical.groups_missing')]] : []),
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.funded_title'), 'items' => [
                 ['type' => 'cards', 'data' => $fundKind],
@@ -143,8 +156,8 @@ final class ReportTemplates
                 ['type' => 'table', 'data' => $byType],
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.donors_title'), 'items' => [
-                ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.donors_title'), 'data' => $byDonor],
-                ['type' => 'table', 'data' => $byDonor],
+                ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.donors_title'), 'data' => $byDonor, 'sort' => $byCount],
+                ['type' => 'table', 'data' => $byDonor, 'sort' => $byCount],
                 ['type' => 'note', 'text' => $this->t('city_statistical.donors_note'), 'numbers' => [
                     ['key' => 'top', 'data' => $byDonor, 'row' => '#top', 'show' => 'label'],
                     ['key' => 'top_share', 'data' => $byDonor, 'row' => '#top', 'show' => 'percent'],
@@ -157,11 +170,12 @@ final class ReportTemplates
     {
         $persons = fn (?string $percent = null) => $this->applicantsVsFunded('persons', $percent);
         $gender = self::data('projects', ['field' => 'owner_sex'], $persons('total'));
+        // Aged at the report date (today), as the model report counts them.
         $ages = self::data('projects', ['field' => 'owner_years', 'bands' => [
             ['from' => 19, 'to' => 43, 'label' => '19-42'], ['from' => 43, 'to' => 60, 'label' => '43-59'], ['from' => 60, 'label' => '60+'],
-        ]], $persons('total'));
+        ], 'basis' => 'report'], $persons('total'));
         $marital = self::data('projects', ['field' => 'owner_marital'], $persons('total'));
-        $education = self::data('projects', ['field' => 'owner_education'], [['key' => 'applicants', 'type' => 'persons', 'label' => $this->t('city_statistical.m_applicants')]]);
+        $education = self::data('projects', ['field' => 'owner_education_type'], [['key' => 'applicants', 'type' => 'persons', 'label' => $this->t('city_statistical.m_applicants'), 'percent' => 'total']]);
         $works = self::data('projects', ['field' => 'owner_works'], $persons('total'));
         $funded = self::data('projects', ['field' => 'funded'], [['key' => 'applicants', 'type' => 'persons', 'percent' => 'total']]);
         $one = fn (string $type, array $filters = []) => self::data('projects', null, [['key' => 'n', 'type' => $type]], $filters);
@@ -185,7 +199,7 @@ final class ReportTemplates
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.marital_title'), 'data' => $marital],
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.education_work_title'), 'items' => [
-                ['type' => 'cards', 'data' => $education],
+                ['type' => 'table', 'title' => $this->t('city_statistical.education_title'), 'data' => $education],
                 ['type' => 'table', 'title' => $this->t('city_statistical.work_title'), 'data' => $works],
                 ['type' => 'chart', 'chart' => 'pie', 'title' => $this->t('city_statistical.work_title'), 'data' => $works],
             ]],
@@ -205,13 +219,21 @@ final class ReportTemplates
 
     private function familyMembers(): array
     {
-        $members = fn (string $source, array $rows, string $type = 'persons') => self::data($source, $rows, [['key' => 'n', 'type' => $type, 'label' => $this->t('city_statistical.m_'.$type)]]);
+        $members = fn (string $source, array $rows, string $type = 'persons', ?string $percent = null, array $filters = []) => self::data($source, $rows,
+            [array_filter(['key' => 'n', 'type' => $type, 'label' => $this->t('city_statistical.m_'.$type), 'percent' => $percent])], $filters);
         $ages = self::data('family_members', ['field' => 'age', 'bands' => [
             ['from' => 0, 'to' => 6, 'label' => '0-5'], ['from' => 6, 'to' => 19, 'label' => '6-18'], ['from' => 19, 'to' => 60, 'label' => '19-59'], ['from' => 60, 'label' => '60+'],
         ]], [['key' => 'n', 'type' => 'persons', 'label' => $this->t('city_statistical.m_persons')]], [], ['field' => 'sex']);
-        $education = $members('family_members', ['field' => 'education']);
-        $home = $members('projects', ['field' => 'owner_home'], 'families');
-        $losses = $members('search_losses', ['field' => 'loss_type'], 'families');
+        $education = $members('family_members', ['field' => 'education_type'], 'persons', 'total');
+        $home = $members('projects', ['field' => 'owner_home'], 'families', 'total');
+        // The members' own current work only (never the applicant's), by type; members without a current work record are left out.
+        $notApplicant = ['field' => 'is_beneficiary', 'op' => 'in', 'values' => ['no']];
+        $jobs = $members('family_members', ['field' => 'work_type', 'empty' => 'exclude'], 'persons', 'total', [$notApplicant]);
+        $residence = $members('family_members', ['field' => 'residence'], 'persons', 'total', [$notApplicant]);
+        $losses = self::data('search_losses', ['field' => 'loss_type'], [
+            ['key' => 'records', 'type' => 'distinct', 'label' => $this->t('city_statistical.m_losses'), 'percent' => 'total'],
+            ['key' => 'families', 'type' => 'families', 'label' => $this->t('city_statistical.m_families'), 'percent' => 'total'],
+        ]);
 
         return [
             ['type' => 'page', 'title' => $this->t('city_statistical.s3_title'), 'items' => [
@@ -222,14 +244,16 @@ final class ReportTemplates
                 ]],
                 ['type' => 'table', 'title' => $this->t('city_statistical.member_ages_title'), 'data' => $ages],
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.member_ages_title'), 'data' => $ages],
+                ['type' => 'table', 'title' => $this->t('city_statistical.residence_title'), 'data' => $residence],
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.health_education_title'), 'items' => [
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.medical_title'), 'data' => $members('search_illness', ['field' => 'illness'])],
+                ['type' => 'note', 'text' => $this->t('city_statistical.medical_note')],
                 ['type' => 'table', 'title' => $this->t('city_statistical.member_education_title'), 'data' => $education],
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.member_education_title'), 'data' => $education],
             ]],
             ['type' => 'page', 'title' => $this->t('city_statistical.work_home_title'), 'items' => [
-                ['type' => 'table', 'title' => $this->t('city_statistical.job_type_title'), 'data' => $members('search_current_works', ['field' => 'work_type'])],
+                ['type' => 'table', 'title' => $this->t('city_statistical.job_type_title'), 'data' => $jobs],
                 ['type' => 'table', 'title' => $this->t('city_statistical.home_title'), 'data' => $home],
                 ['type' => 'chart', 'chart' => 'hbar', 'title' => $this->t('city_statistical.home_title'), 'data' => $home],
             ]],
@@ -242,21 +266,22 @@ final class ReportTemplates
 
     /**
      * New, existing, renovation and energy projects as groups of the project subtypes, by their English names and their project type.
+     * $headline: the model's headline split, where solar projects count with the new ones (new + solar, existing, renovation).
      *
      * @return array{0: list<array{label: string, values: list<int>}>, 1: bool} the groups, and whether some could not be resolved
      */
-    private function subtypeGroups(): array
+    private function subtypeGroups(bool $headline): array
     {
         $rows = DB::table('project_subtypes as s')->leftJoin('project_types as t', 't.id', '=', 's.project_type_id')
             ->orderBy('s.id')->get(['s.id', 's.name_en', 't.name_en as type_en']);
-        $sets = ['new' => [], 'existing' => [], 'renovation' => [], 'energy' => []];
+        $sets = $headline ? ['new_solar' => [], 'existing' => [], 'renovation' => []] : ['new' => [], 'existing' => [], 'renovation' => [], 'energy' => []];
         foreach ($rows as $row) {
             $name = strtolower((string) $row->name_en);
             $type = strtolower((string) $row->type_en);
             $group = match (true) {
                 $type === 'rehabilitation' || str_starts_with($name, 'renovation') => 'renovation',
-                $type === 'solar power' || str_contains($name, 'solar') => 'energy',
-                str_starts_with($name, 'new project') => 'new',
+                $type === 'solar power' || str_contains($name, 'solar') => $headline ? 'new_solar' : 'energy',
+                str_starts_with($name, 'new project') => $headline ? 'new_solar' : 'new',
                 str_starts_with($name, 'development') => 'existing',
                 default => null,
             };
@@ -271,10 +296,40 @@ final class ReportTemplates
     /** Ongoing and closed funded projects as groups of the states (StatisticsService::ONGOING / CLOSED). */
     private function stateGroups(): array
     {
-        $states = DB::table('project_states')->orderBy('id')->get(['id', 'name_en']);
-        $ids = fn (array $names) => $states->filter(fn ($s) => in_array((string) $s->name_en, $names, true))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        return $this->groups(['ongoing' => $this->stateIds(StatisticsService::ONGOING), 'closed' => $this->stateIds(StatisticsService::CLOSED)], 'state_');
+    }
 
-        return $this->groups(['ongoing' => $ids(StatisticsService::ONGOING), 'closed' => $ids(StatisticsService::CLOSED)], 'state_');
+    /**
+     * The model's application statuses as groups of the states, by their English names (the states' keys, see ProjectStatus), never
+     * their labels: under study, funded, rejected, withdrawn, initial.
+     */
+    private function statusGroups(): array
+    {
+        return $this->groups([
+            'under_study' => $this->stateIds(['Under Review', 'Delayed', 'Accepted']),
+            'funded' => $this->stateIds(StatisticsService::FUNDED),
+            'rejected' => $this->stateIds(['Rejected']),
+            'withdrawn' => $this->stateIds(['Withdrew']),
+            'initial' => $this->stateIds(['Waiting', 'On Hold']),
+        ], 'status_');
+    }
+
+    /** @return list<int> the ids of the states with these English names */
+    private function stateIds(array $names): array
+    {
+        $this->states ??= DB::table('project_states')->orderBy('id')->get(['id', 'name_en']);
+
+        return $this->states->filter(fn ($s) => in_array((string) $s->name_en, $names, true))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /** Taxis and other vehicles as one "vehicles" row, as the model does (by the list's own name); every other subcategory as it is. */
+    private function subcategoryGroups(): array
+    {
+        $ids = DB::table('project_subcategories')->orderBy('id')->get(['id', 'name_ar', 'name_en'])
+            ->filter(fn ($r) => in_array(strtolower(trim((string) ($r->name_en ?: $r->name_ar))), ['taxi', 'other vehicles'], true))
+            ->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+
+        return $ids === [] ? [] : [['label' => $this->t('city_statistical.vehicles'), 'values' => $ids]];
     }
 
     /**

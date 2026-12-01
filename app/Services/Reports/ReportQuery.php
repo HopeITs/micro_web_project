@@ -135,7 +135,7 @@ final class ReportQuery
             $money = $money || ($m['field'] !== null && $dataset->field($m['field'])?->type === 'money');
         }
         $currency = $money ? $dataset->field((string) $dataset->currencyField()) : null;
-        $rowDims = array_map(fn (array $level) => self::dimensionSql($dataset, $dataset->field($level['field']), $level['grain'], $level['options']), $levels);
+        $rowDims = array_map(fn (array $level) => self::dimensionSql($dataset, $dataset->dimensionField($level['field'], $level['options']), $level['grain'], $level['options']), $levels);
         $colDim = $colField === null ? null : self::dimensionSql($dataset, $colField, $spec->grain($dataset, 'columns'), $spec->options('columns'));
         $aggregates = [];
         foreach ($measures as $i => $m) {
@@ -223,7 +223,7 @@ final class ReportQuery
             if ($key === null || ($options['empty'] ?? 'show') !== 'exclude') {
                 continue;
             }
-            $field = $dataset->field($key);
+            $field = $dataset->dimensionField($key, $options);
             $query->whereRaw("({$field->sql}) IS NOT NULL");
             if ($field->type === 'enum') {
                 $query->whereRaw("({$field->sql}) <> ''");

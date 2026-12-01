@@ -29,4 +29,8 @@ return [
     'relation_loan' => 'a loan', 'relation_visit' => 'a visit', 'relation_me_visit' => 'a monitoring visit', 'relation_special_case' => 'a special case',
     'relation_attachment' => 'an attachment', 'relation_checklist' => 'a checklist', 'relation_project' => 'a project', 'relation_family_members' => 'family members',
     'relation_illness' => 'an illness', 'relation_loss' => 'a loss',
+    'field_owner_education_type' => 'Applicant education type',
+    'field_education_type' => 'Education type',
+    'field_work_type' => 'Current work type',
+    'field_residence' => 'Place of living',
 ];

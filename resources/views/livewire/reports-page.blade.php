@@ -308,6 +308,28 @@
                                                     </div>
                                                 @endforeach
                                                 <div><x-hc.button variant="ghost" size="sm" icon="plus" wire:click="addMeasure">{{ __('reports_page.edit_add_measure') }}</x-hc.button></div>
+                                                @if(($draft['subrows'] ?? []) === [])
+                                                    {{-- X6.3: the order of the rows --}}
+                                                    <div class="rp-range">
+                                                        <x-hc.field :label="__('reports_page.edit_sort')" for="rp-ed-sort">
+                                                            <select id="rp-ed-sort" class="hc-select" wire:model.live="draft.sort">
+                                                                <option value="">{{ __('reports_page.edit_sort_none') }}</option>
+                                                                <option value="#label">{{ __('reports_page.edit_sort_label') }}</option>
+                                                                @foreach(app(\App\Services\Reports\Builder\ReportItemEditor::class)->measureKeys($draft['measures']) as $mi => $mkey)
+                                                                    <option value="{{ $mkey }}">{{ $draft['measures'][$mi]['label'] !== '' ? $draft['measures'][$mi]['label'] : __('report_builder.measure_'.$draft['measures'][$mi]['type']) }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                        </x-hc.field>
+                                                        @if(($draft['sort'] ?? '') !== '')
+                                                            <x-hc.field :label="__('reports_page.edit_sort_dir')" for="rp-ed-sort-dir">
+                                                                <select id="rp-ed-sort-dir" class="hc-select" wire:model="draft.sortDir">
+                                                                    <option value="desc">{{ __('reports_page.edit_sort_desc') }}</option>
+                                                                    <option value="asc">{{ __('reports_page.edit_sort_asc') }}</option>
+                                                                </select>
+                                                            </x-hc.field>
+                                                        @endif
+                                                    </div>
+                                                @endif
                                                 @if($draft['kind'] === 'table')
                                                     <label class="rp-check"><input type="checkbox" class="hc-check" wire:model="draft.total">{{ __('reports_page.edit_total') }}</label>
                                                 @else

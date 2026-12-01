@@ -325,6 +325,24 @@ abstract class Dataset
         return array_filter($this->fields(), fn (Field $f) => $f->type === 'number' && $f->filterable && ! $f->sensitive);
     }
 
+    /**
+     * X6.3: SQL of a number field (an age) counted at the report date (today) instead of its own date, for bands with the basis "report";
+     * null when the field has no such reading.
+     */
+    public function reportDateSql(string $key): ?string
+    {
+        return null;
+    }
+
+    /** The field of a dimension as its options read it: an age at the report date when the basis is "report". */
+    public function dimensionField(string $key, array $options = []): ?Field
+    {
+        $field = $this->field($key);
+        $sql = ($options['basis'] ?? null) === 'report' ? $this->reportDateSql($key) : null;
+
+        return $field !== null && $sql !== null ? $field->withSql($sql) : $field;
+    }
+
     /** SQL of the beneficiary (person id) a row stands for, or null when the source has no person. */
     public function personKey(): ?string
     {

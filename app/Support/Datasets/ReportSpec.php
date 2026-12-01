@@ -61,7 +61,10 @@ final class ReportSpec
     /** A spec in JSON is never longer than this. */
     public const MAX_JSON = 65536;
 
-    private const DIMENSION_KEYS = ['field', 'grain', 'groups', 'bands', 'empty'];
+    private const DIMENSION_KEYS = ['field', 'grain', 'groups', 'bands', 'empty', 'basis'];
+
+    /** X6.3: the date an age is counted at ("request": the field as it is; "report": today, Dataset::reportDateSql()). */
+    public const BASES = ['request', 'report'];
 
     private const MEASURE_KEYS = ['key', 'type', 'field', 'filters', 'percent', 'label', 'where'];
 
@@ -118,6 +121,9 @@ final class ReportSpec
             }
             if (($value['empty'] ?? null) !== null) {
                 $options['empty'] = $value['empty'];
+            }
+            if (($value['basis'] ?? null) !== null) {
+                $options['basis'] = $value['basis'];
             }
 
             return [$value['field'], ($value['grain'] ?? '') === '' ? null : $value['grain'], $options];
@@ -372,6 +378,10 @@ final class ReportSpec
             }
             if ($grain !== null && ($field->type !== 'date' || ! in_array($grain, Dataset::GRAINS, true))) {
                 $errors[] = "{$name}: grain [{$grain}] does not apply to {$field->type} field [{$key}]";
+            }
+            if (isset($options['basis']) && (! in_array($options['basis'], self::BASES, true)
+                || ($options['basis'] === 'report' && $dataset->reportDateSql($key) === null))) {
+                $errors[] = "{$name}.basis: field [{$key}] has no age at the report date";
             }
             foreach (self::optionErrors($field, $options) as $error) {
                 $errors[] = "{$name}.{$error}";

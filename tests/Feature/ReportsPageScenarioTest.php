@@ -10,6 +10,7 @@ use App\Services\AccountProvisioner;
 use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\Builder\ReportTemplates;
 use App\Services\Reports\Document\Elements\Table;
+use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
 use App\Support\DataHub;
 use Database\Seeders\DatabaseSeeder;
@@ -17,6 +18,7 @@ use Database\Seeders\SyntheticSearchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -383,5 +385,51 @@ class ReportsPageScenarioTest extends TestCase
             ->assertSet('draftError', __('reports_page.edit_invalid').' '.__('reports_page.reason_key_twice', ['measure' => __('reports_page.edit_measure_n', ['n' => 2]), 'key' => 'm2']))
             ->assertSet('editing', 0);
         $this->assertSame(['m2', 'm3'], array_column($page->get('pages')[$p]['items'][0]['data']['measures'], 'key'));
+    }
+
+    public function test_the_order_of_the_rows_and_the_age_basis_are_edited(): void
+    {
+        app()->setLocale('en');
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)
+            ->set('question', 'number of projects by status')->set('questionKind', 'table')->call('ask')->call('addAnswer', true);
+        $p = $page->get('current');
+        $page->call('editItem', 0)->assertSee(__('reports_page.edit_sort'))
+            ->set('draft.sort', '#label')->set('draft.sortDir', 'asc')->call('applyEdit')->assertSet('draftError', null);
+        $this->assertSame(['by' => '#label', 'dir' => 'asc'], $page->get('pages')[$p]['items'][0]['sort']);
+        $table = collect(app(ReportOutput::class)->preview($this->admin, [], [$page->get('pages')[$p]], 'en')->pages[0]->elements)->first(fn ($e) => $e instanceof Table);
+        $labels = array_values(array_filter(array_column($table->rows, 0), fn ($l) => $l !== __('report_builder.not_set')));
+        $sorted = $labels;
+        natcasesort($sorted);
+        $this->assertSame(array_values($sorted), $labels);
+
+        // By the count, largest first; a measure the table does not have is refused.
+        $page->call('editItem', 0)->set('draft.sort', 'm1')->set('draft.sortDir', 'desc')->call('applyEdit')->assertSet('draftError', null);
+        $table = collect(app(ReportOutput::class)->preview($this->admin, [], [$page->get('pages')[$p]], 'en')->pages[0]->elements)->first(fn ($e) => $e instanceof Table);
+        $counts = array_column(array_filter($table->rows, fn ($r) => $r[0] !== __('report_builder.not_set')), 1);
+        $desc = $counts;
+        rsort($desc);
+        $this->assertSame($desc, array_values($counts));
+        $page->call('editItem', 0)->set('draft.sort', 'nope')->call('applyEdit')->assertSet('draftError', __('reports_page.edit_sort_invalid'));
+        $page->set('draft.sort', '')->call('applyEdit')->assertSet('draftError', null);
+        $this->assertArrayNotHasKey('sort', $page->get('pages')[$p]['items'][0]);
+
+        // The template's applicant ages are counted at the report date; the form shows it and can go back to the request date.
+        $page->call('startTemplate', 'city_statistical');
+        [$p, $j] = $this->findItem($page->get('pages'), fn ($i) => $i['type'] === 'table' && ($i['data']['rows']['field'] ?? null) === 'owner_years');
+        $this->assertSame('report', $page->get('pages')[$p]['items'][$j]['data']['rows']['basis']);
+        $page->call('selectPage', $p)->call('editItem', $j)->assertSet('draft.rows.basis', 'report')->assertSee(__('reports_page.edit_basis_report'))
+            ->set('draft.rows.basis', '')->call('applyEdit')->assertSet('draftError', null);
+        $this->assertArrayNotHasKey('basis', $page->get('pages')[$p]['items'][$j]['data']['rows']);
+
+        // A definition sorted by a key it lacks, or sorted with several row fields, is refused.
+        $data = ['source' => 'projects', 'rows' => ['field' => 'stage'], 'measures' => [['key' => 'n', 'type' => 'count']]];
+        foreach ([['by' => 'x', 'dir' => 'asc'], ['by' => 'n', 'dir' => 'up'], ['by' => 'n'], 'n'] as $sort) {
+            try {
+                app(ReportDefinition::class)->validate([['type' => 'page', 'title' => 'T', 'items' => [['type' => 'table', 'data' => $data, 'sort' => $sort]]]]);
+                $this->fail('Accepted sort '.json_encode($sort));
+            } catch (ValidationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 }

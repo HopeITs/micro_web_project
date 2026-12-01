@@ -4,8 +4,11 @@ namespace App\Support\Datasets;
 
 use App\Models\City;
 use App\Models\EducationLevel;
+use App\Models\EducationType;
 use App\Models\FamilyMember;
+use App\Models\PersonState;
 use App\Models\Relation;
+use App\Models\WorkType;
 use App\Services\People\Households;
 use App\Services\People\PeopleService;
 use App\Support\ArabicSearch;
@@ -111,6 +114,19 @@ final class FamilyMembersDataset extends Dataset
             new Field('birth_date', 'hc.birth_date', 'date', 'p.birth_date'),
             new Field('age', 'hc.age', 'number', "CAST({$age} AS {$int})", aggregatable: true),
             new Field('education', 'hc.education_level', 'lookup', 'family_members.education_level_id', groupable: true, options: $lookup(EducationLevel::class)),
+            // X6.3: the type of the member's education (the specialty of their household row, else of their latest education record).
+            new Field('education_type', 'report_builder.field_education_type', 'lookup',
+                'COALESCE((SELECT fts.education_type_id FROM education_specialties fts WHERE fts.id = family_members.education_specialty_id),'
+                .' (SELECT fes.education_type_id FROM person_educations fte JOIN education_specialties fes ON fes.id = fte.education_specialty_id'
+                .' WHERE fte.person_id = family_members.person_id AND fte.deleted_at IS NULL ORDER BY fte.id DESC LIMIT 1))',
+                groupable: true, options: $lookup(EducationType::class)),
+            // X6.3: the member's own current work (their latest work record marked current), by its type; never another person's.
+            new Field('work_type', 'report_builder.field_work_type', 'lookup',
+                '(SELECT fw.work_type_id FROM person_work_experiences fw WHERE fw.person_id = family_members.person_id AND fw.deleted_at IS NULL'
+                ." AND LOWER(fw.status) = 'yes' ORDER BY fw.id DESC LIMIT 1)", groupable: true, options: $lookup(WorkType::class)),
+            // X6.3: where the member lives (people.person_state_id, the residence state: resident, travelling, ...), the desktop's
+            // "lives with the family" of each member.
+            new Field('residence', 'report_builder.field_residence', 'lookup', 'p.person_state_id', groupable: true, options: $lookup(PersonState::class)),
             new Field('works', 'families.works', 'bool', 'family_members.has_work', groupable: true,
                 options: fn () => ['1' => __('hc.yes'), '0' => __('hc.no')]),
             new Field('is_beneficiary', 'families.is_beneficiary', 'enum', "CASE WHEN {$isBeneficiary} THEN 'yes' ELSE 'no' END", groupable: true,

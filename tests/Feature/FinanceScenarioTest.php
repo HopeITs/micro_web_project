@@ -133,6 +133,11 @@ class FinanceScenarioTest extends TestCase
 
         // Finished goes with the end of the instalments and the clearance notice; where they disagree the page says so and changes nothing.
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertDontSee(__('finance.completion.finished_not_repaid'))->assertDontSee(__('finance.completion.no_clearance'));
+        // A loan with no instalment amount and nothing left to pay is complete too.
+        $amount = DB::table('loans')->where('project_id', $project->id)->value('installment_amount');
+        DB::table('loans')->where('project_id', $project->id)->update(['installment_amount' => 0, 'returned_amount' => DB::table('loan_installments')->whereIn('loan_id', DB::table('loans')->where('project_id', $project->id)->select('id'))->whereNull('deleted_at')->sum('amount')]);
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertDontSee(__('finance.completion.finished_not_repaid'));
+        DB::table('loans')->where('project_id', $project->id)->update(['installment_amount' => $amount]);
         DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'clearance')->delete();
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->assertSee(__('finance.completion.no_clearance'));
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.3.is_paid', false)->call('savePayments')->assertHasNoErrors();

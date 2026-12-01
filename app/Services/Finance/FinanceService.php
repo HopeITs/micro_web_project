@@ -178,7 +178,8 @@ final class FinanceService
     public function completionNotes(object $project, ?object $current, object $loan, Collection $installments): array
     {
         $model = $this->model($loan, $installments);
-        $repaid = $model['last_paid'] && $model['summary']['near_end'];
+        // Complete: the last instalment is paid and either the desktop's test holds or nothing is left (a loan with no instalment amount).
+        $repaid = $model['last_paid'] && ($model['summary']['near_end'] || bccomp($model['summary']['remaining'], '0', 8) <= 0);
         $finished = $current?->state_en === LifecycleService::FINISHED;
 
         return array_keys(array_filter([

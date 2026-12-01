@@ -25,4 +25,8 @@ return [
     'band_range' => 'من :from إلى أقل من :to', 'band_from' => ':from فأكثر', 'band_under' => 'أقل من :to', 'band_outside' => 'خارج الفئات',
     'field_owner_years' => 'عمر المتقدم (سنوات)',
     'field_owner_education' => 'تعليم المتقدم', 'field_owner_works' => 'المتقدم يعمل', 'field_owner_home' => 'طبيعة سكن المتقدم',
+    // X5.7: «لديه / ليس لديه» على السجلات المرتبطة
+    'relation_loan' => 'قرض', 'relation_visit' => 'زيارة', 'relation_me_visit' => 'زيارة متابعة وتقييم', 'relation_special_case' => 'حالة خاصة',
+    'relation_attachment' => 'مرفق', 'relation_checklist' => 'قائمة تحقق', 'relation_project' => 'مشروع', 'relation_family_members' => 'أفراد عائلة',
+    'relation_illness' => 'حالة مرضية', 'relation_loss' => 'خسارة',
 ];

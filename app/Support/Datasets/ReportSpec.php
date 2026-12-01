@@ -25,6 +25,11 @@ use JsonException;
  * A spec using any of these is "extended" (isExtended()) and is computed by ReportQuery::table(), never by the single-measure run().
  * Group, band and measure labels are the only free text; they are short and refuse long runs of digits (no national or mobile number
  * can be stored in a report definition).
+ *
+ * X5.7 adds, also optional:
+ *   - "subrows": up to MAX_SUBROWS more row fields under "rows" (nested rows, with a subtotal per outer value), each a dimension like rows;
+ *   - "where": a condition tree with AND / OR and "has / has not" (App\Support\Datasets\Conditions), on the data and on one measure.
+ * A relation in a "where" needs its own capabilities in a city (relationCapabilities()): the report then covers only those cities.
  */
 final class ReportSpec
 {
@@ -50,12 +55,15 @@ final class ReportSpec
 
     public const MAX_LABEL = 80;
 
+    /** X5.7: row fields under the first one (three levels in all). */
+    public const MAX_SUBROWS = 2;
+
     /** A spec in JSON is never longer than this. */
     public const MAX_JSON = 65536;
 
     private const DIMENSION_KEYS = ['field', 'grain', 'groups', 'bands', 'empty'];
 
-    private const MEASURE_KEYS = ['key', 'type', 'field', 'filters', 'percent', 'label'];
+    private const MEASURE_KEYS = ['key', 'type', 'field', 'filters', 'percent', 'label', 'where'];
 
     public readonly QuerySpec $filters;
 
@@ -75,6 +83,8 @@ final class ReportSpec
         public readonly array $rowOptions = [],
         public readonly array $columnOptions = [],
         public readonly array $measures = [],
+        public readonly array $subrows = [],
+        public readonly ?array $where = null,
     ) {
         $this->filters = $filters ?? new QuerySpec;
     }
@@ -82,8 +92,7 @@ final class ReportSpec
     /** @throws InvalidQuerySpec when the shape is wrong (the meaning is checked by validate()) */
     public static function fromArray(array $data): self
     {
-        $dimension = function (string $name) use ($data): array {
-            $value = $data[$name] ?? null;
+        $dimension = function (string $name, mixed $value): array {
             if ($value === null || $value === '') {
                 return [null, null, []];
             }
@@ -113,8 +122,25 @@ final class ReportSpec
 
             return [$value['field'], ($value['grain'] ?? '') === '' ? null : $value['grain'], $options];
         };
-        [$rows, $rowGrain, $rowOptions] = $dimension('rows');
-        [$columns, $columnGrain, $columnOptions] = $dimension('columns');
+        [$rows, $rowGrain, $rowOptions] = $dimension('rows', $data['rows'] ?? null);
+        [$columns, $columnGrain, $columnOptions] = $dimension('columns', $data['columns'] ?? null);
+        $subrows = [];
+        if (($data['subrows'] ?? null) !== null) {
+            if (! is_array($data['subrows']) || ! array_is_list($data['subrows']) || count($data['subrows']) > self::MAX_SUBROWS) {
+                throw new InvalidQuerySpec(['subrows: a list of at most '.self::MAX_SUBROWS.' row fields is needed']);
+            }
+            foreach ($data['subrows'] as $i => $item) {
+                [$key, $grain, $options] = $dimension("subrows.{$i}", $item);
+                if ($key === null) {
+                    throw new InvalidQuerySpec(["subrows.{$i}: a field key (and optional grain) is needed"]);
+                }
+                $subrows[] = ['field' => $key, 'grain' => $grain, 'options' => $options];
+            }
+        }
+        $where = $data['where'] ?? null;
+        if ($where !== null && ! is_array($where)) {
+            throw new InvalidQuerySpec(['where: a condition tree is needed']);
+        }
         $measure = $data['measure'] ?? 'count';
         if (is_string($measure)) {
             $measure = ['type' => $measure];
@@ -149,6 +175,9 @@ final class ReportSpec
                 if (count($conditions) > self::MAX_MEASURE_FILTERS) {
                     throw new InvalidQuerySpec(["measures.{$i}.filters: at most ".self::MAX_MEASURE_FILTERS.' conditions']);
                 }
+                if (($item['where'] ?? null) !== null && ! is_array($item['where'])) {
+                    throw new InvalidQuerySpec(["measures.{$i}.where: a condition tree is needed"]);
+                }
                 foreach (['key', 'field', 'percent', 'label'] as $text) {
                     if (($item[$text] ?? null) !== null && ! is_string($item[$text])) {
                         throw new InvalidQuerySpec(["measures.{$i}.{$text}: text is needed"]);
@@ -161,6 +190,7 @@ final class ReportSpec
                     'filters' => QuerySpec::fromArray(['filters' => $conditions])->filters,
                     'percent' => ($item['percent'] ?? '') === '' ? null : $item['percent'],
                     'label' => ($item['label'] ?? '') === '' ? null : $item['label'],
+                    'where' => $item['where'] ?? null,
                 ];
             }
             if ($measures !== []) {
@@ -170,7 +200,7 @@ final class ReportSpec
         }
 
         return new self($rows ?? '', $rowGrain, $columns, $columnGrain, $measure['type'], ($measure['field'] ?? '') === '' ? null : $measure['field'],
-            QuerySpec::fromArray(['filters' => $filters]), $rowOptions, $columnOptions, $measures);
+            QuerySpec::fromArray(['filters' => $filters]), $rowOptions, $columnOptions, $measures, $subrows, $where);
     }
 
     public static function fromJson(string $json): self
@@ -198,6 +228,12 @@ final class ReportSpec
         if ($this->measures !== []) {
             $out['measures'] = $this->measures;
         }
+        if ($this->subrows !== []) {
+            $out['subrows'] = array_map(fn (array $d) => [...array_filter(['field' => $d['field'], 'grain' => $d['grain']]), ...$d['options']], $this->subrows);
+        }
+        if ($this->where !== null) {
+            $out['where'] = $this->where;
+        }
 
         return $out;
     }
@@ -205,7 +241,7 @@ final class ReportSpec
     public function withFilters(QuerySpec $filters): self
     {
         return new self($this->rows, $this->rowGrain, $this->columns, $this->columnGrain, $this->measure, $this->measureField, $filters,
-            $this->rowOptions, $this->columnOptions, $this->measures);
+            $this->rowOptions, $this->columnOptions, $this->measures, $this->subrows, $this->where);
     }
 
     /** The grain a date dimension is grouped by ("year" when none was chosen); null for any other field. */
@@ -215,6 +251,37 @@ final class ReportSpec
         $grain = $dimension === 'rows' ? $this->rowGrain : $this->columnGrain;
 
         return $dataset->field((string) $key)?->type === 'date' ? ($grain ?? 'year') : null;
+    }
+
+    /**
+     * X5.7: the row levels from the outer one: field, grain (a date: "year" when none) and options of "rows", then of each "subrows".
+     *
+     * @return list<array{field: string, grain: ?string, options: array}>
+     */
+    public function rowLevels(Dataset $dataset): array
+    {
+        $levels = [['field' => $this->rows, 'grain' => $this->grain($dataset, 'rows'), 'options' => $this->rowOptions]];
+        foreach ($this->subrows as $d) {
+            $levels[] = ['field' => $d['field'], 'grain' => $dataset->field($d['field'])?->type === 'date' ? ($d['grain'] ?? 'year') : null, 'options' => $d['options']];
+        }
+
+        return $levels;
+    }
+
+    /** @return list<string> the per-city capabilities the relations of the conditions need (on top of the dataset's own) */
+    public function relationCapabilities(Dataset $dataset): array
+    {
+        $relations = $dataset->relations();
+        $keys = Conditions::relations($this->where);
+        foreach ($this->measures as $m) {
+            array_push($keys, ...Conditions::relations($m['where'] ?? null));
+        }
+        $out = [];
+        foreach (array_unique($keys) as $key) {
+            array_push($out, ...($relations[$key]['capabilities'] ?? []));
+        }
+
+        return array_values(array_unique($out));
     }
 
     /** @return array{groups?: list<array>, bands?: list<array>, empty?: string} the groups, bands and "not set" choice of a dimension */
@@ -231,17 +298,17 @@ final class ReportSpec
     public function measureList(): array
     {
         return $this->measures !== [] ? $this->measures
-            : [['key' => 'm1', 'type' => $this->measure, 'field' => $this->measureField, 'filters' => [], 'percent' => null, 'label' => null]];
+            : [['key' => 'm1', 'type' => $this->measure, 'field' => $this->measureField, 'filters' => [], 'percent' => null, 'label' => null, 'where' => null]];
     }
 
     /** True when the spec uses anything only ReportQuery::table() computes (groups, bands, "exclude not set", several or conditional measures). */
     public function isExtended(): bool
     {
-        if ($this->rowOptions !== [] || $this->columnOptions !== [] || count($this->measures) > 1) {
+        if ($this->rowOptions !== [] || $this->columnOptions !== [] || count($this->measures) > 1 || $this->subrows !== [] || $this->where !== null) {
             return true;
         }
         foreach ($this->measures as $m) {
-            if ($m['filters'] !== [] || $m['percent'] !== null || $m['label'] !== null || in_array($m['type'], self::KEY_MEASURES, true)) {
+            if ($m['filters'] !== [] || ($m['where'] ?? null) !== null || $m['percent'] !== null || $m['label'] !== null || in_array($m['type'], self::KEY_MEASURES, true)) {
                 return true;
             }
         }
@@ -258,14 +325,17 @@ final class ReportSpec
                 $fields[] = $key;
             }
         }
-        foreach ($this->filters->filters as $filter) {
+        foreach ($this->subrows as $d) {
+            $fields[] = $d['field'];
+        }
+        foreach ([...$this->filters->filters, ...Conditions::filters($this->where)] as $filter) {
             $fields[] = $filter['field'];
         }
         foreach ($this->measures as $m) {
             if ($m['field'] !== null) {
                 $fields[] = $m['field'];
             }
-            foreach ($m['filters'] as $filter) {
+            foreach ([...$m['filters'], ...Conditions::filters($m['where'] ?? null)] as $filter) {
                 $fields[] = $filter['field'];
             }
         }
@@ -279,7 +349,11 @@ final class ReportSpec
         $errors = [];
         $groupable = $dataset->groupable();
         $bandable = $dataset->bandable();
-        foreach (['rows' => [$this->rows, $this->rowGrain, $this->rowOptions], 'columns' => [$this->columns, $this->columnGrain, $this->columnOptions]] as $name => [$key, $grain, $options]) {
+        $dimensions = ['rows' => [$this->rows, $this->rowGrain, $this->rowOptions], 'columns' => [$this->columns, $this->columnGrain, $this->columnOptions]];
+        foreach ($this->subrows as $i => $d) {
+            $dimensions["subrows.{$i}"] = [$d['field'], $d['grain'], $d['options']];
+        }
+        foreach ($dimensions as $name => [$key, $grain, $options]) {
             if ($key === null || $key === '') {
                 if ($name === 'rows') {
                     $errors[] = 'rows: a field is needed';
@@ -305,6 +379,19 @@ final class ReportSpec
         }
         if ($this->columns !== null && $this->columns === $this->rows) {
             $errors[] = 'columns: the same field as the rows';
+        }
+        if (count($this->subrows) > self::MAX_SUBROWS) {
+            $errors[] = 'subrows: at most '.self::MAX_SUBROWS.' row fields under the rows';
+        }
+        $used = [$this->rows => true, ...($this->columns === null ? [] : [$this->columns => true])];
+        foreach ($this->subrows as $i => $d) {
+            if (isset($used[$d['field']])) {
+                $errors[] = "subrows.{$i}: field [{$d['field']}] is already a row or the columns";
+            }
+            $used[$d['field']] = true;
+        }
+        if ($this->where !== null) {
+            array_push($errors, ...Conditions::errors($dataset, $this->where, 'where'));
         }
 
         if ($this->measures === []) {
@@ -376,6 +463,9 @@ final class ReportSpec
             foreach (QuerySpec::filterErrors($dataset, $filter) as $error) {
                 $errors[] = "filters.{$j}: {$error}";
             }
+        }
+        if (($m['where'] ?? null) !== null) {
+            array_push($errors, ...Conditions::errors($dataset, $m['where'], 'where'));
         }
 
         return $errors;

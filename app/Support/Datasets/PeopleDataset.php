@@ -61,6 +61,12 @@ final class PeopleDataset extends Dataset
             ->leftJoinSub($latestEducation, 'le', 'le.person_id', '=', 'people.id')->leftJoin('person_educations as pe', 'pe.id', '=', 'le.education_id');
     }
 
+    /** X5.7: the person of the row, for "has / has not" (projects, family members, illnesses, losses). */
+    public function relationPerson(): ?string
+    {
+        return 'people.id';
+    }
+
     public function projectLink(): string
     {
         return 'person';

@@ -15,9 +15,14 @@ use App\Support\Datasets\ReportSpec;
  *
  * Keys are the raw group values as strings ("" = not set; a lookup id; an enum code; a year or month), "#g:<n>" for the n-th named group,
  * "#b:<n>" for the n-th band and "#b:out" for numbers outside the bands.
+ *
+ * X5.7: with several row fields ($levels > 1) a row key is the path of its values joined by SEPARATOR ("<outer>, unit separator, <inner>"); the rows
+ * are listed depth first, every outer value after its inner rows as their subtotal (its own row, computed by the database).
  */
 final class ReportTable
 {
+    public const SEPARATOR = "\x1F";
+
     /**
      * @param  list<array{key: string, type: string, field: ?string, filters: list<array>, percent: ?string, label: ?string}>  $measures
      * @param  list<array{currency: ?string, rows: list<string>, cols: list<string>, cells: array<string, array<string, array<string, ?float>>>, rowTotals: array<string, array<string, ?float>>, colTotals: array<string, array<string, ?float>>, grand: array<string, ?float>}>  $slices
@@ -34,6 +39,7 @@ final class ReportTable
         public readonly array $colLabels,
         public readonly bool $hasColumns,
         public readonly array $cities,
+        public readonly int $levels = 1,
     ) {}
 
     public function isEmpty(): bool
@@ -88,7 +94,10 @@ final class ReportTable
      * measure key => {value, pct} (pct null unless the measure asks for a percent). At most ReportQuery::MAX_ROWS rows and MAX_COLUMNS
      * columns are listed (`truncated`), but every total covers everything.
      *
-     * @return array{currency: ?string, measures: list<array>, cols: list<array{key: string, label: string}>, rows: list<array{key: string, label: string, cells: array<string, array<string, array{value: ?float, pct: ?float}>>, total: array<string, array{value: ?float, pct: ?float}>}>, colTotals: array<string, array<string, array{value: ?float, pct: ?float}>>, grand: array<string, array{value: ?float, pct: ?float}>, truncated: bool}
+     * Every row also has its level (1 = the outer field), the labels of its path from the outer value and whether it is a subtotal
+     * (an outer value's own row when there are several row fields).
+     *
+     * @return array{currency: ?string, measures: list<array>, cols: list<array{key: string, label: string}>, rows: list<array{key: string, label: string, level: int, labels: list<string>, subtotal: bool, cells: array<string, array<string, array{value: ?float, pct: ?float}>>, total: array<string, array{value: ?float, pct: ?float}>}>, colTotals: array<string, array<string, array{value: ?float, pct: ?float}>>, grand: array<string, array{value: ?float, pct: ?float}>, truncated: bool}
      */
     public function pivot(int $slice = 0, bool $all = false): array
     {
@@ -112,7 +121,14 @@ final class ReportTable
             foreach ($colKeys as $c) {
                 $cells[$c] = $pair($r, $c);
             }
-            $rows[] = ['key' => $r, 'label' => $this->rowLabels[$r] ?? $r, 'cells' => $cells, 'total' => $pair($r, null)];
+            $parts = $this->levels > 1 ? explode(self::SEPARATOR, $r) : [$r];
+            $labels = [];
+            foreach (array_keys($parts) as $n) {
+                $prefix = implode(self::SEPARATOR, array_slice($parts, 0, $n + 1));
+                $labels[] = $this->rowLabels[$prefix] ?? $parts[$n];
+            }
+            $rows[] = ['key' => $r, 'label' => $this->rowLabels[$r] ?? $r, 'level' => count($parts), 'labels' => $labels,
+                'subtotal' => count($parts) < $this->levels, 'cells' => $cells, 'total' => $pair($r, null)];
         }
         $cols = [];
         $colTotals = [];

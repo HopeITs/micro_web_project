@@ -38,6 +38,21 @@
         .rp-band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}
         .rp-check{display:flex;gap:6px;align-items:center;font-size:.9rem}
         .rp-state{font-size:.85rem;color:var(--muted)}
+        .rp-details{border:1px solid var(--line);border-radius:var(--radius-sm);padding:6px 8px}
+        .rp-details > summary{cursor:pointer;font-size:.9rem;color:var(--ink-2)}
+        .rp-details[open] > summary{margin-block-end:6px}
+        .rp-conds{display:flex;flex-direction:column;gap:6px}
+        .rp-cgroup,.rp-group{display:flex;flex-direction:column;gap:6px;border-inline-start:3px solid var(--line-strong);padding-inline-start:8px;min-width:0}
+        .rp-cond{display:flex;flex-direction:column;gap:6px;min-width:0}
+        .rp-cond-head{display:flex;gap:6px;align-items:center;min-width:0}
+        .rp-cond-head > :first-child{flex:1;min-width:0}
+        .rp-values{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:2px 10px;max-height:180px;overflow:auto;padding:2px}
+        .rp-values .rp-check{align-items:flex-start;overflow-wrap:anywhere}
+        .rp-range{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+        .rp-joinword{margin:0;font-size:.8rem;font-weight:600;color:var(--muted);text-transform:none}
+        .rp-inline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.9rem;margin:0}
+        .rp-inline .hc-select{width:auto;flex:1 1 140px;min-width:0}
+        .rp-editor code{overflow-wrap:anywhere}
         @media (max-width:980px){.rp-grid{grid-template-columns:minmax(0,1fr)}}
     </style>
 
@@ -221,10 +236,11 @@
                                     @if(in_array($item['type'], ['section', 'table', 'chart'], true))
                                         <label class="sr-only" for="rp-it-{{ $j }}">{{ __('reports_page.item_title') }}</label>
                                         <input id="rp-it-{{ $j }}" type="text" class="hc-input" maxlength="200" wire:model.blur="pages.{{ $current }}.items.{{ $j }}.title" placeholder="{{ __('reports_page.item_title') }}">
-                                        @if($item['type'] !== 'section' && ! ($editing === $j && $editOptions))
+                                        @if($item['type'] !== 'section' && ! ($editing === $j && $editOptions && ($draft['mode'] ?? 'data') === 'data'))
                                             <div><x-hc.button variant="secondary" size="sm" icon="edit" wire:click="editItem({{ $j }})">{{ __('reports_page.edit_data') }}</x-hc.button></div>
                                         @elseif($item['type'] !== 'section')
-                                            {{-- X6.3 R3c: the data of this table or chart; applied only after ReportItemEditor and ReportDefinition accept it. --}}
+                                            {{-- X6.3 R3c + X5.7 / X5.8: the data of this table or chart; applied only after ReportItemEditor and ReportDefinition accept it. --}}
+                                            @php($opts = $editOptions['bySource'][$draft['source']] ?? [])
                                             <div class="rp-editor" wire:key="editor-{{ $current }}-{{ $j }}" role="group" aria-label="{{ __('reports_page.edit_data') }}">
                                                 @if($draftError)<x-hc.alert type="danger">{{ $draftError }}</x-hc.alert>@endif
                                                 <div class="rp-row" role="group" aria-label="{{ __('reports_page.question_kind') }}">
@@ -238,52 +254,29 @@
                                                     </select>
                                                 </x-hc.field>
                                                 @if($draft['dropped'])<p class="hc-hint">{{ __('reports_page.edit_conditions_dropped') }}</p>@endif
-                                                @if($draft['filters'] !== [])<p class="hc-hint">{{ __('reports_page.edit_conditions_kept', ['count' => count($draft['filters'])]) }}</p>@endif
-                                                @foreach(['rows', 'columns'] as $dim)
-                                                    @php($chosen = $editOptions['fields'][$draft[$dim]['field']] ?? null)
-                                                    <div class="rp-dim">
-                                                        <x-hc.field :label="__('reports_page.edit_'.$dim)" for="rp-ed-{{ $dim }}">
-                                                            <select id="rp-ed-{{ $dim }}" class="hc-select" wire:model.live="draft.{{ $dim }}.field">
-                                                                @if($dim === 'columns')<option value="">{{ __('reports_page.edit_no_columns') }}</option>@endif
-                                                                @foreach($editOptions['fields'] as $key => $f)
-                                                                    <option value="{{ $key }}">{{ $f['label'] }}{{ $f['bands'] ? ' '.__('reports_page.edit_by_bands') : '' }}</option>
-                                                                @endforeach
-                                                            </select>
-                                                        </x-hc.field>
-                                                        @if(($draft[$dim]['lost'] ?? '') !== '')
-                                                            <x-hc.alert type="warning">{{ __('reports_page.edit_lost_'.$draft[$dim]['lost']) }}</x-hc.alert>
-                                                        @endif
-                                                        @if($chosen['date'] ?? false)
-                                                            <x-hc.field :label="__('report_builder.grain')" for="rp-ed-{{ $dim }}-grain">
-                                                                <select id="rp-ed-{{ $dim }}-grain" class="hc-select" wire:model="draft.{{ $dim }}.grain">
-                                                                    <option value="year">{{ __('report_builder.grain_year') }}</option><option value="month">{{ __('report_builder.grain_month') }}</option>
-                                                                </select>
-                                                            </x-hc.field>
-                                                        @endif
-                                                        @if($draft[$dim]['groups'] !== [])
-                                                            <p class="hc-label">{{ __('reports_page.edit_groups') }}</p>
-                                                            @foreach($draft[$dim]['groups'] as $g => $group)
-                                                                <label class="sr-only" for="rp-ed-{{ $dim }}-g{{ $g }}">{{ __('reports_page.edit_group_label') }}</label>
-                                                                <input id="rp-ed-{{ $dim }}-g{{ $g }}" type="text" class="hc-input" maxlength="80" wire:model="draft.{{ $dim }}.groups.{{ $g }}.label">
-                                                            @endforeach
-                                                            <p class="hc-hint">{{ __('reports_page.edit_groups_hint') }}</p>
-                                                            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearGroups('{{ $dim }}')">{{ __('reports_page.edit_clear_groups') }}</x-hc.button>
-                                                        @endif
-                                                        @if($chosen['bands'] ?? false)
-                                                            <p class="hc-label">{{ __('reports_page.edit_bands') }}</p>
-                                                            @foreach($draft[$dim]['bands'] as $b => $band)
-                                                                <div class="rp-band" wire:key="band-{{ $dim }}-{{ $b }}">
-                                                                    <input type="number" step="any" class="hc-input" wire:model="draft.{{ $dim }}.bands.{{ $b }}.from" placeholder="{{ __('reports_page.edit_band_from') }}" aria-label="{{ __('reports_page.edit_band_from') }}">
-                                                                    <input type="number" step="any" class="hc-input" wire:model="draft.{{ $dim }}.bands.{{ $b }}.to" placeholder="{{ __('reports_page.edit_band_to') }}" aria-label="{{ __('reports_page.edit_band_to') }}">
-                                                                    <input type="text" class="hc-input" maxlength="80" wire:model="draft.{{ $dim }}.bands.{{ $b }}.label" placeholder="{{ __('reports_page.edit_band_label') }}" aria-label="{{ __('reports_page.edit_band_label') }}">
-                                                                    <button type="button" class="rp-mini" wire:click="removeBand('{{ $dim }}', {{ $b }})" aria-label="{{ __('reports_page.remove') }}" title="{{ __('reports_page.remove') }}">✕</button>
-                                                                </div>
-                                                            @endforeach
-                                                            <p class="hc-hint">{{ __('reports_page.edit_bands_hint') }}</p>
-                                                            <x-hc.button variant="ghost" size="sm" icon="plus" wire:click="addBand('{{ $dim }}')">{{ __('reports_page.edit_add_band') }}</x-hc.button>
-                                                        @endif
-                                                    </div>
+                                                @include('livewire.reports-page.dimension', ['path' => 'rows', 'label' => __('reports_page.edit_rows'), 'remove' => null])
+                                                @foreach($draft['subrows'] ?? [] as $s => $sub)
+                                                    @include('livewire.reports-page.dimension', ['path' => 'subrows.'.$s, 'label' => __('reports_page.edit_subrows', ['n' => $s + 2]), 'remove' => $s])
                                                 @endforeach
+                                                @if($draft['kind'] === 'table')
+                                                    @if(count($draft['subrows'] ?? []) < \App\Support\Datasets\ReportSpec::MAX_SUBROWS)
+                                                        <div><x-hc.button variant="ghost" size="sm" icon="plus" wire:click="addSubrow">{{ __('reports_page.edit_add_subrow') }}</x-hc.button></div>
+                                                    @endif
+                                                    <p class="hc-hint">{{ __('reports_page.edit_subrows_hint') }}</p>
+                                                @elseif(($draft['subrows'] ?? []) !== [])
+                                                    <x-hc.alert type="warning">{{ __('reports_page.edit_chart_one_row') }}</x-hc.alert>
+                                                @else
+                                                    <p class="hc-hint">{{ __('reports_page.edit_chart_rows_hint') }}</p>
+                                                @endif
+                                                @include('livewire.reports-page.dimension', ['path' => 'columns', 'label' => __('reports_page.edit_columns'), 'remove' => null])
+                                                <details class="rp-details" @if(($draft['where']['groups'] ?? []) !== []) open @endif>
+                                                    <summary>{{ __('reports_page.conditions') }} ({{ collect($draft['where']['groups'] ?? [])->sum(fn ($g) => count($g['items'])) }})</summary>
+                                                    <p class="hc-hint">{{ __('reports_page.conditions_hint') }}</p>
+                                                    @if(($draft['whereOriginal'] ?? null) !== null && ($draft['filters'] ?? []) !== [])
+                                                        <p class="hc-hint">{{ __('reports_page.conditions_beside', ['count' => count($draft['filters'])]) }}</p>
+                                                    @endif
+                                                    @include('livewire.reports-page.conditions', ['path' => 'where', 'tree' => $draft['where'], 'opts' => $opts])
+                                                </details>
                                                 <p class="hc-label">{{ __('reports_page.edit_measures_title') }}</p>
                                                 @foreach($draft['measures'] as $m => $measure)
                                                     <div class="rp-measure" wire:key="measure-{{ $m }}">
@@ -302,7 +295,13 @@
                                                             </select>
                                                         @endif
                                                         <input type="text" class="hc-input" maxlength="80" wire:model="draft.measures.{{ $m }}.label" placeholder="{{ __('reports_page.edit_measure_label') }}" aria-label="{{ __('reports_page.edit_measure_label') }}">
-                                                        @if($measure['filters'] !== [])<p class="hc-hint">{{ __('reports_page.edit_conditions_kept', ['count' => count($measure['filters'])]) }}</p>@endif
+                                                        <details class="rp-details" @if(($measure['where']['groups'] ?? []) !== []) open @endif>
+                                                            <summary>{{ __('reports_page.measure_conditions') }} ({{ collect($measure['where']['groups'] ?? [])->sum(fn ($g) => count($g['items'])) }})</summary>
+                                                            @if(($measure['whereOriginal'] ?? null) !== null && ($measure['filters'] ?? []) !== [])
+                                                                <p class="hc-hint">{{ __('reports_page.conditions_beside', ['count' => count($measure['filters'])]) }}</p>
+                                                            @endif
+                                                            @include('livewire.reports-page.conditions', ['path' => 'measures.'.$m.'.where', 'tree' => $measure['where'], 'opts' => $opts])
+                                                        </details>
                                                         @if(count($draft['measures']) > 1)
                                                             <x-hc.button variant="ghost" size="sm" icon="x" wire:click="removeMeasure({{ $m }})">{{ __('reports_page.remove') }}</x-hc.button>
                                                         @endif
@@ -330,6 +329,13 @@
                                                 wire:change="setLines({{ $j }}, '{{ $part }}', $event.target.value)">{{ implode("\n", $item[$part] ?? []) }}</textarea>
                                         @endforeach
                                         @if(! empty($item['numbers']))<p class="hc-hint">{{ __('reports_page.numbers_hint') }}</p>@endif
+                                    @endif
+                                    @if(in_array($item['type'], ['text', 'note'], true) || ($item['type'] === 'cards' && isset($item['cards'])))
+                                        @if($editing === $j && $editOptions && ($draft['mode'] ?? null) === 'numbers')
+                                            @include('livewire.reports-page.numbers')
+                                        @else
+                                            <div><x-hc.button variant="secondary" size="sm" icon="edit" wire:click="editNumbers({{ $j }})">{{ $item['type'] === 'cards' ? __('reports_page.edit_cards') : __('reports_page.edit_numbers') }}</x-hc.button></div>
+                                        @endif
                                     @endif
                                 </div>
                             @endforeach

@@ -337,6 +337,63 @@ abstract class Dataset
         return null;
     }
 
+    // ---------------------------------------------------------------- "has / has not" (X5.7)
+    //
+    // relations() are the related records a report may test for existence ("a project that has no loan", "a beneficiary with family
+    // members"): each is SQL of our own (no user input) correlated to the row's project (projectColumn()) or person (relationPerson()),
+    // with the per-city capabilities that reading those records needs; a report using one covers only the cities where they are held.
+
+    /** Related records of a project: key => [table, the capabilities that read them]. Every one has project_id and deleted_at. */
+    public const PROJECT_RELATIONS = [
+        'loan' => ['loans', ['finance.view']],
+        'visit' => ['visits', ['visits.view']],
+        'me_visit' => ['me_visits', ['visits.view', 'me_visits.view']],
+        'special_case' => ['special_cases', ['special_cases.view']],
+        'attachment' => ['attachments', ['attachments.download']],
+        'checklist' => ['checklists', ['assessments.view']],
+    ];
+
+    /** Related records of a person: key => [table, the capabilities that read them]. Every one has person_id and deleted_at. */
+    public const PERSON_RELATIONS = [
+        'illness' => ['person_illnesses', ['people.view']],
+        'loss' => ['person_losses', ['people.view']],
+    ];
+
+    /** SQL of the person a row stands for, for the person relations; null when the source offers none. */
+    public function relationPerson(): ?string
+    {
+        return null;
+    }
+
+    /** @return array<string, array{label: string, sql: string, capabilities: list<string>}> the relations "has / has not" may test */
+    public function relations(): array
+    {
+        $out = [];
+        $project = $this->projectColumn();
+        if ($project !== null) {
+            foreach (self::PROJECT_RELATIONS as $key => [$table, $capabilities]) {
+                $out[$key] = ['label' => 'report_builder.relation_'.$key, 'capabilities' => $capabilities,
+                    'sql' => "SELECT 1 FROM {$table} rel_{$key} WHERE rel_{$key}.project_id = {$project} AND rel_{$key}.deleted_at IS NULL"];
+            }
+        }
+        $person = $this->relationPerson();
+        if ($person !== null) {
+            $out['project'] = ['label' => 'report_builder.relation_project', 'capabilities' => ['applications.view'],
+                'sql' => 'SELECT 1 FROM project_applicants rel_pa JOIN projects rel_pp ON rel_pp.id = rel_pa.project_id AND rel_pp.deleted_at IS NULL'
+                    ." WHERE rel_pa.person_id = {$person} AND rel_pa.deleted_at IS NULL"];
+            // A household the person heads with at least one other live member (Households: the provider of the rows).
+            $out['family_members'] = ['label' => 'report_builder.relation_family_members', 'capabilities' => ['people.view'],
+                'sql' => 'SELECT 1 FROM family_members rel_fm JOIN people rel_fp ON rel_fp.id = rel_fm.person_id AND rel_fp.deleted_at IS NULL'
+                    ." WHERE rel_fm.deleted_at IS NULL AND rel_fm.person_id <> {$person} AND ".Households::keySql('rel_fm')." = {$person}"];
+            foreach (self::PERSON_RELATIONS as $key => [$table, $capabilities]) {
+                $out[$key] = ['label' => 'report_builder.relation_'.$key, 'capabilities' => $capabilities,
+                    'sql' => "SELECT 1 FROM {$table} rel_{$key} WHERE rel_{$key}.person_id = {$person} AND rel_{$key}.deleted_at IS NULL"];
+            }
+        }
+
+        return $out;
+    }
+
     /** SQL joining the parts as text ('a-b'), on SQLite and MySQL. */
     protected static function concatSql(string ...$parts): string
     {

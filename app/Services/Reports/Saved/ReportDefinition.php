@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports\Saved;
 
+use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\InvalidQuerySpec;
@@ -26,10 +27,12 @@ use Illuminate\Validation\ValidationException;
  *            {type: chart, chart: bar|hbar|pie, data, title?, percent?: bool}
  *   number   {key, ...ref}
  *   ref      {data, measure?: key, row?: group key | "#top", column?: group key, show?: value|percent|label}
- *   data     {source, rows?, columns?, measures, filters?}     = a ReportSpec (App\Support\Datasets\ReportSpec) plus its source:
+ *   data     {source, rows?, subrows?, columns?, measures, filters?, where?}   = a ReportSpec (App\Support\Datasets\ReportSpec) plus its source:
  *            rows / columns {field, grain?, groups?: [{label, values: [option]}], bands?: [{from?, to?, label?}], empty?: show|exclude}
- *            measures [{key?, type, field?, filters?, percent?: row|column|total, label?}]
- *            filters  [{field, op, values?}]
+ *            subrows  [dimension]  X5.7: more row fields under rows (nested rows with subtotals), in a table only
+ *            measures [{key?, type, field?, filters?, where?, percent?: row|column|total, label?}]
+ *            filters  [{field, op, values?}]   all must hold
+ *            where    {join: and|or, groups: [{join: and|or, items: [{field, op, values?} | {relation, op: has|has_not}]}]}   X5.7
  *            A table, a chart or a "cards per row" needs rows; a single value may leave them out (its grand total is used).
  *
  * The data is checked by ReportSpec itself (fields, groups, bands, measures and filters of the source), plus the report rules: no field
@@ -67,7 +70,7 @@ final class ReportDefinition
 
     private const KEY = '/\A[a-z][a-z0-9_]{0,31}\z/';
 
-    private const DATA_KEYS = ['source', 'rows', 'columns', 'measures', 'filters'];
+    private const DATA_KEYS = ['source', 'rows', 'subrows', 'columns', 'measures', 'filters', 'where'];
 
     private int $page = 0;
 
@@ -163,7 +166,7 @@ final class ReportDefinition
             case 'cards':
                 if (array_key_exists('data', $item)) {
                     $this->keys($item, $at, ['type', 'data'], ['measure']);
-                    $spec = $this->data($item['data'], "{$at}.data", true);
+                    $spec = $this->data($item['data'], "{$at}.data", true, false);
                     $this->measureKey($spec, $item['measure'] ?? null, "{$at}.measure");
                     break;
                 }
@@ -179,7 +182,7 @@ final class ReportDefinition
                 if (isset($item['total']) && ! is_bool($item['total'])) {
                     $this->refuse("{$at}.total");
                 }
-                $this->titled($item, $at);
+                $this->titled($item, $at, true);
                 break;
             case 'chart':
                 $this->keys($item, $at, ['type', 'chart', 'data'], ['title', 'percent']);
@@ -189,19 +192,19 @@ final class ReportDefinition
                 if (isset($item['percent']) && ! is_bool($item['percent'])) {
                     $this->refuse("{$at}.percent");
                 }
-                $this->titled($item, $at);
+                $this->titled($item, $at, false);
                 break;
             default:
                 $this->refuse("{$at}.type");
         }
     }
 
-    private function titled(array $item, string $at): void
+    private function titled(array $item, string $at, bool $nested): void
     {
         if (isset($item['title'])) {
             $this->text($item['title'], "{$at}.title", self::MAX_TITLE);
         }
-        $this->data($item['data'], "{$at}.data", true);
+        $this->data($item['data'], "{$at}.data", true, $nested);
     }
 
     private function textItem(array $item, string $at): void
@@ -252,7 +255,7 @@ final class ReportDefinition
     /** One value of a data definition: a measure (default the first), a row and a column (default their totals), shown as a value, a percent or the row's label. */
     private function reference(array $ref, string $at): void
     {
-        $spec = $this->data($ref['data'], "{$at}.data", false);
+        $spec = $this->data($ref['data'], "{$at}.data", false, false);
         $this->measureKey($spec, $ref['measure'] ?? null, "{$at}.measure");
         foreach (['row', 'column'] as $part) {
             $key = $ref[$part] ?? null;
@@ -280,8 +283,11 @@ final class ReportDefinition
         }
     }
 
-    /** @param  bool  $grouped  rows are required (a table, a chart, cards per row) */
-    private function data(mixed $data, string $at, bool $grouped): ReportSpec
+    /**
+     * @param  bool  $grouped  rows are required (a table, a chart, cards per row)
+     * @param  bool  $nested  several row fields are allowed (a table only: a chart, a card and a number read one row field)
+     */
+    private function data(mixed $data, string $at, bool $grouped, bool $nested): ReportSpec
     {
         $this->keys($data, $at, $grouped ? ['source', 'rows', 'measures'] : ['source', 'measures'], self::DATA_KEYS);
         $dataset = is_string($data['source']) ? ($this->datasets[$data['source']] ??= DatasetRegistry::find($data['source'])) : null;
@@ -302,10 +308,17 @@ final class ReportDefinition
         if (isset($data['filters']) && (! is_array($data['filters']) || count($data['filters']) > self::MAX_FILTERS)) {
             $this->refuse("{$at}.filters");
         }
+        if (isset($data['subrows']) && (! $nested || ! isset($data['rows']))) {
+            $this->refuse("{$at}.subrows");
+        }
         // The labels the author typed: a contact number is named as such before any other check.
-        foreach (['rows', 'columns'] as $dimension) {
+        $dimensions = ['rows' => $data['rows'] ?? null, 'columns' => $data['columns'] ?? null];
+        foreach (is_array($data['subrows'] ?? null) ? array_values($data['subrows']) : [] as $i => $sub) {
+            $dimensions["subrows.{$i}"] = $sub;
+        }
+        foreach ($dimensions as $dimension => $value) {
             foreach (['groups', 'bands'] as $list) {
-                foreach ((array) ($data[$dimension][$list] ?? []) as $item) {
+                foreach (is_array($value) ? (array) ($value[$list] ?? []) : [] as $item) {
                     if (is_array($item) && is_string($item['label'] ?? null)) {
                         $this->text($item['label'], "{$at}.{$dimension}.{$list}", self::MAX_LABEL);
                     }
@@ -335,7 +348,19 @@ final class ReportDefinition
             }
         }
         // Free text could hold a name; cities are chosen in the report's parameters.
-        $filters = $spec->filters->filters;
+        $conditions = Conditions::filters($spec->where);
+        foreach ($spec->measureList() as $m) {
+            array_push($conditions, ...Conditions::filters($m['where'] ?? null));
+        }
+        // A number the author typed in a condition is author text too: never a national or mobile number.
+        foreach ($conditions as $condition) {
+            foreach ($condition['values'] as $value) {
+                if (is_scalar($value)) {
+                    $this->contactFree((string) $value);
+                }
+            }
+        }
+        $filters = [...$spec->filters->filters, ...$conditions];
         foreach ($spec->measureList() as $m) {
             array_push($filters, ...$m['filters']);
         }

@@ -10,9 +10,12 @@ use App\Services\Reports\Builder\ReportQuestion;
 use App\Services\Reports\Builder\ReportTemplates;
 use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
+use App\Support\Datasets\Conditions;
+use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ReportSpec;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -318,6 +321,19 @@ class ReportsPage extends Component
         $this->draftError = null;
     }
 
+    /** X5.8: the cards of a cards item, or the live numbers ({{n:key}}) of a text or note. */
+    public function editNumbers(int $index): void
+    {
+        $p = $this->contentPage();
+        $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
+        if (! $this->editable() || ! (in_array($item['type'] ?? null, ['text', 'note'], true) || (($item['type'] ?? null) === 'cards' && isset($item['cards'])))) {
+            return;
+        }
+        $this->editing = $index;
+        $this->draft = $this->editor()->numbersDraft($item);
+        $this->draftError = null;
+    }
+
     public function cancelEdit(): void
     {
         $this->editing = null;
@@ -325,14 +341,36 @@ class ReportsPage extends Component
         $this->draftError = null;
     }
 
-    /** A new source resets the fields and conditions; a new row or column field resets its grain, groups and bands. */
+    private function numbersMode(): bool
+    {
+        return ($this->draft['mode'] ?? null) === 'numbers';
+    }
+
+    /** The source of the part of the draft a key belongs to: a card's or live number's own, else the table's or chart's. */
+    private function draftSource(?string $key): ?Dataset
+    {
+        $source = $this->numbersMode()
+            ? (preg_match('/\Aentries\.(\d+)\./', (string) $key, $m) === 1 ? ($this->draft['entries'][(int) $m[1]]['source'] ?? '') : '')
+            : ($this->draft['source'] ?? '');
+        $dataset = DatasetRegistry::find((string) $source);
+
+        return $dataset !== null && isset($this->editor()->sources($this->account())[$dataset->key()]) ? $dataset : null;
+    }
+
+    /**
+     * A new source resets the fields and conditions; a new row or column field resets its grain, groups and bands; a condition's new
+     * field or relation resets its operator and values.
+     */
     public function updatedDraft(mixed $value, ?string $key = null): void
     {
         if ($this->editing === null || ! $this->editable()) {
             return;
         }
-        $dataset = DatasetRegistry::find((string) ($this->draft['source'] ?? ''));
-        if ($dataset === null || ! isset($this->editor()->sources($this->account())[$dataset->key()])) {
+        if ($this->numbersMode() && preg_match('/\Aentries\.\d+\./', (string) $key) !== 1) {
+            return;
+        }
+        $dataset = $this->draftSource($key);
+        if ($dataset === null) {
             $this->draftError = __('reports_page.edit_not_allowed');
 
             return;
@@ -340,58 +378,192 @@ class ReportsPage extends Component
         $this->draftError = null;
         if ($key === 'source') {
             $this->draft = $this->editor()->withSource($this->draft, $dataset);
-        } elseif (in_array($key, ['rows.field', 'columns.field'], true)) {
-            $this->draft = $this->editor()->withField($this->draft, explode('.', $key)[0], $dataset);
-        } elseif (preg_match('/\Ameasures\.(\d+)\.type\z/', $key, $m) === 1 && isset($this->draft['measures'][(int) $m[1]])) {
-            $measure = &$this->draft['measures'][(int) $m[1]];
+        } elseif (preg_match('/\Aentries\.(\d+)\.source\z/', (string) $key, $m) === 1 && isset($this->draft['entries'][(int) $m[1]])) {
+            $this->draft['entries'][(int) $m[1]] = $this->editor()->withEntrySource($this->draft['entries'][(int) $m[1]]);
+        } elseif (preg_match('/\A(rows|columns|subrows\.\d)\.field\z/', (string) $key, $m) === 1) {
+            $this->draft = $this->editor()->withField($this->draft, $m[1], $dataset);
+        } elseif (preg_match('/\A((?:entries|measures)\.\d+)\.type\z/', (string) $key, $m) === 1 && is_array(Arr::get($this->draft, $m[1]))) {
+            $measure = Arr::get($this->draft, $m[1]);
             if (! in_array($measure['type'], ReportSpec::FIELD_MEASURES, true)) {
                 $measure['field'] = '';
             } elseif ($measure['field'] === '') {
                 $measure['field'] = (string) array_key_first($this->editor()->measureFields($dataset));
             }
-            if (! ReportItemEditor::percentable($measure['type'])) {
+            if (array_key_exists('percent', $measure) && ! ReportItemEditor::percentable($measure['type'])) {
                 $measure['percent'] = '';
             }
+            Arr::set($this->draft, $m[1], $measure);
+        } elseif (preg_match('/\A(.+\.groups\.\d+\.items\.\d+)\.subject\z/', (string) $key, $m) === 1 && is_array(Arr::get($this->draft, $m[1]))) {
+            $subject = (string) Arr::get($this->draft, $m[1].'.subject');
+            Arr::set($this->draft, $m[1], [...ReportItemEditor::emptyCondition(), 'subject' => $subject, 'op' => $this->editor()->firstOp($dataset, $subject)]);
         }
     }
 
     public function addMeasure(): void
     {
-        if ($this->editing !== null && count($this->draft['measures'] ?? []) < ReportSpec::MAX_MEASURES) {
+        if ($this->editing !== null && ! $this->numbersMode() && count($this->draft['measures'] ?? []) < ReportSpec::MAX_MEASURES) {
             $this->draft['measures'][] = ReportItemEditor::newMeasure($this->draft['measures']);
         }
     }
 
     public function removeMeasure(int $index): void
     {
-        if ($this->editing !== null && count($this->draft['measures'] ?? []) > 1 && isset($this->draft['measures'][$index])) {
+        if ($this->editing !== null && ! $this->numbersMode() && count($this->draft['measures'] ?? []) > 1 && isset($this->draft['measures'][$index])) {
             array_splice($this->draft['measures'], $index, 1);
         }
     }
 
+    /** A dimension of the data draft (rows, a row field under them, columns), or null. */
+    private function dimensionPath(string $dimension): ?string
+    {
+        return $this->editing !== null && ! $this->numbersMode() && preg_match(ReportItemEditor::DIMENSION, $dimension) === 1
+            && is_array(Arr::get($this->draft, $dimension)) ? $dimension : null;
+    }
+
     public function addBand(string $dimension): void
     {
-        if ($this->editing !== null && in_array($dimension, ['rows', 'columns'], true) && count($this->draft[$dimension]['bands']) < ReportSpec::MAX_BANDS) {
-            $this->draft[$dimension]['bands'][] = ['from' => '', 'to' => '', 'label' => ''];
+        $path = $this->dimensionPath($dimension);
+        $bands = $path === null ? null : (array) Arr::get($this->draft, $path.'.bands', []);
+        if ($bands !== null && count($bands) < ReportSpec::MAX_BANDS) {
+            $bands[] = ['from' => '', 'to' => '', 'label' => ''];
+            Arr::set($this->draft, $path.'.bands', $bands);
         }
     }
 
     public function removeBand(string $dimension, int $index): void
     {
-        if ($this->editing !== null && in_array($dimension, ['rows', 'columns'], true) && isset($this->draft[$dimension]['bands'][$index])) {
-            array_splice($this->draft[$dimension]['bands'], $index, 1);
+        $path = $this->dimensionPath($dimension);
+        $bands = $path === null ? [] : (array) Arr::get($this->draft, $path.'.bands', []);
+        if (isset($bands[$index])) {
+            array_splice($bands, $index, 1);
+            Arr::set($this->draft, $path.'.bands', $bands);
         }
     }
 
     /** The value groups back to one row per value. */
     public function clearGroups(string $dimension): void
     {
-        if ($this->editing !== null && in_array($dimension, ['rows', 'columns'], true)) {
-            $this->draft[$dimension]['groups'] = [];
+        $path = $this->dimensionPath($dimension);
+        if ($path !== null) {
+            Arr::set($this->draft, $path.'.groups', []);
         }
     }
 
-    /** Checks the form (sources and fields the account may read, then ReportDefinition) and only then replaces the item. */
+    /** X5.8: a new named group of values (its values are then ticked in the form). */
+    public function addGroup(string $dimension): void
+    {
+        $path = $this->dimensionPath($dimension);
+        $groups = $path === null ? null : (array) Arr::get($this->draft, $path.'.groups', []);
+        if ($groups !== null && count($groups) < ReportSpec::MAX_GROUPS) {
+            $groups[] = ['label' => __('reports_page.new_group', ['n' => count($groups) + 1]), 'values' => []];
+            Arr::set($this->draft, $path.'.groups', $groups);
+        }
+    }
+
+    public function removeGroup(string $dimension, int $index): void
+    {
+        $path = $this->dimensionPath($dimension);
+        $groups = $path === null ? [] : (array) Arr::get($this->draft, $path.'.groups', []);
+        if (isset($groups[$index])) {
+            array_splice($groups, $index, 1);
+            Arr::set($this->draft, $path.'.groups', $groups);
+        }
+    }
+
+    /** X5.7: one more row field under the rows (tables only; a chart keeps one row field). */
+    public function addSubrow(): void
+    {
+        $dataset = $this->editing === null || $this->numbersMode() ? null : $this->draftSource('source');
+        if ($dataset !== null && count($this->draft['subrows'] ?? []) < ReportSpec::MAX_SUBROWS) {
+            $this->draft['subrows'][] = $this->editor()->newSubrow($this->draft, $dataset);
+        }
+    }
+
+    public function removeSubrow(int $index): void
+    {
+        if ($this->editing !== null && ! $this->numbersMode() && isset($this->draft['subrows'][$index])) {
+            array_splice($this->draft['subrows'], $index, 1);
+            $this->draft['original']['subrows'] = []; // the levels moved: none of them is the item's own any more
+        }
+    }
+
+    /** A condition tree of the draft (the data's or a measure's; a card's or a live number's), or null. */
+    private function treePath(string $path): ?string
+    {
+        if ($this->editing === null || preg_match(ReportItemEditor::TREE, $path) !== 1 || str_starts_with($path, 'entries.') !== $this->numbersMode()) {
+            return null;
+        }
+
+        return is_array(Arr::get($this->draft, $path)) ? $path : null;
+    }
+
+    /** X5.7: one more condition in a group (no group: a new group of its own). */
+    public function addCondition(string $path, ?int $group = null): void
+    {
+        $path = $this->treePath($path);
+        if ($path === null) {
+            return;
+        }
+        $tree = Arr::get($this->draft, $path);
+        $tree['groups'] = array_values((array) ($tree['groups'] ?? []));
+        if ($group === null || ! isset($tree['groups'][$group])) {
+            if (count($tree['groups']) >= Conditions::MAX_GROUPS) {
+                return;
+            }
+            $tree['groups'][] = ['join' => 'and', 'items' => [ReportItemEditor::emptyCondition()]];
+        } elseif (count($tree['groups'][$group]['items']) < Conditions::MAX_ITEMS) {
+            $tree['groups'][$group]['items'][] = ReportItemEditor::emptyCondition();
+        }
+        Arr::set($this->draft, $path, $tree);
+    }
+
+    public function removeCondition(string $path, int $group, int $index): void
+    {
+        $path = $this->treePath($path);
+        $tree = $path === null ? null : Arr::get($this->draft, $path);
+        if (! isset($tree['groups'][$group]['items'][$index])) {
+            return;
+        }
+        array_splice($tree['groups'][$group]['items'], $index, 1);
+        if ($tree['groups'][$group]['items'] === []) {
+            array_splice($tree['groups'], $group, 1);
+        }
+        Arr::set($this->draft, $path, $tree);
+    }
+
+    /** X5.8: a new card, or a new live number with a key of its own. */
+    public function addEntry(): void
+    {
+        $max = ($this->draft['item'] ?? '') === 'cards' ? ReportDefinition::MAX_CARDS : ReportDefinition::MAX_NUMBERS;
+        if ($this->editing !== null && $this->numbersMode() && count($this->draft['entries'] ?? []) < $max) {
+            $this->draft['entries'][] = $this->editor()->newEntry($this->account(), $this->draft);
+        }
+    }
+
+    /** Removes a card or a live number; a live number its text still shows ({{n:key}}) is refused, so the text keeps working. */
+    public function removeEntry(int $index): void
+    {
+        $p = $this->contentPage();
+        if ($this->editing === null || ! $this->numbersMode() || $p === null || ! isset($this->draft['entries'][$index])) {
+            return;
+        }
+        $item = $this->pages[$p]['items'][$this->editing] ?? [];
+        $key = (string) $this->draft['entries'][$index]['key'];
+        if (($item['type'] ?? null) !== 'cards' && $key !== '' && ReportItemEditor::numberInUse($item, $key)) {
+            $this->draftError = __('reports_page.number_in_use', ['key' => '{{n:'.$key.'}}']);
+
+            return;
+        }
+        if (($item['type'] ?? null) === 'cards' && count($this->draft['entries']) <= 1) {
+            $this->draftError = __('reports_page.cards_count', ['max' => ReportDefinition::MAX_CARDS]);
+
+            return;
+        }
+        $this->draftError = null;
+        array_splice($this->draft['entries'], $index, 1);
+    }
+
+    /** Checks the form (sources, fields and relations the account may use, then ReportDefinition) and only then replaces the item. */
     public function applyEdit(): void
     {
         $p = $this->contentPage();
@@ -401,7 +573,9 @@ class ReportsPage extends Component
             return;
         }
         try {
-            $item = $this->editor()->item($this->account(), $this->draft);
+            $item = $this->numbersMode()
+                ? $this->editor()->numbersItem($this->account(), $this->draft, $this->pages[$p]['items'][$this->editing])
+                : $this->editor()->item($this->account(), $this->draft);
         } catch (ValidationException $e) {
             $this->draftError = collect($e->errors())->flatten()->first();
 
@@ -670,21 +844,48 @@ class ReportsPage extends Component
         };
     }
 
-    /** The choices of the table or chart editor: only sources the account reads and fields a report may use. */
+    /** The choices of the editors: only sources the account reads, fields a report may use and relations whose records it may read. */
     private function editOptions(): ?array
     {
         if ($this->editing === null || $this->draft === []) {
             return null;
         }
         $editor = $this->editor();
-        $sources = $editor->sources($this->account());
-        $dataset = $sources[(string) $this->draft['source']] ?? null;
+        $account = $this->account();
+        $sources = $editor->sources($account);
+        $used = $this->numbersMode() ? array_column((array) ($this->draft['entries'] ?? []), 'source') : [(string) ($this->draft['source'] ?? '')];
+        $bySource = [];
+        foreach (array_unique(array_map('strval', $used)) as $key) {
+            $dataset = $sources[$key] ?? null;
+            if ($dataset === null) {
+                continue;
+            }
+            $values = [];
+            if (! $this->numbersMode()) {
+                foreach (['rows', 'columns', 'subrows.0', 'subrows.1'] as $dimension) {
+                    $field = (string) Arr::get($this->draft, $dimension.'.field', '');
+                    if ($field !== '') {
+                        $values[$field] = $editor->fieldOptions($dataset, $field);
+                    }
+                }
+            }
+            $bySource[$key] = [
+                'fields' => $editor->dimensionFields($dataset),
+                'types' => $editor->measureTypes($dataset),
+                'measureFields' => $editor->measureFields($dataset),
+                'conditionFields' => $editor->conditionFields($dataset),
+                'relations' => $editor->relations($account, $dataset),
+                'values' => $values,
+            ];
+        }
+        $main = $bySource[(string) ($this->draft['source'] ?? '')] ?? null;
 
         return [
             'sources' => array_map(fn ($d) => $d->label(), $sources),
-            'fields' => $dataset === null ? [] : $editor->dimensionFields($dataset),
-            'types' => $dataset === null ? [] : $editor->measureTypes($dataset),
-            'measureFields' => $dataset === null ? [] : $editor->measureFields($dataset),
+            'bySource' => $bySource,
+            'fields' => $main['fields'] ?? [],
+            'types' => $main['types'] ?? [],
+            'measureFields' => $main['measureFields'] ?? [],
         ];
     }
 

@@ -245,12 +245,14 @@ final class ReportComputer
             return $this->notes($table === null ? $notes : [...$notes, __('report_compute.no_data')]);
         }
         $out = [];
-        $rowHead = $this->dimensionLabel($table->dataset, $table->spec->rows);
+        // X5.7: one label column per row field; an outer value's subtotal row names it in its own column.
+        $rowHeads = array_map(fn (array $level) => $this->dimensionLabel($table->dataset, $level['field']), $table->spec->rowLevels($table->dataset));
+        $labelColumns = count($rowHeads);
         foreach (array_keys($table->slices) as $s) {
             $pivot = $table->pivot($s);
             $measures = $pivot['measures'];
-            $headers = [$rowHead];
-            $formats = ['auto'];
+            $headers = $rowHeads;
+            $formats = array_fill(0, $labelColumns, 'auto');
             $pick = [];
             $add = function (string $header, ?string $col, string $measure, bool $pct) use (&$headers, &$formats, &$pick) {
                 $headers[] = $header;
@@ -271,12 +273,12 @@ final class ReportComputer
                 foreach ($measures as $m) {
                     $add($several ? __('report_builder.total').' · '.$m['label'] : __('report_builder.total'), null, $m['key'], false);
                 }
-                // Keep the row label and the totals; drop the columns that do not fit.
+                // Keep the row labels and the totals; drop the columns that do not fit.
                 $totals = count($measures);
                 if (count($headers) > Limits::TABLE_COLUMNS) {
-                    $keep = Limits::TABLE_COLUMNS - 1 - $totals;
-                    $headers = [$headers[0], ...array_slice($headers, 1, $keep), ...array_slice($headers, -$totals)];
-                    $formats = [$formats[0], ...array_slice($formats, 1, $keep), ...array_slice($formats, -$totals)];
+                    $keep = Limits::TABLE_COLUMNS - $labelColumns - $totals;
+                    $headers = [...array_slice($headers, 0, $labelColumns), ...array_slice($headers, $labelColumns, $keep), ...array_slice($headers, -$totals)];
+                    $formats = [...array_slice($formats, 0, $labelColumns), ...array_slice($formats, $labelColumns, $keep), ...array_slice($formats, -$totals)];
                     $pick = [...array_slice($pick, 0, $keep), ...array_slice($pick, -$totals)];
                     $truncated = true;
                 }
@@ -289,7 +291,7 @@ final class ReportComputer
                 }
                 $headers = array_slice($headers, 0, Limits::TABLE_COLUMNS);
                 $formats = array_slice($formats, 0, Limits::TABLE_COLUMNS);
-                $pick = array_slice($pick, 0, Limits::TABLE_COLUMNS - 1);
+                $pick = array_slice($pick, 0, Limits::TABLE_COLUMNS - $labelColumns);
             }
             $cell = function (array $source, ?string $col, string $measure, bool $pct) {
                 $pair = $col === null ? ($source['total'] ?? $source) : ($source['cells'][$col] ?? null);
@@ -299,10 +301,14 @@ final class ReportComputer
             };
             $rows = [];
             foreach ($pivot['rows'] as $row) {
-                $rows[] = [mb_substr($row['label'], 0, Limits::LABEL), ...array_map(fn ($p) => $cell($row, ...$p), $pick)];
+                $labels = array_fill(0, $labelColumns, '');
+                foreach ($row['labels'] as $n => $label) {
+                    $labels[$n] = mb_substr($row['subtotal'] && $n === count($row['labels']) - 1 ? __('report_compute.subtotal', ['label' => $label]) : $label, 0, Limits::LABEL);
+                }
+                $rows[] = [...$labels, ...array_map(fn ($p) => $cell($row, ...$p), $pick)];
             }
             $grand = ['total' => $pivot['grand'], 'cells' => $pivot['colTotals']];
-            $total = ($item['total'] ?? true) ? [__('report_builder.total'), ...array_map(fn ($p) => $cell($grand, ...$p), $pick)] : null;
+            $total = ($item['total'] ?? true) ? [__('report_builder.total'), ...array_fill(0, $labelColumns - 1, ''), ...array_map(fn ($p) => $cell($grand, ...$p), $pick)] : null;
             if (! $this->room(false, count($headers) * (count($rows) + 2))) {
                 return $this->notes([...$notes, __('report_compute.too_many')]);
             }
@@ -453,7 +459,9 @@ final class ReportComputer
         $notes = [];
         $table = null;
         try {
-            $extra = $scope['export'] ? $dataset->exportCapabilities() : [];
+            $spec = ReportDefinition::spec($dataset, $data);
+            // X5.7: a "has / has not" condition needs the related records' own capabilities in a city.
+            $extra = [...($scope['export'] ? $dataset->exportCapabilities() : []), ...$spec->relationCapabilities($dataset)];
             $covered = array_values(array_intersect($this->query->cityIds($account, $dataset, $extra), $scope['cities']));
             if ($covered === []) {
                 $notes[] = __($scope['export'] ? 'report_compute.not_exported' : 'report_compute.not_visible', ['source' => $dataset->label()]);
@@ -474,7 +482,7 @@ final class ReportComputer
                         };
                     }
                 }
-                $table = $this->query->table($account, $dataset, ReportDefinition::spec($dataset, $data), $extra, '', $covered, $narrow);
+                $table = $this->query->table($account, $dataset, $spec, $extra, '', $covered, $narrow);
             }
         } catch (Throwable $e) {
             report($e);

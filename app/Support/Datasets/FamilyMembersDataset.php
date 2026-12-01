@@ -47,6 +47,12 @@ final class FamilyMembersDataset extends Dataset
             ->leftJoin('people as hp', 'hp.id', '=', DB::raw(Households::keySql('family_members')));
     }
 
+    /** X5.7: the person of the row, for "has / has not" (projects, family members, illnesses, losses). */
+    public function relationPerson(): ?string
+    {
+        return 'family_members.person_id';
+    }
+
     public function projectLink(): string
     {
         return 'person';

@@ -249,7 +249,8 @@ final class QuerySpec
         return $query;
     }
 
-    private static function applyFilter(Builder $query, Field $field, string $op, array $values): void
+    /** One already validated filter (also used by Conditions for the items of a condition group). */
+    public static function applyFilter(Builder $query, Field $field, string $op, array $values): void
     {
         $column = $field->expression();
         $isText = $field->type === 'text';

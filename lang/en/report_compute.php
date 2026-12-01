@@ -25,4 +25,5 @@ return [
     'untitled' => 'Report',
     'print' => 'Print or save as PDF',
     'no_value' => '—',
+    'subtotal' => 'Total :label',
 ];

@@ -25,4 +25,8 @@ return [
     'band_range' => ':from to under :to', 'band_from' => ':from and over', 'band_under' => 'Under :to', 'band_outside' => 'Outside the bands',
     'field_owner_years' => 'Applicant age (years)',
     'field_owner_education' => 'Applicant education', 'field_owner_works' => 'Applicant works', 'field_owner_home' => 'Applicant home type',
+    // X5.7: "has / has not" on related records
+    'relation_loan' => 'a loan', 'relation_visit' => 'a visit', 'relation_me_visit' => 'a monitoring visit', 'relation_special_case' => 'a special case',
+    'relation_attachment' => 'an attachment', 'relation_checklist' => 'a checklist', 'relation_project' => 'a project', 'relation_family_members' => 'family members',
+    'relation_illness' => 'an illness', 'relation_loss' => 'a loss',
 ];

@@ -25,4 +25,5 @@ return [
     'untitled' => 'تقرير',
     'print' => 'طباعة أو حفظ PDF',
     'no_value' => '—',
+    'subtotal' => 'مجموع :label',
 ];

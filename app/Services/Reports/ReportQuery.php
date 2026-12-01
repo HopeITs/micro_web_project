@@ -6,6 +6,7 @@ namespace App\Services\Reports;
 
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
+use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\Field;
 use App\Support\Datasets\InvalidQuerySpec;
@@ -117,14 +118,16 @@ final class ReportQuery
     {
         $spec->validate($dataset);
         $measures = $spec->measureList();
+        $levels = $spec->rowLevels($dataset);
         $rowField = $dataset->field($spec->rows);
         $colField = $spec->columns === null ? null : $dataset->field($spec->columns);
-        $cities = $this->cityIds($account, $dataset, $extraCapabilities);
+        // X5.7: a "has / has not" condition reads related records: only the cities where those may be read too.
+        $cities = $this->cityIds($account, $dataset, [...$extraCapabilities, ...$spec->relationCapabilities($dataset)]);
         if ($onlyCities !== null) {
             $cities = array_values(array_intersect($cities, array_map('intval', $onlyCities)));
         }
         if ($cities === []) {
-            return new ReportTable($spec, $dataset, $measures, [], [], [], $colField !== null, []);
+            return new ReportTable($spec, $dataset, $measures, [], [], [], $colField !== null, [], count($levels));
         }
 
         $money = false;
@@ -132,24 +135,35 @@ final class ReportQuery
             $money = $money || ($m['field'] !== null && $dataset->field($m['field'])?->type === 'money');
         }
         $currency = $money ? $dataset->field((string) $dataset->currencyField()) : null;
-        $rowDim = self::dimensionSql($dataset, $rowField, $spec->grain($dataset, 'rows'), $spec->options('rows'));
+        $rowDims = array_map(fn (array $level) => self::dimensionSql($dataset, $dataset->field($level['field']), $level['grain'], $level['options']), $levels);
         $colDim = $colField === null ? null : self::dimensionSql($dataset, $colField, $spec->grain($dataset, 'columns'), $spec->options('columns'));
         $aggregates = [];
         foreach ($measures as $i => $m) {
             $aggregates[$m['key']] = self::measureSql($dataset, $m, "a{$i}");
         }
 
-        $sets = $colField === null ? ['r' => [true, false], '' => [false, false]]
-            : ['rc' => [true, true], 'r' => [true, false], 'c' => [false, true], '' => [false, false]];
+        // One SELECT per grouping: every row level (its subtotals) with and without the columns, the columns alone and everything, so
+        // every total is computed by the database (distinct counts stay exact). At most 3 levels: 8 queries for an element with columns.
+        $sets = [];
+        for ($depth = 1; $depth <= count($levels); $depth++) {
+            if ($colField !== null) {
+                $sets[] = [$depth, true];
+            }
+            $sets[] = [$depth, false];
+        }
+        if ($colField !== null) {
+            $sets[] = [0, true];
+        }
+        $sets[] = [0, false];
         $found = [];
-        foreach ($sets as $set => [$byRow, $byCol]) {
+        foreach ($sets as [$depth, $byCol]) {
             $parts = [];
             $bindings = [];
             $group = [];
-            if ($byRow) {
-                [$parts[], $more] = [$rowDim[0].' as g_r', $rowDim[1]];
-                array_push($bindings, ...$more);
-                $group[] = 'g_r';
+            for ($l = 0; $l < $depth; $l++) {
+                $parts[] = $rowDims[$l][0]." as g_r{$l}";
+                array_push($bindings, ...$rowDims[$l][1]);
+                $group[] = "g_r{$l}";
             }
             if ($byCol) {
                 [$parts[], $more] = [$colDim[0].' as g_c', $colDim[1]];
@@ -178,11 +192,15 @@ final class ReportQuery
                 foreach ($measures as $i => $m) {
                     $values[$m['key']] = self::measureValue($m['type'], $row, "a{$i}");
                 }
-                $found[$slice][$set][$byRow ? self::key($row->g_r) : ''][$byCol ? self::key($row->g_c) : ''] = $values;
+                $path = [];
+                for ($l = 0; $l < $depth; $l++) {
+                    $path[] = self::key($row->{"g_r{$l}"});
+                }
+                $found[$slice][$depth][$byCol ? 'c' : '-'][implode(ReportTable::SEPARATOR, $path)][$byCol ? self::key($row->g_c) : ''] = $values;
             }
         }
 
-        return $this->shapeTable($spec, $dataset, $measures, $rowField, $colField, $currency !== null, $found, $cities);
+        return $this->shapeTable($spec, $dataset, $measures, $levels, $colField, $currency !== null, $found, $cities);
     }
 
     /** The city-scoped, searched and filtered rows of a table, without the rows whose dimension is excluded as "not set". */
@@ -194,8 +212,15 @@ final class ReportQuery
         }
         $dataset->search($query, $search);
         $spec->filters->apply($query, $dataset, [], false);
-        foreach (['rows' => $spec->rows, 'columns' => $spec->columns] as $dimension => $key) {
-            if ($key === null || ($spec->options($dimension)['empty'] ?? 'show') !== 'exclude') {
+        if ($spec->where !== null) {
+            Conditions::apply($query, $dataset, $spec->where);
+        }
+        $excluded = [[$spec->columns, $spec->options('columns')]];
+        foreach ($spec->rowLevels($dataset) as $level) {
+            $excluded[] = [$level['field'], $level['options']];
+        }
+        foreach ($excluded as [$key, $options]) {
+            if ($key === null || ($options['empty'] ?? 'show') !== 'exclude') {
                 continue;
             }
             $field = $dataset->field($key);
@@ -257,7 +282,7 @@ final class ReportQuery
      */
     private static function measureSql(Dataset $dataset, array $m, string $alias): array
     {
-        [$condition, $bindings] = self::conditionSql($dataset, $m['filters']);
+        [$condition, $bindings] = self::conditionSql($dataset, $m['filters'], $m['where'] ?? null);
         $when = fn (string $value) => $condition === null ? $value : "CASE WHEN {$condition} THEN {$value} END";
         $twice = [...$bindings, ...$bindings];
         $field = $m['field'] === null ? null : $dataset->field($m['field'])->sql;
@@ -281,13 +306,16 @@ final class ReportQuery
      * @param  list<array>  $filters  already validated
      * @return array{0: ?string, 1: list<mixed>}
      */
-    private static function conditionSql(Dataset $dataset, array $filters): array
+    private static function conditionSql(Dataset $dataset, array $filters, ?array $where = null): array
     {
-        if ($filters === []) {
+        if ($filters === [] && $where === null) {
             return [null, []];
         }
         $query = $dataset->query()->getModel()->newModelQuery();
         (new QuerySpec($filters))->apply($query, $dataset, [], false);
+        if ($where !== null) {
+            Conditions::apply($query, $dataset, $where);
+        }
         $base = $query->toBase();
         $sql = preg_replace('/\Awhere\s+/i', '', $base->getGrammar()->compileWheres($base));
 
@@ -305,27 +333,51 @@ final class ReportQuery
         };
     }
 
-    /** @param  array<string, array<string, array<string, array<string, array<string, ?float>>>>>  $found  slice => set => row => column => measure => value */
-    private function shapeTable(ReportSpec $spec, Dataset $dataset, array $measures, Field $rowField, ?Field $colField, bool $byCurrency, array $found, array $cities): ReportTable
+    /**
+     * @param  list<array{field: string, grain: ?string, options: array}>  $levels  the row levels (ReportSpec::rowLevels())
+     * @param  array<string, array<int, array<string, array<string, array<string, array<string, ?float>>>>>>  $found  slice => depth => "c"|"-" => row path => column => measure => value
+     */
+    private function shapeTable(ReportSpec $spec, Dataset $dataset, array $measures, array $levels, ?Field $colField, bool $byCurrency, array $found, array $cities): ReportTable
     {
-        $rowOptions = $spec->options('rows');
+        $depthCount = count($levels);
+        $fields = array_map(fn (array $level) => $dataset->field($level['field']), $levels);
         $colOptions = $spec->options('columns');
-        $rowKeys = [];
+        $paths = [];
         $colKeys = [];
         foreach ($found as $sets) {
-            foreach (array_keys($sets['r'] ?? []) as $r) {
-                $rowKeys[(string) $r] = true;
+            for ($depth = 1; $depth <= $depthCount; $depth++) {
+                foreach (array_keys($sets[$depth]['-'] ?? []) as $path) {
+                    $paths[$depth][(string) $path] = true;
+                }
             }
-            foreach (array_keys($sets['c'][''] ?? []) as $c) {
+            foreach (array_keys($sets[0]['c'][''] ?? []) as $c) {
                 $colKeys[(string) $c] = true;
             }
         }
-        $rowOrder = self::groupOrder($rowField, $rowOptions, array_keys($rowKeys));
-        $colOrder = $colField === null ? [] : self::groupOrder($colField, $colOptions, array_keys($colKeys));
+        // Depth first: under each outer value its inner rows, then the outer value's own row (its subtotal).
         $rowLabels = [];
-        foreach ($rowOrder as $key) {
-            $rowLabels[$key] = self::groupLabel($rowField, $rowOptions, $key);
-        }
+        $walk = function (int $depth, ?string $prefix) use (&$walk, &$rowLabels, $paths, $levels, $fields, $depthCount): array {
+            $children = [];
+            foreach (array_keys($paths[$depth] ?? []) as $path) {
+                $parts = explode(ReportTable::SEPARATOR, (string) $path);
+                if ($prefix === null || implode(ReportTable::SEPARATOR, array_slice($parts, 0, $depth - 1)) === $prefix) {
+                    $children[$parts[$depth - 1]] = (string) $path;
+                }
+            }
+            $out = [];
+            foreach (self::groupOrder($fields[$depth - 1], $levels[$depth - 1]['options'], array_map('strval', array_keys($children))) as $key) {
+                $path = $children[$key];
+                $rowLabels[$path] = self::groupLabel($fields[$depth - 1], $levels[$depth - 1]['options'], $key);
+                if ($depth < $depthCount) {
+                    array_push($out, ...$walk($depth + 1, $path));
+                }
+                $out[] = $path;
+            }
+
+            return $out;
+        };
+        $rowOrder = $walk(1, null);
+        $colOrder = $colField === null ? [] : self::groupOrder($colField, $colOptions, array_keys($colKeys));
         $colLabels = [];
         foreach ($colOrder as $key) {
             $colLabels[$key] = self::groupLabel($colField, $colOptions, $key);
@@ -334,21 +386,23 @@ final class ReportQuery
         ksort($found);
         $slices = [];
         foreach ($found as $currency => $sets) {
-            if (! isset($sets['r'])) {
+            if (! isset($sets[1]['-'])) {
                 continue;
             }
             $cells = [];
-            foreach ($sets['rc'] ?? [] as $r => $byCol) {
-                foreach ($byCol as $c => $values) {
-                    $cells[(string) $r][(string) $c] = $values;
+            $rowTotals = [];
+            for ($depth = 1; $depth <= $depthCount; $depth++) {
+                foreach ($sets[$depth]['c'] ?? [] as $r => $byCol) {
+                    foreach ($byCol as $c => $values) {
+                        $cells[(string) $r][(string) $c] = $values;
+                    }
+                }
+                foreach ($sets[$depth]['-'] ?? [] as $r => $byCol) {
+                    $rowTotals[(string) $r] = $byCol[''];
                 }
             }
-            $rowTotals = [];
-            foreach ($sets['r'] as $r => $byCol) {
-                $rowTotals[(string) $r] = $byCol[''];
-            }
             $colTotals = [];
-            foreach ($sets['c'] ?? [] as $byCol) {
+            foreach ($sets[0]['c'] ?? [] as $byCol) {
                 foreach ($byCol as $c => $values) {
                     $colTotals[(string) $c] = $values;
                 }
@@ -360,12 +414,12 @@ final class ReportQuery
                 'cells' => $cells,
                 'rowTotals' => $rowTotals,
                 'colTotals' => $colTotals,
-                'grand' => $sets['']['']['']
+                'grand' => $sets[0]['-']['']['']
                     ?? array_fill_keys(array_column($measures, 'key'), null),
             ];
         }
 
-        return new ReportTable($spec, $dataset, $measures, $slices, $rowLabels, $colLabels, $colField !== null, $cities);
+        return new ReportTable($spec, $dataset, $measures, $slices, $rowLabels, $colLabels, $colField !== null, $cities, $depthCount);
     }
 
     /** Label of a group key of a dimension with groups or bands (see dimensionSql()); otherwise as label(). */

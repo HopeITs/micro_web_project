@@ -43,7 +43,7 @@
 </head>
 <body>
 <main>
-    <div class="bar"><button type="button" onclick="window.print()">{{ __('kobo.visit.print_now') }}</button><a href="{{ route('kobo.visit.show', ['locale' => $locale, 'submission' => $submission->id]) }}">{{ __('hc.back') }}</a></div>
+    <div class="bar"><button type="button" onclick="window.print()">{{ __('kobo.visit.print_now') }}</button><a href="{{ route('kobo.visit.show', ['locale' => $locale, 'submission' => $submission->id]) }}">{{ __('kobo.visit.back_to_visit') }}</a></div>
     <h1>{{ __('kobo.visit.paper_title') }}</h1>
     <p class="form-name">{{ $submission->form_name ?: $form['form']?->form_name }}@if($form['form']) · {{ __('kobo.types.'.$form['form']->visit_type) }} · {{ $category($form['form']->visit_category) }}@endif</p>
     <table class="rows">

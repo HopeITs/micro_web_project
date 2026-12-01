@@ -6,7 +6,6 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Reports\Search\SearchService;
 use App\Support\Datasets\DatasetRegistry;
-use App\Support\DataHub;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -38,13 +37,14 @@ final class Navigation
             ['key' => 'attachments', 'icon' => 'file', 'route' => 'attachments.index', 'capability' => 'attachments.download'],
         ],
         'field' => [
+            // The visits section (the Kobo forms entered on the website; owner, 1 Dec 2026: named "Visits", no sync wording).
+            ['key' => 'kobo', 'icon' => 'map', 'route' => 'kobo.index', 'capability' => 'visits.manage'],
             // M4.12: the schedule, with the results report and the visitor statistics (administrator) under it.
-            ['key' => 'visits', 'icon' => 'map', 'route' => 'visits.schedule', 'capability' => 'visits.view'],
+            ['key' => 'visits', 'icon' => 'calendar', 'route' => 'visits.schedule', 'capability' => 'visits.view'],
             ['key' => 'visit_results', 'icon' => 'route', 'route' => 'visits.results', 'capability' => 'me_visits.view'],
             ['key' => 'visitor_statistics', 'icon' => 'chart', 'route' => 'visits.statistics', 'capability' => 'visits.statistics'],
             // M4.13: the list of all special cases (each project's cases open from its page).
             ['key' => 'special_cases', 'icon' => 'cases', 'route' => 'special-cases.index', 'capability' => 'special_cases.view'],
-            ['key' => 'kobo', 'icon' => 'sync', 'route' => 'kobo.index', 'capability' => 'visits.manage'],
             ['key' => 'meetings', 'icon' => 'meeting', 'route' => 'meetings.index', 'capability' => 'profession_meetings.view'],
         ],
         'tools' => [

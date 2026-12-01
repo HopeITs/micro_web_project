@@ -91,7 +91,7 @@ final class KoboVisitService
         } elseif ($form->fixed_stage !== null) {
             $stage = (int) $form->fixed_stage;
         } else {
-            $field = $form->stage_field === null ? null : collect($this->spec($form)['fields'])->firstWhere('path', $form->stage_field);
+            $field = collect($this->spec($form)['fields'])->firstWhere('role', 'stage');
             $stage = $field === null ? null : $this->stageNumber((string) (is_scalar($a[$field['index']] ?? null) ? $a[$field['index']] : ''));
         }
         $kind = $form->visit_category === 'vehicle' ? 'v' : 'o';
@@ -135,7 +135,7 @@ final class KoboVisitService
                 $path === self::BENEFICIARY_FIELD => 'person',
                 $path === $form->visitor_choice_field, $path === $form->visitor_text_field, str_contains((string) $field['type'], ' Names_') => 'visitor',
                 $path === $form->vehicle_number_field => 'plate',
-                $path === $form->stage_field => 'stage',
+                $path === $form->stage_field, $this->asksStage($form, $field) => 'stage',
                 default => KoboAutofill::role((string) $form->form_uid, $field),
             };
             $group = null;
@@ -625,13 +625,25 @@ final class KoboVisitService
         if ($form->fixed_stage !== null) {
             return (int) $form->fixed_stage;
         }
-        $form->stage_field !== null || $this->fail('a', 'stage_missing');
-        $number = $this->stageNumber((string) ($answers[$form->stage_field] ?? ''));
+        $field = collect($spec['fields'])->firstWhere('role', 'stage');
+        $field !== null || $this->fail('a', 'stage_missing');
+        $number = $this->stageNumber((string) ($answers[$field['path']] ?? ''));
         if ($number !== null) {
             return $number;
         }
-        $index = collect($spec['fields'])->firstWhere('path', $form->stage_field)['index'] ?? 0;
-        $this->fail('a.'.$index, 'stage');
+        $this->fail('a.'.$field['index'], 'stage');
+    }
+
+    /**
+     * A monitoring form whose configuration names no stage question and no fixed stage: its visit-number question is recognised from the
+     * form itself, a single choice whose every choice is a stage (M1…M4).
+     */
+    private function asksStage(object $form, array $field): bool
+    {
+        $codes = array_column($field['choices'] ?? [], 'code');
+
+        return $form->stage_field === null && $form->fixed_stage === null && $form->visit_type === 'monitoring' && empty($field['repeat'])
+            && KoboCatalog::kind($field) === 'select_one' && $codes !== [] && array_filter($codes, fn ($c) => $this->stageNumber((string) $c) === null) === [];
     }
 
     /** "M2" or "M&E_2" → 2. */

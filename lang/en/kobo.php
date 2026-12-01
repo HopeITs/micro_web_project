@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'title' => 'Kobo sync', 'intro' => 'The Kobo forms the desktop programme downloaded: answers, results, review queues and visitor names.',
-    'read_only' => 'Kobo visits are entered, edited and deleted here (the "New Kobo visit" button). Visits the desktop downloaded stay read and review only, with review decisions in the desktop, until the sync is retired.',
+    'title' => 'Visits', 'intro' => 'Project visits on the Kobo forms: answers, results, review queues and visitor names.',
+    'read_only' => 'Visits are entered, edited and deleted here (the "New visit" button). Visits the desktop downloaded from Kobo earlier stay read and review only.',
     'tabs' => ['submissions' => 'Submissions', 'results' => 'Results', 'reviews' => 'Review', 'visitors' => 'Visitors'],
     'search' => 'Search', 'search_placeholder' => 'Project number, name, form or submitter', 'search_number' => 'Project number',
     'form' => 'Form', 'all_forms' => 'All forms', 'type' => 'Visit type', 'status' => 'Status', 'from' => 'From', 'to' => 'To',
@@ -27,11 +27,11 @@ return [
     'mappings' => 'Kobo name mappings (:count)', 'mappings_hint' => 'The Kobo user name and the name shown for the visitor.',
     'display_name' => 'Display name', 'account' => 'Account', 'ignored' => 'Ignored',
     'unlinked' => 'Visitors without an account (:count)', 'unlinked_hint' => 'Visitor names on Kobo visits that have no website account.',
-    'saved' => 'Visit saved.', 'deleted' => 'Visit deleted.', 'new_visit' => 'New Kobo visit', 'edit' => 'Open / edit',
+    'saved' => 'Visit saved.', 'deleted' => 'Visit deleted.', 'new_visit' => 'New visit', 'edit' => 'Open / edit',
     'origin' => ['web' => 'Entered on the website', 'kobo' => 'From Kobo'],
     'draft' => ['found' => 'A draft saved on this device was found (:at). Restore it?', 'lost' => 'The connection was lost. Your answers are kept on this device; when it is back press "Send draft".', 'restore' => 'Restore the draft', 'send' => 'Send draft', 'discard' => 'Discard the draft'],
     'visit' => [
-        'title' => 'Kobo visit', 'back' => 'Back to Kobo', 'choose_form' => 'Choose the form', 'choose_hint' => 'Forms suggested for this project carry a star. The visit is stored as it used to arrive from Kobo, so it shows in the results, schedule and statistics.',
+        'title' => 'Visit', 'back' => 'Back to visits', 'choose_form' => 'Choose the form', 'choose_hint' => 'Forms suggested for this project carry a star. The visit is stored as it used to arrive from Kobo, so it shows in the results, schedule and statistics.',
         'no_forms' => 'This city has no forms', 'no_forms_hint' => 'Kobo forms are added to the city with the data transfer.', 'basics' => 'Visit details', 'person' => 'Beneficiary or partner',
         'stage_production' => 'The visit number is set from the previous visit and the "production started" answer.', 'stage_fixed' => 'The form sets the visit number.', 'other_section' => 'Other questions',
         'geopoint' => 'latitude longitude', 'locate' => 'My location', 'locate_failed' => 'The location could not be read.', 'add_row' => 'Add a row', 'remove_row' => 'Remove row', 'delete_confirm' => 'Delete this visit?',
@@ -40,7 +40,7 @@ return [
         'blocked_title' => 'No visit can be added to this project.', 'opening_taken' => 'opening visit already recorded', 'from_file' => 'From the project file',
         'prefilled' => 'Filled from the project file; correct it if needed.', 'digits_only' => 'This box takes numbers only.',
         'print' => 'Print the visit', 'print_now' => 'Print', 'paper_title' => 'Visit report', 'paper_empty' => 'No saved answers.', 'printed' => 'Printed by :by on :at',
-        'visit_date' => 'Visit date', 'signature' => 'Visitor signature',
+        'visit_date' => 'Visit date', 'signature' => 'Visitor signature', 'back_to_visit' => 'Back to the visit',
     ],
     'blocked' => ['not_funded' => 'Not funded: no visit can be added', 'rehab' => 'Rehabilitation project: no Kobo visits'],
     'errors' => [

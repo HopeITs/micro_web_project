@@ -506,7 +506,10 @@ class KoboVisitScenarioTest extends TestCase
     {
         $this->as('role.data-entry');
         $project = $this->project();
+        // A form whose configuration names no stage question: the visit-number question is recognised from the form itself.
+        DB::table('kobo_forms')->where('form_uid', self::MONITORING)->update(['stage_field' => null]);
         $this->monitoring($project, 'M&E_1')->assertHasNoErrors();
+        $this->assertSame('1', (string) DB::table('me_visits')->where('project_id', $project->id)->value('visit_number'));
         $this->page($project, self::MONITORING)->set('date', '2026-08-01')->set('a.'.$this->index(self::MONITORING, '__010'), 'M&E_1')
             ->assertSee(__('kobo.errors.number_used', ['number' => 1]));
         $this->opening($project)->assertHasNoErrors();
@@ -531,7 +534,7 @@ class KoboVisitScenarioTest extends TestCase
         $this->opening($project)->assertHasNoErrors();
         $submission = (int) DB::table('kobo_submissions')->whereNull('kobo_submission_id')->value('id');
         $this->get('/ar/kobo/visits/'.$submission)->assertOk()->assertSee('/ar/kobo/visits/'.$submission.'/print');
-        $this->get('/ar/kobo/visits/'.$submission.'/print')->assertOk()->assertSee('شارع الجلاء')->assertSee(__('kobo.visit.paper_title'))->assertSee('window.print()', false);
+        $this->get('/ar/kobo/visits/'.$submission.'/print')->assertOk()->assertSee('شارع الجلاء')->assertSee(__('kobo.visit.paper_title'))->assertSee(__('kobo.visit.back_to_visit'))->assertSee('window.print()', false);
         $this->get('/en/kobo/visits/'.$submission.'/print')->assertOk();
 
         $crop = $this->index(self::AGRI_OPENING, 'general_info/land_inventory/crop_type');

@@ -250,6 +250,9 @@
                                                                 @endforeach
                                                             </select>
                                                         </x-hc.field>
+                                                        @if(($draft[$dim]['lost'] ?? '') !== '')
+                                                            <x-hc.alert type="warning">{{ __('reports_page.edit_lost_'.$draft[$dim]['lost']) }}</x-hc.alert>
+                                                        @endif
                                                         @if($chosen['date'] ?? false)
                                                             <x-hc.field :label="__('report_builder.grain')" for="rp-ed-{{ $dim }}-grain">
                                                                 <select id="rp-ed-{{ $dim }}-grain" class="hc-select" wire:model="draft.{{ $dim }}.grain">

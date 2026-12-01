@@ -358,7 +358,7 @@ class ReportsPage extends Component
     public function addMeasure(): void
     {
         if ($this->editing !== null && count($this->draft['measures'] ?? []) < ReportSpec::MAX_MEASURES) {
-            $this->draft['measures'][] = ['key' => '', 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', 'filters' => []];
+            $this->draft['measures'][] = ReportItemEditor::newMeasure($this->draft['measures']);
         }
     }
 

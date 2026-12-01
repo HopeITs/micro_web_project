@@ -345,4 +345,43 @@ class ReportsPageScenarioTest extends TestCase
         $this->assertSame($report->pages, $theirs->get('pages'));
         $this->assertSame($report->pages, $report->fresh()->pages);
     }
+
+    public function test_changing_a_field_warns_that_its_bands_or_groups_go_and_choosing_it_again_brings_them_back(): void
+    {
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'city_statistical');
+        [$p, $j] = $this->findItem($page->get('pages'), fn ($i) => $i['type'] === 'table' && ($i['data']['rows']['field'] ?? null) === 'owner_years');
+        $original = $page->get('pages')[$p]['items'][$j];
+        $page->call('selectPage', $p)->call('editItem', $j)->assertDontSee(__('reports_page.edit_lost_bands'))
+            ->set('draft.rows.field', 'owner_sex')->assertSet('draft.rows.lost', 'bands')->assertSee(__('reports_page.edit_lost_bands'));
+        // The same field again: nothing is dropped.
+        $page->set('draft.rows.field', 'owner_years')->assertSet('draft.rows.lost', '')->assertDontSee(__('reports_page.edit_lost_bands'));
+        $this->assertCount(3, $page->get('draft')['rows']['bands']);
+        // Cancel keeps them.
+        $page->set('draft.rows.field', 'owner_sex')->call('cancelEdit');
+        $this->assertSame($original, $page->get('pages')[$p]['items'][$j]);
+
+        // Value groups too (ongoing / closed of the funded projects).
+        [$p, $j] = $this->findItem($page->get('pages'), fn ($i) => ! empty($i['data']['rows']['groups']));
+        $page->call('selectPage', $p)->call('editItem', $j)->set('draft.rows.field', 'stage')
+            ->assertSet('draft.rows.lost', 'groups')->assertSee(__('reports_page.edit_lost_groups'));
+    }
+
+    public function test_an_added_measure_never_clashes_and_a_refusal_names_its_reason(): void
+    {
+        app()->setLocale('en');
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)
+            ->set('question', 'number of projects by status')->call('ask')->call('addAnswer', true);
+        $p = $page->get('current');
+        // The first measure is named "m2" (as a live number may refer to it); the added one takes a key of its own.
+        $page->call('editItem', 0)->set('draft.measures.0.key', 'm2')->call('addMeasure');
+        $this->assertSame('m3', $page->get('draft')['measures'][1]['key']);
+        $page->call('applyEdit')->assertSet('draftError', null);
+        $this->assertSame(['m2', 'm3'], array_column($page->get('pages')[$p]['items'][0]['data']['measures'], 'key'));
+
+        // A clash typed by hand is refused with its own reason, not a generic message.
+        $page->call('editItem', 0)->set('draft.measures.1.key', 'm2')->call('applyEdit')
+            ->assertSet('draftError', __('reports_page.edit_invalid').' '.__('reports_page.reason_key_twice', ['measure' => __('reports_page.edit_measure_n', ['n' => 2]), 'key' => 'm2']))
+            ->assertSet('editing', 0);
+        $this->assertSame(['m2', 'm3'], array_column($page->get('pages')[$p]['items'][0]['data']['measures'], 'key'));
+    }
 }

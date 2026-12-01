@@ -9,6 +9,7 @@ use App\Services\Reports\Saved\ReportDefinition;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\Field;
+use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\ReportSpec;
 use Illuminate\Validation\ValidationException;
 
@@ -99,8 +100,11 @@ final class ReportItemEditor
                 'bands' => array_map(fn ($b) => ['from' => isset($b['from']) ? (string) $b['from'] : '', 'to' => isset($b['to']) ? (string) $b['to'] : '',
                     'label' => (string) ($b['label'] ?? '')], (array) ($d['bands'] ?? [])),
                 'empty' => (string) ($d['empty'] ?? ''),
+                'lost' => '',
             ];
         };
+        $rows = $dimension($data['rows'] ?? null);
+        $columns = $dimension($data['columns'] ?? null);
 
         return [
             'kind' => $item['type'] === 'chart' ? (string) $item['chart'] : 'table',
@@ -108,14 +112,16 @@ final class ReportItemEditor
             'total' => (bool) ($item['total'] ?? true),
             'percent' => (bool) ($item['percent'] ?? false),
             'source' => (string) $data['source'],
-            'rows' => $dimension($data['rows'] ?? null),
-            'columns' => $dimension($data['columns'] ?? null),
+            'rows' => $rows,
+            'columns' => $columns,
             'measures' => array_map(fn ($m) => [
                 'key' => (string) ($m['key'] ?? ''), 'type' => (string) $m['type'], 'field' => (string) ($m['field'] ?? ''),
                 'percent' => (string) ($m['percent'] ?? ''), 'label' => (string) ($m['label'] ?? ''), 'filters' => (array) ($m['filters'] ?? []),
             ], (array) $data['measures']),
             'filters' => (array) ($data['filters'] ?? []),
             'dropped' => false,
+            // The dimensions as the item had them: choosing their field again brings back their groups and bands.
+            'original' => ['source' => (string) $data['source'], 'rows' => $rows, 'columns' => $columns],
         ];
     }
 
@@ -128,6 +134,9 @@ final class ReportItemEditor
         $draft['dropped'] = $draft['dropped'] || $draft['filters'] !== [] || array_filter(array_column($draft['measures'], 'filters')) !== [];
         $draft['rows'] = $this->freshDimension($first, $fields[$first] ?? null);
         $draft['columns'] = $this->freshDimension('', null);
+        foreach (['rows', 'columns'] as $dimension) {
+            $draft[$dimension]['lost'] = self::carried($draft['original'][$dimension] ?? null);
+        }
         $draft['measures'] = [['key' => '', 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', 'filters' => []]];
         $draft['filters'] = [];
 
@@ -138,9 +147,44 @@ final class ReportItemEditor
     public function withField(array $draft, string $dimension, Dataset $dataset): array
     {
         $key = (string) $draft[$dimension]['field'];
+        $original = $draft['original'][$dimension] ?? null;
+        if ($original !== null && ($draft['original']['source'] ?? null) === $dataset->key() && $original['field'] === $key) {
+            $draft[$dimension] = $original; // the item's own field again: its groups or bands come back
+
+            return $draft;
+        }
         $draft[$dimension] = $this->freshDimension($key, $this->dimensionFields($dataset)[$key] ?? null);
+        $draft[$dimension]['lost'] = self::carried($original);
 
         return $draft;
+    }
+
+    /** "groups" or "bands" when the item's own dimension carries them (they go when its field changes), else "". */
+    private static function carried(?array $dimension): string
+    {
+        return match (true) {
+            ($dimension['groups'] ?? []) !== [] => 'groups',
+            ($dimension['bands'] ?? []) !== [] => 'bands',
+            default => '',
+        };
+    }
+
+    /**
+     * A measure to add: a key no measure of the item uses, its own or the one a keyless measure gets by its place (m1, m2, ...), so the
+     * existing keys (and any {{n:key}} that names them) stay as they are.
+     */
+    public static function newMeasure(array $measures): array
+    {
+        $used = [];
+        foreach (array_values($measures) as $i => $m) {
+            $used[($m['key'] ?? '') === '' ? 'm'.($i + 1) : $m['key']] = true;
+        }
+        $n = count($measures) + 1;
+        while (isset($used['m'.$n])) {
+            $n++;
+        }
+
+        return ['key' => 'm'.$n, 'type' => 'count', 'field' => '', 'percent' => '', 'label' => '', 'filters' => []];
     }
 
     private function freshDimension(string $key, ?array $field): array
@@ -151,6 +195,7 @@ final class ReportItemEditor
             'groups' => [],
             'bands' => ($field['bands'] ?? false) ? [['from' => '', 'to' => '18', 'label' => ''], ['from' => '18', 'to' => '', 'label' => '']] : [],
             'empty' => '',
+            'lost' => '',
         ];
     }
 
@@ -206,6 +251,15 @@ final class ReportItemEditor
             : array_filter(['type' => 'chart', 'chart' => $draft['kind'], 'title' => $title, 'data' => $data, 'percent' => ($draft['percent'] ?? false) ? true : null],
                 fn ($v) => $v !== null && $v !== '');
 
+        // The engine's own check first, so a refusal names its reason (ReportDefinition only says which part).
+        try {
+            $errors = ReportDefinition::spec($dataset, $data)->errors($dataset);
+        } catch (InvalidQuerySpec $e) {
+            $errors = $e->errors();
+        }
+        if ($errors !== []) {
+            $this->refuse(__('reports_page.edit_invalid').' '.$this->reason((string) $errors[0], $data['measures']));
+        }
         try {
             $this->definition->validate([['type' => 'page', 'title' => 'x', 'items' => [$item]]]);
         } catch (ValidationException $e) {
@@ -254,6 +308,26 @@ final class ReportItemEditor
         }
 
         return $out;
+    }
+
+    /** An engine error in words the person can act on; an unknown one is shown as it is. */
+    private function reason(string $error, array $measures): string
+    {
+        $measure = fn (string $i) => (string) ($measures[(int) $i]['label'] ?? __('reports_page.edit_measure_n', ['n' => (int) $i + 1]));
+
+        return match (true) {
+            preg_match('/^measures\.(\d+): key \[(.+)\] is used twice/', $error, $m) === 1 => __('reports_page.reason_key_twice', ['measure' => $measure($m[1]), 'key' => $m[2]]),
+            preg_match('/^measures\.(\d+): key:/', $error, $m) === 1 => __('reports_page.reason_key', ['measure' => $measure($m[1])]),
+            preg_match('/^measures\.(\d+): a percent does not apply/', $error, $m) === 1 => __('reports_page.reason_percent', ['measure' => $measure($m[1])]),
+            preg_match('/^measures\.(\d+): this data has no (beneficiary|family)/', $error, $m) === 1 => __('reports_page.reason_no_'.($m[2] === 'family' ? 'family' : 'person'), ['measure' => $measure($m[1])]),
+            preg_match('/^measures\.(\d+): .*needs a number or money field/', $error, $m) === 1 => __('reports_page.reason_field', ['measure' => $measure($m[1])]),
+            preg_match('/^measures\.(\d+): label:/', $error, $m) === 1 => __('reports_page.reason_label', ['measure' => $measure($m[1])]),
+            preg_match('/^(rows|columns)\.bands\.(\d+): from must be below to/', $error, $m) === 1 => __('reports_page.reason_band_order', ['n' => (int) $m[2] + 1]),
+            preg_match('/^(rows|columns)\.bands\.(\d+)\.label:/', $error, $m) === 1 => __('reports_page.reason_band_label', ['n' => (int) $m[2] + 1]),
+            preg_match('/^(rows|columns)\.groups\.(\d+)\.label: used twice/', $error, $m) === 1 => __('reports_page.reason_group_twice', ['n' => (int) $m[2] + 1]),
+            preg_match('/^(rows|columns)\.groups\.(\d+)\.label:/', $error, $m) === 1 => __('reports_page.reason_group_label', ['n' => (int) $m[2] + 1]),
+            default => $error,
+        };
     }
 
     private function number(mixed $value): int|float|null

@@ -16,7 +16,8 @@ return [
         'donor_group' => 'المجموعة', 'currency' => 'العملة', 'exchange_rate' => 'سعر الصرف', 'amount' => 'المبلغ', 'taken_on' => 'تاريخ القرض', 'returned_amount' => 'المبلغ المسترد', 'installment_amount' => 'مبلغ القسط', 'installments_count' => 'عدد الأقساط', 'rate' => 'نسبة الاسترداد', 'receipt_number' => 'رقم الإيصال', 'note' => 'ملاحظات', 'loan' => 'القرض', 'installment' => 'القسط', 'installments' => 'الأقساط', 'visit_notices' => 'إشعارات الزيارات', 'notices_removed' => 'إشعارات حُذفت',
         'visit' => 'الزيارة', 'visit_date' => 'تاريخ الزيارة', 'vehicle_number' => 'رقم اللوحة', 'street' => 'منطقة المشروع', 'address_after_fund' => 'العنوان التفصيلي', 'indicators' => 'المؤشرات', 'office_comments' => 'ملاحظات المستفيد', 'answer' => 'إجابة', 'office' => 'تقييم المكتب', 'visitors' => 'الزوار', 'notices_seen' => 'إشعارات قُرئت', 'notices_unseen' => 'إشعارات أعيدت غير مقروءة', 'visit_number' => 'رقم الزيارة', 'profit' => 'الربح الصافي', 'answer_1' => 'إجابة نصية', 'notes' => 'ملاحظات المستفيد', 'result' => 'النتيجة', 'notice' => 'الإشعار', 'notice_date' => 'تاريخ الإشعار', 'change_reason' => 'سبب التغيير',
         'case' => 'المراجعة', 'case_date' => 'تاريخ المراجعة', 'case_type' => 'نوع المراجعة', 'recorder' => 'مسجّل الطلب', 'reason' => 'سبب المراجعة', 'description' => 'تفاصيل المراجعة', 'action' => 'الإجراء المتّبع',
-        'attachment' => ['original_name' => 'اسم الملف', 'type' => 'نوع المرفق', 'category' => 'فئة المرفق']],
+        'attachment' => ['original_name' => 'اسم الملف', 'type' => 'نوع المرفق', 'category' => 'فئة المرفق'],
+        'report' => ['name' => 'اسم التقرير', 'params' => 'معاملات التقرير', 'pages' => 'صفحات التقرير', 'is_shared' => 'المشاركة']],
     'col' => [
         'number' => 'الرقم', 'desktop_number' => 'رقم البرنامج', 'time' => 'الوقت', 'account' => 'الحساب', 'user' => 'المستخدم', 'city' => 'المدينة',
         'action' => 'الإجراء', 'kind' => 'النوع', 'record' => 'السجل', 'changes' => 'ما الذي تغيّر', 'event' => 'رمز الحدث', 'details' => 'تفاصيل', 'table' => 'الشاشة / الجدول', 'description' => 'الوصف',
@@ -35,6 +36,7 @@ return [
         'password_reset_denied' => 'استعادة كلمة مرور مرفوضة', 'password_rehashed' => 'تحديث تخزين كلمة المرور',
         'account_provisioned' => 'إنشاء حساب', 'legacy_linked' => 'ربط هوية البرنامج', 'legacy_revoked' => 'فك ربط هوية البرنامج', 'legacy_restored' => 'إعادة ربط هوية البرنامج',
         'capability_granted' => 'منح صلاحية', 'capability_revoked' => 'سحب صلاحية', 'saved_views_created' => 'حفظ عرض', 'saved_views_deleted' => 'حذف عرض محفوظ',
+        'reports_created' => 'حفظ تقرير جديد', 'reports_updated' => 'تعديل تقرير محفوظ', 'reports_deleted' => 'حذف تقرير محفوظ', 'reports_shared' => 'مشاركة تقرير', 'reports_unshared' => 'إيقاف مشاركة تقرير', 'reports_copied' => 'نسخ تقرير', 'reports_downloaded' => 'تنزيل تقرير',
         'accounts_role_assigned' => 'تعيين دور', 'accounts_role_revoked' => 'سحب دور', 'accounts_email_set' => 'تغيير البريد',
         'accounts_disabled' => 'تعطيل حساب', 'accounts_enabled' => 'تفعيل حساب', 'accounts_tasks_saved' => 'حفظ مسؤوليات المهام',
         'logs_listed' => 'فتح سجل الأحداث', 'reports_exported' => 'تصدير تقرير', 'national_checked' => 'فحص رقم وطني',

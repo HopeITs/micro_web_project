@@ -113,3 +113,18 @@
 - **What it changes:** transfer rule `yes_no` on `person_work_experiences.status` (desktop `Yes`, `No`, `NO` → `yes`, `no`). No table or column changes. A new transfer is needed.
 - **Same day, website rules (no schema change):** a stored checklist "Yes" without its desktop detail stays savable and is asked for only when newly recorded ("الإلزام للجديد فقط"); the monitoring visit result keeps being recalculated from the current marks ("إعادة الحساب كما هو").
 - **Approved SHA-256:** `5bfa8420088da1e6fab4ad42bd1f7cf589447877f2dcc6799300c9fafb230bf9`, covering [unified-schema-v1.8.json](unified-schema-v1.8.json).
+
+## Addendum v1.9 — saved reports of the Reports page (X6.3, task R4a)
+
+- **Approved by the user:** 1 December 2026, with the words "نعم، أعتمده": the `reports` table exactly as presented in [reports-plan.md](../x6-simple-ui/reports-plan.md) §3, with its four rules. `database/schema/approved.php` declares v1.9.
+- **Why:** `saved_views` holds the definition of one table and refuses free text; a report is a list of pages that includes text its author writes.
+- **What it adds:** one table, `reports` (10 columns; 158 tables, 1,761 columns; v1.8 had 157 and 1,751): `account_id` (FK `web_accounts`), `name` (160), `template_key` (32, optional), `params` (JSON), `pages` (JSON), `is_shared`, `lock_version`, `created_at`, `updated_at`. Unique (`account_id`, `name`); index (`is_shared`). No transfer source (it starts empty). Nothing existing changes.
+- **Rules approved with it:**
+  1. A shared report is seen, read only, by whoever has the Reports page, with the figures of their own cities and permissions, and they may copy it. Only the owner changes or deletes it.
+  2. Text is stored as written; saving is refused when it holds an 11-digit number (national number) or a mobile number.
+  3. Creating, changing, deleting and downloading are recorded in the audit log.
+  4. Single pivot tables stay in `saved_views`.
+- **Privacy and city scoping:** `pages` holds author text and data definitions only, never computed values or records. No `city_id`: values are computed at view time.
+- **Tooling note:** a table may declare `fk_index: false` (passed through by `build-schema.php`, honoured by `generate-migrations.php`), so `reports` gets no index beyond the approved ones: the unique (`account_id`, `name`) serves its foreign key. v1.8 regenerates byte-identical (SHA unchanged).
+- **Approved SHA-256:** `ad4b7c778a28edce298bf483ef8c067f33220673e3248965e4a77c01eb5acf34`, covering [unified-schema-v1.9.json](unified-schema-v1.9.json).
+- **What this allows:** the migration, model and code for saved reports follow v1.9 without asking again. No other table, column or index change is approved.

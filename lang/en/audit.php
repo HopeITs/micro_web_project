@@ -16,7 +16,8 @@ return [
         'donor_group' => 'Donor group', 'currency' => 'Currency', 'exchange_rate' => 'Exchange rate', 'amount' => 'Amount', 'taken_on' => 'Loan date', 'returned_amount' => 'Amount to return', 'installment_amount' => 'Instalment amount', 'installments_count' => 'Number of instalments', 'rate' => 'Repayment rate', 'receipt_number' => 'Receipt number', 'note' => 'Note', 'loan' => 'Loan', 'installment' => 'Instalment', 'installments' => 'Instalments', 'visit_notices' => 'Visit notices', 'notices_removed' => 'Notices removed',
         'visit' => 'Visit', 'visit_date' => 'Visit date', 'vehicle_number' => 'Plate number', 'street' => 'Project area', 'address_after_fund' => 'Detailed address', 'indicators' => 'Indicators', 'office_comments' => 'Beneficiary comments', 'answer' => 'Answer', 'office' => 'Office rating', 'visitors' => 'Visitors', 'notices_seen' => 'Notices read', 'notices_unseen' => 'Notices unread again', 'visit_number' => 'Visit number', 'profit' => 'Net profit', 'answer_1' => 'Text answer', 'notes' => 'Beneficiary notes', 'result' => 'Result', 'notice' => 'Notice', 'notice_date' => 'Notice date', 'change_reason' => 'Reason for the change',
         'case' => 'Case', 'case_date' => 'Case date', 'case_type' => 'Case type', 'recorder' => 'Recorded by', 'reason' => 'Reason', 'description' => 'Details', 'action' => 'Action taken',
-        'attachment' => ['original_name' => 'File name', 'type' => 'Attachment type', 'category' => 'Attachment category']],
+        'attachment' => ['original_name' => 'File name', 'type' => 'Attachment type', 'category' => 'Attachment category'],
+        'report' => ['name' => 'Report name', 'params' => 'Report parameters', 'pages' => 'Report pages', 'is_shared' => 'Sharing']],
     'col' => [
         'number' => 'No.', 'desktop_number' => 'Desktop no.', 'time' => 'Time', 'account' => 'Account', 'user' => 'User', 'city' => 'City',
         'action' => 'Action', 'kind' => 'Kind', 'record' => 'Record', 'changes' => 'What changed', 'event' => 'Event code', 'details' => 'Details', 'table' => 'Screen / table', 'description' => 'Description',
@@ -35,6 +36,7 @@ return [
         'password_reset_denied' => 'Password reset refused', 'password_rehashed' => 'Password storage upgraded',
         'account_provisioned' => 'Account created', 'legacy_linked' => 'Desktop identity linked', 'legacy_revoked' => 'Desktop identity unlinked', 'legacy_restored' => 'Desktop identity restored',
         'capability_granted' => 'Permission granted', 'capability_revoked' => 'Permission removed', 'saved_views_created' => 'View saved', 'saved_views_deleted' => 'Saved view deleted',
+        'reports_created' => 'Saved a new report', 'reports_updated' => 'Changed a saved report', 'reports_deleted' => 'Deleted a saved report', 'reports_shared' => 'Shared a report', 'reports_unshared' => 'Stopped sharing a report', 'reports_copied' => 'Copied a report', 'reports_downloaded' => 'Downloaded a report',
         'accounts_role_assigned' => 'Role assigned', 'accounts_role_revoked' => 'Role removed', 'accounts_email_set' => 'E-mail changed',
         'accounts_disabled' => 'Account disabled', 'accounts_enabled' => 'Account enabled', 'accounts_tasks_saved' => 'Task responsibilities saved',
         'logs_listed' => 'Opened the audit log', 'reports_exported' => 'Exported a report', 'national_checked' => 'Checked a national number',

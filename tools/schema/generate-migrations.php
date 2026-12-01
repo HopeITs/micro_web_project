@@ -9,6 +9,7 @@
  * with the version, e.g. "v1.5 ... جديد") goes into its own migration per version, numbered after the foreign-key
  * migration (v1.5 → 000105) and carrying its own foreign keys; `php artisan migrate` then adds only those tables.
  * The optional per-table `indexes` key lists composite non-unique indexes.
+ * `fk_index: false` adds no separate index for the table's foreign keys (a composite unique that starts with the column serves it).
  *
  * Usage: php tools/schema/generate-migrations.php
  */
@@ -121,7 +122,7 @@ function createBlock(string $name, array $t, array &$fks, bool $inlineFks): stri
             } else {
                 $fks[$name][] = [$c['name'], $c['references']];
             }
-            if (empty($c['index']) && empty($c['unique'])) {
+            if (empty($c['index']) && empty($c['unique']) && ($t['fk_index'] ?? true)) {
                 $lines[] = "            \$table->index('{$c['name']}', '".shortName($name, $c['name'].'_ix')."');";
             }
         }

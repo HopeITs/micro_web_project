@@ -22,13 +22,13 @@ class UnifiedSchemaTest extends TestCase
     public function test_the_schema_file_is_the_approved_version(): void
     {
         $this->assertSame(UnifiedSchema::approved()['sha256'], $this->schema()['sha256']);
-        $this->assertSame('5bfa8420088da1e6fab4ad42bd1f7cf589447877f2dcc6799300c9fafb230bf9', UnifiedSchema::approved()['sha256'], 'approved.php changed: record the new approval first');
+        $this->assertSame('ad4b7c778a28edce298bf483ef8c067f33220673e3248965e4a77c01eb5acf34', UnifiedSchema::approved()['sha256'], 'approved.php changed: record the new approval first');
     }
 
     public function test_every_approved_table_and_column_exists(): void
     {
         $tables = $this->schema()['tables'];
-        $this->assertCount(157, $tables);
+        $this->assertCount(158, $tables);
 
         foreach ($tables as $name => $table) {
             $this->assertTrue(Schema::hasTable($name), "missing table {$name}");
@@ -48,6 +48,22 @@ class UnifiedSchemaTest extends TestCase
             [...$approved, 'migrations', 'sqlite_sequence'],
         );
         $this->assertSame([], array_values($extra));
+    }
+
+    public function test_the_reports_table_has_only_the_approved_keys_and_rolls_back(): void
+    {
+        $keys = fn () => collect(Schema::getIndexes('reports'))->where('primary', false)->map(fn ($i) => [$i['columns'], $i['unique']])->sortBy(fn ($key) => $key[0][0])->values()->all();
+        $expected = [[['account_id', 'name'], true], [['is_shared'], false]];
+        $this->assertSame($expected, $keys());
+        $this->assertSame([[['account_id'], 'web_accounts']], array_map(fn ($k) => [$k['columns'], $k['foreign_table']], Schema::getForeignKeys('reports')));
+        $this->assertEqualsCanonicalizing(['template_key'], collect(Schema::getColumns('reports'))->where('nullable', true)->pluck('name')->all());
+
+        $migration = require database_path('migrations/2026_11_20_000109_create_v1_9_tables.php');
+        $migration->down();
+        $this->assertFalse(Schema::hasTable('reports'));
+        $this->assertTrue(Schema::hasTable('web_accounts'));
+        $migration->up();
+        $this->assertSame($expected, $keys());
     }
 
     public function test_project_numbers_are_unique_per_city_only(): void

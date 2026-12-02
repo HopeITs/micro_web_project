@@ -66,3 +66,26 @@
 
 @media print { .hc-guided-rail { display: none; } .hc-guided { display: block; } }
 .hc-guided-anchor { scroll-margin-block-start: calc(var(--header-h) + 72px); }
+
+/* X7 T1b: "what this stage needs" under the next-step box (same card look as .hc-pj-attention, calm accent). */
+.hc-pj-needs { display: grid; gap: 8px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid var(--line); border-radius: var(--radius); }
+.hc-pj-needs h2 { font-size: .95rem; }
+.hc-pj-needs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.hc-pj-needs li { display: flex; align-items: flex-start; gap: 10px; min-height: 30px; font-size: .92rem; }
+.hc-pj-needs li > span { min-width: 0; overflow-wrap: anywhere; }
+.hc-pj-needs-mark { flex: none; margin-block-start: .2em; color: var(--muted, currentColor); }
+.hc-pj-needs li.is-done .hc-pj-needs-mark { color: var(--ok); }
+.hc-pj-needs-fact { margin-inline-start: 8px; color: var(--muted, inherit); font-size: .85rem; }
+.hc-pj-needs li .hc-link { display: inline-block; margin-inline-start: 8px; }
+@media (pointer: coarse) { .hc-pj-needs li .hc-link { padding-block: 8px; margin-block: -6px; } }
+
+/* X7 T1c: mini path, six dots beside a state chip in lists (display only; the chip keeps the word). */
+.hc-mini-path { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 8px; vertical-align: middle; white-space: nowrap; }
+.hc-mini-path i { box-sizing: border-box; flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; border: 1.5px solid var(--line-strong); background: transparent; }
+.hc-mini-path i.is-done { background: var(--ink-2); border-color: var(--ink-2); }
+.hc-mini-path i.is-here { inline-size: 10px; block-size: 10px; background: var(--brand); border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.hc-mini-path.is-paused i.is-here { background: var(--warn); border-color: var(--warn); box-shadow: 0 0 0 2px var(--warn-soft); }
+.hc-mini-path.is-stopped i.is-here { background: var(--danger); border-color: var(--danger); box-shadow: none; }
+.hc-mini-path.is-withdrawn i { border-color: var(--muted); }
+.hc-mini-path.is-withdrawn i.is-here { background: var(--muted); border-color: var(--muted); box-shadow: none; }
+@media (max-width: 480px) { .hc-mini-path { display: flex; margin-inline-start: 0; margin-block-start: 5px; } }

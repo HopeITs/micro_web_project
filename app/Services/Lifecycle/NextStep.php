@@ -38,7 +38,7 @@ final class NextStep
             LifecycleService::ON_HOLD => $this->step('complete_full', ['data-entry'],
                 $this->applications->canWrite($account, $city) ? route('applications.edit', ['locale' => $locale, 'project' => $id]) : null, 'open_form'),
             LifecycleService::WAITING, LifecycleService::UNDER_REVIEW => match (true) {
-                ! $this->hasChecklist($id) => $this->step('checklist', ['data-entry'],
+                ! StageChecklist::hasChecklist($id) => $this->step('checklist', ['data-entry'],
                     $this->access->check($account, $city, 'assessments.view') ? route('checklists.show', ['locale' => $locale, 'project' => $id]) : null, 'open_checklist'),
                 ($task = $open('a')) !== null => $this->taskStep($task, $city, $toTasks, $account, $id),
                 default => $this->step('decide', ['administrator'], $toState, 'change_state'),
@@ -92,15 +92,5 @@ final class NextStep
         usort($roles, fn ($a, $b) => array_search($a, $order, true) <=> array_search($b, $order, true));
 
         return $roles === [] ? null : implode(app()->getLocale() === 'ar' ? '، ' : ', ', array_map(fn ($r) => __('admin.bundles.'.$r), $roles));
-    }
-
-    /** A checklist for this project, or (old records had no project) one of its beneficiary's without a project. */
-    private function hasChecklist(int $projectId): bool
-    {
-        $person = DB::table('project_applicants')->where('project_id', $projectId)->whereNull('deleted_at')
-            ->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [ApplicationService::BENEFICIARY])->orderBy('id')->value('person_id');
-
-        return DB::table('checklists')->whereNull('deleted_at')
-            ->where(fn ($q) => $q->where('project_id', $projectId)->orWhere(fn ($q) => $q->whereNull('project_id')->where('person_id', $person ?? 0)))->exists();
     }
 }

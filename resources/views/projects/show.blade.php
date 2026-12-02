@@ -28,6 +28,7 @@
             @endif
             @if($page['tracks'])<livewire:project-next-step :project-id="$project->id" />@endif
 
+            @include('projects.partials.needs')
             @include('projects.partials.attention')
             @include('projects.partials.modules')
 

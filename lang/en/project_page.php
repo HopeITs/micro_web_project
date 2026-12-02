@@ -7,6 +7,13 @@ return [
     'modules' => 'Project sections', 'other_sections' => 'Other sections', 'needs_attention' => 'Needs attention',
     'next_installment' => 'Next instalment', 'show_installments' => 'Show instalments (:count)',
     'tabs' => ['label' => 'Project content', 'overview' => 'Overview', 'progress' => 'State and tasks', 'attachments' => 'Attachments', 'papers' => 'Papers'],
+    'needs' => [
+        'title' => 'What this stage needs', 'done' => 'done', 'open' => 'not done yet',
+        'full' => 'The full application is completed', 'scores' => 'The project analysis scores are filled', 'checklist' => 'The assessment checklist is recorded',
+        'donor' => 'A donor is set on the project', 'loan' => 'The loan is recorded', 'instalments' => 'The instalments are paid', 'clearance' => 'The clearance paper is attached',
+        'of' => ':paid of :total', 'overdue' => '{1} one overdue|[2,*] :count overdue',
+        'actions' => ['form' => 'Open the form', 'scores' => 'Fill the scores', 'checklist' => 'Open the checklist', 'tasks' => 'Show the tasks', 'finance' => 'Open finance', 'attachments' => 'Add attachments'],
+    ],
     'attention' => [
         'title' => 'Needs your attention',
         'overdue' => '{1} One overdue instalment of :money|[2,*] :count overdue instalments, :money in total',

@@ -11,6 +11,7 @@ use App\Services\Applications\ApplicationService;
 use App\Services\Applications\ProjectAnnexService;
 use App\Services\Applications\ProjectScores;
 use App\Services\Attachments\AttachmentService;
+use App\Services\Lifecycle\StageChecklist;
 use App\Services\Papers\ProjectPaper;
 use App\Services\People\PeopleService;
 use Carbon\CarbonImmutable;
@@ -50,6 +51,7 @@ final class ProjectWorkspace
         private ProjectScores $scores,
         private AttachmentService $attachments,
         private PeopleService $people,
+        private StageChecklist $stage,
     ) {}
 
     /**
@@ -97,6 +99,7 @@ final class ProjectWorkspace
             'scores' => $scores,
             'papers' => $papers,
             'modules' => $this->modules($project, $flags, $loan),
+            'needs' => $this->stage->for($account, $project, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en, $flags, $loan, $files, $scores),
             'attention' => $this->attention($project, $flags, $applicant, $loan, $files, $scores),
             'tabs' => $tabs,
         ];
@@ -270,7 +273,7 @@ final class ProjectWorkspace
         }
         if ($flags['checklist']) {
             $modules[] = $tile('checklist', 'clipboard', 'Checklist', $this->url('checklists.show', ['project' => $id]),
-                [__($this->hasChecklist($project) ? 'project_page.tile.checklist_done' : 'project_page.tile.checklist_none')]);
+                [__(StageChecklist::hasChecklist((int) $project->id) ? 'project_page.tile.checklist_done' : 'project_page.tile.checklist_none')]);
         }
         if ($flags['specialCases']) {
             $count = $live('special_cases')->count();
@@ -300,16 +303,6 @@ final class ProjectWorkspace
         }
 
         return $modules;
-    }
-
-    /** A checklist of this project, or (old records had none) one of its beneficiary's without a project; as the next step reads it. */
-    private function hasChecklist(Project $project): bool
-    {
-        $person = DB::table('project_applicants')->where('project_id', $project->id)->whereNull('deleted_at')
-            ->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [ApplicationService::BENEFICIARY])->orderBy('id')->value('person_id');
-
-        return DB::table('checklists')->whereNull('deleted_at')
-            ->where(fn ($q) => $q->where('project_id', $project->id)->orWhere(fn ($q) => $q->whereNull('project_id')->where('person_id', $person ?? 0)))->exists();
     }
 
     /**

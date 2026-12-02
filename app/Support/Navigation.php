@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
+use App\Services\Applications\ApplicationService;
 use App\Services\Reports\Search\SearchService;
 use App\Support\Datasets\DatasetRegistry;
 use Illuminate\Support\Facades\Route;
@@ -25,7 +26,7 @@ final class Navigation
             ['key' => 'data', 'icon' => 'pie', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
         ],
         'applications' => [
-            ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage'],
+            ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write'],
             // Opens on the families view; the individuals view is its second tab.
             ['key' => 'people', 'icon' => 'users', 'route' => 'families.index', 'capability' => 'people.view'],
             ['key' => 'checklist', 'icon' => 'clipboard', 'route' => 'checklists.index', 'capability' => 'assessments.view'],
@@ -76,7 +77,13 @@ final class Navigation
 
                     continue;
                 }
-                if (($item['gate'] ?? null) === 'search') {
+                if (($item['gate'] ?? null) === 'write') {
+                    // The application form needs applications.manage and people.manage in one city (ApplicationService::cities).
+                    $writes ??= app(ApplicationService::class)->cities($account) !== [];
+                    if (! $writes) {
+                        continue;
+                    }
+                } elseif (($item['gate'] ?? null) === 'search') {
                     $searchable ??= app(SearchService::class)->available($account) !== [];
                     if (! $searchable) {
                         continue;

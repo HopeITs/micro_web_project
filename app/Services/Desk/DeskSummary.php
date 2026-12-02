@@ -7,6 +7,7 @@ namespace App\Services\Desk;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
+use App\Services\Applications\ApplicationService;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\Lifecycle\ProjectTaskService;
 use App\Services\Reports\ReportQuery;
@@ -333,7 +334,7 @@ final class DeskSummary
         $locale = $this->locale();
         $holds = fn (string $capability) => $this->access->cities($account, $capability)->isNotEmpty();
         $out = [];
-        $holds('applications.manage') && $out[] = ['key' => 'new_application', 'icon' => 'plus', 'href' => route('applications.create', $locale)];
+        app(ApplicationService::class)->cities($account) !== [] && $out[] = ['key' => 'new_application', 'icon' => 'plus', 'href' => route('applications.create', $locale)];
         $holds('visits.manage') && $out[] = ['key' => 'record_visit', 'icon' => 'map', 'href' => route('visits.schedule', $locale)];
         $holds('people.manage') && $out[] = ['key' => 'national_check', 'icon' => 'id', 'href' => route('people.national', $locale)];
         $holds('finance.view') && $out[] = ['key' => 'payments', 'icon' => 'coins', 'href' => route('finance.payments', $locale)];

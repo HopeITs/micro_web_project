@@ -6,11 +6,14 @@ use App\Livewire\CommandPalette;
 use App\Livewire\ExplorePage;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
+use App\Services\AccountAccess;
 use App\Services\AccountProvisioner;
+use App\Services\Desk\DeskSummary;
 use App\Services\People\PeopleService;
 use App\Services\Search\GlobalSearch;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
+use App\Support\Navigation;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -182,5 +185,28 @@ class QuickSearchScenarioTest extends TestCase
         // Typing the number offers the same actions; a Damascus account neither finds the Aleppo project nor gets its actions.
         $this->assertContains(__('hc.cmd_act.visit').' · ALP-'.DB::table('projects')->where('id', $project)->value('project_number'), array_column($search->search($admin, 'ALP-'.DB::table('projects')->where('id', $project)->value('project_number'))['commands'], 'title'));
         $this->assertNull($search->projectContext($this->damascusDataEntry(), $project));
+    }
+
+    public function test_new_application_is_offered_only_where_the_form_opens(): void
+    {
+        $account = $this->damascusDataEntry();
+        $damascus = (int) DB::table('cities')->where('code', 'DAM')->value('id');
+        $label = __('hc.cmd_new_application');
+        $offers = function () use ($account, $label): array {
+            $this->actingAs($account->fresh());
+
+            return [
+                'bar' => in_array($label, array_column(app(GlobalSearch::class)->search($account->fresh(), '')['commands'], 'title'), true),
+                'menu' => collect(Navigation::for($account->fresh()))->flatten(1)->contains(fn ($item) => $item['key'] === 'new_application'),
+                'desk' => collect(app(DeskSummary::class)->quickActions($account->fresh()))->contains('key', 'new_application'),
+                'page' => $this->get('/ar/applications/create')->getStatusCode(),
+            ];
+        };
+        $this->assertSame(['bar' => true, 'menu' => true, 'desk' => true, 'page' => 200], $offers());
+
+        // applications.manage without people.manage: the form answers 403, so no door to it is shown.
+        DB::table('account_city_capabilities')->where('account_id', $account->id)->where('city_id', $damascus)->where('capability', 'people.manage')->update(['revoked_at' => now()]);
+        $this->assertTrue(app(AccountAccess::class)->check($account->fresh(), $damascus, 'applications.manage'));
+        $this->assertSame(['bar' => false, 'menu' => false, 'desk' => false, 'page' => 403], $offers());
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Search;
 
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
+use App\Services\Applications\ApplicationService;
 use App\Services\People\PeopleService;
 use App\Services\ProjectNumberAllocator;
 use App\Support\ArabicSearch;
@@ -25,7 +26,7 @@ final class GlobalSearch
 
     /** Commands: something to start, each behind the capability its page checks again. */
     private const COMMANDS = [
-        ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage'],
+        ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'write' => true],
         ['key' => 'new_person', 'icon' => 'users', 'route' => 'people.create', 'capability' => 'people.manage'],
         ['key' => 'national_check', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ['key' => 'change_password', 'icon' => 'settings', 'route' => 'account.password', 'capability' => null],
@@ -224,7 +225,8 @@ final class GlobalSearch
     {
         $out = [];
         foreach (self::COMMANDS as $command) {
-            if (! Route::has($command['route']) || ($command['capability'] && $this->access->cities($account, $command['capability'])->isEmpty())) {
+            if (! Route::has($command['route']) || ($command['capability'] && $this->access->cities($account, $command['capability'])->isEmpty())
+                || (($command['write'] ?? false) && app(ApplicationService::class)->cities($account) === [])) { // the form's own rule
                 continue;
             }
             $label = __('hc.cmd_'.$command['key']);

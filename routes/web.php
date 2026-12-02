@@ -51,7 +51,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * Rebuild (M2.6): the shell of the new site. Modules are added here as they are ported in M4;
- * routes/legacy-web.php keeps the previous routes as a porting reference and is not loaded.
+ * the previous (legacy) routes file has been removed; see git history for the porting reference.
  */
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'auth.login', ['locale' => 'ar']));
 

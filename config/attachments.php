@@ -12,7 +12,7 @@ return [
         'max_files' => 10,
     ],
 
-    // Phase 3 frozen-catalog download path (routes/legacy-web.php). Activation needs an independently verified private
+    // Phase 3 frozen-catalog download path (old routes file, removed). Activation needs an independently verified private
     // catalog and an explicit reviewed owner policy; importing rows or granting projects.view does not enable it.
     'enabled' => false,
     'catalog_path' => null,

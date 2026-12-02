@@ -121,6 +121,8 @@ h3 { font-size: 1rem; font-weight: 700; }
 
 .hc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid transparent; font-weight: 700; font-size: .92rem; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
 .hc-btn:disabled { opacity: .55; cursor: not-allowed; }
+/* X4 W3d: on a phone a long label wraps inside its button instead of widening the page (English labels at 375px). */
+@media (max-width: 560px) { .hc-btn { white-space: normal; max-width: 100%; text-align: center; } }
 .hc-btn-primary { background: var(--brand); color: var(--brand-ink); }
 .hc-btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
 .hc-btn-secondary { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }

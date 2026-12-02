@@ -47,6 +47,11 @@ return [
     'family_from_person' => 'The registered person\'s family; managed on their page.',
     'check_ready' => 'Check completeness', 'ready' => 'The full application is ready to save.', 'save' => 'Save', 'save_new' => 'Save application',
     'created' => 'Application saved.', 'updated' => 'Changes saved.',
+    'guide' => [
+        'title' => 'Steps of the form', 'filled' => ':filled of :total filled', 'ready' => 'The required fields are complete; you can save.',
+        'before_save' => 'Before saving: :count', 'errors' => '{1} one error|[2,*] :count errors', 'unsaved' => 'Changes not yet in the draft',
+        'draft_auto' => 'A draft is kept while you type', 'ready_full' => 'The required fields are complete. A full application is saved once its completeness check passes.', 'readiness' => 'Missing for the full application: :count', 'registered' => 'Already registered: :name', 'open_file' => 'Open their file',
+    ],
     'drafts' => [
         'title' => 'My drafts', 'intro' => 'Forms not saved yet. They are kept encrypted every 20 seconds while you type, only you can see them, and they are removed after :days days.',
         'saved' => 'Last kept', 'resume' => 'Resume', 'discard' => 'Delete draft', 'confirm_discard' => 'Delete this draft for good?', 'edit_of_saved' => 'Edit of a saved application',

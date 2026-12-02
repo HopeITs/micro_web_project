@@ -393,4 +393,49 @@ class ApplicationFormScenarioTest extends TestCase
         $this->get('/ar/projects/'.$project)->assertSee(route('applications.edit', ['locale' => 'ar', 'project' => $project]));
         $this->get('/ar/applications/'.$project.'/edit')->assertOk()->assertSeeLivewire(ApplicationForm::class);
     }
+
+    public function test_the_steps_follow_the_paper_and_the_review_names_what_is_missing_before_saving(): void
+    {
+        $this->damascusClerk();
+        $form = Livewire::test(ApplicationForm::class)
+            // Preliminary: the sections of the paper in their order, each with what is filled.
+            ->assertSeeHtmlInOrder(['data-step="project"', 'data-step="person"', 'data-step="work"', 'data-step="family"', 'data-step="aid"', 'data-step="extra"'])
+            ->assertSeeHtml('id="step-project"')->assertSeeHtml('id="step-person"')
+            ->assertSee(__('applications.guide.before_save', ['count' => 3], 'ar'))
+            ->assertSeeInOrder([__('applications.fields.name', [], 'ar'), __('people.fields.first_name', [], 'ar'), __('people.fields.last_name', [], 'ar')]);
+
+        $form->set('form.person.first_name', 'منيرفا')->set('form.person.last_name', 'اختبارية')->set('form.project.name', 'مشغل خياطة منزلي')
+            ->set('form.person.father_name', 'سليم')->set('form.person.sex', 'female')
+            ->assertSee(__('applications.guide.ready', [], 'ar'))->assertDontSee(__('applications.guide.before_save', ['count' => 1], 'ar'))
+            ->assertSee(__('applications.guide.unsaved', [], 'ar'));
+        $form->call('autosave')->assertSee(__('applications.drafts.saved_at', ['time' => now()->format('H:i')], 'ar'));
+
+        // The full form adds its own sections and its two required answers; an error is shown on its step.
+        $form->call('setStage', 'full')
+            ->assertSeeHtmlInOrder(['data-step="project"', 'data-step="story"', 'data-step="person"', 'data-step="work"', 'data-step="premises"', 'data-step="family"'])
+            ->assertSee(__('applications.guide.before_save', ['count' => 2], 'ar'));
+        // With its required answers a full application still waits for its readiness check, and says so.
+        $form->set('form.project.fund_type_id', $this->id('fund_types'))->set('form.project.requested_amount', '1000')
+            ->assertSee(__('applications.guide.ready_full', [], 'ar'))->assertDontSee(__('applications.guide.ready', [], 'ar'));
+        $form->call('save')->assertSee(__('applications.guide.readiness', ['count' => count($form->get('readinessIssues'))], 'ar'));
+        $this->fillFull($form)->call('checkReadiness')->assertSet('readinessIssues', [])->assertSee(__('applications.guide.ready', [], 'ar'));
+        $form->call('setStage', 'preliminary')->set('form.project.name', '')->call('save')->assertHasErrors('form.project.name')
+            ->assertSeeHtml('class="hc-guided-step has-error" data-step="project"');
+    }
+
+    public function test_a_registered_person_is_named_under_the_field_while_typing(): void
+    {
+        $this->damascusClerk();
+        $existing = DB::table('people')->where('city_id', $this->city('DAM'))->whereNotNull('national_number')->first();
+        $this->newPreliminary()->assertDontSeeHtml('class="hc-dup-note"')
+            ->set('form.person.national_number', $existing->national_number)
+            ->assertSeeHtml('class="hc-dup-note" data-duplicate="'.$existing->id.'"')
+            ->assertSee(__('applications.guide.open_file', [], 'ar'));
+
+        $twin = $this->newPreliminary()->set('form.person.first_name', $existing->first_name)->set('form.person.last_name', $existing->last_name)
+            ->set('form.person.father_name', (string) $existing->father_name);
+        if ((string) $existing->father_name !== '') {
+            $twin->assertSeeHtml('data-duplicate="'.$existing->id.'"');
+        }
+    }
 }

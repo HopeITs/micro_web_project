@@ -134,4 +134,53 @@ class QuickSearchScenarioTest extends TestCase
         $component->call('toggleStage', 'followup')->assertSet('filters', []);
         $component->call('toggleStage', 'nonsense')->assertSet('filters', []);
     }
+
+    public function test_on_a_project_page_the_palette_offers_that_project_s_actions_and_each_one_opens(): void
+    {
+        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('c.code', 'DAM')->orderBy('p.project_number')->first(['p.id', 'p.project_number']);
+        $offered = [];
+        foreach (['super.admin', 'role.data-entry', 'role.financial', 'role.communication'] as $username) {
+            $account = WebAccount::where('username', $username)->first();
+            if ($account === null) {
+                continue;
+            }
+            $this->actingAs($account);
+            $context = app(GlobalSearch::class)->projectContext($account, (int) $project->id);
+            if ($context === null) {
+                continue;
+            }
+            $this->assertSame('DAM-'.$project->project_number, $context['number']);
+            foreach ($context['actions'] as $action) {
+                // Everything offered opens for this account: the palette never shows a door that answers 403.
+                $status = $this->get($action['url'])->getStatusCode();
+                $this->assertLessThan(400, $status, "{$username}: {$action['title']} answered {$status}");
+                $offered[$username][] = $action['title'];
+            }
+        }
+        $this->assertSame(array_values(__('hc.cmd_act')), $offered['super.admin'], 'The administrator gets every action, in the order of the work.');
+        $this->assertSame(__('hc.cmd_act.visit'), $offered['super.admin'][0], 'Ctrl+K then Enter records a visit.');
+        $this->assertNotContains(__('hc.cmd_act.edit'), $offered['role.communication'] ?? [], 'Only those who manage applications are offered to edit one.');
+
+        // The page itself carries the palette with this project's group.
+        $this->actingAs($this->account('role.data-entry'));
+        $this->get('/ar/projects/'.$project->id)->assertOk()->assertSee('data-cmdk-context', false)
+            ->assertSee(__('hc.cmd_this_project', ['number' => 'DAM-'.$project->project_number]));
+    }
+
+    public function test_a_word_narrows_the_project_actions_and_another_city_s_project_offers_none(): void
+    {
+        $admin = $this->account('super.admin');
+        $project = (int) DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('c.code', 'ALP')->value('p.id');
+        $search = app(GlobalSearch::class);
+
+        $this->assertSame([__('hc.cmd_act.payment')], array_column($search->projectContext($admin, $project, 'دفعة')['actions'], 'title'));
+        $this->assertSame([__('hc.cmd_act.visit')], array_column($search->projectContext($admin, $project, 'زياره')['actions'], 'title'), 'Folded: ة and ه match.');
+        app()->setLocale('en');
+        $this->assertSame([__('hc.cmd_act.payment')], array_column($search->projectContext($admin, $project, 'payment')['actions'], 'title'));
+        app()->setLocale('ar');
+
+        // Typing the number offers the same actions; a Damascus account neither finds the Aleppo project nor gets its actions.
+        $this->assertContains(__('hc.cmd_act.visit').' · ALP-'.DB::table('projects')->where('id', $project)->value('project_number'), array_column($search->search($admin, 'ALP-'.DB::table('projects')->where('id', $project)->value('project_number'))['commands'], 'title'));
+        $this->assertNull($search->projectContext($this->damascusDataEntry(), $project));
+    }
 }

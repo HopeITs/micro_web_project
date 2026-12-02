@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * The interactive application form (M4.5): preliminary or full, in the paper order, with the beneficiary, the internal grids and the
@@ -25,6 +26,13 @@ use Livewire\WithFileUploads;
 class ApplicationForm extends Component
 {
     use WithFileUploads;
+
+    /**
+     * The sections in the order of the desktop Application_New_Form (Main_panel top to bottom): the project block, the story (full only),
+     * the applicant's personal information, work, project premises (full only), family, support, and the profit description.
+     * The order of the questions never changes (owner, 26 Nov 2026).
+     */
+    public const BLOCKS = [['project', 'project'], ['applicant', 'story'], ['person', null], ['applicant', 'work'], ['project', 'premises'], ['applicant', 'family'], ['applicant', 'aid'], ['project', 'extra']];
 
     /** The budget file chosen next to the budget; it is attached to the project when the application is saved. */
     public mixed $budgetFile = null;
@@ -431,7 +439,7 @@ class ApplicationForm extends Component
             try {
                 $type = (int) DB::table('attachment_types')->where('name_en', 'Budget proposal')->value('id');
                 app(AttachmentService::class)->upload(auth()->user(), 'project', $id, $type, [$this->budgetFile]);
-            } catch (ValidationException|AuthorizationException|\Symfony\Component\HttpKernel\Exception\HttpException) {
+            } catch (ValidationException|AuthorizationException|HttpException) {
                 session()->flash('warning', __('applications.budget.failed'));
             }
         }
@@ -496,6 +504,84 @@ class ApplicationForm extends Component
             ->whereNull('a.deleted_at')->orderByDesc('a.id')->get(['a.id', 'a.original_name'])->all();
     }
 
+    /**
+     * The step guide (X7 T2): each shown section in paper order with how many of its answers are filled, the required ones still
+     * empty and the errors in it, so the form can be followed and reviewed before saving.
+     *
+     * @return list<array{key: string, anchor: string, title: string, filled: int, total: int, missing: list<string>, errors: int}>
+     */
+    private function steps(array $projectGroups, array $applicantGroups, array $personGroups, array $grids): array
+    {
+        $stage = $this->form['stage'];
+        $errorKeys = array_keys($this->getErrorBag()->messages());
+        $sectionGrids = fn (string $section) => array_values(array_filter($grids, fn ($k) => ApplicationFields::GRIDS[$k]['section'] === $section));
+        $governed = [];
+        foreach (ApplicationFields::SWITCHES as $switch => $rule) {
+            foreach (($this->form['applicant'][$switch] ?? '') === '1' ? [] : $rule['fields'] ?? [] as $field) {
+                $governed[$field] = true;
+            }
+        }
+        $steps = [];
+        foreach (self::BLOCKS as [$type, $group]) {
+            $extra = [];
+            $kinds = [];
+            if ($type === 'person') {
+                $fields = [];
+                foreach ($personGroups as $name => $list) {
+                    if ($name !== 'military' || ($this->form['person']['sex'] ?? '') === 'male') {
+                        $fields += $list;
+                    }
+                }
+                $key = 'person';
+                $title = __('applications.sections.beneficiary');
+                $extra = ['confirm'];
+            } elseif ($type === 'project') {
+                $fields = $projectGroups[$group] ?? [];
+                if ($fields === []) {
+                    continue;
+                }
+                [$key, $title] = [$group, __('applications.sections.'.$group)];
+                $kinds = $group === 'premises' ? array_intersect(['project_power_sources', 'materials'], $grids) : $sectionGrids($group);
+            } else {
+                $fields = array_diff_key($applicantGroups[$group] ?? [], $governed);
+                $kinds = $sectionGrids($group);
+                if ($fields === [] && $kinds === [] && $group !== 'family') {
+                    continue;
+                }
+                [$key, $title] = [$group, __('applications.sections.'.$group)];
+                $extra = $group === 'family' ? ['family_number'] : [];
+            }
+            $values = $type === 'person' ? $this->form['person'] : $this->form[$type];
+            $filled = 0;
+            $missing = [];
+            foreach ($fields as $field => $spec) {
+                $value = trim((string) ($values[$field] ?? ''));
+                $filled += $value !== '' ? 1 : 0;
+                $required = ($spec['required'] ?? false) || ($type === 'project' && $stage === 'full' && in_array($field, ['fund_type_id', 'requested_amount'], true));
+                if ($required && $value === '') {
+                    $missing[] = __(($type === 'person' ? 'people.fields.' : 'applications.fields.').$field);
+                }
+            }
+            $prefixes = array_merge(
+                array_map(fn ($f) => 'form.'.($type === 'person' ? 'person' : $type).'.'.$f, array_keys($fields)),
+                array_map(fn ($k) => 'form.grids.'.$k.'.', $kinds),
+                $extra,
+            );
+            $errors = count(array_filter($errorKeys, function ($error) use ($prefixes) {
+                foreach ($prefixes as $prefix) {
+                    if ($error === $prefix || str_starts_with($error, rtrim($prefix, '.').'.')) {
+                        return true;
+                    }
+                }
+
+                return false;
+            }));
+            $steps[] = ['key' => $key, 'anchor' => 'step-'.$key, 'title' => $title, 'filled' => $filled, 'total' => count($fields), 'missing' => $missing, 'errors' => $errors];
+        }
+
+        return $steps;
+    }
+
     public function render(): View
     {
         $this->guardState();
@@ -524,13 +610,17 @@ class ApplicationForm extends Component
             $duplicates = array_values(array_filter($duplicates, fn ($d) => $d->id !== $this->form['person_id']));
         }
 
+        $projectGroups = array_map(fn ($g) => array_filter($g, fn ($s) => $stage === 'full' || ! ($s['full'] ?? false)), ApplicationFields::PROJECT);
+        $applicantGroups = array_map(fn ($g) => array_filter($g, fn ($s) => $stage === 'full' || ! ($s['full'] ?? false)), ApplicationFields::APPLICANT);
+        $personGroups = array_map(fn ($g) => array_diff_key($g, $stage === 'full' ? [] : array_flip(ApplicationFields::PERSON_FULL_ONLY)), array_diff_key(PersonFields::PERSON, ['other' => 1]));
+        $grids = ApplicationFields::grids($stage);
+
         return view('livewire.application-form', [
             'stage' => $stage, 'city' => DB::table('cities')->where('id', $city)->first(),
             'cities' => $this->projectId === null ? $people->cities($account)->whereIn('id', $service->cities($account))->values() : collect(),
-            'projectGroups' => array_map(fn ($g) => array_filter($g, fn ($s) => $stage === 'full' || ! ($s['full'] ?? false)), ApplicationFields::PROJECT),
-            'applicantGroups' => array_map(fn ($g) => array_filter($g, fn ($s) => $stage === 'full' || ! ($s['full'] ?? false)), ApplicationFields::APPLICANT),
-            'personGroups' => array_map(fn ($g) => array_diff_key($g, $stage === 'full' ? [] : array_flip(ApplicationFields::PERSON_FULL_ONLY)), array_diff_key(PersonFields::PERSON, ['other' => 1])),
-            'options' => $options, 'personOptions' => $personOptions, 'gridOptions' => $gridOptions, 'grids' => ApplicationFields::grids($stage),
+            'projectGroups' => $projectGroups, 'applicantGroups' => $applicantGroups, 'personGroups' => $personGroups,
+            'steps' => $this->steps($projectGroups, $applicantGroups, $personGroups, $grids),
+            'options' => $options, 'personOptions' => $personOptions, 'gridOptions' => $gridOptions, 'grids' => $grids,
             'duplicates' => $duplicates, 'familyStats' => $this->familyStats(), 'goalOptions' => $people->options('goals'), 'budgetAttachments' => $this->budgetAttachments(), 'canAttachBudget' => app(AttachmentService::class)->uploadTypes(auth()->user(), $city)->contains('name_en', 'Budget proposal'),
             'holders' => $this->form['person_id'] ? collect() : $people->familyHolders($city, (string) $this->form['family_number']),
             'picks' => $this->form['person_id'] === null && $this->projectId === null ? $people->pick($account, $city, $this->personSearch) : collect(),

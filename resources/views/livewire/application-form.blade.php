@@ -9,7 +9,51 @@
         $governedFields = collect($switches)->pluck('fields')->flatten()->filter()->all();
         $parentFields = collect(\App\Services\Applications\ApplicationFields::flat(\App\Services\Applications\ApplicationFields::PROJECT, 'full'))->pluck('parent')->filter()->unique()->all();
     @endphp
-    <form wire:submit="save">
+    @php
+        $missingAll = collect($steps)->sum(fn ($s) => count($s['missing']));
+        $errorsAll = collect($steps)->sum('errors') + count($readinessIssues);
+        // A full application is saved only after its readiness check (ApplicationService::readiness).
+        $needsCheck = $stage === 'full' && ! ($readinessChecked && $readinessIssues === []);
+    @endphp
+    <div class="hc-guided">
+    {{-- X7 T2: the steps of the form in paper order, what each still needs, and a short review before saving. --}}
+    <aside class="hc-guided-rail" aria-label="{{ __('applications.guide.title') }}"
+        x-data="{ active: '', init() { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) this.active = e.target.id }), { rootMargin: '-25% 0px -65% 0px' }); document.querySelectorAll('.hc-guided-form [id^=step-]').forEach(s => io.observe(s));
+                this.$watch('active', id => { const list = this.$el.querySelector('.hc-guided-steps'); if (list.scrollWidth > list.clientWidth) list.querySelector('[href=\'#' + id + '\']')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }) },
+            go(id) { const s = document.getElementById(id); if (! s) return; s.open = true; s.scrollIntoView({ behavior: 'smooth', block: 'start' }); this.active = id } }">
+        <p class="hc-guided-head">{{ __('applications.guide.title') }}</p>
+        <ol class="hc-guided-steps">
+        @foreach($steps as $i => $s)
+            <li><a href="#{{ $s['anchor'] }}" class="hc-guided-step {{ $s['errors'] ? 'has-error' : ($s['missing'] ? 'is-missing' : ($s['total'] && $s['filled'] === $s['total'] ? 'is-done' : '')) }}" data-step="{{ $s['key'] }}"
+                x-on:click.prevent="go('{{ $s['anchor'] }}')" x-bind:aria-current="active === '{{ $s['anchor'] }}' ? 'step' : null">
+                <span class="n num">{{ $i + 1 }}</span><span class="t">{{ $s['title'] }}</span>
+                <span class="c num" title="{{ __('applications.guide.filled', ['filled' => $s['filled'], 'total' => $s['total']]) }}">{{ $s['filled'] }}/{{ $s['total'] }}</span></a></li>
+        @endforeach
+        </ol>
+        <div class="hc-guided-review" data-review>
+            @if($missingAll === 0 && $errorsAll === 0 && $needsCheck)
+                <p>{{ __('applications.guide.ready_full') }}</p>
+                <x-hc.button size="sm" variant="secondary" icon="check" wire:click="checkReadiness" style="margin-block-start:8px">{{ __('applications.check_ready') }}</x-hc.button>
+            @elseif($missingAll === 0 && $errorsAll === 0)
+                <p class="is-ready"><x-hc.icon name="check" :size="16"/> {{ __('applications.guide.ready') }}</p>
+            @else
+                <p class="is-open"><strong>{{ __('applications.guide.before_save', ['count' => $missingAll + $errorsAll]) }}</strong></p>
+                <ul>
+                @foreach($steps as $s)
+                    @foreach($s['missing'] as $label)<li><a href="#{{ $s['anchor'] }}" x-on:click.prevent="go('{{ $s['anchor'] }}')">{{ $label }}</a> <span class="muted">· {{ $s['title'] }}</span></li>@endforeach
+                    @if($s['errors'])<li><a href="#{{ $s['anchor'] }}" x-on:click.prevent="go('{{ $s['anchor'] }}')">{{ trans_choice('applications.guide.errors', $s['errors'], ['count' => $s['errors']]) }}</a> <span class="muted">· {{ $s['title'] }}</span></li>@endif
+                @endforeach
+                @if($readinessIssues !== [])<li><a href="#readiness" x-on:click.prevent="document.getElementById('readiness')?.scrollIntoView({ behavior: 'smooth', block: 'start' })">{{ __('applications.guide.readiness', ['count' => count($readinessIssues)]) }}</a></li>@endif
+                </ul>
+            @endif
+            <p class="hc-guided-draft" title="{{ __('applications.drafts.autosave_hint') }}">
+                @if($dirty)<span class="dot is-pending"></span>{{ __('applications.guide.unsaved') }}
+                @elseif($draftSavedAt !== '')<span class="dot"></span>{{ __('applications.drafts.saved_at', ['time' => $draftSavedAt]) }}
+                @else<span class="dot is-idle"></span>{{ __('applications.guide.draft_auto') }}@endif
+            </p>
+        </div>
+    </aside>
+    <form wire:submit="save" class="hc-guided-form">
     <div class="hc-grid">
         @if($pendingDraftAt !== '')
             <x-hc.alert type="info" :title="__('applications.drafts.pending_title')">
@@ -42,6 +86,7 @@
         </x-hc.card>
 
         @if($readinessIssues !== [] || ($readinessChecked && $stage === 'full'))
+            <div id="readiness" class="hc-guided-anchor">
             @if($readinessIssues === [])
                 <x-hc.alert type="success">{{ __('applications.ready') }}</x-hc.alert>
             @else
@@ -49,19 +94,16 @@
                     <span style="display:block;max-height:220px;overflow:auto">@foreach($readinessIssues as $issue)• {{ $issue }}<br>@endforeach</span>
                 </x-hc.alert>
             @endif
+            </div>
         @endif
         @if($errors->any() && ! $errors->has('confirm'))<x-hc.alert type="danger">{{ __('applications.errors.fix', ['count' => count($errors->all())]) }}</x-hc.alert>@endif
 
-        {{-- Sections in the order of the desktop Application_New_Form (Main_panel top to bottom): the project block, the story (full only),
-             the applicant's personal information, work, project premises (full only), family, support, and the profit description. --}}
-        @php
-            $blocks = [['project', 'project'], ['applicant', 'story'], ['person', null], ['applicant', 'work'], ['project', 'premises'], ['applicant', 'family'], ['applicant', 'aid'], ['project', 'extra']];
-        @endphp
-        @foreach($blocks as [$type, $group])
+        {{-- Sections in the paper order of the desktop Application_New_Form (ApplicationForm::BLOCKS). --}}
+        @foreach(\App\Livewire\ApplicationForm::BLOCKS as [$type, $group])
         @if($type === 'person')
         {{-- Beneficiary --}}
         @php($step++)
-        <x-hc.section :title="__('applications.sections.beneficiary')" :step="$step">
+        <x-hc.section id="step-person" :title="__('applications.sections.beneficiary')" :step="$step">
             @if($form['person_id'] === null && $projectId === null)
                 <x-hc.field :label="__('applications.pick_beneficiary')" for="a-pick" :hint="__('applications.pick_hint')">
                     <input class="hc-input" id="a-pick" type="search" wire:model.live.debounce.300ms="personSearch" placeholder="{{ __('people.pick_placeholder') }}" autocomplete="off">
@@ -100,6 +142,13 @@
                         @else
                             @include('people._input', ['model' => 'form.person.'.$field, 'id' => 'ap-'.$field, 'options' => $personOptions[$field] ?? collect(), 'live' => in_array($field, ['first_name', 'last_name', 'father_name', 'national_number'], true)])
                         @endif
+                        {{-- X7 T2: a registered person is named while typing, under the field that matched. --}}
+                        @foreach(in_array($field, ['national_number', 'father_name'], true) ? $duplicates : [] as $d)
+                            @if($d->reason === ($field === 'national_number' ? 'national' : 'name'))
+                            <p class="hc-dup-note" data-duplicate="{{ $d->id }}"><x-hc.icon name="warning" :size="14"/> {{ __('applications.guide.registered', ['name' => $d->name]) }}@if($d->projects) <span class="ltr num">{{ implode('، ', $d->projects) }}</span>@endif ·
+                                <a class="row-link" href="{{ route('people.show', ['locale' => $locale, 'person' => $d->id]) }}" target="_blank">{{ __('applications.guide.open_file') }}</a></p>
+                            @endif
+                        @endforeach
                     </x-hc.field>
                 @endforeach
                 </div>
@@ -113,7 +162,7 @@
         @php($step++)
         @if($group === 'premises')
         {{-- Project-specific information (desktop t20): premises, project power sources, capacity, approvals, then the proposed budget. --}}
-        <x-hc.section :title="__('applications.sections.premises')" :step="$step">
+        <x-hc.section id="step-premises" :title="__('applications.sections.premises')" :step="$step">
             <div class="hc-form-grid">
             @foreach(array_intersect_key($fields, array_flip(['place_type_id', 'place_address', 'place_note'])) as $field => $spec)
                 <x-hc.field :label="__('applications.fields.'.$field)" :for="'pr-'.$field" :error="$errors->first('form.project.'.$field)">
@@ -174,7 +223,7 @@
             @endif
         </x-hc.section>
         @else
-        <x-hc.section :title="__('applications.sections.'.$group)" :step="$step">
+        <x-hc.section :id="'step-'.$group" :title="__('applications.sections.'.$group)" :step="$step">
             <div class="hc-form-grid">
             @foreach($fields as $field => $spec)
                 <x-hc.field :label="__('applications.fields.'.$field)" :for="'pr-'.$field" :required="($spec['required'] ?? false) || ($stage === 'full' && in_array($field, ['fund_type_id', 'requested_amount'], true))" :error="$errors->first('form.project.'.$field)"
@@ -194,7 +243,7 @@
         @php($fields = $applicantGroups[$group] ?? [])
         @continue($fields === [] && $sectionGrids($group) === [] && $group !== 'family')
         @php($step++)
-        <x-hc.section :title="__('applications.sections.'.$group)" :step="$step">
+        <x-hc.section :id="'step-'.$group" :title="__('applications.sections.'.$group)" :step="$step">
             {{-- Desktop family block (t21): the family number comes first, then "lives with family" and the family table. --}}
             @if($group === 'family')
             <div class="hc-form-grid" style="margin-block-end:12px">
@@ -312,4 +361,5 @@
         <x-hc.button type="submit" icon="check" wire:loading.attr="disabled">{{ $projectId ? __('applications.save') : __('applications.save_new') }}</x-hc.button>
     </x-hc.action-bar>
     </form>
+    </div>
 </div>

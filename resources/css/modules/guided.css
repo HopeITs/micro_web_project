@@ -17,3 +17,52 @@
 .hc-view-chip.is-active { border-color: var(--brand-fill); }
 .hc-btn-primary:hover:not(:disabled) { background: var(--brand-fill-hover); }
 .hc-bottombar > .is-add .hc-bottombar-icon { background: var(--brand-fill); }
+
+/* ------------------------------------------------------------------ X7 T2: guided application form */
+.hc-guided { display: flex; flex-direction: column; gap: 16px; }
+.hc-guided-form { min-width: 0; }
+.hc-guided-rail { display: contents; }
+.hc-guided-head { margin: 0; font-size: var(--t-xs); font-weight: 700; color: var(--muted); }
+.hc-guided-steps { list-style: none; margin: 0; padding: 0; }
+.hc-guided-step { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: var(--r-field); color: var(--ink-2); text-decoration: none; font-size: var(--t-sm); }
+.hc-guided-step:hover { background: var(--surface-2); color: var(--ink); }
+.hc-guided-step[aria-current="step"] { background: var(--brand-soft); color: var(--ink); font-weight: 700; }
+.hc-guided-step .n { flex: none; inline-size: 24px; block-size: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); font-size: var(--t-xs); font-weight: 700; color: var(--muted); background: var(--surface); }
+.hc-guided-step .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-guided-step .c { flex: none; font-size: var(--t-xs); color: var(--muted); }
+.hc-guided-step.is-done .n { border-color: var(--ok); background: var(--ok); color: #fff; }
+.hc-guided-step.is-missing .n { border-color: var(--warn); color: var(--warn); }
+.hc-guided-step.has-error .n { border-color: var(--danger); background: var(--danger); color: #fff; }
+.hc-guided-review { order: 3; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-section); background: var(--surface); font-size: var(--t-sm); }
+.hc-guided-review p { margin: 0; }
+.hc-guided-review .is-ready { display: flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 700; }
+.hc-guided-review ul { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+.hc-guided-review a { color: var(--brand); font-weight: 600; }
+.hc-guided-draft { display: flex; align-items: center; gap: 8px; margin-block-start: 10px !important; padding-block-start: 10px; border-block-start: 1px solid var(--line); color: var(--muted); font-size: var(--t-xs); }
+.hc-guided-draft .dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--ok); }
+.hc-guided-draft .dot.is-pending { background: var(--warn); }
+.hc-guided-draft .dot.is-idle { background: var(--line-strong); }
+.hc-guided-form .hc-section { scroll-margin-block-start: calc(var(--header-h) + 72px); }
+.hc-dup-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0 0; padding: 6px 10px; border-radius: var(--r-field); background: var(--warn-soft); color: var(--ink); font-size: var(--t-sm); }
+.hc-dup-note svg { color: var(--warn); }
+
+/* Phone and tablet: the steps are one row that stays under the header; the review follows the form. */
+@media (max-width: 1099px) {
+    .hc-guided-head { display: none; }
+    .hc-guided-steps { position: sticky; inset-block-start: var(--header-h); z-index: 15; order: 1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 8px 4px; background: color-mix(in srgb, var(--canvas) 94%, transparent); backdrop-filter: blur(8px); }
+    .hc-guided-steps::-webkit-scrollbar { display: none; }
+    .hc-guided-step { flex: none; min-height: 36px; padding: 4px 12px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+    .hc-guided-step .t { max-inline-size: 16ch; }
+    .hc-guided-step .c { display: none; }
+    .hc-guided-form { order: 2; }
+}
+
+/* Desktop: the steps and the review stand beside the form and stay in view. */
+@media (min-width: 1100px) {
+    .hc-guided { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; gap: 24px; }
+    .hc-guided-rail { display: flex; flex-direction: column; gap: 12px; position: sticky; inset-block-start: calc(var(--header-h) + 16px); max-block-size: calc(100vh - var(--header-h) - 32px); overflow-y: auto; }
+    .hc-guided-form .hc-section { scroll-margin-block-start: calc(var(--header-h) + 16px); }
+}
+
+@media print { .hc-guided-rail { display: none; } .hc-guided { display: block; } }
+.hc-guided-anchor { scroll-margin-block-start: calc(var(--header-h) + 72px); }

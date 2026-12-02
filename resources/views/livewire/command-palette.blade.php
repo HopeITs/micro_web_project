@@ -19,6 +19,18 @@
             <kbd class="ltr">Esc</kbd>
         </div>
         <div id="hc-cmdk-list" class="hc-cmdk-list" role="listbox" x-ref="list">
+            @if($context && $context['actions'])
+                {{-- X7 T3: what can be done on the project this page shows; each opens its page, nothing is saved from here. --}}
+                <div class="hc-cmdk-group" role="group" aria-label="{{ __('hc.cmd_this_project', ['number' => $context['number']]) }}" data-cmdk-context>
+                    <p class="hc-cmdk-label">{{ __('hc.cmd_this_project', ['number' => $context['number']]) }}</p>
+                    @foreach($context['actions'] as $item)
+                        <a class="hc-cmdk-item" role="option" href="{{ $item['url'] }}" data-cmdk-item wire:key="ctx-{{ md5($item['url']) }}">
+                            <span class="hc-cmdk-icon"><x-hc.icon :name="$item['icon']" :size="18"/></span>
+                            <span class="hc-cmdk-text"><strong>{{ $item['title'] }}</strong></span>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
             <template x-if="recent.length && !$wire.term">
                 <div class="hc-cmdk-group" role="group" aria-label="{{ __('hc.cmdk_recent') }}">
                     <p class="hc-cmdk-label">{{ __('hc.cmdk_recent') }}</p>
@@ -55,7 +67,7 @@
                     </div>
                 @endif
             @endforeach
-            @if(mb_strlen(trim($term)) >= 2 && ! $askOffer && ! $results['people']&& ! $results['projects'] && ! $results['pages'] && ! $results['commands'])
+            @if(mb_strlen(trim($term)) >= 2 && ! $askOffer && ! ($context['actions'] ?? []) && ! $results['people'] && ! $results['projects'] && ! $results['pages'] && ! $results['commands'])
                 <x-hc.empty :title="__('hc.cmdk_none_title')" icon="search">{{ __('hc.cmdk_none') }}</x-hc.empty>
             @endif
         </div>

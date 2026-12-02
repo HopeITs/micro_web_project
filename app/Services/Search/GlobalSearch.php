@@ -31,7 +31,62 @@ final class GlobalSearch
         ['key' => 'change_password', 'icon' => 'settings', 'route' => 'account.password', 'capability' => null],
     ];
 
+    /**
+     * X7 T3: what can be done on one project from the palette, in the order of the work. Each opens its page or form (nothing is
+     * saved from the palette); the page checks its capability again. "any" = one of them is enough, "all" = each of these too; "base" = applications.view too
+     * (as on the project page, ProjectWorkspace::build).
+     */
+    private const PROJECT_ACTIONS = [
+        'visit' => ['route' => 'visits.hub', 'any' => ['visits.view', 'me_visits.view'], 'base' => true, 'icon' => 'map'],
+        'payment' => ['route' => 'finance.show', 'any' => ['finance.view'], 'base' => true, 'icon' => 'wallet'],
+        'checklist' => ['route' => 'checklists.show', 'any' => ['assessments.view'], 'base' => false, 'icon' => 'task'],
+        'edit' => ['route' => 'applications.edit', 'any' => ['applications.manage'], 'all' => ['people.manage'], 'base' => false, 'icon' => 'edit'], // ApplicationService::canWrite
+        'special_cases' => ['route' => 'special-cases.project', 'any' => ['special_cases.view'], 'base' => true, 'icon' => 'flag'],
+        'executive' => ['route' => 'executive.show', 'any' => ['executive_files.view'], 'base' => true, 'icon' => 'clipboard'],
+        'purchasing' => ['route' => 'purchasing.show', 'any' => ['purchasing.view'], 'base' => true, 'icon' => 'cart'],
+    ];
+
     public function __construct(private AccountAccess $access, private PeopleService $people) {}
+
+    /**
+     * The actions the account may take on one project it can see, filtered by the typed words (the label or one of its words:
+     * «زيارة», «دفعة»…). Null when the project is not visible to the account.
+     *
+     * @return array{number: string, title: string, actions: list<array>}|null
+     */
+    public function projectContext(WebAccount $account, int $projectId, string $term = ''): ?array
+    {
+        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.id', $projectId)->whereNull('p.deleted_at')
+            ->first(['p.id', 'p.city_id', 'p.project_number', 'p.name', 'c.code']);
+        if ($project === null || ! $this->access->check($account, (int) $project->city_id, 'projects.view')) {
+            return null;
+        }
+        $number = ProjectNumberAllocator::display((string) $project->code, (int) $project->project_number);
+        $term = trim(mb_substr($term, 0, 100));
+
+        return ['number' => $number, 'title' => (string) $project->name, 'actions' => $this->actionsOn($account, (int) $project->id, (int) $project->city_id, $number, $term)];
+    }
+
+    /** @return list<array{title: string, meta: string, url: string, icon: string}> */
+    private function actionsOn(WebAccount $account, int $project, int $city, string $number, string $term): array
+    {
+        $views = $this->access->check($account, $city, 'applications.view');
+        $out = [];
+        foreach (self::PROJECT_ACTIONS as $key => $action) {
+            $allowed = ($views || ! $action['base']) && array_filter($action['any'], fn ($c) => $this->access->check($account, $city, $c)) !== []
+                && array_filter($action['all'] ?? [], fn ($c) => ! $this->access->check($account, $city, $c)) === [];
+            if (! $allowed || ! Route::has($action['route'])) {
+                continue;
+            }
+            $label = __('hc.cmd_act.'.$key);
+            if ($term !== '' && ! $this->matches($term, $label.' '.__('hc.cmd_words.'.$key), $key)) {
+                continue;
+            }
+            $out[] = ['title' => $label, 'meta' => $number, 'url' => route($action['route'], ['locale' => app()->getLocale(), 'project' => $project]), 'icon' => $action['icon']];
+        }
+
+        return $out;
+    }
 
     /**
      * @return array{people: list<array>, projects: list<array>, pages: list<array>, commands: list<array>}
@@ -140,16 +195,10 @@ final class GlobalSearch
     private function projectActions(WebAccount $account, array $projects): array
     {
         $out = [];
+        // A typed project number offers what can be done on that project (X7 T3; M4.13 started it with special cases).
         foreach (array_slice($projects, 0, 3) as $project) {
-            if (! $this->access->check($account, $project['city'], 'applications.view')) {
-                continue;
-            }
-            // M4.13: "New special case ALP-1001" opens the project's special cases (special_cases.view).
-            foreach (['executive' => ['executive.show', 'executive_files.view', 'clipboard'], 'purchasing' => ['purchasing.show', 'purchasing.view', 'clipboard'],
-                'special_cases' => ['special-cases.project', 'special_cases.view', 'clipboard']] as $key => [$route, $capability, $icon]) {
-                if (Route::has($route) && $this->access->check($account, $project['city'], $capability)) {
-                    $out[] = ['title' => __($key.'.cmd').' '.$project['number'], 'meta' => $project['title'], 'url' => route($route, ['locale' => app()->getLocale(), 'project' => $project['project']]), 'icon' => $icon];
-                }
+            foreach ($this->actionsOn($account, (int) $project['project'], (int) $project['city'], (string) $project['number'], '') as $action) {
+                $out[] = ['title' => $action['title'].' · '.$project['number'], 'meta' => $project['title'], 'url' => $action['url'], 'icon' => $action['icon']];
             }
         }
 

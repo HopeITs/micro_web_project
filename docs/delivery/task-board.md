@@ -8,8 +8,8 @@ Proposal and mockup: [x7-guided-work](../planning/x7-guided-work/README.md). The
 |---|---|---|
 | X7 T4 Style guide: type and corner tokens, dark-mode contrast of the brand red | — | **verified online 2 Dec** (0618706). Full local suite: 781 tests, no failures |
 | X7 T1 Project file on the path: the path beside the work of the current stage, its sections as tiles and the others in one line | T4 | **verified online 2 Dec** (0618706): AR/EN, dark and light, 1440 and 375 wide (no sideways scroll), stages intake, follow-up and closed; server log quiet. Checked online as the signed-in administrator only; fewer-rights roles covered by the local tests. Two new tests. Not built: the full "what this stage needs" checklist and the side drawer of the mockup (they need per-stage rules) |
-| X7 T2 Guided new application | T1 | todo |
-| X7 T3 Command bar that runs actions | T1 | todo |
+| X7 T2 Guided new application: steps of the paper beside the form with what each still needs, a live review before saving, the draft state, a registered person named under the field while typing | T1 | **built 2 Dec**, local tests (two new) and local check AR/EN, light/dark, 1440 and 375 wide. All sections stay on one page on the phone too (owner question 2 open). Not deployed yet |
+| X7 T3 Command bar that runs actions: on a project page Ctrl+K lists that project's actions (visit, finance, checklist, edit, special case, executive file, purchasing) by the account's capabilities in its city; a word («زيارة», «دفعة») narrows them; a typed project number offers the same; each opens its page, nothing is saved from the bar | T1 | **built 2 Dec**, two new tests (every offered action opens for its role; another city's project offers none); checked locally. Not deployed yet |
 
 ## Fix: error pages without styles — found 30 November 2026
 

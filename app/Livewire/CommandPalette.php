@@ -27,9 +27,15 @@ class CommandPalette extends Component
     #[Locked]
     public string $locale = 'ar';
 
+    /** X7 T3: the project whose page (or one of its pages) the palette was opened on; its actions come first. */
+    #[Locked]
+    public ?int $projectId = null;
+
     public function mount(): void
     {
         $this->locale = app()->getLocale();
+        $project = request()->route()?->parameter('project');
+        $this->projectId = is_numeric($project) ? (int) $project : (is_object($project) && isset($project->id) ? (int) $project->id : null);
     }
 
     public function updatedTerm(): void
@@ -79,7 +85,16 @@ class CommandPalette extends Component
         $account = $account instanceof WebAccount ? $account : null;
         $results = $account ? $search->search($account, $this->term) : ['people' => [], 'projects' => [], 'pages' => [], 'commands' => []];
         $offer = $this->askOffer($ask, $account);
+        $context = $account && $this->projectId ? $search->projectContext($account, $this->projectId, $this->term) : null;
+        if ($context !== null) {
+            // The open project's own actions are not repeated under "commands" when its number is typed.
+            $urls = array_column($context['actions'], 'url');
+            $results['commands'] = array_values(array_filter($results['commands'], fn ($c) => ! in_array($c['url'], $urls, true)));
+        }
 
-        return view('livewire.command-palette', ['results' => $results, 'total' => array_sum(array_map('count', $results)) + ($offer ? 1 : 0), 'askOffer' => $offer]);
+        return view('livewire.command-palette', [
+            'results' => $results, 'context' => $context,
+            'total' => array_sum(array_map('count', $results)) + ($offer ? 1 : 0) + count($context['actions'] ?? []), 'askOffer' => $offer,
+        ]);
     }
 }

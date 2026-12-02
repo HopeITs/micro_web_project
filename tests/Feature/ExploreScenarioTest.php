@@ -71,9 +71,9 @@ class ExploreScenarioTest extends TestCase
         $this->assertContains('data', $keys);
         $this->assertNotContains('explore', $keys);
         $this->assertSame('explore', \App\Support\DataHub::tabs($admin)[0]['key']);
-        // The three old pages stay reachable and point to Explore.
+        // X4 W3c: the three old pages are removed; their addresses redirect (checked in DataWorkspaceScenarioTest).
         foreach (['search', 'statistics', 'reports'] as $old) {
-            $this->get('/ar/'.$old)->assertOk()->assertSee(route('explore.index', ['locale' => 'ar']));
+            $this->get('/ar/'.$old)->assertStatus(301);
         }
     }
 

@@ -341,7 +341,7 @@ final class DeskSummary
         $holds('people.manage') && $out[] = ['key' => 'add_person', 'icon' => 'user', 'href' => route('people.create', $locale)];
         $holds('tasks.view') && $out[] = ['key' => 'task_board', 'icon' => 'task', 'href' => route('tasks.board', $locale)];
         $holds('notifications.send') && $out[] = ['key' => 'send_message', 'icon' => 'mail', 'href' => route('notifications.create', $locale)];
-        DatasetRegistry::readableBy($account) !== [] && $out[] = ['key' => 'reports', 'icon' => 'chart', 'href' => route('reports.index', $locale)];
+        DatasetRegistry::readableBy($account) !== [] && $out[] = ['key' => 'reports', 'icon' => 'chart', 'href' => route('reports.documents', $locale)];
 
         return $out;
     }
@@ -426,7 +426,7 @@ final class DeskSummary
         $locale = $this->locale();
         $dataset = DatasetRegistry::find($item->dataset);
         if ($dataset === null) {
-            return $item->dataset === 'statistics' ? route('statistics.index', $locale) : route('search.index', $locale);
+            return route('explore.index', $locale);
         }
         $spec = is_array($item->spec) ? $item->spec : [];
         $filters = [];
@@ -444,11 +444,11 @@ final class DeskSummary
             $rows = $spec['rows'] ?? null;
             $columns = $spec['columns'] ?? null;
             $measure = $spec['measure'] ?? null;
-            $query = $locale + ['ds' => $item->dataset, 'rows' => is_array($rows) ? (string) ($rows['field'] ?? '') : (string) $rows, 'rg' => is_array($rows) ? (string) ($rows['grain'] ?? '') : '',
-                'cols' => is_array($columns) ? (string) ($columns['field'] ?? '') : (string) $columns, 'cg' => is_array($columns) ? (string) ($columns['grain'] ?? '') : '',
+            $query = $locale + ['ds' => $item->dataset, 'v' => 'pivot', 'rows' => is_array($rows) ? (string) ($rows['field'] ?? '') : (string) $rows, 'rg' => is_array($rows) ? (string) ($rows['grain'] ?? '') : '',
+                'pc' => is_array($columns) ? (string) ($columns['field'] ?? '') : (string) $columns, 'cg' => is_array($columns) ? (string) ($columns['grain'] ?? '') : '',
                 'm' => is_array($measure) ? (string) ($measure['type'] ?? 'count') : (string) ($measure ?: 'count'), 'mf' => is_array($measure) ? (string) ($measure['field'] ?? '') : ''];
 
-            return route('reports.index', array_filter($query, fn ($v) => $v !== '') + ($filters === [] ? [] : ['f' => $filters]));
+            return route('explore.index', array_filter($query, fn ($v) => $v !== '') + ($filters === [] ? [] : ['f' => $filters]));
         }
 
         $query = $locale;

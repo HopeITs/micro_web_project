@@ -92,7 +92,7 @@
                 </div>
                 @if($savedTotal > count($cards))
                     <p class="muted" style="margin-block-start:8px">{{ __('desk.views_more', ['count' => $savedTotal - count($cards)]) }}
-                        <a href="{{ route('projects.index', ['locale' => $locale]) }}">{{ __('desk.views_all') }}</a> · <a href="{{ route('reports.index', ['locale' => $locale]) }}">{{ __('desk.reports_all') }}</a></p>
+                        <a href="{{ route('projects.index', ['locale' => $locale]) }}">{{ __('desk.views_all') }}</a> · <a href="{{ route('reports.documents', ['locale' => $locale]) }}">{{ __('desk.reports_all') }}</a></p>
                 @endif
             </section>
         @endif

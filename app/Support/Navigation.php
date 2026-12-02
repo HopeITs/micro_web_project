@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
-use App\Services\Reports\Search\SearchService;
 use App\Support\Datasets\DatasetRegistry;
 use Illuminate\Support\Facades\Route;
 
@@ -63,7 +62,6 @@ final class Navigation
     {
         $access = app(AccountAccess::class);
         $held = [];
-        $searchable = null;
         $out = [];
         foreach (self::GROUPS as $group => $items) {
             foreach ($items as $item) {
@@ -89,11 +87,6 @@ final class Navigation
                     if (! $writes) {
                         continue;
                     }
-                } elseif (($item['gate'] ?? null) === 'search') {
-                    $searchable ??= app(SearchService::class)->available($account) !== [];
-                    if (! $searchable) {
-                        continue;
-                    }
                 } else {
                     $held[$item['capability']] ??= $item['capability'] === 'reports.view'
                         ? DatasetRegistry::readableBy($account) !== [] // not a grant: at least one dataset is readable
@@ -107,7 +100,7 @@ final class Navigation
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
                     'current' => $route !== null && request()->routeIs(match ($route) {
-                        'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'search.index' => 'search.*', 'statistics.index' => 'statistics.*', 'finance.payments' => ['finance.payments', 'finance.show'], default => $route
+                        'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.payments' => ['finance.payments', 'finance.show'], default => $route
                     }),
                 ];
             }

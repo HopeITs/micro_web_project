@@ -34,9 +34,7 @@ use App\Http\Controllers\PurchasePaperController;
 use App\Http\Controllers\PurchasingController;
 use App\Http\Controllers\ReportBuilderExportController;
 use App\Http\Controllers\ReportDocumentController;
-use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SpecialCaseController;
-use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\TableSearchController;
 use App\Http\Controllers\TaskBoardController;
 use App\Http\Controllers\VisitController;
@@ -120,7 +118,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // X5.6 "All data": the file the page prepared (AllDataExport rechecks every group's cities, audits and removes it).
             Route::get('/data/all/{token}', [DataDownloadController::class, 'allData'])
                 ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:12,1')->name('data.all');
-            Route::view('/reports', 'reports.builder')->name('reports.index');
+            // X4 W3c: the old report builder address leads to the Reports page.
+            Route::get('/reports', fn (string $locale) => redirect()->route('reports.documents', ['locale' => $locale], 301));
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // X6.3 R3 + R4b: the Reports page (ReportsPage: ReportStore rules, values computed per city at view time).
             Route::view('/reports/documents', 'reports.documents')->name('reports.documents');
@@ -174,12 +173,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/applications/{project}/special-cases', [SpecialCaseController::class, 'project'])->whereNumber('project')->name('special-cases.project');
             Route::get('/special-cases', [SpecialCaseController::class, 'index'])->name('special-cases.index');
             Route::get('/special-cases/export', [SpecialCaseController::class, 'export'])->middleware('throttle:10,1')->name('special-cases.export');
-            // M4.17 search, 22 types (SearchService rechecks each type's capabilities per city; the export also reports.export, loans finance.export).
-            Route::get('/search', [SearchController::class, 'index'])->name('search.index');
-            Route::get('/search/export/{token}', [SearchController::class, 'export'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('search.export');
-            // M4.17 statistics, 15 axes (StatisticsService rechecks applications.view per city, the export also reports.export).
-            Route::get('/statistics', [StatisticsController::class, 'index'])->name('statistics.index');
-            Route::get('/statistics/export/{token}', [StatisticsController::class, 'export'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('statistics.export');
+            // X4 W3c: the old Search and Statistics pages were removed; their addresses lead to the data workspace (permanent redirects).
+            Route::get('/search', fn (string $locale) => redirect()->route('explore.index', ['locale' => $locale], 301));
+            Route::get('/statistics', fn (string $locale) => redirect()->route('explore.index', ['locale' => $locale], 301));
             // M4.20 official papers library (PaperLibrary rechecks projects.view per city).
             Route::get('/papers', [PaperLibraryController::class, 'index'])->name('papers.index');
             Route::get('/papers/download', [PaperLibraryController::class, 'download'])->middleware('throttle:60,1')->name('papers.download');

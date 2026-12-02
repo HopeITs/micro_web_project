@@ -6,8 +6,10 @@ use App\Livewire\MyDesk;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\Desk\DeskSummary;
+use App\Services\Staff\TaskBoardService;
 use App\Support\Datasets\ProjectsDataset;
 use App\Support\Datasets\QuerySpec;
+use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -130,7 +132,7 @@ class MyDeskScenarioTest extends TestCase
                 .'and p.deleted_at is null and i.is_paid = 0 and i.due_on < ? and p.city_id in ('.implode(',', $cities).')', [now()->addDays(7)->toDateString()])->c,
             'visits' => DB::table('web_notices')->where('kind', 'visit')->whereNull('account_id')->where('seen', 0)->whereIn('city_id', $cities)->where('notice_date', '<', now()->addDays(7)->toDateString())->count(),
             'executive' => collect(DB::table('executive_files as f')->join('projects as p', 'p.id', '=', 'f.project_id')->whereNull('f.deleted_at')->whereNull('p.deleted_at')->whereIn('f.city_id', $cities)->get(['f.current_on', 'f.months']))
-                ->filter(fn ($f) => \Carbon\Carbon::parse($f->current_on)->addMonthsNoOverflow((int) $f->months)->lt(now()->addDays(30)->startOfDay()))->count(),
+                ->filter(fn ($f) => Carbon::parse($f->current_on)->addMonthsNoOverflow((int) $f->months)->lt(now()->addDays(30)->startOfDay()))->count(),
             'notices' => DB::table('web_notices')->where('account_id', $admin->id)->where('seen', 0)->whereIn('city_id', $cities)->count(),
         ];
 
@@ -177,7 +179,7 @@ class MyDeskScenarioTest extends TestCase
         $this->assertSame(2, $this->tiles($entry)['tasks']['count']);
 
         // The task board's own "my tasks" says the same.
-        $this->assertSame(2, app(\App\Services\Staff\TaskBoardService::class)->mine($entry)['total']);
+        $this->assertSame(2, app(TaskBoardService::class)->mine($entry)['total']);
 
         $this->onlyCity($entry, $a);
         $this->assertSame(1, $this->tiles($entry)['tasks']['count']);
@@ -237,12 +239,12 @@ class MyDeskScenarioTest extends TestCase
         $this->assertSame($waiting, $card['count']);
         $this->assertStringContainsString('f%5Bstate%5D', $card['href']);
 
-        // The report card ranks its rows (state counts) and links to the report builder.
+        // The report card ranks its rows (state counts) and links to the data workspace pivot.
         $report = collect($cards)->firstWhere('name', 'Mine report');
         $this->assertNotNull($report);
         $this->assertNotEmpty($report['rows']);
         $this->assertLessThanOrEqual(5, count($report['rows']));
-        $this->assertStringContainsString('/reports', $report['href']);
+        $this->assertStringContainsString('/explore', $report['href']);
 
         // The other account sees only what it owns.
         $this->as('financial');

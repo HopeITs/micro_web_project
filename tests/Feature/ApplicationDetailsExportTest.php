@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\SearchPage;
 use App\Models\WebAccount;
 use App\Services\Applications\ApplicationService;
 use App\Services\Attachments\AttachmentService;
@@ -12,13 +11,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /**
  * M4.18 user scenarios: the "all application details" export has one row per project of the applications search with every form field and
- * table as names (no ids), follows the filters and cities, is token based and audited; accounts without reports.export, and every other
- * search type, do not get it.
+ * table as names (no ids), follows the filters and cities, is token based and audited; accounts without reports.export do not get it.
  */
 class ApplicationDetailsExportTest extends TestCase
 {
@@ -38,14 +36,26 @@ class ApplicationDetailsExportTest extends TestCase
         return $account;
     }
 
+    /** The file the workspace Downloads give (FullExtract uses the same export), as CSV text, for one city. */
+    private function csv(WebAccount $account, int $city): string
+    {
+        [$headings, $rows] = app(ApplicationDetailsExport::class)->export($account, ['cities' => [$city]]);
+        $stream = fopen('php://memory', 'r+');
+        fputcsv($stream, $headings);
+        foreach ($rows as $row) {
+            fputcsv($stream, $row);
+        }
+        rewind($stream);
+
+        return (string) stream_get_contents($stream);
+    }
+
     public function test_the_export_has_one_row_per_project_with_names_and_is_audited(): void
     {
         $admin = $this->as('role.administrator');
         $dam = (int) DB::table('cities')->where('code', 'DAM')->value('id');
-        $redirect = Livewire::test(SearchPage::class)->set('mode', 'applications')->set('cities', [$dam])->call('exportDetails', 'csv')->effects['redirect'];
-        $this->assertMatchesRegularExpression('#/ar/search/export/[A-Za-z0-9]{40}$#', $redirect);
         $before = DB::table('account_audit_events')->where('event_type', 'reports.exported')->count();
-        $csv = $this->get($redirect)->assertOk()->streamedContent();
+        $csv = $this->csv($admin, $dam);
         $projects = DB::table('projects')->where('city_id', $dam)->whereNull('deleted_at')->count();
         $stream = fopen('php://memory', 'r+');
         fwrite($stream, $csv);
@@ -64,17 +74,17 @@ class ApplicationDetailsExportTest extends TestCase
         $event = DB::table('account_audit_events')->where('event_type', 'reports.exported')->latest('id')->first();
         $this->assertStringStartsWith('search:applications-details/rows:', $event->decision_locator);
         $this->assertSame($admin->id, (int) $event->actor_account_id);
-        $this->get($redirect)->assertNotFound(); // single use
     }
 
-    public function test_only_the_applications_type_and_only_with_the_export_right(): void
+    public function test_only_with_the_export_right(): void
     {
         $this->as('role.administrator');
-        Livewire::test(SearchPage::class)->set('mode', 'family')->call('exportDetails', 'csv')->assertForbidden();
+        $this->assertTrue(app(ApplicationDetailsExport::class)->canExport(auth()->user()));
 
         $this->as('role.guest');
         $this->assertFalse(app(ApplicationDetailsExport::class)->canExport(auth()->user()));
-        Livewire::test(SearchPage::class)->set('mode', 'applications')->assertDontSee(__('search.export_details', [], 'ar'))->call('exportDetails', 'csv')->assertForbidden();
+        $this->expectException(HttpException::class);
+        app(ApplicationDetailsExport::class)->export(auth()->user(), []);
     }
 
     public function test_the_photo_column_links_to_the_personal_photo_only_when_there_is_one(): void
@@ -88,9 +98,8 @@ class ApplicationDetailsExportTest extends TestCase
         app(AttachmentService::class)->setPhoto($admin, (int) $link->person_id, $png);
         $photoId = (int) DB::table('attachments')->where('person_id', $link->person_id)->whereNull('deleted_at')->value('id');
 
-        $redirect = Livewire::test(SearchPage::class)->set('mode', 'applications')->set('cities', [$dam])->call('exportDetails', 'csv')->effects['redirect'];
         $stream = fopen('php://memory', 'r+');
-        fwrite($stream, $this->get($redirect)->assertOk()->streamedContent());
+        fwrite($stream, $this->csv($admin, $dam));
         rewind($stream);
         $records = [];
         while (($r = fgetcsv($stream)) !== false) {

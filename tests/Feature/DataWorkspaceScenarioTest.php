@@ -63,16 +63,16 @@ class DataWorkspaceScenarioTest extends TestCase
         foreach (['explore', 'search', 'statistics', 'reports'] as $old) {
             $this->assertNotContains($old, $keys, "the {$old} page is a tab of Data & reports, not a menu item");
         }
-        // X4 W2b: statistics is no longer a tab (its axes are workspace questions); its page stays reachable with a notice.
-        // X4 W2b part 2: search and the report builder are workspace sources and views too; their pages stay reachable with a notice.
+        // X4 W3c: the old Statistics, Search and Report builder pages are gone; their addresses redirect for every signed-in account.
+        foreach (['ar', 'en'] as $locale) {
+            $this->get('/'.$locale.'/statistics')->assertRedirect(route('explore.index', ['locale' => $locale]))->assertStatus(301);
+            $this->get('/'.$locale.'/search')->assertRedirect(route('explore.index', ['locale' => $locale]))->assertStatus(301);
+            $this->get('/'.$locale.'/reports')->assertRedirect(route('reports.documents', ['locale' => $locale]))->assertStatus(301);
+        }
         // X5.5: the Downloads tab is gone too, so there is nothing to switch between.
         // X6.3 R3: the Reports page is the hub's second tab.
         $this->assertSame(['explore', 'reports'], array_column(DataHub::tabs($admin), 'key'));
-        $this->get(route('statistics.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.statistics_moved'));
-        $this->get(route('search.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.search_moved'));
-        $this->get(route('reports.index', ['locale' => 'ar']))->assertOk()->assertSee(__('data.reports_moved'));
-
-        foreach (['explore.index', 'statistics.index', 'search.index', 'reports.index'] as $route) {
+        foreach (['explore.index', 'reports.documents'] as $route) {
             foreach (['ar', 'en'] as $locale) {
                 app()->setLocale($locale);
                 $this->get(route($route, ['locale' => $locale]))->assertOk()

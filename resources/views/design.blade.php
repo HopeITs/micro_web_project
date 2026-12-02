@@ -41,6 +41,12 @@
                 @php($status = \App\Support\ProjectStatus::class)
                 @php($p = $status::path('Under Review'))
                 <x-hc.stage-bar :current="$p['current']" :mode="$p['mode']" :tone="$p['tone']" note="قيد الدراسة"/>
+                <div class="hc-grid" style="gap:8px">
+                    @foreach([['On Hold', 'تسجيل أولي'], ['Under Review', 'قيد الدراسة'], ['Delayed', 'مؤجل'], ['Rejected', 'مرفوض'], ['Accepted', 'مقبول'], ['Financed', 'ممول'], ['Canceled', 'ملغى'], ['Finished', 'منتهي'], ['Closed', 'مغلق']] as [$state, $name])
+                        <div><x-hc.badge :tone="$status::tone($state)" :icon="$status::icon($state)">{{ $name }}</x-hc.badge><x-hc.mini-path :state="$state"/></div>
+                    @endforeach
+                    <div><x-hc.badge icon="x">منسحب</x-hc.badge><x-hc.mini-path state="Withdrew" :earlier="['On Hold', 'Under Review']"/></div>
+                </div>
                 <x-hc.next-step title="أكمل الـ Checklist وأرسله للقرار" waiting="موظف التقييم · حلب" since="منذ 9 أيام" :late="true" href="#" action="فتح الـ Checklist"/>
                 @foreach([['Delayed', [], 'مؤجل'], ['Rejected', [], 'مرفوض'], ['Withdrew', ['On Hold', 'Under Review'], 'منسحب'], ['Accepted', [], 'مقبول'], ['Financed', [], 'ممول'], ['Canceled', ['Financed'], 'ملغى'], ['Finished', [], 'منتهي'], ['Closed', [], 'مغلق']] as [$state, $earlier, $name])
                     @php($p = $status::path($state, $earlier))

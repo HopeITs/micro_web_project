@@ -70,7 +70,7 @@
                     @else
                         @if($cell['href'])<a class="row-link" href="{{ $cell['href'] }}">@endif
                         @if($cell['badge'])
-                            <x-hc.badge :tone="$cell['tone']" :icon="$cell['icon']">{{ $cell['text'] }}</x-hc.badge>
+                            <x-hc.badge :tone="$cell['tone']" :icon="$cell['icon']">{{ $cell['text'] }}</x-hc.badge>@if(! empty($cell['state_en']))<x-hc.mini-path :state="$cell['state_en']"/>@endif
                         @else
                             <span @class([$cell['class'], 'ltr' => $cell['ltr']]) @if($cell['ltr']) dir="ltr" @endif>{{ $cell['text'] }}</span>
                         @endif

@@ -106,7 +106,7 @@ final class ProjectsDataset extends Dataset
                 cell: fn (object $row) => $row->col_stage === null ? [] : ['badge' => true, 'tone' => $row->col_stage === 'full' ? 'brand' : null]),
             new Field('state', 'hc.state', 'lookup', 'cs.project_state_id', groupable: true, options: $lookup(ProjectState::class),
                 with: ['row_state_en' => 'st.name_en'],
-                cell: fn (object $row) => $row->col_state === null ? [] : ['badge' => true, 'tone' => ProjectStatus::tone($row->row_state_en), 'icon' => ProjectStatus::icon($row->row_state_en)]),
+                cell: fn (object $row) => $row->col_state === null ? [] : ['badge' => true, 'tone' => ProjectStatus::tone($row->row_state_en), 'icon' => ProjectStatus::icon($row->row_state_en), 'state_en' => $row->row_state_en]),
             new Field('state_changed_on', 'hc.state_changed_on', 'date', 'cs.changed_on'),
             new Field('request_date', 'hc.request_date', 'date', 'projects.request_date', groupable: true),
             new Field('requested_amount', 'hc.requested', 'money', 'projects.requested_amount', aggregatable: true),

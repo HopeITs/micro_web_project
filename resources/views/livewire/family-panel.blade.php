@@ -148,7 +148,7 @@
                                 <td data-label="{{ __('hc.number') }}"><a class="row-link" href="{{ route('projects.show', ['locale' => $locale, 'project' => $pr->id]) }}"><x-hc.project-number :code="$pr->code" :number="$pr->project_number"/></a></td>
                                 <td data-label="{{ __('hc.project') }}">{{ $pr->name ?: __('hc.not_set') }}</td>
                                 <td data-label="{{ __('families.applicant') }}">{{ $who?->name }} <span class="muted">{{ $pr->role }}</span></td>
-                                <td data-label="{{ __('families.state') }}">@if($pr->state)<x-hc.badge :tone="\App\Support\ProjectStatus::tone($pr->state_en)" :icon="\App\Support\ProjectStatus::icon($pr->state_en)">{{ $pr->state }}</x-hc.badge>@else<x-hc.badge>{{ __('hc.stage_'.$pr->application_stage) }}</x-hc.badge>@endif</td>
+                                <td data-label="{{ __('families.state') }}">@if($pr->state)<x-hc.badge :tone="\App\Support\ProjectStatus::tone($pr->state_en)" :icon="\App\Support\ProjectStatus::icon($pr->state_en)">{{ $pr->state }}</x-hc.badge><x-hc.mini-path :state="$pr->state_en"/>@else<x-hc.badge>{{ __('hc.stage_'.$pr->application_stage) }}</x-hc.badge>@endif</td>
                                 <td data-label="{{ __('hc.request_date') }}" class="num">{{ $pr->request_date ? substr($pr->request_date, 0, 10) : '—' }}</td>
                             </tr>
                         @endforeach

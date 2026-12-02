@@ -107,7 +107,7 @@
                             @if($h->latest)
                                 <x-hc.project-number :code="$h->latest->code" :number="$h->latest->project_number"/>
                                 @if($h->projects > 1)<span class="muted num" title="{{ __('families.projects_total', ['count' => $h->projects]) }}">+{{ $h->projects - 1 }}</span>@endif
-                                @if($h->latest->state)<x-hc.badge :tone="\App\Support\ProjectStatus::tone($h->latest->state_en)" :icon="\App\Support\ProjectStatus::icon($h->latest->state_en)">{{ $h->latest->state }}</x-hc.badge>@endif
+                                @if($h->latest->state)<x-hc.badge :tone="\App\Support\ProjectStatus::tone($h->latest->state_en)" :icon="\App\Support\ProjectStatus::icon($h->latest->state_en)">{{ $h->latest->state }}</x-hc.badge><x-hc.mini-path :state="$h->latest->state_en"/>@endif
                             @else
                                 <span class="muted">{{ __('families.no_projects') }}</span>
                             @endif

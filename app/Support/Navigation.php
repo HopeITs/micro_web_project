@@ -40,10 +40,8 @@ final class Navigation
         'field' => [
             // The visits section (the Kobo forms entered on the website; owner, 1 Dec 2026: named "Visits", no sync wording).
             ['key' => 'kobo', 'icon' => 'map', 'route' => 'kobo.index', 'capability' => 'visits.manage'],
-            // M4.12: the schedule, with the results report and the visitor statistics (administrator) under it.
-            ['key' => 'visits', 'icon' => 'calendar', 'route' => 'visits.schedule', 'capability' => 'visits.view'],
-            ['key' => 'visit_results', 'icon' => 'route', 'route' => 'visits.results', 'capability' => 'me_visits.view'],
-            ['key' => 'visitor_statistics', 'icon' => 'chart', 'route' => 'visits.statistics', 'capability' => 'visits.statistics'],
+            // M4.12 / X4 W3b: ONE item; the schedule, the results report and the visitor statistics are its tabs (App\Support\VisitsHub).
+            ['key' => 'visits', 'icon' => 'calendar', 'route' => 'visits.schedule', 'capability' => 'visits.view', 'gate' => 'visits_hub'],
             // M4.13: the list of all special cases (each project's cases open from its page).
             ['key' => 'special_cases', 'icon' => 'cases', 'route' => 'special-cases.index', 'capability' => 'special_cases.view'],
             ['key' => 'meetings', 'icon' => 'meeting', 'route' => 'meetings.index', 'capability' => 'profession_meetings.view'],
@@ -77,6 +75,14 @@ final class Navigation
 
                     continue;
                 }
+                if (($item['gate'] ?? null) === 'visits_hub') {
+                    $entry = VisitsHub::entry($account);
+                    if ($entry !== null) {
+                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs(VisitsHub::ROUTES)];
+                    }
+
+                    continue;
+                }
                 if (($item['gate'] ?? null) === 'write') {
                     // The application form needs applications.manage and people.manage in one city (ApplicationService::cities).
                     $writes ??= app(ApplicationService::class)->cities($account) !== [];
@@ -101,7 +107,7 @@ final class Navigation
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
                     'current' => $route !== null && request()->routeIs(match ($route) {
-                        'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'search.index' => 'search.*', 'statistics.index' => 'statistics.*', 'finance.payments' => ['finance.payments', 'finance.show'], 'visits.schedule' => ['visits.schedule', 'visits.hub', 'visits.show', 'visits.me.*'], default => $route
+                        'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'search.index' => 'search.*', 'statistics.index' => 'statistics.*', 'finance.payments' => ['finance.payments', 'finance.show'], default => $route
                     }),
                 ];
             }

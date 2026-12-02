@@ -10,6 +10,7 @@ use App\Services\ProjectNumberAllocator;
 use App\Support\ArabicSearch;
 use App\Support\Navigation;
 use App\Support\ProjectStatus;
+use App\Support\VisitsHub;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -215,6 +216,14 @@ final class GlobalSearch
                 if ($item['url'] && $this->matches($term, $label, $item['key'])) {
                     $out[] = ['title' => $label, 'url' => $item['url'], 'icon' => $item['icon'], 'key' => 'page:'.$item['key']];
                 }
+            }
+        }
+
+        // X4 W3b: the visit results and the visitor statistics are tabs, no longer menu items, but stay findable by name.
+        foreach (VisitsHub::tabs($account) as $tab) {
+            $key = ['results' => 'visit_results', 'statistics' => 'visitor_statistics'][$tab['key']] ?? null;
+            if ($key !== null && $this->matches($term, $tab['label'], $key)) {
+                $out[] = ['title' => $tab['label'], 'url' => $tab['url'], 'icon' => $tab['icon'], 'key' => 'page:'.$key];
             }
         }
 

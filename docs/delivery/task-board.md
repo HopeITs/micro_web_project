@@ -1,5 +1,16 @@
 # Delivery task board
 
+## X4 W3: every other screen — resumed 2 December 2026
+
+Plan: [x4-data-workspace-and-redesign](../planning/x4-data-workspace-and-redesign.md), section 5. Found on 2 Dec: all 59 routed pages already use the HC layout; the nine pages on the old layout were reachable from no route.
+
+| Task | Depends on | State |
+|---|---|---|
+| W3a Remove the nine unused old-layout pages (`applications/{drafts,index,show}`, `cities/index`, `field/{meeting,meetings}`, `foundation`, `reports/statistics`, `staff/task-board`), the old layout, the partials only they used, the unloaded `routes/legacy-web.php`, `ReportController`, `ApplicationFilterRequest` and `ApplicationReport` | — | **built 2 Dec, not deployed yet.** No view uses `x-layouts.app` any more; routes list and view cache build. `tests/Legacy` is outside the test suites and was left as it is (it may name removed classes). Single translation keys that only the removed pages used were not pruned |
+| W3b Visit results and visitor statistics are tabs of the visit schedule page: one "Visit schedule" menu item instead of three; the "Visits" entry item is unchanged; both pages stay findable in Ctrl+K | — | **built 2 Dec, not deployed yet.** A tab is offered only where its page opens (the page's own rule: the results page needs `applications.view`, `visits.view` and `me_visits.view` together; the old menu item asked for `me_visits.view` alone and could lead to a 403). New `VisitsHubScenarioTest` (5 scenarios: administrator sees one item and three tabs in both languages; every offered tab opens for each seeded role; an account with none sees no item). Full local suite: 791 tests, no failures. **Not checked in a browser yet** (the local site needs a sign-in) |
+| W3c Remove the old Statistics, Search and Report builder pages | owner accepts the moves of W2 | waiting for the owner |
+| W3d Look of each remaining screen against the one page pattern (header, toolbar, cards) | W3a, W3b | todo: a screen-by-screen check in the browser, signed in |
+
 ## X7: guided work — project file, new application, command bar — approved 1 December 2026
 
 Proposal and mockup: [x7-guided-work](../planning/x7-guided-work/README.md). The owner approved it on 1 December ("Yes, start": T4, then T1).

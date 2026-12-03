@@ -74,7 +74,7 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 Role accounts: `super.admin`, `judy`, and one `role.<role>` per role; the same strong password for all while it is a preview. Share it with the team privately.
 
 ## 4. Optional on the same server
-- **Official papers** (82 MB, not in git): upload the owner's folder outside the web root, then `php artisan papers:import <folder>`.
+- **Official papers** (167 blank files, 50 MB, not in git): **installed 3 Dec 2026** from `~/private/mp-papers/papers` with `php artisan papers:import <folder>`. They live in `storage/app/private/papers`, which a change of database does not touch.
 - **ID reading:** needs Tesseract with Arabic data; ask the host first. Without it the "read" button reports that the engine is off.
 - **Queue and scheduler:** nothing needs them yet (`QUEUE_CONNECTION=sync`). Kobo scheduling arrives with M7.2.
 

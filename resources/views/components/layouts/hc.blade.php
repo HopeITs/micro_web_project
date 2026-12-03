@@ -17,6 +17,8 @@
     @include('partials.pwa-head')
     <title>{{ $title ? $title.' · ' : '' }}{{ __('hc.brand') }}</title>
     <script>try { var t = localStorage.getItem('hc.theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+    {{-- X7: density, applied before first paint like the theme --}}
+    <script>try { if (localStorage.getItem('hc-density') === 'compact') document.documentElement.dataset.density = 'compact'; } catch (e) {}</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>

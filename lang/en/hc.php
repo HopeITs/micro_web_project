@@ -97,4 +97,5 @@ return [
     'nav_data' => 'Data & reports',
     'collapse_menu' => 'Collapse the menu', 'expand_menu' => 'Expand the menu',
     'stat_beneficiaries' => 'Beneficiaries', 'home_by_path' => 'Projects by stage', 'home_by_city' => 'Projects and beneficiaries by city', 'total' => 'Total',
+    'density' => ['label' => 'Compact table rows', 'comfortable' => 'Comfortable', 'compact' => 'Compact'],
 ];

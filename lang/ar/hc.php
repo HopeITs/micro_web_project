@@ -102,4 +102,5 @@ return [
     'nav_data' => 'البيانات والتقارير',
     'collapse_menu' => 'طيّ القائمة', 'expand_menu' => 'توسيع القائمة',
     'stat_beneficiaries' => 'المستفيدون', 'home_by_path' => 'المشاريع حسب المرحلة', 'home_by_city' => 'المشاريع والمستفيدون حسب المدينة', 'total' => 'المجموع',
+    'density' => ['label' => 'تصغير ارتفاع صفوف الجداول', 'comfortable' => 'مريحة', 'compact' => 'مضغوطة'],
 ];

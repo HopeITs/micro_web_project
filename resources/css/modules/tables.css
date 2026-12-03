@@ -44,3 +44,15 @@
     .hc-ts { border: 0; padding-inline: 0; }
     .hc-ts:not(.is-filtered), .hc-ts input, .hc-ts select, .hc-ts button, .hc-sort-ind, .hc-sort-mobile, .hc-ts-server { display: none !important; }
 }
+
+/* X7: density. html[data-density="compact"] (localStorage 'hc-density') tightens every table; phone cards keep their spacing. */
+html[data-density="compact"] .hc-table { font-size: .85rem; }
+html[data-density="compact"] .hc-table th { padding-block: 6px; font-size: .74rem; }
+html[data-density="compact"] .hc-table td, html[data-density="compact"] .hc-table tbody th[scope="row"] { padding-block: 5px; }
+html[data-density="compact"] .hc-data-card .hc-table td { padding-block: 4px; }
+html[data-density="compact"] .hc-table .hc-col-filters td { padding-block: 2px 6px; }
+@media (max-width: 560px) {
+    html[data-density="compact"] .hc-table { font-size: .9rem; }
+    html[data-density="compact"] .hc-table th { padding-block: 10px; }
+    html[data-density="compact"] .hc-table:not(.stack) td { padding-block: 12px; }
+}

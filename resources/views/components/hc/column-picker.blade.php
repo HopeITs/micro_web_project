@@ -34,6 +34,12 @@
             @endunless
         </div>
     </div>
+    {{-- X7: density. Per browser (localStorage 'hc-density'), set on <html> before first paint by the layout. --}}
+    <button type="button" class="hc-chip hc-density-toggle" x-data="{ on: document.documentElement.dataset.density === 'compact' }"
+            @click="on = ! on; if (on) { document.documentElement.dataset.density = 'compact' } else { delete document.documentElement.dataset.density } try { localStorage.setItem('hc-density', on ? 'compact' : 'comfortable') } catch (e) {}"
+            :aria-pressed="on ? 'true' : 'false'" aria-label="{{ __('hc.density.label') }}" title="{{ __('hc.density.label') }}">
+        <x-hc.icon name="table" :size="14"/><span x-text="on ? @js(__('hc.density.compact')) : @js(__('hc.density.comfortable'))">{{ __('hc.density.comfortable') }}</span>
+    </button>
     @if($export && $picker['can_export'])
         <div class="hc-export" role="group" aria-label="{{ __('hc.export') }}" title="{{ __('hc.export_hint') }}">
             <x-hc.button variant="secondary" size="sm" wire:click="exportTable('xlsx')">{{ __('hc.export_xlsx') }}</x-hc.button>

@@ -38,5 +38,6 @@ Rehearsal record and lessons: `docs/delivery/m5-rehearsal.md`. Plan: `docs/plann
 - "0 unexplained" proves only what the checker compares. For every new column or rule, add the comparison that would have caught its loss.
 - A city import is not repeatable on the same target: after a failure rebuild the target database.
 - Imported accounts arrive disabled and without e-mail.
+- After every city is transferred and checked, give accounts their desktop names and merge the people the owner confirmed: `accounts:unify-desktop-names` (docs/operations/account-unification.md); regenerate and re-confirm the review list at every cut-over.
 - Desktop FTP attachments are only names; files must be copied separately (M5.4).
 - Checklists and M&E visits are linked to a project by inference (`project_chosen`): staff must review those cases.

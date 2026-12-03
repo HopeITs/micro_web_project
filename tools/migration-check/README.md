@@ -25,6 +25,8 @@ Settings: `MIG_TARGET` (required), `MIG_SOURCE_PREFIX` (default `m5src_`), `MIG_
 | 90_cross | foreign keys, cross-city references, project numbers |
 | 91_money | amounts per city, currency, project and loan |
 
+The numbered scripts compare the per-city transfer: run them **before** `accounts:unify-desktop-names`. After the unification, `60_kobo_staff` reports merged accounts, moved credentials and grants in several cities by design; run `unified-accounts.php` instead (target only, same `MIG_TARGET`), see `docs/operations/account-unification.md`.
+
 ## Reading the output
 
 These are differences that follow an approved rule; anything else must be explained or fixed.

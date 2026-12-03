@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\LegacyStaffUser;
 use App\Models\WebAccount;
 use App\Security\LegacyPasswordVerifier;
 use App\Support\InstitutionEmail;
@@ -14,7 +13,7 @@ use RuntimeException;
  * Login with the institution e-mail and password (owner decision of 21 Nov 2026). An account that has no e-mail yet may still
  * sign in with its desktop user name during the transition and must then add its institution e-mail before using the site;
  * once an account has an e-mail its user name no longer signs in. An account either has its own Argon2id hash, or — until its
- * first web login — the desktop PBKDF2 hash of its reviewed legacy_staff_users credential. Every path does the same hashing
+ * first web login — the desktop PBKDF2 hash of any of its linked, in-service legacy_staff_users (credential first). Every path does the same hashing
  * work so timing does not reveal which accounts exist.
  */
 final class AuthenticateAccount
@@ -68,15 +67,17 @@ final class AuthenticateAccount
                 return $deny();
             }
             $hash = $account->password_hash;
-            $legacyHash = null;
+            $legacyHashes = [];
             if ($hash === null) {
-                $linked = DB::table('account_legacy_links')->where('account_id', $account->id)
-                    ->where('legacy_staff_user_id', $account->credential_legacy_user_id)->whereNull('revoked_at')->sharedLock()->exists();
-                $user = $linked ? LegacyStaffUser::whereKey($account->credential_legacy_user_id)->whereNull('disabled_at')->sharedLock()->first() : null;
-                if ($user === null || $user->password_hash === null) {
+                // One account may carry the desktop users of several cities (owner decision, 3 Dec 2026): until it has its own
+                // hash, the desktop password of any of its linked, unrevoked, in-service users is accepted, credential first.
+                $legacyHashes = DB::table('account_legacy_links as l')->join('legacy_staff_users as u', 'u.id', '=', 'l.legacy_staff_user_id')
+                    ->where('l.account_id', $account->id)->whereNull('l.revoked_at')->whereNull('u.disabled_at')->whereNotNull('u.password_hash')
+                    ->orderByRaw('CASE WHEN u.id = ? THEN 0 ELSE 1 END', [(int) $account->credential_legacy_user_id])
+                    ->orderBy('u.city_id')->orderBy('u.id')->sharedLock()->pluck('u.password_hash')->unique()->values()->all();
+                if ($legacyHashes === []) {
                     return $deny();
                 }
-                $legacyHash = $user->password_hash;
             }
             try {
                 if ($hash !== null) {
@@ -85,9 +86,15 @@ final class AuthenticateAccount
                     $valid = $algorithm !== 'unknown' && ! ($algorithm === 'bcrypt' && strlen($password) > 72)
                         && password_verify($password, $hash);
                 } else {
-                    $encoded = str_replace([' ', "\t", "\r", "\n"], '', (string) $legacyHash);
-                    $legacyPerformed = preg_match('/\A[A-Za-z0-9+\/]{64}\z/', $encoded) === 1;
-                    $valid = $this->legacy->verify($password, (string) $legacyHash);
+                    $valid = false;
+                    foreach ($legacyHashes as $legacyHash) {
+                        $encoded = str_replace([' ', "\t", "\r", "\n"], '', (string) $legacyHash);
+                        $legacyPerformed = $legacyPerformed || preg_match('/\A[A-Za-z0-9+\/]{64}\z/', $encoded) === 1;
+                        if ($this->legacy->verify($password, (string) $legacyHash)) {
+                            $valid = true;
+                            break;
+                        }
+                    }
                 }
             } catch (RuntimeException) {
                 return $deny();

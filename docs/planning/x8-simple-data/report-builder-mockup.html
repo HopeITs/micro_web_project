@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X8.5 مستندات التقارير — نموذج</title>
+<style>
+@font-face{font-family:'Somar Sans';src:url('../../../public/assets/fonts/SomarSans-Regular.otf') format('opentype');font-weight:400}
+@font-face{font-family:'Somar Sans';src:url('../../../public/assets/fonts/SOMARSANS-MEDIUM.OTF') format('opentype');font-weight:500}
+@font-face{font-family:'Somar Sans';src:url('../../../public/assets/fonts/SOMARSANS-BOLD.OTF') format('opentype');font-weight:700}
+
+/* Tokens: the site's own (resources/css/app.css). All numbers and names on this page are invented. */
+:root{
+  --brand:#be1f24;--brand-hover:#9c171b;--brand-soft:#fbe3e4;--brand-ink:#fff;
+  --ink:#262628;--ink-2:#4d4e52;--muted:#6d6e71;--line:#e4e4e7;--line-strong:#cfcfd4;
+  --surface:#fff;--surface-2:#f7f7f8;--canvas:#f2f2f4;
+  --ok:#1d7a43;--ok-soft:#e5f4ea;--warn:#8f5b00;--warn-soft:#fff3d6;--info:#1f5aa6;--info-soft:#e6effb;
+  --t-xs:12px;--t-sm:14px;--t-md:16px;--t-lg:20px;
+  --r-field:6px;--r-section:10px;--r-layer:14px;--shadow-layer:0 10px 30px rgb(20 20 25 / .16);--fast:150ms;
+}
+@media (prefers-reduced-motion:reduce){:root{--fast:0ms}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--canvas);color:var(--ink);font:400 var(--t-sm)/1.6 'Somar Sans','Segoe UI',Tahoma,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.muted{color:var(--muted)}
+h1{font-size:var(--t-lg);font-weight:700;line-height:1.3}
+h2{font-size:var(--t-md);font-weight:700;line-height:1.4}
+h3{font-size:var(--t-sm);font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border-radius:var(--r-field);border:1px solid var(--line-strong);background:var(--surface);font-weight:500;cursor:pointer;transition:background var(--fast),border-color var(--fast);text-decoration:none;color:var(--ink)}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:700}
+.btn.primary:hover{background:var(--brand-hover)}
+.btn.quiet{border-color:transparent;background:transparent}
+.btn.sm{min-height:32px;padding:4px 12px;font-size:var(--t-xs)}
+.input,.select{min-height:40px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:var(--r-field);background:var(--surface);width:100%;min-width:0}
+label.lab{display:block;font-weight:500;margin-block-end:4px}
+.hint{font-size:var(--t-xs);color:var(--muted)}
+
+/* Mockup frame (not part of the proposal) */
+.frame{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--warn-soft);color:var(--warn);font-size:var(--t-xs);border-block-end:1px solid var(--line)}
+.frame nav{display:flex;gap:4px;flex-wrap:wrap;margin-inline-start:auto}
+.frame nav button{border:1px solid transparent;background:transparent;border-radius:var(--r-field);padding:4px 10px;cursor:pointer;color:var(--ink)}
+.frame nav button[aria-pressed="true"]{background:var(--surface);border-color:var(--line-strong);font-weight:700}
+.why{margin-block-end:16px;padding:10px 14px;border-inline-start:3px solid var(--info);background:var(--info-soft);color:var(--ink-2);border-radius:var(--r-field)}
+
+.bar{display:flex;align-items:center;gap:16px;height:56px;padding-inline:16px;background:var(--surface);border-block-end:1px solid var(--line)}
+.bar .logo{font-weight:700;font-size:var(--t-md)}
+.bar .logo span{color:var(--brand)}
+.tabs{display:flex;gap:4px;margin-block:12px 20px;border-block-end:1px solid var(--line)}
+.tabs span{padding:8px 14px;color:var(--muted);border-block-end:2px solid transparent;margin-block-end:-1px}
+.tabs span.on{color:var(--ink);font-weight:700;border-color:var(--brand)}
+.screen{display:none;max-width:1180px;margin-inline:auto;padding:20px 16px 80px}
+.screen.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-section);padding:16px}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-block-end:16px}
+.head .sp{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
+
+/* 1. My reports */
+.rep{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-block-end:1px solid var(--line)}
+.rep:last-child{border:0}
+.rep .t{flex:1 1 240px;min-width:0}
+.rep .t strong{display:block}
+.tag{display:inline-block;font-size:var(--t-xs);padding:1px 8px;border-radius:99px;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.rep .acts{display:flex;gap:6px;flex-wrap:wrap}
+
+/* 2. New report: three steps beside a preview */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.steps{display:flex;flex-direction:column;gap:12px}
+.step h2{display:flex;align-items:center;gap:10px;margin-block-end:12px}
+.step h2 b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-size:var(--t-sm)}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.choice{text-align:start;padding:12px;border:1px solid var(--line-strong);border-radius:var(--r-field);background:var(--surface);cursor:pointer}
+.choice[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft)}
+.choice small{display:block;color:var(--muted);margin-block-start:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:34px;padding:4px 14px;border:1px solid var(--line-strong);border-radius:99px;background:var(--surface);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.dl .btn{flex-direction:column;gap:2px;min-height:64px}
+.dl .btn small{font-weight:400;font-size:var(--t-xs);opacity:.85}
+.prev{position:sticky;inset-block-start:12px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-block-start:12px}
+.thumb{aspect-ratio:16/9;border:1px solid var(--line);border-radius:var(--r-field);background:var(--surface);padding:8px;display:flex;flex-direction:column;gap:5px;overflow:hidden;font-size:10px;position:relative}
+.thumb b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb i{position:absolute;inset-block-end:4px;inset-inline-end:6px;font-style:normal;color:var(--muted)}
+.thumb.cover{background:var(--brand);color:#fff;justify-content:center;align-items:center;text-align:center}
+.bars{display:flex;align-items:flex-end;gap:5px;flex:1}
+.bars u{flex:1;background:var(--brand);border-radius:2px 2px 0 0;opacity:.85}
+.lines{display:flex;flex-direction:column;gap:4px;flex:1}
+.lines u{height:5px;background:var(--line);border-radius:2px}
+.lines u:first-child{background:var(--line-strong)}
+
+/* 3. Edit pages */
+.edit{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.plist{list-style:none;display:flex;flex-direction:column;gap:4px}
+.plist li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid transparent;border-radius:var(--r-field);cursor:pointer}
+.plist li:hover{background:var(--surface-2)}
+.plist li[aria-current="true"]{background:var(--brand-soft);border-color:var(--brand);font-weight:700}
+.plist .grip{color:var(--muted);cursor:grab}
+.plist span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-section);padding:20px}
+.sheet .ttl{font-size:var(--t-lg);font-weight:700;border:1px dashed transparent;border-radius:var(--r-field);padding:2px 6px;margin-inline:-6px}
+.sheet .ttl:hover{border-color:var(--line-strong)}
+.block{border:1px solid var(--line);border-radius:var(--r-field);padding:12px;margin-block-start:12px}
+.block.sel{border-color:var(--brand)}
+.block .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-block-end:10px}
+.block .tools .sp{margin-inline-start:auto;display:flex;gap:6px}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r-field);overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:4px 12px;cursor:pointer;font-size:var(--t-xs);min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 10px;border-block-end:1px solid var(--line);text-align:start}
+th{font-size:var(--t-xs);color:var(--muted);font-weight:500}
+td.n,th.n{text-align:end}
+.bigbars{display:flex;align-items:flex-end;gap:14px;height:140px;padding-block-start:8px}
+.bigbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;height:100%;font-size:var(--t-xs)}
+.bigbars u{width:100%;max-width:64px;background:var(--brand);border-radius:4px 4px 0 0}
+.add{margin-block-start:12px;padding:12px;border:1px dashed var(--line-strong);border-radius:var(--r-field)}
+.ask{display:flex;gap:8px;flex-wrap:wrap;margin-block:8px}
+.ask .input{flex:1 1 240px}
+
+/* 4. Advanced drawer */
+.scrim{position:fixed;inset:0;background:rgb(20 20 25 / .35);display:none;z-index:20}
+.drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(420px,100%);background:var(--surface);box-shadow:var(--shadow-layer);display:none;flex-direction:column;z-index:21}
+body.adv .scrim{display:block}
+body.adv .drawer{display:flex}
+.drawer header,.drawer footer{display:flex;align-items:center;gap:8px;padding:12px 16px;border-block-end:1px solid var(--line)}
+.drawer footer{border-block:1px solid var(--line) 0;justify-content:flex-start}
+.drawer .body{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.drawer details{border:1px solid var(--line);border-radius:var(--r-field);padding:8px 12px}
+.drawer summary{cursor:pointer;font-weight:500}
+
+@media (max-width:860px){
+  .two,.edit{grid-template-columns:minmax(0,1fr)}
+  .prev{position:static}
+  .plist{flex-direction:row;overflow-x:auto;padding-block-end:4px}
+  .plist li{flex:none;border-color:var(--line)}
+  .row2{grid-template-columns:1fr}
+  .drawer{inset-block-start:auto;inset-inline:0;width:100%;max-height:85vh;border-radius:var(--r-layer) var(--r-layer) 0 0}
+}
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <strong>نموذج للمراجعة — X8.5 واجهة مستندات التقارير المبسّطة.</strong> الأرقام والأسماء مخترعة، ولا شيء يُحفظ.
+  <nav aria-label="شاشات النموذج">
+    <button data-go="s1" aria-pressed="true">١ تقاريري</button>
+    <button data-go="s2">٢ تقرير جديد</button>
+    <button data-go="s3">٣ تعديل الصفحات</button>
+    <button data-go="s4">٤ تعديل متقدم</button>
+  </nav>
+</div>
+
+<div class="bar"><div class="logo">المشاريع <span>الصغيرة</span></div><span class="muted">التقارير</span></div>
+
+<!-- 1 -->
+<main class="screen on" id="s1">
+  <div class="tabs"><span>ملخص سريع</span><span class="on">مستندات التقارير</span></div>
+  <p class="why">اليوم تفتح الصفحة على كل الأدوات معاً. المقترح: تفتح على تقاريرك المحفوظة، وتنزّل أيّاً منها بضغطة دون فتحه.</p>
+  <div class="head">
+    <h1>مستندات التقارير</h1>
+    <div class="sp"><button class="btn primary" data-go="s2"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>تقرير جديد</button></div>
+  </div>
+  <div class="card">
+    <div class="rep">
+      <div class="t"><strong>التقرير الإحصائي — كل المدن 2026</strong><span class="hint"><span class="num">12</span> صفحة · عُدّل قبل يومين</span></div>
+      <span class="tag">مشترك</span>
+      <div class="acts"><button class="btn sm primary">PowerPoint</button><button class="btn sm">Word</button><button class="btn sm">Excel</button><button class="btn sm">طباعة</button><button class="btn sm quiet" data-go="s3">عدّل</button></div>
+    </div>
+    <div class="rep">
+      <div class="t"><strong>تقرير الجهة المانحة (أ) — الربع الثالث</strong><span class="hint"><span class="num">6</span> صفحات · عُدّل الأسبوع الماضي</span></div>
+      <div class="acts"><button class="btn sm primary">PowerPoint</button><button class="btn sm">Word</button><button class="btn sm">Excel</button><button class="btn sm">طباعة</button><button class="btn sm quiet" data-go="s3">عدّل</button></div>
+    </div>
+    <div class="rep">
+      <div class="t"><strong>القروض والأقساط</strong><span class="hint"><span class="num">4</span> صفحات · من مستخدم آخر · للقراءة فقط</span></div>
+      <span class="tag">مشترك معي</span>
+      <div class="acts"><button class="btn sm primary">PowerPoint</button><button class="btn sm">Word</button><button class="btn sm">Excel</button><button class="btn sm">طباعة</button><button class="btn sm quiet">انسخه لي</button></div>
+    </div>
+  </div>
+</main>
+
+<!-- 2 -->
+<main class="screen" id="s2">
+  <div class="tabs"><span>ملخص سريع</span><span class="on">مستندات التقارير</span></div>
+  <p class="why">ثلاث خطوات في صفحة واحدة: البداية، ما يغطيه التقرير، التنزيل. لا حاجة لفتح أي محرّر لتحصل على ملف PowerPoint.</p>
+  <div class="head"><button class="btn quiet sm" data-go="s1">→ تقاريري</button><h1>تقرير جديد</h1></div>
+  <div class="two">
+    <div class="steps">
+      <section class="card step">
+        <h2><b>1</b>من أين تبدأ؟</h2>
+        <div class="choices" data-pick>
+          <button class="choice" aria-pressed="true"><strong>التقرير الإحصائي للمدينة</strong><small>المشاريع والمتقدمون والعائلات، جاهز بـ 12 صفحة</small></button>
+          <button class="choice" aria-pressed="false"><strong>من نتيجة في صفحة البيانات</strong><small>الفلتر الذي بحثت به يصير أول صفحة</small></button>
+          <button class="choice" aria-pressed="false"><strong>تقرير فارغ</strong><small>تضيف صفحاته بنفسك</small></button>
+        </div>
+      </section>
+      <section class="card step">
+        <h2><b>2</b>ما الذي يغطيه؟</h2>
+        <label class="lab" for="n">اسم التقرير</label>
+        <input id="n" class="input" value="التقرير الإحصائي — كل المدن 2026">
+        <p class="lab" style="margin-block-start:12px">المدن</p>
+        <div class="chips" data-multi>
+          <button class="chip" aria-pressed="true">كل مدني</button><button class="chip" aria-pressed="false">المدينة أ</button><button class="chip" aria-pressed="false">المدينة ب</button><button class="chip" aria-pressed="false">المدينة ج</button>
+        </div>
+        <div class="row2" style="margin-block-start:12px">
+          <div><label class="lab" for="y1">من سنة</label><select id="y1" class="select"><option>2024</option><option>2025</option><option selected>2026</option></select></div>
+          <div><label class="lab" for="y2">إلى سنة</label><select id="y2" class="select"><option>2024</option><option>2025</option><option selected>2026</option></select></div>
+        </div>
+      </section>
+      <section class="card step">
+        <h2><b>3</b>نزّله</h2>
+        <div class="dl">
+          <button class="btn primary">PowerPoint<small>عرض شرائح</small></button>
+          <button class="btn">Word<small>مستند</small></button>
+          <button class="btn">Excel<small>الجداول والأرقام</small></button>
+          <button class="btn">طباعة<small>أو PDF</small></button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-block-start:12px">
+          <button class="btn">احفظه في تقاريري</button>
+          <button class="btn quiet" data-go="s3">عدّل الصفحات قبل التنزيل</button>
+        </div>
+      </section>
+    </div>
+    <aside class="card prev" aria-label="معاينة">
+      <div class="head" style="margin:0"><h2>معاينة</h2><span class="muted"><span class="num">12</span> صفحة · تتحدّث مع اختيارك</span></div>
+      <div class="thumbs">
+        <div class="thumb cover"><b>التقرير الإحصائي</b><span>كل المدن · 2026</span></div>
+        <div class="thumb"><b>المحتويات</b><div class="lines"><u></u><u></u><u></u><u></u></div><i>2</i></div>
+        <div class="thumb"><b>المشاريع حسب الحالة</b><div class="bars"><u style="height:80%"></u><u style="height:55%"></u><u style="height:35%"></u><u style="height:20%"></u></div><i>3</i></div>
+        <div class="thumb"><b>المشاريع حسب المدينة</b><div class="lines"><u></u><u></u><u></u><u></u><u></u></div><i>4</i></div>
+        <div class="thumb"><b>التمويل حسب الجهة</b><div class="bars"><u style="height:60%"></u><u style="height:90%"></u><u style="height:40%"></u></div><i>5</i></div>
+        <div class="thumb"><b>المتقدمون حسب العمر</b><div class="bars"><u style="height:30%"></u><u style="height:70%"></u><u style="height:85%"></u><u style="height:45%"></u><u style="height:15%"></u></div><i>6</i></div>
+        <div class="thumb"><b>العائلات</b><div class="lines"><u></u><u></u><u></u></div><i>7</i></div>
+        <div class="thumb" style="align-items:center;justify-content:center;color:var(--muted)">+ <span class="num">5</span> صفحات</div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- 3 + 4 -->
+<main class="screen" id="s3">
+  <div class="tabs"><span>ملخص سريع</span><span class="on">مستندات التقارير</span></div>
+  <p class="why">التعديل على الصفحة نفسها: تغيّر العنوان بالكتابة فوقه، وتبدّل الجدول إلى رسم بضغطة. خانات المصدر والصفوف والأعمدة والشروط تبقى كلها، لكن خلف «تعديل متقدم».</p>
+  <div class="head">
+    <button class="btn quiet sm" data-go="s1">→ تقاريري</button>
+    <h1>التقرير الإحصائي — كل المدن 2026</h1>
+    <span class="tag">محفوظ</span>
+    <div class="sp"><button class="btn">المدن والسنوات</button><button class="btn primary">نزّل ▾</button></div>
+  </div>
+  <div class="edit">
+    <nav class="card" aria-label="الصفحات" style="padding:10px">
+      <ol class="plist" data-single>
+        <li><span class="grip">⠿</span><span>1. الغلاف</span></li>
+        <li><span class="grip">⠿</span><span>2. المحتويات</span></li>
+        <li aria-current="true"><span class="grip">⠿</span><span>3. المشاريع حسب الحالة</span></li>
+        <li><span class="grip">⠿</span><span>4. المشاريع حسب المدينة</span></li>
+        <li><span class="grip">⠿</span><span>5. التمويل حسب الجهة</span></li>
+        <li><span class="grip">⠿</span><span>6. المتقدمون حسب العمر</span></li>
+      </ol>
+      <button class="btn sm" style="margin-block-start:10px;width:100%">+ صفحة</button>
+    </nav>
+    <section class="sheet" aria-label="الصفحة 3">
+      <div class="ttl" contenteditable="true" spellcheck="false">المشاريع حسب الحالة</div>
+      <p class="hint">اضغط على العنوان لتغييره. اسحب الصفحات من القائمة لترتيبها.</p>
+
+      <div class="block sel">
+        <div class="tools">
+          <div class="seg" data-single role="group" aria-label="اعرضه">
+            <button aria-pressed="false" data-view="t">جدول</button><button aria-pressed="true" data-view="c">أعمدة</button><button aria-pressed="false" data-view="c">دائرة</button>
+          </div>
+          <div class="sp"><button class="btn sm" data-adv>تعديل متقدم</button><button class="btn sm quiet" aria-label="احذف">✕</button></div>
+        </div>
+        <div id="vc" class="bigbars">
+          <div><span class="num">412</span><u style="height:100%"></u>قيد التنفيذ</div>
+          <div><span class="num">288</span><u style="height:70%"></u>منتهٍ</div>
+          <div><span class="num">131</span><u style="height:32%"></u>بانتظار التمويل</div>
+          <div><span class="num">57</span><u style="height:14%"></u>متوقف</div>
+        </div>
+        <table id="vt" hidden>
+          <tr><th>الحالة</th><th class="n">عدد المشاريع</th></tr>
+          <tr><td>قيد التنفيذ</td><td class="n num">412</td></tr><tr><td>منتهٍ</td><td class="n num">288</td></tr>
+          <tr><td>بانتظار التمويل</td><td class="n num">131</td></tr><tr><td>متوقف</td><td class="n num">57</td></tr>
+        </table>
+      </div>
+
+      <div class="block">
+        <div class="tools"><strong>نص</strong><div class="sp"><button class="btn sm quiet" aria-label="احذف">✕</button></div></div>
+        <p contenteditable="true">يكتب المستخدم هنا تعليقه على الأرقام، ويظهر كما هو في الملف.</p>
+      </div>
+
+      <div class="add">
+        <h3>أضف إلى هذه الصفحة</h3>
+        <div class="ask"><input class="input" placeholder="اكتب ما تريد، مثل: عدد المشاريع حسب المدينة" aria-label="سؤال"><button class="btn primary">أضف</button></div>
+        <div class="chips"><button class="chip">+ نص</button><button class="chip">+ ملاحظة</button><button class="chip">+ عنوان قسم</button></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="scrim" data-close></div>
+<aside class="drawer" role="dialog" aria-label="تعديل متقدم">
+  <header><h2 style="flex:1">تعديل متقدم — المشاريع حسب الحالة</h2><button class="btn sm quiet" data-close aria-label="إغلاق">✕</button></header>
+  <div class="body">
+    <p class="hint">هذه خانات المحرّر الحالي نفسها، دون نقص. تظهر فقط عند الطلب.</p>
+    <div><label class="lab" for="a1">المصدر</label><select id="a1" class="select"><option>المشاريع</option></select></div>
+    <div><label class="lab" for="a2">الصفوف</label><select id="a2" class="select"><option>الحالة</option></select></div>
+    <div><label class="lab" for="a3">الأعمدة</label><select id="a3" class="select"><option>— بلا —</option><option>المدينة</option></select></div>
+    <div><label class="lab" for="a4">ما يُحسب</label><select id="a4" class="select"><option>العدد</option><option>مجموع المبلغ</option></select></div>
+    <details><summary>الشروط (0)</summary><p class="hint" style="margin-block-start:6px">مثل: المدينة = أ، وسنة البدء بين 2025 و2026.</p></details>
+    <details><summary>الترتيب والمجموع</summary><p class="hint" style="margin-block-start:6px">ترتيب الصفوف، سطر المجموع، النسبة المئوية.</p></details>
+  </div>
+  <footer><button class="btn primary" data-close>طبّق</button><button class="btn" data-close>إلغاء</button></footer>
+</aside>
+
+<script>
+const nav = document.querySelectorAll('.frame nav button');
+function go(id){
+  const adv = id === 's4';
+  document.body.classList.toggle('adv', adv);
+  const screen = adv ? 's3' : id;
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === screen));
+  nav.forEach(b => b.setAttribute('aria-pressed', b.dataset.go === id));
+  if (!adv) window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go],[data-adv],[data-close],[data-pick] button,[data-multi] button,[data-single] > *');
+  if (!t) return;
+  if (t.dataset.go) return go(t.dataset.go);
+  if ('adv' in t.dataset) return go('s4');
+  if ('close' in t.dataset) return go('s3');
+  const box = t.parentElement;
+  if ('multi' in box.dataset) return t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true');
+  const attr = box.classList.contains('plist') ? 'aria-current' : 'aria-pressed';
+  [...box.children].forEach(c => c.setAttribute(attr, c === t));
+  if (t.dataset.view) { vt.hidden = t.dataset.view !== 't'; vc.hidden = t.dataset.view === 't'; }
+});
+</script>
+</body>
+</html>

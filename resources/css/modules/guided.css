@@ -78,6 +78,24 @@
 .hc-pj-needs-fact { margin-inline-start: 8px; color: var(--muted, inherit); font-size: .85rem; }
 .hc-pj-needs li .hc-link { display: inline-block; margin-inline-start: 8px; }
 @media (pointer: coarse) { .hc-pj-needs li .hc-link { padding-block: 8px; margin-block: -6px; } }
+/* X7: drawer. The item's action is a button styled as a link; the drawer (x-hc.drawer) slides from the inline end, a bottom sheet on phones. */
+.hc-pj-needs h2:focus { outline: none; }
+.hc-pj-needs-act { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.hc-pj-needs-form { display: grid; gap: 16px; padding: 16px 18px; }
+.hc-pj-needs-form .hc-check { align-items: flex-start; min-height: 30px; }
+.hc-pj-needs-form input[type="file"] { padding-block: 7px; max-width: 100%; }
+.hc-pj-needs-subject { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.hc-drawer-sheet { width: min(460px, 100%); overscroll-behavior: contain; animation: hc-drawer-in .18s ease-out; }
+.hc-drawer-sheet .hc-drawer-body { min-height: 0; overscroll-behavior: contain; }
+.hc-drawer-sheet > footer { padding-block-end: calc(12px + env(safe-area-inset-bottom)); }
+@keyframes hc-drawer-in { from { transform: translateX(24px); opacity: .4; } }
+[dir="rtl"] .hc-drawer-sheet { animation-name: hc-drawer-in-rtl; }
+@keyframes hc-drawer-in-rtl { from { transform: translateX(-24px); opacity: .4; } }
+@media (max-width: 560px) {
+    .hc-drawer-sheet, [dir="rtl"] .hc-drawer-sheet { inset-block-start: auto; inset-inline: 0; width: 100%; max-height: 88dvh; border-start-start-radius: var(--radius); border-start-end-radius: var(--radius); animation-name: hc-sheet-in; }
+}
+@keyframes hc-sheet-in { from { transform: translateY(32px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .hc-drawer-sheet { animation: none !important; } }
 
 /* X7 T1c: mini path, six dots beside a state chip in lists (display only; the chip keeps the word). */
 .hc-mini-path { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 8px; vertical-align: middle; white-space: nowrap; }

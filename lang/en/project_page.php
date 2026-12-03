@@ -13,6 +13,15 @@ return [
         'donor' => 'A donor is set on the project', 'loan' => 'The loan is recorded', 'instalments' => 'The instalments are paid', 'clearance' => 'The clearance paper is attached',
         'of' => ':paid of :total', 'overdue' => '{1} one overdue|[2,*] :count overdue',
         'actions' => ['form' => 'Open the form', 'scores' => 'Fill the scores', 'checklist' => 'Open the checklist', 'tasks' => 'Show the tasks', 'finance' => 'Open finance', 'attachments' => 'Add attachments'],
+        // X7: drawer. Three items completed in a side drawer without leaving the page.
+        'drawer' => [
+            'open_task' => 'Mark done', 'open_clearance' => 'Attach the file', 'open_donor' => 'Choose the donor',
+            'task_title' => 'Mark a task done', 'task_done' => 'This task is done', 'task_date' => 'Date done',
+            'task_date_hint' => "Today's date is recorded, as in the tasks section.", 'task_required' => 'Tick "This task is done" before saving.', 'task_saved' => 'The task is marked done.',
+            'clearance_title' => 'Attach the clearance paper', 'clearance_file' => 'Clearance paper file', 'clearance_note' => 'The file is saved as a "Clearance" attachment of the project. Attaching it to a Financed project moves the project to Finished.',
+            'donor_title' => 'Choose the donor', 'donor' => 'Donor', 'donor_required' => 'Choose the donor.', 'donor_saved' => 'The donor is saved.',
+            'save' => 'Save', 'cancel' => 'Cancel', 'close' => 'Close',
+        ],
     ],
     'attention' => [
         'title' => 'Needs your attention',

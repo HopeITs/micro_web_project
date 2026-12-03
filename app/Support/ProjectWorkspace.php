@@ -54,39 +54,36 @@ final class ProjectWorkspace
         private StageChecklist $stage,
     ) {}
 
+    /** The project with everything the page reads (city, applicants, state history, loans). CityScope hides other cities (404). */
+    public static function load(int $id): Project
+    {
+        return Project::with([
+            'city', 'career', 'projectCategory', 'projectType', 'donor',
+            'projectApplicants' => fn ($q) => $q->orderBy('id'), 'projectApplicants.person',
+            'projectStateHistory' => fn ($q) => $q->with('projectState')->orderBy('changed_on')->orderBy('id'),
+            'loans' => fn ($q) => $q->orderBy('id'), 'loans.loanInstallments' => fn ($q) => $q->orderBy('due_on')->orderBy('id'),
+        ])->findOrFail($id);
+    }
+
     /**
-     * @param  Project  $project  with city, projectApplicants.person, projectStateHistory.projectState and loans.loanInstallments loaded
+     * @param  Project  $project  as load() returns it
      * @return array<string, mixed>
      */
     public function build(WebAccount $account, Project $project): array
     {
-        $this->account = $account;
-        $this->city = (int) $project->city_id;
-        $this->locale = app()->getLocale();
-        $this->held = [];
-
-        $views = $this->can('applications.view');
-        $flags = [
-            'write' => $this->applications->canWrite($account, $this->city),
-            // Next step, state card, tasks and scores follow the application itself.
-            'tracks' => $views,
-            'checklist' => $this->can('assessments.view'),
-            'finance' => $this->can('finance.view') && $views,
-            'visits' => $views && ($this->can('visits.view') || $this->can('me_visits.view')),
-            'specialCases' => $views && $this->can('special_cases.view'),
-            'executive' => $views && $this->can('executive_files.view'),
-            'purchasing' => $views && $this->can('purchasing.view'),
-        ];
+        $this->begin($account, $project);
+        $flags = $this->flags();
+        $views = $flags['tracks'];
 
         $applicant = $this->applicant($project);
         // Amounts and instalments belong to the finance right, with or without the finance module's own page.
         $money = $this->can('finance.view');
         $loan = $money ? $this->loan($project) : null;
         $files = $this->files($project);
-        $scores = $flags['tracks'] ? $this->scoreSheet($project) : null;
+        $scores = $views ? $this->scoreSheet($project) : null;
         $papers = $this->papers((int) $project->id, $flags);
 
-        $tabs = array_keys(array_filter(['overview' => true, 'progress' => $flags['tracks'], 'attachments' => $files !== null, 'papers' => $papers !== []]));
+        $tabs = array_keys(array_filter(['overview' => true, 'progress' => $views, 'attachments' => $files !== null, 'papers' => $papers !== []]));
         $status = $this->status($project);
 
         return $flags + [
@@ -99,9 +96,50 @@ final class ProjectWorkspace
             'scores' => $scores,
             'papers' => $papers,
             'modules' => $this->modules($project, $flags, $loan),
-            'needs' => $this->stage->for($account, $project, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en, $flags, $loan, $files, $scores),
             'attention' => $this->attention($project, $flags, $applicant, $loan, $files, $scores),
             'tabs' => $tabs,
+        ];
+    }
+
+    /**
+     * X7: drawer. "What this stage needs" on its own, for the list's Livewire component (ProjectNeeds), which refreshes it after a save.
+     *
+     * @param  Project  $project  as load() returns it
+     * @return list<array<string, mixed>>
+     */
+    public function needs(WebAccount $account, Project $project): array
+    {
+        $this->begin($account, $project);
+        $flags = $this->flags();
+        $loan = $this->can('finance.view') ? $this->loan($project) : null;
+        $scores = $flags['tracks'] ? $this->scoreSheet($project) : null;
+
+        return $this->stage->for($account, $project, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en, $flags, $loan, $this->files($project), $scores);
+    }
+
+    private function begin(WebAccount $account, Project $project): void
+    {
+        $this->account = $account;
+        $this->city = (int) $project->city_id;
+        $this->locale = app()->getLocale();
+        $this->held = [];
+    }
+
+    /** @return array<string, bool> */
+    private function flags(): array
+    {
+        $views = $this->can('applications.view');
+
+        return [
+            'write' => $this->applications->canWrite($this->account, $this->city),
+            // Next step, state card, tasks and scores follow the application itself.
+            'tracks' => $views,
+            'checklist' => $this->can('assessments.view'),
+            'finance' => $this->can('finance.view') && $views,
+            'visits' => $views && ($this->can('visits.view') || $this->can('me_visits.view')),
+            'specialCases' => $views && $this->can('special_cases.view'),
+            'executive' => $views && $this->can('executive_files.view'),
+            'purchasing' => $views && $this->can('purchasing.view'),
         ];
     }
 

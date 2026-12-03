@@ -28,7 +28,8 @@
             @endif
             @if($page['tracks'])<livewire:project-next-step :project-id="$project->id" />@endif
 
-            @include('projects.partials.needs')
+            {{-- X7: drawer. The list completes three small items in a side drawer; it refreshes itself after a save. --}}
+            @if($page['tracks'])<livewire:project-needs :project-id="$project->id" />@endif
             @include('projects.partials.attention')
             @include('projects.partials.modules')
 

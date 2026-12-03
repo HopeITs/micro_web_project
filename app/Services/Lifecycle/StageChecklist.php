@@ -7,16 +7,19 @@ namespace App\Services\Lifecycle;
 use App\Models\WebAccount;
 use App\Services\Applications\ApplicationService;
 use App\Services\Attachments\AttachmentService;
+use App\Services\Finance\FinanceService;
 use App\Support\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
 
 /**
  * "What this stage needs" (X7 T1b): a read-only list for the project's current state, computed from the saved data and from the
  * sequence NextStep already follows. It adds no rule and enforces none; a link is offered only where the account may open it.
+ * X7: drawer. Three small items are completed in a side drawer of the list (ProjectNeeds): a stage task, the clearance paper and the
+ * donor. `drawer` names that form; it is offered only when the account passes the same check the service of that action applies.
  */
 final class StageChecklist
 {
-    public function __construct(private ProjectTaskService $tasks) {}
+    public function __construct(private ProjectTaskService $tasks, private AttachmentService $attachments, private FinanceService $finance) {}
 
     /** A checklist for this project, or (old records had no project) one of its beneficiary's without a project. Shared with NextStep. */
     public static function hasChecklist(int $projectId): bool
@@ -33,7 +36,7 @@ final class StageChecklist
      * @param  ?array<string, mixed>  $loan  ProjectWorkspace::loan(), only for accounts holding finance.view
      * @param  ?array<string, mixed>  $files  ProjectWorkspace::files(), null when the account may not see attachments
      * @param  ?array<string, mixed>  $scores  ProjectWorkspace::scoreSheet()
-     * @return list<array{key: string, label: string, done: bool, fact: ?string, url: ?string, action: ?string}>
+     * @return list<array{key: string, label: string, done: bool, fact: ?string, url: ?string, action: ?string, drawer: ?string}>
      */
     public function for(WebAccount $account, object $project, ?string $state, array $flags, ?array $loan, ?array $files, ?array $scores): array
     {
@@ -44,8 +47,12 @@ final class StageChecklist
         $city = (int) $project->city_id;
         $locale = app()->getLocale();
         $items = [];
-        $add = function (string $key, string $label, bool $done, ?string $fact = null, ?string $url = null, ?string $action = null) use (&$items) {
-            $items[] = ['key' => $key, 'label' => $label, 'done' => $done, 'fact' => $fact, 'url' => $url, 'action' => $url === null ? null : __('project_page.needs.actions.'.$action)];
+        $add = function (string $key, string $label, bool $done, ?string $fact = null, ?string $url = null, ?string $action = null, ?string $drawer = null) use (&$items) {
+            $items[] = ['key' => $key, 'label' => $label, 'done' => $done, 'fact' => $fact, 'url' => $drawer === null ? $url : null,
+                'action' => match (true) {
+                    $drawer !== null => __('project_page.needs.drawer.open_'.explode(':', $drawer)[0]), $url !== null => __('project_page.needs.actions.'.$action), default => null
+                },
+                'drawer' => $drawer];
         };
         $edit = ($flags['write'] ?? false) ? route('applications.edit', ['locale' => $locale, 'project' => $id]) : null;
         $finance = ($flags['finance'] ?? false) ? route('finance.show', ['locale' => $locale, 'project' => $id]) : null;
@@ -54,11 +61,14 @@ final class StageChecklist
                 return;
             }
             $linked = false;
+            // X7: drawer. The tasks this account may tick here (ProjectTaskService::set checks the same list again).
+            $tickable = $this->tasks->tickable($account, $city);
             foreach ($this->tasks->tasks($id)->where('type', $type) as $task) {
                 $name = $locale === 'en' && $task->name_en ? $task->name_en : $task->name_ar;
-                $link = ! $task->done && ! $linked;
+                $drawer = ! $task->done && in_array((int) $task->task_definition_id, $tickable, true) ? 'task:'.$task->id : null;
+                $link = $drawer === null && ! $task->done && ! $linked;
                 $linked = $linked || $link;
-                $add('task', $name, $task->done, $task->done && $task->task_date ? substr((string) $task->task_date, 0, 10) : null, $link ? '#tasks' : null, 'tasks');
+                $add('task', $name, $task->done, $task->done && $task->task_date ? substr((string) $task->task_date, 0, 10) : null, $link ? '#tasks' : null, 'tasks', $drawer);
             }
         };
         $full = ($project->application_stage ?? null) === 'full';
@@ -82,7 +92,9 @@ final class StageChecklist
                 break;
             case LifecycleService::ACCEPTED:
                 $donor = $project->donor_id ? DB::table('donors')->where('id', $project->donor_id)->first(['name_ar', 'name_en']) : null;
-                $add('donor', __('project_page.needs.donor'), $donor !== null, $donor ? ($locale === 'en' && $donor->name_en ? $donor->name_en : $donor->name_ar) : null);
+                // X7: drawer. Chosen in the drawer by those who may write the finance page (FinanceService::saveDonor: finance.view + finance.manage).
+                $add('donor', __('project_page.needs.donor'), $donor !== null, $donor ? ($locale === 'en' && $donor->name_en ? $donor->name_en : $donor->name_ar) : null,
+                    drawer: $donor === null && ($flags['finance'] ?? false) && $this->finance->canManage($account, $city) ? 'donor' : null);
                 $recorded = DB::table('loans')->where('project_id', $id)->whereNull('deleted_at')->exists();
                 $add('loan', __('project_page.needs.loan'), $recorded, $recorded && $loan !== null ? ProjectWorkspace::money($loan['amount'], $loan['currency']) : null, $finance, 'finance');
                 $tasks('f');
@@ -101,11 +113,21 @@ final class StageChecklist
                 if ($files !== null) {
                     $cleared = DB::table('attachments as a')->join('attachment_types as t', 't.id', '=', 'a.attachment_type_id')
                         ->where('a.project_id', $id)->where('t.name_en', AttachmentService::CLEARANCE)->whereNull('a.deleted_at')->exists();
-                    $add('clearance', __('project_page.needs.clearance'), $cleared, null, ! $cleared && $files['canUpload'] ? '#attachments' : null, 'attachments');
+                    // X7: drawer. Uploaded in the drawer when the clearance type is one the account may upload here (AttachmentService::upload).
+                    $drawer = ! $cleared && $this->clearanceType($account, $city) !== null ? 'clearance' : null;
+                    $add('clearance', __('project_page.needs.clearance'), $cleared, null, ! $cleared && $files['canUpload'] ? '#attachments' : null, 'attachments', $drawer);
                 }
                 break;
         }
 
         return $items;
+    }
+
+    /** X7: drawer. The id of the clearance attachment type when the account may upload it in the city, else null. */
+    public function clearanceType(WebAccount $account, int $city): ?int
+    {
+        $type = $this->attachments->uploadTypes($account, $city)->firstWhere('name_en', AttachmentService::CLEARANCE);
+
+        return $type === null ? null : (int) $type->id;
     }
 }

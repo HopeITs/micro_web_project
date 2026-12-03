@@ -13,6 +13,15 @@ return [
         'donor' => 'تحديد الجهة المانحة للمشروع', 'loan' => 'تسجيل القرض', 'instalments' => 'سداد الأقساط', 'clearance' => 'إرفاق براءة الذمة',
         'of' => ':paid من :total', 'overdue' => '{1} قسط متأخر|{2} قسطان متأخران|[3,10] :count أقساط متأخرة|[11,*] :count قسطاً متأخراً',
         'actions' => ['form' => 'فتح النموذج', 'scores' => 'تعبئة الدرجات', 'checklist' => 'فتح القائمة', 'tasks' => 'عرض المهام', 'finance' => 'فتح المالية', 'attachments' => 'إضافة مرفقات'],
+        // X7: drawer. Three items completed in a side drawer without leaving the page.
+        'drawer' => [
+            'open_task' => 'تسجيل الإنجاز', 'open_clearance' => 'إرفاق الملف', 'open_donor' => 'اختيار الجهة',
+            'task_title' => 'تسجيل إنجاز مهمة', 'task_done' => 'أُنجزت هذه المهمة', 'task_date' => 'تاريخ الإنجاز',
+            'task_date_hint' => 'يُسجَّل تاريخ اليوم، كما في قسم المهام.', 'task_required' => 'ضع علامة على «أُنجزت هذه المهمة» قبل الحفظ.', 'task_saved' => 'سُجّل إنجاز المهمة.',
+            'clearance_title' => 'إرفاق براءة الذمة', 'clearance_file' => 'ملف براءة الذمة', 'clearance_note' => 'يُحفظ الملف بنوع «براءة ذمة» في مرفقات المشروع. إرفاقه لمشروع ممول ينقله إلى «منتهي».',
+            'donor_title' => 'اختيار الجهة المانحة', 'donor' => 'الجهة المانحة', 'donor_required' => 'اختر الجهة المانحة.', 'donor_saved' => 'حُفظت الجهة المانحة.',
+            'save' => 'حفظ', 'cancel' => 'إلغاء', 'close' => 'إغلاق',
+        ],
     ],
     'attention' => [
         'title' => 'يحتاج إلى انتباهك',

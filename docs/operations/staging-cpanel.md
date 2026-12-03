@@ -100,4 +100,9 @@ Run `npm ci` first inside that shell when `package-lock.json` changed.
 
 Checked 26 Nov without signing in: both login pages 200, `http://` answers 301 to https (Force HTTPS on), protected pages redirect to login, `/.env`, `/.git/config` and the log 403, security headers and secure cookies present, a seventh quick wrong login answers 429. **Open:** password protection of the preview (the owner sets the password); signed-in pages not checked; official papers not imported.
 
-
+## 7. Real sample data (3 Dec 2026, owner decision in `AGENTS.md`)
+- The site reads `hcsyriaapps_mp_real_db` (MySQL 8, user `mp`) with `APP_DATA_NOTICE=real`. The synthetic database `hcsyriaapps_mp_db` is untouched; the earlier `.env` is `~/private/mp-env-synthetic-20261203.bak`. Going back: restore that file, `php artisan config:cache`, delete the files in `storage/framework/sessions`.
+- The dump travels over SSH with a key (*Security → SSH Access*; switch it off when it is not needed) into `~/private/mp-real/`, never under `www`. Load it with the `mysql` client on `127.0.0.1:3308`. **Do not run any seeder on this database**; `php artisan migrate --force` only.
+- After every change of database delete the session files, so that no old session lands on another account's id.
+- Accounts: desktop users still in service are enabled with their transferred roles and permissions; each signs in once as `<city>.<name>` with the desktop password and must then add an institution e-mail. Passwords are never read or changed.
+- SSH from outside sometimes times out for a minute after several connections in a row; wait and retry.

@@ -32,6 +32,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectExportController;
 use App\Http\Controllers\PurchasePaperController;
 use App\Http\Controllers\PurchasingController;
+use App\Http\Controllers\QuickAddController;
 use App\Http\Controllers\ReportBuilderExportController;
 use App\Http\Controllers\ReportDocumentController;
 use App\Http\Controllers\SpecialCaseController;
@@ -86,6 +87,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
 
                 return view('design');
             })->name('design');
+
+            // X7 T6: add on a project (search a project, then the writes this account may do on it; ?kind=finance = loan and funding only).
+            Route::get('/add', [QuickAddController::class, 'show'])->name('quick-add');
 
             // M4.5 application form (ApplicationService rechecks applications.manage + people.manage per city).
             Route::get('/applications/create', [ApplicationController::class, 'create'])->name('applications.create');

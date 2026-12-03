@@ -12,7 +12,7 @@ use Livewire\Component;
 
 /**
  * "Add new" from a general list page (owner request, 22 Nov 2026): a button that opens a search by project number or beneficiary name,
- * limited to the cities where the account holds the page's write capability; each result opens the target page of that project
+ * limited to the cities where the account holds the page's write capability; each result opens (only projects in cities where the account also holds what the target page needs, GlobalSearch::alsoFor) the target page of that project
  * (its checklist, its special cases), where the service checks the capability again. The term travels in the Livewire request, not a URL.
  */
 class ProjectPicker extends Component
@@ -47,7 +47,7 @@ class ProjectPicker extends Component
 
     public function render(GlobalSearch $search): View
     {
-        $results = $this->term === '' ? [] : $search->projectsFor(auth()->user(), $this->term, $this->capability, self::LIMIT);
+        $results = $this->term === '' ? [] : $search->projectsFor(auth()->user(), $this->term, $this->capability, self::LIMIT, GlobalSearch::alsoFor($this->target));
         $locale = app()->getLocale();
         foreach ($results as &$item) {
             $item['url'] = route($this->target, ['locale' => $locale, 'project' => $item['project']] + $this->query);

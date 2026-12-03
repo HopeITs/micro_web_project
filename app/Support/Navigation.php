@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
+use App\Services\Search\GlobalSearch;
 use App\Support\Datasets\DatasetRegistry;
 use Illuminate\Support\Facades\Route;
 
@@ -27,6 +28,8 @@ final class Navigation
         ],
         'applications' => [
             ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write'],
+            // X7 T6: the general "add on a project" shortcut (search a project, then add loan, legal file, special case, checklist, purchasing, visit, files).
+            ['key' => 'quick_add', 'icon' => 'plus', 'route' => 'quick-add', 'capability' => 'projects.view', 'gate' => 'add', 'kind' => ''],
             // Opens on the families view; the individuals view is its second tab.
             ['key' => 'people', 'icon' => 'users', 'route' => 'families.index', 'capability' => 'people.view'],
             ['key' => 'checklist', 'icon' => 'clipboard', 'route' => 'checklists.index', 'capability' => 'assessments.view'],
@@ -34,6 +37,8 @@ final class Navigation
         ],
         'finance' => [
             // M4.9: loans are recorded from each project's finance page; the schedule lists every instalment.
+            // X7 T6: record a loan and funding on a searched project (the owner's "add loan and funding"; the desktop had it in Finance).
+            ['key' => 'add_loan', 'icon' => 'wallet', 'route' => 'quick-add', 'capability' => 'finance.manage', 'gate' => 'add', 'kind' => 'finance'],
             ['key' => 'payments', 'icon' => 'coins', 'route' => 'finance.payments', 'capability' => 'finance.view'],
             ['key' => 'attachments', 'icon' => 'file', 'route' => 'attachments.index', 'capability' => 'attachments.download'],
         ],
@@ -81,6 +86,17 @@ final class Navigation
                     if ($entry !== null) {
                         $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs(VisitsHub::ROUTES)];
                     }
+
+                    continue;
+                }
+                if (($item['gate'] ?? null) === 'add') {
+                    // Shown when some city allows at least one add action (GlobalSearch::ADD_ACTIONS); both items open the same page.
+                    if (app(GlobalSearch::class)->addCities($account, $item['kind']) === []) {
+                        continue;
+                    }
+                    $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null,
+                        'url' => Route::has($item['route']) ? route($item['route'], ['locale' => app()->getLocale()] + ($item['kind'] !== '' ? ['kind' => $item['kind']] : [])) : null,
+                        'current' => request()->routeIs($item['route']) && (request()->query('kind') === 'finance') === ($item['kind'] === 'finance')];
 
                     continue;
                 }

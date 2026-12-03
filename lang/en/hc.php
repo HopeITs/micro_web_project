@@ -98,4 +98,14 @@ return [
     'collapse_menu' => 'Collapse the menu', 'expand_menu' => 'Expand the menu',
     'stat_beneficiaries' => 'Beneficiaries', 'home_by_path' => 'Projects by stage', 'home_by_city' => 'Projects and beneficiaries by city', 'total' => 'Total',
     'density' => ['label' => 'Compact table rows', 'comfortable' => 'Comfortable', 'compact' => 'Compact'],
+    'nav_quick_add' => 'Add on a project', 'nav_add_loan' => 'Add loan and funding', 'cmd_quick_add' => 'Add on a project', 'cmd_add_loan' => 'Add loan and funding',
+    'add_act' => ['loan' => 'Loan and funding', 'executive' => 'Legal and executive file', 'deeds' => 'Pledge deeds', 'special_case' => 'Special case', 'checklist' => 'Checklist', 'purchasing' => 'Purchasing', 'visit' => 'Visits', 'attachments' => 'Attachments'],
+    'qa' => [
+        'title' => 'Add on a project', 'intro' => 'Find the project, then choose what to add to it.',
+        'finance_title' => 'Add loan and funding', 'finance_intro' => 'Find the project by its number or the beneficiary name, then enter its loan and funding.',
+        'search_title' => 'Find the project', 'none' => 'No matching project in the cities where you may add.', 'other_project' => 'Choose another project',
+        'what' => 'What do you want to add?', 'nothing_title' => 'Nothing to add here', 'nothing' => 'Your account cannot add anything on this project.',
+        'hint' => ['loan' => 'Amount, instalments and funding', 'executive' => 'The legal file of the project', 'deeds' => 'Deeds for tools, solar systems and vehicles', 'special_case' => 'Record a new special case',
+            'checklist' => 'The study of the family', 'purchasing' => 'Quotes, invoices and purchases', 'visit' => 'Record or open a visit', 'attachments' => 'Upload files below'],
+    ],
 ];

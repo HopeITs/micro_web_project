@@ -31,7 +31,41 @@ final class GlobalSearch
         ['key' => 'new_person', 'icon' => 'users', 'route' => 'people.create', 'capability' => 'people.manage'],
         ['key' => 'national_check', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ['key' => 'change_password', 'icon' => 'settings', 'route' => 'account.password', 'capability' => null],
+        // X7 T6: the two "add on a project" shortcuts; shown only when some city allows at least one of the writes (addCities).
+        ['key' => 'quick_add', 'icon' => 'plus', 'route' => 'quick-add', 'capability' => null, 'add' => ''],
+        ['key' => 'add_loan', 'icon' => 'wallet', 'route' => 'quick-add', 'capability' => null, 'add' => 'finance'],
     ];
+
+    /**
+     * X7 T6: what can be ADDED on one project from the "add on a project" page. `need` is a list of groups; the account must hold at
+     * least one capability of every group in the project's city (applications.view is the base of the project's pages, as in PROJECT_ACTIONS).
+     * `route` null = the panel is shown inline on the page.
+     */
+    public const ADD_ACTIONS = [
+        'loan' => ['route' => 'finance.show', 'need' => [['applications.view'], ['finance.view'], ['finance.manage']], 'icon' => 'wallet'],
+        'executive' => ['route' => 'executive.show', 'need' => [['applications.view'], ['executive_files.view'], ['executive_files.manage']], 'icon' => 'clipboard'],
+        'deeds' => ['route' => 'applications.deeds', 'need' => [['applications.view'], ['finance.view'], ['finance.manage', 'executive_files.manage']], 'icon' => 'file'],
+        'special_case' => ['route' => 'special-cases.project', 'query' => ['new' => 1], 'need' => [['applications.view'], ['special_cases.view'], ['special_cases.manage']], 'icon' => 'flag'],
+        'checklist' => ['route' => 'checklists.show', 'need' => [['assessments.view'], ['assessments.manage']], 'icon' => 'task'],
+        'purchasing' => ['route' => 'purchasing.show', 'need' => [['applications.view'], ['purchasing.view'], ['purchasing.manage']], 'icon' => 'cart'],
+        'visit' => ['route' => 'visits.hub', 'need' => [['applications.view'], ['visits.view', 'me_visits.view'], ['visits.manage', 'me_visits.manage']], 'icon' => 'map'],
+        'attachments' => ['route' => null, 'need' => [['projects.view'], ['attachments.download'], ['attachments.personal', 'attachments.legal', 'attachments.financial']], 'icon' => 'file'],
+    ];
+
+    /** What else a project page needs besides the picker's own capability, so a picked project never ends in a 403/404. */
+    private const TARGET_ALSO = [
+        'finance.show' => ['applications.view', 'finance.view'],
+        'special-cases.project' => ['applications.view', 'special_cases.view'],
+        'checklists.show' => ['assessments.view'],
+        'executive.show' => ['applications.view', 'executive_files.view'],
+        'purchasing.show' => ['applications.view', 'purchasing.view'],
+    ];
+
+    /** @return list<string> */
+    public static function alsoFor(string $target): array
+    {
+        return self::TARGET_ALSO[$target] ?? [];
+    }
 
     /**
      * X7 T3: what can be done on one project from the palette, in the order of the work. Each opens its page or form (nothing is
@@ -136,15 +170,23 @@ final class GlobalSearch
      * Projects matching a number ("DAM-1041", "1041") or words of the project or beneficiary name, limited to the cities where the
      * account holds $capability. Shared by Ctrl+K and the "add new" project pickers (checklist, special cases).
      *
+     * X7 T6: `$also` = capabilities the target page needs besides $capability (all must be held in the same city), and `$only` = city ids
+     * the result is narrowed to.
+     *
+     * @param  list<string>  $also
+     * @param  list<int>|null  $only
      * @return list<array<string, mixed>>
      */
-    public function projectsFor(WebAccount $account, string $term, string $capability, int $limit = self::LIMIT): array
+    public function projectsFor(WebAccount $account, string $term, string $capability, int $limit = self::LIMIT, array $also = [], ?array $only = null): array
     {
         $term = trim(mb_substr($term, 0, 100));
         if (mb_strlen($term) < 1) {
             return [];
         }
-        $cities = $this->access->cities($account, $capability)->pluck('id')->all();
+        $cities = $this->access->citiesWithAll($account, [$capability, ...$also])->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if ($only !== null) {
+            $cities = array_values(array_intersect($cities, $only));
+        }
         if ($cities === []) {
             return [];
         }
@@ -193,6 +235,72 @@ final class GlobalSearch
         ])->values()->all();
     }
 
+    /**
+     * X7 T6: the actions the account may ADD on one project (ADD_ACTIONS), in the order of the work; null url = shown inline.
+     *
+     * @return list<array{key: string, title: string, url: ?string, icon: string}>
+     */
+    public function addActions(WebAccount $account, int $project, int $city, ?string $only = null): array
+    {
+        $held = $this->grants($account)[$city] ?? [];
+        $out = [];
+        foreach (self::ADD_ACTIONS as $key => $action) {
+            if (($only !== null && $only !== $key) || ! $this->meets($held, $action['need']) || ($action['route'] !== null && ! Route::has($action['route']))) {
+                continue;
+            }
+            $out[] = ['key' => $key, 'title' => __('hc.add_act.'.$key), 'icon' => $action['icon'],
+                'url' => $action['route'] === null ? null : route($action['route'], ['locale' => app()->getLocale(), 'project' => $project] + ($action['query'] ?? []))];
+        }
+
+        return $out;
+    }
+
+    /**
+     * X7 T6: the cities where the account may add at least one thing on a project ("loan" = the finance shortcut: only the loan and funding).
+     *
+     * @return list<int>
+     */
+    public function addCities(WebAccount $account, string $kind = ''): array
+    {
+        $out = [];
+        foreach ($this->grants($account) as $city => $held) {
+            foreach (self::ADD_ACTIONS as $key => $action) {
+                if (($kind === '' || $key === 'loan') && $this->meets($held, $action['need'])) {
+                    $out[] = $city;
+                    break;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param array<string, true> $held  @param list<list<string>> $need */
+    private function meets(array $held, array $need): bool
+    {
+        foreach ($need as $anyOf) {
+            if (array_filter($anyOf, fn ($capability) => isset($held[$capability])) === []) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** One query: city id => [capability => true] for the active account's live grants. */
+    private function grants(WebAccount $account): array
+    {
+        if (! $this->access->active($account)) {
+            return [];
+        }
+        $out = [];
+        foreach (DB::table('account_city_capabilities')->where('account_id', $account->getKey())->whereNull('revoked_at')->get(['city_id', 'capability']) as $row) {
+            $out[(int) $row->city_id][$row->capability] = true;
+        }
+
+        return $out;
+    }
+
     /** M4.10: for the top projects found, "Executive file of ALP-1001" and "Purchases of ALP-1001" for an account that may open those pages in the project's city. */
     private function projectActions(WebAccount $account, array $projects): array
     {
@@ -235,12 +343,13 @@ final class GlobalSearch
         $out = [];
         foreach (self::COMMANDS as $command) {
             if (! Route::has($command['route']) || ($command['capability'] && $this->access->cities($account, $command['capability'])->isEmpty())
-                || (($command['write'] ?? false) && app(ApplicationService::class)->cities($account) === [])) { // the form's own rule
+                || (($command['write'] ?? false) && app(ApplicationService::class)->cities($account) === []) // the form's own rule
+                || (isset($command['add']) && $this->addCities($account, $command['add']) === [])) {
                 continue;
             }
             $label = __('hc.cmd_'.$command['key']);
             if ($this->matches($term, $label, $command['key'])) {
-                $out[] = ['title' => $label, 'url' => route($command['route'], ['locale' => app()->getLocale()]), 'icon' => $command['icon'], 'key' => 'cmd:'.$command['key']];
+                $out[] = ['title' => $label, 'url' => route($command['route'], ['locale' => app()->getLocale()] + (($command['add'] ?? '') !== '' ? ['kind' => $command['add']] : [])), 'icon' => $command['icon'], 'key' => 'cmd:'.$command['key']];
             }
         }
 

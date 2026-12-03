@@ -313,8 +313,8 @@ class AccountUnificationTest extends TestCase
 
         $this->assertNull($auth->attempt('Pass Demo', 'wrong-pass-1'));
         $this->assertNull($auth->attempt('Pass Demo', 'hms-pass-1'), 'an out-of-service row does not sign in');
-        $this->assertNull($auth->attempt('pass demo', 'dam-pass-1'), 'the name is matched as written');
-        $this->assertSame($alp, $auth->attempt('Pass Demo', 'dam-pass-1')?->id);
+        // The name signs in whatever its capitals (owner, 3 Dec 2026).
+        $this->assertSame($alp, $auth->attempt('pass demo', 'dam-pass-1')?->id);
         $this->assertStringStartsWith('$argon2id$', (string) DB::table('web_accounts')->where('id', $alp)->value('password_hash'));
 
         // From now on only the web hash counts.

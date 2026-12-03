@@ -38,15 +38,32 @@ class LoginScenarioTest extends TestCase
         $this->get('/ar')->assertOk()->assertSee(__('hc.first_login_welcome', [], 'ar'));
     }
 
-    public function test_an_account_with_an_email_no_longer_signs_in_with_its_user_name(): void
+    /** Owner decision, 3 Dec 2026: the user name keeps signing in beside the e-mail, whatever its capitals. */
+    public function test_an_account_with_an_email_still_signs_in_with_its_user_name_in_any_letter_case(): void
     {
-        $this->from('/ar/login')->post('/ar/login', ['login' => 'role.data-entry', 'password' => 'password'])->assertRedirect('/ar/login');
-        $this->assertGuest();
-        $this->get('/ar/login')->assertSee(__('hc.login_use_email', [], 'ar'));
+        $this->post('/ar/login', ['login' => 'role.data-entry', 'password' => 'password'])->assertRedirect('/ar');
+        $this->assertAuthenticated();
+        auth()->logout();
+
+        $this->post('/ar/login', ['login' => ' ROLE.Data-Entry ', 'password' => 'password'])->assertRedirect('/ar');
+        $this->assertAuthenticated();
+        auth()->logout();
 
         // A wrong password with the user name gets the generic error only (nothing about the account is revealed).
-        $this->from('/ar/login')->post('/ar/login', ['login' => 'role.data-entry', 'password' => 'wrong'])->assertRedirect('/ar/login');
-        $this->get('/ar/login')->assertSee(__('hc.login_error', [], 'ar'))->assertDontSee(__('hc.login_use_email', [], 'ar'));
+        $this->from('/ar/login')->post('/ar/login', ['login' => 'Role.Data-Entry', 'password' => 'wrong'])->assertRedirect('/ar/login');
+        $this->assertGuest();
+        $this->get('/ar/login')->assertSee(__('hc.login_error', [], 'ar'));
+    }
+
+    public function test_a_name_that_fits_two_accounts_when_capitals_are_ignored_signs_in_only_as_written(): void
+    {
+        $twin = DB::table('web_accounts')->where('username', 'role.guest')->first();
+        DB::table('web_accounts')->insert(['username' => 'Role.Guest', 'email' => null, 'password_hash' => $twin->password_hash, 'created_at' => $twin->created_at, 'updated_at' => $twin->updated_at]);
+
+        $this->from('/ar/login')->post('/ar/login', ['login' => 'ROLE.GUEST', 'password' => 'password'])->assertRedirect('/ar/login');
+        $this->assertGuest();
+        $this->post('/ar/login', ['login' => 'role.guest', 'password' => 'password'])->assertRedirect('/ar');
+        $this->assertSame((int) $twin->id, (int) auth()->id());
     }
 
     public function test_an_email_of_another_domain_is_refused_and_its_account_must_add_an_institution_email(): void
@@ -151,9 +168,10 @@ class LoginScenarioTest extends TestCase
         $this->get('/ar')->assertOk();
         $this->assertDatabaseHas('account_audit_events', ['event_type' => 'accounts.email_set', 'actor_account_id' => WebAccount::where('username', 'judy')->value('id')]);
 
-        // From now on the e-mail signs in and the user name does not.
+        // From now on both the e-mail and the user name sign in (owner, 3 Dec 2026).
         $this->post('/ar/logout');
-        $this->post('/ar/login', ['login' => 'judy', 'password' => 'password'])->assertSessionHasErrors('login');
+        $this->post('/ar/login', ['login' => 'Judy', 'password' => 'password'])->assertRedirect('/ar');
+        $this->post('/ar/logout');
         $this->post('/ar/login', ['login' => 'judy@hcsyria.org', 'password' => 'password'])->assertRedirect('/ar');
     }
 

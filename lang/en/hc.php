@@ -18,7 +18,7 @@ return [
     'login_intro' => 'One platform for every city: applications, assessment, loans, visits and reports.',
     'username' => 'User name', 'password' => 'Password', 'login' => 'Sign in', 'forgot' => 'Forgot your password?',
     'login_error' => 'The e-mail or password is not correct.', 'login_note' => 'Sign in with your institution e-mail (@hcsyria.org). If no e-mail is stored for your account yet, sign in this time with your desktop user name and password; you will then be asked to add your e-mail.',
-    'login_email' => 'Institution e-mail', 'login_email_hint' => 'For example name@hcsyria.org — or your user name if your account has no e-mail yet',
+    'login_email' => 'Institution e-mail', 'login_email_hint' => 'For example name@hcsyria.org — or your user name as in the desktop program',
     'login_use_email' => 'This account now signs in with its institution e-mail. Type your e-mail instead of the user name.',
     'show_password' => 'Show password', 'hide_password' => 'Hide password', 'caps_lock' => 'Caps Lock is on.',
     'remember_me' => 'Remember me on this device', 'remember_hint' => 'Keeps you signed in for 30 days. Do not use it on a shared computer.',

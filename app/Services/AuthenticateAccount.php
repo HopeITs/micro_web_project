@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 /**
- * Login with the institution e-mail and password (owner decision of 21 Nov 2026). An account that has no e-mail yet may still
- * sign in with its desktop user name during the transition and must then add its institution e-mail before using the site;
- * once an account has an e-mail its user name no longer signs in. An account either has its own Argon2id hash, or — until its
+ * Login with the institution e-mail or the desktop user name, and the password (owner decision of 3 Dec 2026, replacing the rule
+ * of 21 Nov that the user name stops working once an e-mail exists): both always sign in, the name whatever its capitals. An
+ * account without an e-mail must still add its institution e-mail before using the site. An account either has its own Argon2id hash, or — until its
  * first web login — the desktop PBKDF2 hash of any of its linked, in-service legacy_staff_users (credential first). Every path does the same hashing
  * work so timing does not reveal which accounts exist.
  */
@@ -24,7 +24,7 @@ final class AuthenticateAccount
 
     public function __construct(private LegacyPasswordVerifier $legacy, private AccountAuditTrail $audit) {}
 
-    /** Why the last attempt was refused when the password was right: 'use_email' (the account signs in with its e-mail now). */
+    /** Kept for the login page; no refusal names a reason since 3 Dec 2026 (the user name keeps signing in beside the e-mail). */
     public ?string $refusal = null;
 
     /** @param  string  $login  the institution e-mail, or the desktop user name of an account without an e-mail */
@@ -62,6 +62,13 @@ final class AuthenticateAccount
                 $account = $email === null ? null : WebAccount::where('email', $email)->lockForUpdate()->first();
             } else {
                 $account = WebAccount::where('username', $login)->lockForUpdate()->first();
+                if ($account === null) {
+                    // Owner decision, 3 Dec 2026: the user name signs in whatever the capitals. The column is binary, so the
+                    // names are compared here; a name that fits two accounts when capitals are ignored signs in neither.
+                    $wanted = mb_strtolower($login);
+                    $ids = DB::table('web_accounts')->pluck('username', 'id')->filter(fn ($name) => mb_strtolower((string) $name) === $wanted)->keys();
+                    $account = $ids->count() === 1 ? WebAccount::whereKey($ids->first())->lockForUpdate()->first() : null;
+                }
             }
             if ($account === null || $account->disabled_at !== null) {
                 return $deny();
@@ -100,13 +107,6 @@ final class AuthenticateAccount
                 return $deny();
             }
             if (! $valid) {
-                return $deny();
-            }
-            if (! $byEmail && InstitutionEmail::normalize((string) $account->email) !== null) {
-                // The right password, but this account has moved to its institution e-mail: say so instead of a generic error.
-                // (An older address of another domain does not count: that account still signs in by name and must add its own.)
-                $this->refusal = 'use_email';
-
                 return $deny();
             }
             if ($account->password_hash === null || Hash::needsRehash($account->password_hash)) {

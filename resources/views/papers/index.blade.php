@@ -102,7 +102,7 @@
                 <div class="hc-field"><label class="hc-label" for="m-form">{{ __('papers.m_paper') }}</label>
                     <select id="m-form" name="form" class="hc-select" required>
                         <option value="new" @selected(old('form') === 'new')>{{ __('papers.m_new_paper') }}</option>
-                        @foreach(collect($forms)->groupBy('group') as $group => $items)
+                        @foreach(collect($forms)->groupBy('group', true) as $group => $items)
                             <optgroup label="{{ __('papers.groups.'.$group) }}">
                                 @foreach($items as $id => $f)<option value="{{ $id }}" @selected(old('form') === $id)>{{ $id }} {{ \App\Services\Papers\PaperLibrary::title($id) }}</option>@endforeach
                             </optgroup>

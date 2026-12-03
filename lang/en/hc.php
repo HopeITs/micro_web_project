@@ -94,7 +94,7 @@ return [
     'reach_beneficiaries_def' => 'People linked to these projects as owner or partner, each counted once even when they are in several projects.',
     'reach_without_person' => '(:count projects with no recorded person are not counted.)',
     'reach_reached_def' => 'The beneficiaries plus every member of the families they belong to, each person counted once.',
-    'nav_data' => 'Data & reports',
+    'nav_data' => 'Data',
     'collapse_menu' => 'Collapse the menu', 'expand_menu' => 'Expand the menu',
     'stat_beneficiaries' => 'Beneficiaries', 'home_by_path' => 'Projects by stage', 'home_by_city' => 'Projects and beneficiaries by city', 'total' => 'Total',
     'density' => ['label' => 'Compact table rows', 'comfortable' => 'Comfortable', 'compact' => 'Compact'],

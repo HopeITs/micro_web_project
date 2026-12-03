@@ -22,7 +22,7 @@
         <div class="hc-all-groups">
             @foreach($sections as $section => $items)
                 <fieldset class="hc-all-section" wire:key="section-{{ $section === '' ? 'main' : $section }}">
-                    <legend>{{ $section === '' ? __('data.all.main') : __('search.groups.'.$section) }}</legend>
+                    <legend>{{ $section === '' ? __('data.all.main') : __('data.source_groups.'.$section) }}</legend>
                     @foreach($items as $key => $item)
                         <label class="hc-all-check" wire:key="group-{{ $key }}" data-group="{{ $key }}">
                             <input type="checkbox" @checked(in_array($key, $selected, true)) wire:click="toggleGroup('{{ $key }}')">

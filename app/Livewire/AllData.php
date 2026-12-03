@@ -155,7 +155,7 @@ class AllData extends Component
 
     public function selectAllGroups(): void
     {
-        $this->groups = implode(',', array_keys($this->readable()));
+        $this->groups = implode(',', array_filter(array_keys($this->readable()), DatasetRegistry::listed(...)));
         $this->changed();
     }
 
@@ -346,6 +346,10 @@ class AllData extends Component
         foreach ($this->readable() as $key => $dataset) {
             $canExport = $this->exporter()->exportCities($account, $dataset) !== [];
             $canExport && $downloadable[] = $key;
+            // A source a main one covers is offered only while an old address has it chosen (DatasetRegistry::UNLISTED).
+            if (! DatasetRegistry::listed($key) && ! in_array($key, $selected, true)) {
+                continue;
+            }
             $sections[$dataset->group()][$key] = ['label' => $dataset->label(), 'export' => $canExport, 'link' => $dataset->projectLink()];
         }
         $en = app()->isLocale('en');

@@ -72,10 +72,10 @@ final class ApplicationsSearchDataset extends SearchTypeDataset
             new Field('fund_amount', 'search.columns.fund_amount', 'money', 'l.amount', aggregatable: true),
             new Field('currency', 'search.columns.currency', 'enum', 'l.currency', groupable: true, options: fn () => ['SYP' => 'SYP', 'SP' => 'SP', 'USD' => 'USD']),
             ...$this->projectFields('project', ['donor', 'group']),
-            $number('waiting_months', '(CASE WHEN projects.request_date IS NOT NULL AND l.taken_on IS NOT NULL THEN '.$this->months('projects.request_date', 'l.taken_on').' END)'),
+            $number('waiting_months', '(CASE WHEN projects.request_date IS NOT NULL AND l.taken_on IS NOT NULL THEN '.self::wholeMonthsSql('projects.request_date', 'l.taken_on').' END)'),
             $number('sustainability', "(CASE WHEN l.taken_on IS NOT NULL AND {$end} IS NOT NULL THEN ROUND({$days} / 365.25, 2) END)"),
             $date('birth_date', 'pe.birth_date'),
-            $number('age_at_request', '(CASE WHEN pe.birth_date IS NOT NULL AND projects.request_date IS NOT NULL THEN '.$this->years('pe.birth_date', 'projects.request_date').' END)'),
+            $number('age_at_request', '(CASE WHEN pe.birth_date IS NOT NULL AND projects.request_date IS NOT NULL THEN '.self::wholeYearsSql('pe.birth_date', 'projects.request_date').' END)'),
             $this->lookupField('parish', 'pe.parish_id', 'parishes'),
             $this->lookupField('priest1', 'pe.priest_id', 'priests'),
             $this->lookupField('priest2', 'pe.second_priest_id', 'priests'),
@@ -100,30 +100,6 @@ final class ApplicationsSearchDataset extends SearchTypeDataset
                 options: fn () => ['preliminary' => __('search.stage.preliminary'), 'full' => __('search.stage.full')]),
             ...$this->projectFields('project', ['city']),
         ];
-    }
-
-    /** Whole months from $from to $to (dates), cut toward zero as Carbon's diffInMonths. */
-    private function months(string $from, string $to): string
-    {
-        if (DB::getDriverName() !== 'sqlite') {
-            return "TIMESTAMPDIFF(MONTH, {$from}, {$to})";
-        }
-        $m = "((CAST(strftime('%Y', {$to}) AS INTEGER) - CAST(strftime('%Y', {$from}) AS INTEGER)) * 12 + CAST(strftime('%m', {$to}) AS INTEGER) - CAST(strftime('%m', {$from}) AS INTEGER))";
-        $d = fn (string $x) => "strftime('%d', {$x})";
-
-        return "(CASE WHEN {$m} > 0 AND {$d($to)} < {$d($from)} THEN {$m} - 1 WHEN {$m} < 0 AND {$d($to)} > {$d($from)} THEN {$m} + 1 ELSE {$m} END)";
-    }
-
-    /** Whole years from $from to $to (dates), cut toward zero as Carbon's diffInYears. */
-    private function years(string $from, string $to): string
-    {
-        if (DB::getDriverName() !== 'sqlite') {
-            return "TIMESTAMPDIFF(YEAR, {$from}, {$to})";
-        }
-        $y = "(CAST(strftime('%Y', {$to}) AS INTEGER) - CAST(strftime('%Y', {$from}) AS INTEGER))";
-        $md = fn (string $x) => "strftime('%m-%d', {$x})";
-
-        return "(CASE WHEN {$y} > 0 AND {$md($to)} < {$md($from)} THEN {$y} - 1 WHEN {$y} < 0 AND {$md($to)} > {$md($from)} THEN {$y} + 1 ELSE {$y} END)";
     }
 
     public function defaultColumns(): array

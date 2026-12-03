@@ -31,6 +31,24 @@ final class AskLexicon
         }
     }
 
+    /** Whether any phrase of any kind starts with this (stemmed) word: such a word is never read by its skeleton. */
+    public function knows(string $stem): bool
+    {
+        return isset($this->byFirst[$stem]);
+    }
+
+    /** Whether a phrase other than a stored name starts with this word ("مشاريع", "no", "ممول"): never one word of a long name. */
+    public function knowsAsWord(string $stem): bool
+    {
+        foreach ($this->byFirst[$stem] ?? [] as $entry) {
+            if ($entry['kind'] !== 'entity') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @param  list<array{alts: list<string>}>  $tokens
      * @param  list<string>  $kinds  in priority order
@@ -183,6 +201,8 @@ final class AskLexicon
         $l->addAll(['انثي', 'اناث', 'امراه', 'نساء', 'سيدات', 'سيده', 'female', 'females', 'woman', 'women', 'girl'], 'entity', ['sex', 'female']);
         $l->addAll(['usd', 'dollar', 'دولار'], 'currencyword', 'USD');
         $l->addAll(['syp', 'ليره', 'ل.س', 'sp'], 'currencyword', 'SYP');
+        // "funded by …": read only when a donor or donor group follows (AskScan::fundedByAt); otherwise the state word below.
+        $l->addAll(['ممول من', 'ممولين من', 'بتمويل من', 'بتمويل', 'تمويل من', 'funded by', 'financed by'], 'fundedby');
         // Synonyms of project states.
         $l->addAll(['funded', 'ممولين'], 'entity_en', 'Financed');
         $l->addAll(['approved', 'موافق عليه'], 'entity_en', 'Accepted');

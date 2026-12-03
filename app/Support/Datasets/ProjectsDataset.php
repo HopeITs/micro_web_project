@@ -122,6 +122,42 @@ final class ProjectsDataset extends Dataset
             new Field('beneficiaries', 'hc.stat_beneficiaries', 'number', '(SELECT COUNT(*) FROM project_applicants bx WHERE bx.project_id = projects.id AND bx.deleted_at IS NULL)', aggregatable: true),
             new Field('overdue_installments', 'hc.overdue_installments', 'number', $overdue),
             ...$this->statisticsAxes($lookup),
+            ...$this->applicationFields($lookup),
+        ];
+    }
+
+    /**
+     * Dec 2026 ("shorter sources list"): what the search type "Applications" (ApplicationsSearchDataset, one row per project, applicant
+     * and loan) offered and this list lacked, at one row per project. The project's own fields as they are; the loan figures read the
+     * project's FIRST loan (as the statistics axes), so a project with one loan has exactly the search type's value:
+     *   waiting months = whole months from the request to the loan; sustainability = years (days ÷ 365.25, two decimals) from the loan to
+     *   the state date (cancelled, closed) or to today (financed, finished), else none; state changes = rows of the state history.
+     * The applicant's age at the request is owner_years; the person details are on the people source.
+     *
+     * @return list<Field>
+     */
+    private function applicationFields(\Closure $lookup): array
+    {
+        $sqlite = DB::getDriverName() === 'sqlite';
+        $loan = '(SELECT MIN(lw.id) FROM loans lw WHERE lw.project_id = projects.id AND lw.deleted_at IS NULL)';
+        $taken = "(SELECT lt.taken_on FROM loans lt WHERE lt.id = {$loan})";
+        $closed = "'".implode("', '", \App\Services\Reports\Search\ApplicationSearch::CLOSED)."'";
+        $funded = "'".implode("', '", \App\Services\Reports\Search\ApplicationSearch::FUNDED)."'";
+        $end = "(CASE WHEN st.name_en IN ({$closed}) THEN cs.changed_on WHEN st.name_en IN ({$funded}) THEN CURRENT_DATE END)";
+        $days = $sqlite ? "(julianday({$end}) - julianday({$taken}))" : "DATEDIFF({$end}, {$taken})";
+
+        return [
+            new Field('career', 'search.columns.career', 'lookup', 'projects.career_id', groupable: true, options: $lookup(\App\Models\Career::class)),
+            new Field('speciality', 'search.columns.speciality', 'text', 'projects.speciality'),
+            new Field('donor_group', 'search.f.donor_group', 'lookup', 'projects.donor_group_id', groupable: true, options: $lookup(\App\Models\DonorGroup::class)),
+            new Field('project_street', 'search.columns.project_street', 'lookup', 'projects.street_id', groupable: true, options: $lookup(\App\Models\Street::class)),
+            new Field('project_place', 'search.columns.project_place', 'text', 'projects.place_address'),
+            new Field('state_count', 'search.columns.state_count', 'number',
+                '(SELECT COUNT(*) FROM project_state_history sh WHERE sh.project_id = projects.id AND sh.deleted_at IS NULL)', aggregatable: true),
+            new Field('waiting_months', 'search.columns.waiting_months', 'number',
+                "(CASE WHEN projects.request_date IS NOT NULL AND {$taken} IS NOT NULL THEN ".self::wholeMonthsSql('projects.request_date', $taken).' END)', aggregatable: true),
+            new Field('sustainability_years', 'data.field_sustainability_years', 'number',
+                "(CASE WHEN {$taken} IS NOT NULL AND {$end} IS NOT NULL THEN ROUND({$days} / 365.25, 2) END)", aggregatable: true),
         ];
     }
 

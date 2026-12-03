@@ -37,6 +37,21 @@ final class DatasetRegistry
         'special-cases' => SpecialCasesSearchDataset::class,
     ];
 
+    /**
+     * Search types a main source now covers (owner, Dec 2026: "shorter sources list, remove the repeats"): no longer offered in the source
+     * lists, but still read by key, so an old address, a saved view or a saved report that names one keeps opening. Key => the main source
+     * that holds the same data (the page points to it).
+     *
+     * @var array<string, string>
+     */
+    public const UNLISTED = ['search_applications' => 'projects', 'search_family' => 'family_members'];
+
+    /** Whether the source lists offer the key (UNLISTED ones only open by key). */
+    public static function listed(string $key): bool
+    {
+        return ! isset(self::UNLISTED[$key]);
+    }
+
     /** @return list<string> every key, main sources first */
     public static function keys(): array
     {

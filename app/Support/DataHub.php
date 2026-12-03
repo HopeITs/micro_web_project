@@ -7,25 +7,29 @@ use App\Support\Datasets\DatasetRegistry;
 use Illuminate\Support\Facades\Route;
 
 /**
- * X4 W2 (owner decision 28 Nov 2026: "merge the concepts in one page without missing ideas"): the analytics pages are tabs of ONE
- * "Data & reports" page with one menu item and one header. Each tab keeps its own permission rule (the same ones the sidebar used):
- *   explore    the workspace (list, pivot, chart over the datasets)      — at least one dataset readable
- *   reports    the Reports page (X6.3)                                    — at least one dataset readable
- * X5.5: the downloads are on the workspace itself (as shown, or a whole source), no longer a tab.
+ * X6.4 (owner, 3 Dec 2026: "move the reports to a place separate from search and filtering"): two places, two menu items.
+ *   data      the data page (explore.index): search, filter, saved views, columns, table, download   — at least one dataset readable
+ *   reports   the Reports area, whose header and tabs this class gives:
+ *               summary   the quick summary (pivot, chart, statistics axes, ready questions)       — at least one dataset readable
+ *               reports   the report documents (X6.3: templates, pages, PowerPoint / Word / PDF)   — at least one dataset readable
+ * Every entry keeps the one rule the single "Data & reports" page had (DatasetRegistry::readableBy), so no role gains or loses access.
  */
 final class DataHub
 {
+    /** The tabs of the Reports area, in order. */
     public const TABS = [
-        'explore' => ['route' => 'explore.index', 'icon' => 'spark', 'match' => 'explore.*'],
-        // X4 W3c: the old Statistics, Search and Report builder pages were removed (their content is the workspace); their addresses redirect.
-        // X6.3 R3: the Reports page (paged reports from a template or a question; ReportStore's rule: some dataset readable in some city).
-        'reports' => ['route' => 'reports.documents', 'icon' => 'chart', 'match' => 'reports.documents'],
+        'summary' => ['route' => 'reports.summary', 'icon' => 'pie', 'match' => 'reports.summary'],
+        // X6.3 R3: the report documents (paged reports from a template or a question; ReportStore's rule: some dataset readable in some city).
+        'reports' => ['route' => 'reports.documents', 'icon' => 'file', 'match' => 'reports.documents'],
     ];
 
-    /** Route patterns that belong to the hub (the sidebar marks its one item as current on any of them). */
-    public const ROUTES = ['explore.*', 'projects.*', 'reports.*', 'data.*'];
+    /** Route patterns of the data page (its menu item is current on any of them). */
+    public const DATA_ROUTES = ['explore.*', 'projects.*', 'data.*'];
 
-    /** @return list<array{key: string, url: string, icon: string, current: bool}> the tabs the account may open, in order */
+    /** Route patterns of the Reports area. */
+    public const REPORT_ROUTES = ['reports.*'];
+
+    /** @return list<array{key: string, url: string, icon: string, current: bool}> the Reports tabs the account may open, in order */
     public static function tabs(WebAccount $account): array
     {
         $out = [];
@@ -46,12 +50,12 @@ final class DataHub
     public static function allows(WebAccount $account, string $key): bool
     {
         return match ($key) {
-            'explore', 'reports' => DatasetRegistry::readableBy($account) !== [],
+            'data', 'summary', 'reports' => DatasetRegistry::readableBy($account) !== [],
             default => false,
         };
     }
 
-    /** The first tab the account may open (the sidebar item's target), or null when none. */
+    /** The first Reports tab the account may open (the Reports menu item's target), or null when none. */
     public static function entry(WebAccount $account): ?string
     {
         foreach (array_keys(self::TABS) as $key) {

@@ -156,6 +156,19 @@ final class PeopleDataset extends Dataset
             new Field('latest_state', 'people.latest_state', 'lookup', $latestState, filterable: false, sortable: false, options: $lookup(ProjectState::class),
                 with: ['row_state_en' => "(SELECT st2.name_en FROM project_states st2 WHERE st2.id = {$latestState})"],
                 cell: fn (object $row) => $row->col_latest_state === null ? [] : ['badge' => true, 'tone' => ProjectStatus::tone($row->row_state_en), 'icon' => ProjectStatus::icon($row->row_state_en)]),
+            // Dec 2026 ("shorter sources list"): the person details the search type "Applications" offered per applicant, here per person.
+            // The second mobile follows the national number and mobile rule (contact: people.manage in the person's city).
+            new Field('mobile2', 'search.columns.mobile2', 'text', 'people.mobile_2', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
+            new Field('mother', 'search.columns.mother', 'text', 'people.mother_name', sortable: false, sensitive: true),
+            new Field('parish', 'search.columns.parish', 'lookup', 'people.parish_id', groupable: true, options: $lookup(\App\Models\Parish::class)),
+            new Field('priest1', 'search.columns.priest1', 'lookup', 'people.priest_id', groupable: true, options: $lookup(\App\Models\Priest::class)),
+            new Field('priest2', 'search.columns.priest2', 'lookup', 'people.second_priest_id', groupable: true, options: $lookup(\App\Models\Priest::class)),
+            new Field('home_street', 'search.columns.home_street', 'lookup', 'people.street_id', groupable: true, options: $lookup(\App\Models\Street::class)),
+            new Field('registration', 'search.columns.registration', 'text', 'people.registration_place'),
+            new Field('military', 'search.columns.military', 'text', 'people.military_service'),
+            new Field('military_war', 'search.columns.military_war', 'bool', 'people.military_in_war', groupable: true,
+                options: fn () => ['1' => __('search.yes'), '0' => __('search.no')]),
+            new Field('discharge_date', 'search.columns.discharge_date', 'date', 'people.military_service_date'),
         ];
     }
 

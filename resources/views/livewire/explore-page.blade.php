@@ -1,7 +1,9 @@
 {{--
     X6.1 (approved 30 Nov 2026): the "Data" page is one table. Head: the source as the title, the counts, "Report" and "Download".
     Then the application path as tabs, one box that searches and takes questions, the cities, the side panel of filters and the columns;
-    every applied filter is a chip, and each column filters under its header. The pivot and the chart are under "Report" (X6.3 moves them).
+    every applied filter is a chip, and each column filters under its header.
+    X6.4 (owner, 3 Dec 2026): this page only searches, filters and downloads. The pivot, the chart, the statistics axes and the ready
+    questions are the quick summary under Reports (livewire/report-summary); "Turn this result into a report" opens it with this state.
 --}}
 @php
     $chips = $filterBar['chips'];
@@ -30,41 +32,8 @@
         @endif
 
         <div class="hc-data-actions">
-            @if($show !== 'list')
-                <x-hc.button variant="secondary" size="sm" icon="table" wire:click="setShow('list')" title="{{ __('data.back_to_table') }}"><span class="hc-act-text">{{ __('data.back_to_table') }}</span></x-hc.button>
-            @endif
-            <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
-                <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu">
-                    <x-hc.icon name="chart" :size="16"/><span class="hc-act-text">{{ __('data.report_menu') }}</span> <span aria-hidden="true">▾</span>
-                </button>
-                <div class="hc-dropdown hc-report-menu" x-show="open" x-cloak>
-                    <button type="button" wire:click="setShow('pivot')" @click="open = false" aria-pressed="{{ $show === 'pivot' ? 'true' : 'false' }}"><x-hc.icon name="table" :size="16"/>{{ __('data.report_pivot') }}</button>
-                    <button type="button" wire:click="setShow('chart')" @click="open = false" aria-pressed="{{ $show === 'chart' ? 'true' : 'false' }}"><x-hc.icon name="chart" :size="16"/>{{ __('data.report_chart') }}</button>
-                    {{-- X6.3 R3: the Reports page (paged reports to save, share, print and download). --}}
-                    <a href="{{ route('reports.documents', ['locale' => app()->getLocale()]) }}" data-reports-page><x-hc.icon name="file" :size="16"/>{{ __('data.report_pages') }}</a>
-                    @if($axes !== [])
-                        {{-- X4 W2b: the statistics page's 15 axes, each one click away (same rules as StatisticsService). --}}
-                        <div class="hc-report-group">
-                            <span class="hc-label">{{ __('data.axes_title') }}</span>
-                            <div class="hc-chips" role="group" aria-label="{{ __('data.axes_title') }}">
-                                @foreach($axes as $q)
-                                    <button type="button" class="hc-chip" wire:key="axis-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')" @click="open = false" aria-pressed="{{ $rows === $q['rows'] && $show !== 'list' ? 'true' : 'false' }}">{{ __('statistics.axes.'.$q['axis']) }}</button>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
-                    @if($questions !== [])
-                        <div class="hc-report-group">
-                            <span class="hc-label">{{ __('explore.questions') }}</span>
-                            <div class="hc-chips" role="group" aria-label="{{ __('explore.questions') }}">
-                                @foreach($questions as $q)
-                                    <button type="button" class="hc-chip" wire:key="q-{{ $source }}-{{ $q['key'] }}" wire:click="openQuestion('{{ $q['key'] }}')" @click="open = false">{{ __('explore.q.'.$source.'.'.$q['key']) }}</button>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
-                </div>
-            </div>
+            {{-- X6.4: counting, grouping and charts live under Reports; this one button opens the summary with exactly these results. --}}
+            <x-hc.button variant="secondary" size="sm" icon="chart" wire:click="toSummary" data-handoff="summary" title="{{ __('data.to_report_hint') }}"><span class="hc-act-text">{{ __('data.to_report') }}</span></x-hc.button>
             @if($canDownload)
                 <x-hc.button size="sm" icon="download" x-on:click="downloadOpen = true" aria-haspopup="dialog" data-open="download" title="{{ __('data.download_button') }}"><span class="hc-act-text">{{ __('data.download_button') }}</span></x-hc.button>
             @endif
@@ -139,58 +108,6 @@
             </div>
         @endif
 
-        @if($show !== 'list')
-            <div class="hc-toolbar" role="group" aria-label="{{ __('report_builder.setup') }}">
-                <x-hc.field :label="__('report_builder.rows')" for="ex-rows">
-                    <select id="ex-rows" class="hc-select" wire:model.live="rows">
-                        @foreach($groupable as $key => $g)<option value="{{ $key }}">{{ $g['label'] }}</option>@endforeach
-                    </select>
-                </x-hc.field>
-                @if($groupable[$rows]['date'] ?? false)
-                    <x-hc.field :label="__('report_builder.grain')" for="ex-rg">
-                        <select id="ex-rg" class="hc-select" wire:model.live="rowGrain">
-                            <option value="year">{{ __('report_builder.grain_year') }}</option><option value="month">{{ __('report_builder.grain_month') }}</option>
-                        </select>
-                    </x-hc.field>
-                @endif
-                <x-hc.field :label="__('report_builder.columns')" for="ex-cols">
-                    <select id="ex-cols" class="hc-select" wire:model.live="columns">
-                        <option value="">{{ __('report_builder.no_columns') }}</option>
-                        @foreach($groupable as $key => $g)@if($key !== $rows)<option value="{{ $key }}">{{ $g['label'] }}</option>@endif @endforeach
-                    </select>
-                </x-hc.field>
-                @if($columns !== '' && ($groupable[$columns]['date'] ?? false))
-                    <x-hc.field :label="__('report_builder.grain')" for="ex-cg">
-                        <select id="ex-cg" class="hc-select" wire:model.live="columnGrain">
-                            <option value="year">{{ __('report_builder.grain_year') }}</option><option value="month">{{ __('report_builder.grain_month') }}</option>
-                        </select>
-                    </x-hc.field>
-                @endif
-                <x-hc.field :label="__('report_builder.measure')" for="ex-measure">
-                    <select id="ex-measure" class="hc-select" wire:model.live="measure">
-                        @foreach($measureTypes as $type)<option value="{{ $type }}">{{ __('report_builder.measure_'.$type) }}</option>@endforeach
-                    </select>
-                </x-hc.field>
-                <x-hc.field :label="__('statistics.sort')" for="ex-order">
-                    <select id="ex-order" class="hc-select" wire:model.live="order">
-                        @foreach(\App\Services\Reports\ReportResult::ORDERS as $o)<option value="{{ $o }}">{{ __('statistics.sorts.'.$o) }}</option>@endforeach
-                    </select>
-                </x-hc.field>
-                <x-hc.field :label="__('statistics.top')" for="ex-top">
-                    <select id="ex-top" class="hc-select" wire:model.live="top">
-                        @foreach(\App\Services\Reports\ReportResult::TOPS as $n)<option value="{{ $n }}">{{ $n === 0 ? __('report_builder.all_rows') : __('statistics.top_n', ['count' => $n]) }}</option>@endforeach
-                    </select>
-                </x-hc.field>
-                @if(in_array($measure, \App\Support\Datasets\ReportSpec::FIELD_MEASURES, true))
-                    <x-hc.field :label="__('report_builder.measure_field')" for="ex-mf">
-                        <select id="ex-mf" class="hc-select" wire:model.live="measureField">
-                            @foreach($measurable as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
-                        </select>
-                    </x-hc.field>
-                @endif
-            </div>
-        @endif
-
         @if($error)
             <x-hc.alert type="warning" class="hc-data-error">{{ $error }}</x-hc.alert>
         @endif
@@ -231,91 +148,6 @@
         </dl>
     </details>
 
-    @if($show !== 'list')
-        @php
-            $format = function (?float $v) use ($result) {
-                if ($v === null) {
-                    return '—';
-                }
-                if ($result->isPercent()) {
-                    return number_format($v, 1).'%';
-                }
-
-                return number_format($v, $result->isMoney() || fmod($v, 1.0) !== 0.0 ? 2 : 0);
-            };
-        @endphp
-        @if($result === null || $result->isEmpty())
-            <x-hc.empty :title="__('report_builder.no_data')" icon="chart">{{ __('report_builder.no_data_hint') }}</x-hc.empty>
-        @else
-            @if($show === 'chart')
-                <div class="hc-chips hc-chart-types" role="group" aria-label="{{ __('report_builder.chart_type') }}">
-                    @foreach(['bar', 'line', 'pie'] as $type)
-                        <button type="button" class="hc-chip" wire:click="setChart('{{ $type }}')" aria-pressed="{{ $chart === $type ? 'true' : 'false' }}">{{ __('report_builder.chart_'.$type) }}</button>
-                    @endforeach
-                </div>
-            @endif
-            @if($result->byCurrency())
-                <x-hc.alert type="info" style="margin-block-end:16px">{{ __('report_builder.currency_note') }}</x-hc.alert>
-            @endif
-            @if($show === 'pivot')
-                <p class="hc-hint" style="margin-block-end:12px">{{ __('explore.drill_hint') }}</p>
-            @endif
-
-            @foreach($pivots as $i => $pivot)
-                @php $cur = $pivot['currency'] !== null ? json_encode($pivot['currency']) : 'null'; @endphp
-                <x-hc.card :title="$pivot['currency'] !== null ? __('report_builder.in_currency', ['currency' => $pivot['currency']]) : $result->measureLabel()" :subtitle="$pivot['currency'] !== null ? $result->measureLabel() : null" wire:key="slice-{{ $show }}-{{ $i }}" style="margin-block-end:16px">
-                    @if($show === 'chart')
-                        <x-hc.chart :type="$chart" :labels="$charts[$i]['labels']" :datasets="$charts[$i]['datasets']" :title="$result->measureLabel().($pivot['currency'] !== null ? ' - '.$pivot['currency'] : '')" :percent="$result->isPercent()"/>
-                    @else
-                        <div class="hc-table-wrap">
-                            <table class="hc-table stack" data-smart="off">
-                                <caption class="sr-only">{{ $result->measureLabel() }}{{ $pivot['currency'] !== null ? ' - '.$pivot['currency'] : '' }}</caption>
-                                <thead>
-                                    <tr>
-                                        <th scope="col">{{ $dataset->field($spec->rows)->label() }}</th>
-                                        @if($result->hasColumns)
-                                            @foreach($pivot['cols'] as $col)<th scope="col" class="num">{{ $col['label'] }}</th>@endforeach
-                                            <th scope="col" class="num">{{ __('report_builder.total') }}</th>
-                                        @else
-                                            <th scope="col" class="num">{{ $result->measureLabel() }}</th>
-                                        @endif
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($pivot['rows'] as $row)
-                                        <tr wire:key="row-{{ $i }}-{{ $row['key'] }}">
-                                            <th scope="row" data-label="{{ $dataset->field($spec->rows)->label() }}">{{ $row['label'] }}</th>
-                                            @if($result->hasColumns)
-                                                @foreach($pivot['cols'] as $col)
-                                                    @php $v = $row['cells'][$col['key']] ?? null; @endphp
-                                                    <td class="num" data-label="{{ $col['label'] }}">@if($v !== null)<button type="button" class="row-link" wire:click='drill({{ json_encode((string) $row['key']) }}, {{ json_encode((string) $col['key']) }}, {{ $cur }})'>{{ $format($v) }}</button>@else{{ $format($v) }}@endif</td>
-                                                @endforeach
-                                            @endif
-                                            <td class="num" data-label="{{ $result->hasColumns ? __('report_builder.total') : $result->measureLabel() }}"><strong><button type="button" class="row-link" wire:click='drill({{ json_encode((string) $row['key']) }}, null, {{ $cur }})'>{{ $format($row['total']) }}</button></strong></td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <th scope="row">{{ __('report_builder.total') }}</th>
-                                        @if($result->hasColumns)
-                                            @foreach($pivot['cols'] as $col)
-                                                <td class="num" data-label="{{ $col['label'] }}"><strong><button type="button" class="row-link" wire:click='drill(null, {{ json_encode((string) $col['key']) }}, {{ $cur }})'>{{ $format($pivot['colTotals'][$col['key']] ?? null) }}</button></strong></td>
-                                            @endforeach
-                                        @endif
-                                        <td class="num" data-label="{{ __('report_builder.total') }}"><strong><button type="button" class="row-link" wire:click='drill(null, null, {{ $cur }})'>{{ $format($pivot['grand']) }}</button></strong></td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                        @if($pivot['truncated'])
-                            <p class="hc-hint" style="margin-block-start:8px">{{ __('report_builder.truncated', ['rows' => \App\Services\Reports\ReportQuery::MAX_ROWS, 'cols' => \App\Services\Reports\ReportQuery::MAX_COLUMNS]) }}</p>
-                        @endif
-                    @endif
-                </x-hc.card>
-            @endforeach
-        @endif
-    @endif
 
     {{-- Every condition and the saved views, in one side panel (the shared filter bar, without its own ask box: the search box asks). --}}
     <div class="hc-drawer-root" x-show="filtersOpen" x-cloak x-on:keydown.escape.window="filtersOpen = false">

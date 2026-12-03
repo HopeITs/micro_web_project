@@ -20,9 +20,10 @@ final class Navigation
         'main' => [
             ['key' => 'home', 'icon' => 'home', 'route' => 'home', 'capability' => 'projects.view'],
             // X5.4: the projects list is the first source of the search page, so it has no item of its own.
-            // X4 W2: ONE item for the analytics pages (workspace, statistics, search reports, report builder belong to
-            // one page, App\Support\DataHub). Shown when the account may open at least one tab; it opens the first of them.
-            ['key' => 'data', 'icon' => 'pie', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
+            // X6.4 (owner, 3 Dec 2026): two places. "Data" searches, filters and downloads; "Reports" summarises (quick summary and
+            // report documents, App\Support\DataHub). Both keep the single rule of the former "Data & reports" item: a dataset readable.
+            ['key' => 'data', 'icon' => 'table', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
+            ['key' => 'reports', 'icon' => 'chart', 'route' => 'reports.summary', 'capability' => 'reports.view', 'gate' => 'hub'],
         ],
         'applications' => [
             ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write'],
@@ -66,9 +67,11 @@ final class Navigation
         foreach (self::GROUPS as $group => $items) {
             foreach ($items as $item) {
                 if (($item['gate'] ?? null) === 'hub') {
-                    $entry = DataHub::entry($account);
+                    $entry = $item['key'] === 'reports' ? DataHub::entry($account)
+                        : (DataHub::allows($account, 'data') && Route::has($item['route']) ? route($item['route'], ['locale' => app()->getLocale()]) : null);
                     if ($entry !== null) {
-                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs(DataHub::ROUTES)];
+                        $routes = $item['key'] === 'reports' ? DataHub::REPORT_ROUTES : DataHub::DATA_ROUTES;
+                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs($routes)];
                     }
 
                     continue;
@@ -110,8 +113,8 @@ final class Navigation
     }
 
     /**
-     * X6.2: the phone's bottom bar: home, data, a new application in the middle, then the Reports page (X6.3; it shares the data
-     * item's rule), or else the task board, or else the notices; each only when the sidebar offers it. The fifth button ("more")
+     * X6.2: the phone's bottom bar: home, data, a new application in the middle, then Reports (X6.4: a menu item of its own with the
+     * data item's rule), or else the task board, or else the notices; each only when the sidebar offers it. The fifth button ("more")
      * opens the sidebar and is drawn by the layout.
      *
      * @param  array<string, list<array{key:string, icon:string, url:?string, current:bool, task:?string}>>  $nav
@@ -120,12 +123,7 @@ final class Navigation
     public static function bottomBar(array $nav): array
     {
         $items = collect($nav)->flatten(1)->filter(fn (array $item) => $item['url'] !== null)->keyBy('key');
-        $second = $items->has('tasks') ? 'tasks' : 'notifications';
-        if ($items->has('data') && Route::has('reports.documents')) {
-            $onReports = request()->routeIs('reports.documents', 'reports.saved.document', 'reports.document');
-            $items->put('data', ['current' => $items['data']['current'] && ! $onReports] + $items['data']);
-            $items->put($second = 'reports', ['key' => 'reports', 'icon' => 'chart', 'url' => route('reports.documents', ['locale' => app()->getLocale()]), 'current' => $onReports]);
-        }
+        $second = $items->has('reports') ? 'reports' : ($items->has('tasks') ? 'tasks' : 'notifications');
 
         return collect(['home', 'data', 'new_application', $second])->map(fn (string $key) => $items->get($key))->filter()->values()->all();
     }

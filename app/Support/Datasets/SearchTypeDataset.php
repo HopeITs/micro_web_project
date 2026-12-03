@@ -35,9 +35,12 @@ abstract class SearchTypeDataset extends Dataset
         return 'search_'.str_replace('-', '_', $this->mode());
     }
 
+    /** The source switch's own name where the desktop's name was unclear beside the main sources (data.source_label), else the Search page's. */
     public function label(): string
     {
-        return __('search.modes.'.$this->mode());
+        $key = 'data.source_label.'.$this->key();
+
+        return \Illuminate\Support\Facades\Lang::has($key) ? (string) __($key) : (string) __('search.modes.'.$this->mode());
     }
 
     public function searchMode(): SearchMode

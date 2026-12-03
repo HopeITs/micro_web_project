@@ -106,7 +106,15 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // Smart-search phase 3: the report builder (ReportBuilder rechecks the datasets the account may read per city); its Excel/CSV
             // comes from a single-use token and ReportExport rechecks reports.export (finance.export for instalments) per city.
             // Task X2: one Explore page over the same datasets (list, pivot and chart share one filter bar; ExplorePage rechecks datasets and cities per account).
-            Route::get('/explore', fn () => view('explore.index'))->name('explore.index');
+            // X6.4: the data page only searches, filters and downloads; an old address of its pivot or chart (`?v=pivot|chart`, a saved
+            // link, a home card) opens the quick summary under Reports with the same address (keys and ids only, as before).
+            Route::get('/explore', function (Request $request, string $locale) {
+                if (in_array($request->query('v'), ['pivot', 'chart'], true) && $request->query('ds') !== 'all') {
+                    return redirect()->route('reports.summary', ['locale' => $locale, ...$request->query()]);
+                }
+
+                return view('explore.index');
+            })->name('explore.index');
             // X4 W2: full extracts (all application forms, all families with members, all projects, people and payments). FullExtract
             // checks the extract's view and export capabilities per city and audits before the first byte; downloads are POST (CSRF).
             Route::get('/data/downloads', [DataDownloadController::class, 'index'])->name('data.downloads');
@@ -119,7 +127,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/data/all/{token}', [DataDownloadController::class, 'allData'])
                 ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:12,1')->name('data.all');
             // X4 W3c: the old report builder address leads to the Reports page.
-            Route::get('/reports', fn (string $locale) => redirect()->route('reports.documents', ['locale' => $locale], 301));
+            Route::get('/reports', fn (string $locale) => redirect()->route('reports.summary', ['locale' => $locale], 301));
+            // X6.4: the quick summary, first tab of Reports (ReportSummary: ExplorePage's rules, datasets and cities per account).
+            Route::view('/reports/summary', 'reports.summary')->name('reports.summary');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // X6.3 R3 + R4b: the Reports page (ReportsPage: ReportStore rules, values computed per city at view time).
             Route::view('/reports/documents', 'reports.documents')->name('reports.documents');
@@ -175,7 +185,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/special-cases/export', [SpecialCaseController::class, 'export'])->middleware('throttle:10,1')->name('special-cases.export');
             // X4 W3c: the old Search and Statistics pages were removed; their addresses lead to the data workspace (permanent redirects).
             Route::get('/search', fn (string $locale) => redirect()->route('explore.index', ['locale' => $locale], 301));
-            Route::get('/statistics', fn (string $locale) => redirect()->route('explore.index', ['locale' => $locale], 301));
+            Route::get('/statistics', fn (string $locale) => redirect()->route('reports.summary', ['locale' => $locale], 301)); // X6.4: the axes are the summary's
             // M4.20 official papers library (PaperLibrary rechecks projects.view per city).
             Route::get('/papers', [PaperLibraryController::class, 'index'])->name('papers.index');
             Route::get('/papers/download', [PaperLibraryController::class, 'download'])->middleware('throttle:60,1')->name('papers.download');

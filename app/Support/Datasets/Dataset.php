@@ -26,6 +26,38 @@ abstract class Dataset
         return __('report_builder.dataset_'.$this->key());
     }
 
+    /** One line saying what one row of the source is (the source switch shows it); '' when none is written. */
+    public function description(): string
+    {
+        $key = 'data.source_desc.'.$this->key();
+
+        return \Illuminate\Support\Facades\Lang::has($key) ? (string) __($key) : '';
+    }
+
+    /** Whole months from $from to $to (dates), cut toward zero as Carbon's diffInMonths and MariaDB's TIMESTAMPDIFF. */
+    public static function wholeMonthsSql(string $from, string $to): string
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            return "TIMESTAMPDIFF(MONTH, {$from}, {$to})";
+        }
+        $m = "((CAST(strftime('%Y', {$to}) AS INTEGER) - CAST(strftime('%Y', {$from}) AS INTEGER)) * 12 + CAST(strftime('%m', {$to}) AS INTEGER) - CAST(strftime('%m', {$from}) AS INTEGER))";
+        $d = fn (string $x) => "strftime('%d', {$x})";
+
+        return "(CASE WHEN {$m} > 0 AND {$d($to)} < {$d($from)} THEN {$m} - 1 WHEN {$m} < 0 AND {$d($to)} > {$d($from)} THEN {$m} + 1 ELSE {$m} END)";
+    }
+
+    /** Whole years from $from to $to (dates), cut toward zero as Carbon's diffInYears and MariaDB's TIMESTAMPDIFF. */
+    public static function wholeYearsSql(string $from, string $to): string
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            return "TIMESTAMPDIFF(YEAR, {$from}, {$to})";
+        }
+        $y = "(CAST(strftime('%Y', {$to}) AS INTEGER) - CAST(strftime('%Y', {$from}) AS INTEGER))";
+        $md = fn (string $x) => "strftime('%m-%d', {$x})";
+
+        return "(CASE WHEN {$y} > 0 AND {$md($to)} < {$md($from)} THEN {$y} - 1 WHEN {$y} < 0 AND {$md($to)} > {$md($from)} THEN {$y} + 1 ELSE {$y} END)";
+    }
+
     /** The group a source is offered under: '' for the main sources, a search page group for the search types. */
     public function group(): string
     {

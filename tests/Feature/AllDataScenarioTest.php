@@ -131,8 +131,9 @@ class AllDataScenarioTest extends TestCase
         }
         $page = Livewire::test(AllData::class);
         $this->assertSame(['projects'], $page->viewData('selected'));
-        // Every source the account reads is offered, and "choose all" takes them all.
-        $keys = array_keys(DatasetRegistry::readableBy(auth()->user()));
+        // Every source the account reads is offered, and "choose all" takes them all (but the search types a main source covers).
+        $keys = array_values(array_filter(array_keys(DatasetRegistry::readableBy(auth()->user())), DatasetRegistry::listed(...)));
+        $this->assertNotContains('search_applications', $keys);
         $page->call('selectAllGroups');
         $this->assertSame($keys, $page->viewData('selected'));
         $this->assertCount(count($keys), $page->get('counts'));

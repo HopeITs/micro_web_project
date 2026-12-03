@@ -179,9 +179,13 @@ class HomePageScenarioTest extends TestCase
         $menu = Navigation::for($admin);
         $this->assertNotContains('design', collect($menu)->flatten(1)->pluck('key')->all());
         $this->assertSame(['home', 'data', 'new_application', 'reports'], array_column(Navigation::bottomBar($menu), 'key'));
-        // On the Reports page its own slot is the current one, not the data slot.
-        preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get('/ar/reports/documents')->assertOk()->getContent(), $current);
-        $this->assertSame(['reports'], $current[1]);
+        // On the Reports pages (X6.4: the quick summary and the documents) their own slot is the current one, not the data slot.
+        foreach (['/ar/reports/documents', '/ar/reports/summary'] as $address) {
+            preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get($address)->assertOk()->getContent(), $current);
+            $this->assertSame(['reports'], $current[1], $address);
+        }
+        preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get('/ar/explore')->assertOk()->getContent(), $current);
+        $this->assertSame(['data'], $current[1]);
 
         $html = $this->get('/ar/payments')->assertOk()->getContent();
         preg_match_all('~<div class="hc-nav-section( is-open)?" data-nav-group="([a-z]+)"~', $html, $groups, PREG_SET_ORDER);
@@ -196,7 +200,7 @@ class HomePageScenarioTest extends TestCase
         $this->get('/ar/design')->assertOk();
 
         $guest = $this->as('guest');
-        $this->assertSame(['home', 'data'], array_slice(array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'), 0, 2));
+        $this->assertSame(['home', 'data', 'reports'], array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'));
         $this->assertNotContains('new_application', array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'));
     }
 }

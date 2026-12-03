@@ -117,6 +117,25 @@ class ReportsPage extends Component
         } else {
             $this->startTemplate('blank');
         }
+        $this->takeIncoming(request()->query('add'));
+    }
+
+    /**
+     * X6.4 "Add to a document" on the quick summary: its table or chart waits here as an answer to add (the same panel as a question's
+     * answer). The item was built and checked by ExplorePage::addToDocument and kept in this session under a random token.
+     */
+    private function takeIncoming(mixed $token): void
+    {
+        if (! is_string($token) || preg_match('/\A[A-Za-z0-9]{16}\z/', $token) !== 1) {
+            return;
+        }
+        $incoming = session(ExplorePage::DOCUMENT_KEY, [])[$token] ?? null;
+        if (! is_array($incoming) || ! is_array($incoming['item'] ?? null) || ! $this->editable()) {
+            return;
+        }
+        $item = $incoming['item'];
+        $this->questionKind = ($item['type'] ?? '') === 'chart' && in_array($item['chart'] ?? '', ReportQuestion::KINDS, true) ? $item['chart'] : 'table';
+        $this->answer = ['item' => $item, 'notes' => array_values(array_filter((array) ($incoming['notes'] ?? []), 'is_string'))];
     }
 
     /** The open report may be changed here: a new one, or the viewer's own. */
@@ -881,7 +900,9 @@ class ReportsPage extends Component
         $main = $bySource[(string) ($this->draft['source'] ?? '')] ?? null;
 
         return [
-            'sources' => array_map(fn ($d) => $d->label(), $sources),
+            // A search type a main source covers stays choosable only where a saved report already uses it (DatasetRegistry::UNLISTED).
+            'sources' => array_map(fn ($d) => $d->label(), array_filter($sources,
+                fn ($key) => \App\Support\Datasets\DatasetRegistry::listed($key) || in_array($key, array_map('strval', $used), true), ARRAY_FILTER_USE_KEY)),
             'bySource' => $bySource,
             'fields' => $main['fields'] ?? [],
             'types' => $main['types'] ?? [],

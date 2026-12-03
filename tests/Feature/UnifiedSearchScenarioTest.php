@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\ExplorePage;
+use App\Livewire\ReportSummary;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Support\CityContext;
@@ -118,14 +119,28 @@ class UnifiedSearchScenarioTest extends TestCase
         $this->assertSame(1, $page->viewData('rowsPage')->total());
         $this->assertSame(1, (int) $page->viewData('kpis')['count']);
         $this->assertSame(1, array_sum(array_column($page->viewData('stageTiles'), 'count')));
-        // The pivot counts exactly the rows of the list.
-        $page->call('setShow', 'pivot')->set('rows', 'state');
-        $this->assertSame(1, (int) $page->viewData('pivots')[0]['grand']);
-        $this->assertContains(__('data.calc_search'), $page->viewData('calc')['filters']);
-        $this->assertStringNotContainsString('ALP-'.$number, json_encode($page->viewData('calc')));
+        // The summary (X6.4: under Reports) counts exactly the rows of the list; the search words reach it through the session only.
+        $page->call('toSummary');
+        $this->assertStringNotContainsString('ALP-', (string) $page->effects['redirect']);
+        $summary = $this->follow($page)->set('rows', 'state')->assertSet('search', 'ALP-'.$number);
+        $this->assertSame(1, (int) $summary->viewData('pivots')[0]['grand']);
+        $this->assertContains(__('data.calc_search'), $summary->viewData('calc')['filters']);
+        $this->assertStringNotContainsString('ALP-'.$number, json_encode($summary->viewData('calc')));
 
-        $page->call('setShow', 'list')->call('clearAll')->assertSet('search', '')->assertSet('filters', []);
+        $page->call('clearAll')->assertSet('search', '')->assertSet('filters', []);
         $this->assertSame($this->projects()->count(), $page->viewData('rowsPage')->total());
+    }
+
+    /** Follows a redirect between the data page and the summary, as the browser would (same session). */
+    private function follow($component)
+    {
+        $url = (string) $component->effects['redirect'];
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        $followed = Livewire::withQueryParams($query)->test(str_contains($url, '/reports/summary') ? ReportSummary::class : ExplorePage::class);
+        Livewire::withQueryParams([]); // the testing manager keeps them for the next component otherwise
+
+        return $followed;
     }
 
     public function test_the_search_box_works_on_the_other_sources_too_and_does_not_follow_to_the_next(): void
@@ -150,8 +165,8 @@ class UnifiedSearchScenarioTest extends TestCase
         $this->assertCount(2, $lines, 'the heading and the one project found');
         $this->get($redirect)->assertNotFound(); // one use
 
-        // The pivot's file too.
-        $page = Livewire::test(ExplorePage::class)->set('search', 'DAM-'.$number)->call('setShow', 'pivot')->set('rows', 'state');
+        // The summary's file too.
+        $page = Livewire::test(ReportSummary::class)->set('search', 'DAM-'.$number)->set('rows', 'state');
         $redirect = $page->call('exportReport', 'csv')->effects['redirect'];
         $body = $this->get($redirect)->assertOk()->streamedContent();
         $this->assertStringContainsString(__('report_builder.total', [], 'ar').',1', str_replace('"', '', $body));
@@ -163,15 +178,18 @@ class UnifiedSearchScenarioTest extends TestCase
         $old = SavedView::create(['account_id' => $me->id, 'dataset' => 'projects', 'kind' => 'view', 'name' => 'قائمتي القديمة', 'is_shared' => false, 'is_default' => false,
             'spec' => ['filters' => [['field' => 'stage', 'op' => 'in', 'values' => ['full']]], 'sort' => []]]);
 
-        $page = Livewire::test(ExplorePage::class)->call('setShow', 'pivot')->set('rows', 'city')->call('saveView', 'حسب المدينة')->assertSet('viewError', null);
+        // X6.4: a summary is saved under Reports; the data page lists both kinds, the summary only the summaries.
+        $summary = Livewire::test(ReportSummary::class)->set('rows', 'city')->call('saveView', 'حسب المدينة')->assertSet('viewError', null);
         $this->assertSame(['report', 'view'], SavedView::where('account_id', $me->id)->orderBy('kind')->pluck('kind')->all());
+        $this->assertSame(['حسب المدينة'], array_column($summary->viewData('filterBar')['views']['list'], 'name'));
+        $page = Livewire::test(ExplorePage::class);
         $this->assertEqualsCanonicalizing(['قائمتي القديمة', 'حسب المدينة'], array_column($page->viewData('filterBar')['views']['list'], 'name'));
 
-        // The old view opens the list; the pivot view brings the pivot back.
+        // The old view opens the list; the saved summary opens the summary with its grouping and filters.
         $page->call('applyView', $old->id)->assertSet('show', 'list')->assertSet('viewNotice', null)->assertSet('error', null)
-            ->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['full']]]);
+            ->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['full']]])->assertNoRedirect();
         $pivot = SavedView::where('kind', 'report')->sole();
-        $page->call('applyView', $pivot->id)->assertSet('show', 'pivot')->assertSet('rows', 'city');
+        $this->follow($page->call('applyView', $pivot->id))->assertSet('show', 'pivot')->assertSet('rows', 'city');
 
         // One default across both kinds, applied when the page opens without anything in the address.
         $page->call('toggleDefaultView', $pivot->id)->call('toggleDefaultView', $old->id);

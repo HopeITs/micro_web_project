@@ -239,12 +239,12 @@ class MyDeskScenarioTest extends TestCase
         $this->assertSame($waiting, $card['count']);
         $this->assertStringContainsString('f%5Bstate%5D', $card['href']);
 
-        // The report card ranks its rows (state counts) and links to the data workspace pivot.
+        // The report card ranks its rows (state counts) and links to the quick summary under Reports (X6.4).
         $report = collect($cards)->firstWhere('name', 'Mine report');
         $this->assertNotNull($report);
         $this->assertNotEmpty($report['rows']);
         $this->assertLessThanOrEqual(5, count($report['rows']));
-        $this->assertStringContainsString('/explore', $report['href']);
+        $this->assertStringContainsString('/reports/summary?', $report['href']);
 
         // The other account sees only what it owns.
         $this->as('financial');

@@ -79,6 +79,40 @@ class ReportsPageScenarioTest extends TestCase
         $nobody = $nobody->fresh();
         $this->assertNotContains('reports', array_column(DataHub::tabs($nobody), 'key'));
         $this->actingAs($nobody)->get(route('reports.documents', ['locale' => 'ar']))->assertForbidden();
+        // X6.4: nor the quick summary, nor the data page, and neither menu item.
+        $this->assertSame([], DataHub::tabs($nobody));
+        $this->get(route('reports.summary', ['locale' => 'ar']))->assertForbidden();
+        $this->get(route('explore.index', ['locale' => 'ar']))->assertForbidden();
+        $keys = collect(\App\Support\Navigation::for($nobody))->flatten(1)->pluck('key')->all();
+        $this->assertNotContains('data', $keys);
+        $this->assertNotContains('reports', $keys);
+    }
+
+    public function test_a_quick_summary_is_added_to_a_document_with_its_data_definition_only(): void
+    {
+        $this->actingAs($this->admin);
+        app()->setLocale('ar');
+        $summary = \Livewire\Livewire::test(\App\Livewire\ReportSummary::class)->set('source', 'projects')->set('rows', 'state')
+            ->call('toggleFilterValue', 'stage', 'full')->set('search', 'DAM-1')->call('addToDocument');
+        $url = (string) $summary->effects['redirect'];
+        $this->assertStringContainsString('/ar/reports/documents?add=', $url);
+        $this->assertStringNotContainsString('DAM-1', $url);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        $page = \Livewire\Livewire::withQueryParams($query)->test(ReportsPage::class)->assertSee(__('reports_page.add_new_page'));
+        \Livewire\Livewire::withQueryParams([]);
+        $answer = $page->get('answer');
+        $this->assertSame('table', $answer['item']['type']);
+        $this->assertSame(['source' => 'projects', 'rows' => ['field' => 'state']], array_intersect_key($answer['item']['data'], ['source' => 1, 'rows' => 1]));
+        $this->assertSame([['field' => 'stage', 'op' => 'in', 'values' => ['full']]], $answer['item']['data']['filters']);
+        $this->assertStringNotContainsString('DAM-1', json_encode($answer));
+        $this->assertContains(__('reports_page.question_dropped'), $answer['notes']); // the search words are not carried
+        $page->call('addAnswer', true);
+        $this->assertSame('table', $page->get('pages')[$page->get('current')]['items'][0]['type']);
+
+        // A token of nothing, or of another session, adds nothing.
+        \Livewire\Livewire::withQueryParams(['add' => str_repeat('a', 16)])->test(ReportsPage::class)->assertSet('answer', null);
+        \Livewire\Livewire::withQueryParams([]);
     }
 
     public function test_template_question_pages_and_save_with_audit_and_no_contact_numbers(): void

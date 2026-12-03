@@ -12,6 +12,7 @@ use App\Services\Reports\FullExtract;
 use App\Services\Reports\ReportExport;
 use App\Services\Reports\ReportQuery;
 use App\Services\Reports\ReportResult;
+use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\TableExport;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -51,16 +53,35 @@ use Throwable;
  *
  * Everything in the address is a field key, a grain, a measure name or a lookup id; each is checked against the dataset on every
  * request. Free text (names, national numbers) lives only in the component state, never in the address.
+ *
+ * X6.4 (owner, 3 Dec 2026: "move the reports to a place separate from search and filtering"): this class draws TWO pages over the
+ * same state and the same rules. Here (the data page, `explore.index`) only the list: search, filters, saved views, columns, table and
+ * its download. ReportSummary (the same class, isSummary() true, `reports.summary`, first tab of Reports) draws the pivot, the chart,
+ * the 15 statistics axes, the ready questions and the summary's download. "Turn this result into a report" and "Edit filters" carry
+ * the source, filters, columns, sort and grouping in the address (ids and keys only, as before); the search words and text filters
+ * (names, national numbers, mobiles) go through the session under a short random token (handoffUrl / takeHandoff), never the address.
  */
 class ExplorePage extends Component
 {
     use HasDatasetColumns {
         canExportTable as traitCanExportTable;
     }
-    use HasSmartFilters;
+    use HasSmartFilters {
+        applyView as traitApplyView;
+    }
     use WithPagination;
 
     public const CHARTS = ['bar', 'stacked', 'line', 'pie', 'doughnut'];
+
+    /** The session key of the handoffs between the data page and the summary: token => {source, search, textFilters}. */
+    public const HANDOFF_KEY = 'explore.handoff';
+
+    /** How many handoffs a session keeps (older ones are dropped; a dropped token only loses the search words). */
+    public const HANDOFF_KEEP = 10;
+
+    /** The token of a handoff (handoffUrl); read once on opening, then cleared from the address. */
+    #[Url(as: 'h', except: '')]
+    public string $handoff = '';
 
     #[Url(as: 'ds', except: '')]
     public string $source = '';
@@ -111,6 +132,12 @@ class ExplorePage extends Component
     private ?Dataset $datasetInstance = null;
 
     private ?string $datasetInstanceKey = null;
+
+    /** False: the data page (the list). ReportSummary answers true: the quick summary under Reports (pivot and chart). */
+    protected function isSummary(): bool
+    {
+        return false;
+    }
 
     protected function dataset(): Dataset
     {
@@ -341,7 +368,8 @@ class ExplorePage extends Component
 
     protected function savedViewKinds(): array
     {
-        return $this->source === 'projects' ? ['view', 'report'] : ['report'];
+        // The summary lists the views that hold a grouping; a plain list of projects (kind `view`) belongs to the data page.
+        return $this->source === 'projects' && ! $this->isSummary() ? ['view', 'report'] : ['report'];
     }
 
     protected function viewHasExtra(string $kind): bool
@@ -367,8 +395,11 @@ class ExplorePage extends Component
 
     protected function filtersCameFromUrl(): bool
     {
-        return $this->filters !== [] || $this->rows !== '' || $this->columns !== '' || $this->measure !== 'count' || $this->show !== 'list'
-            || $this->tableColumns !== '' || $this->tableSort !== '';
+        // The summary always shows a grouping, so only the chart (not the pivot) says the address asked for something.
+        $view = $this->isSummary() ? $this->show === 'chart' : $this->show !== 'list';
+
+        return $this->filters !== [] || $this->rows !== '' || $this->columns !== '' || $this->measure !== 'count' || $view
+            || $this->tableColumns !== '' || $this->tableSort !== '' || $this->search !== '' || $this->textFilters !== [];
     }
 
     protected function savedViewExtra(): array
@@ -416,10 +447,108 @@ class ExplorePage extends Component
     {
         $this->normalizeSource();
         $this->filters = $this->sanitizeFilters($this->filters, false);
+        $this->takeHandoff();
+        $asked = $this->show;
         if (! $this->filtersCameFromUrl()) {
             $this->applyDefaultView();
         }
+        if (! $this->isSummary()) {
+            // X6.4: an old address of a pivot or chart (`?v=pivot`) opens the summary with the same state; a default view that
+            // stored one only gives its filters here.
+            if (in_array($asked, ['pivot', 'chart'], true)) {
+                $this->enforce(false);
+                $this->redirect($this->handoffUrl('reports.summary'));
+
+                return;
+            }
+            $this->show = 'list';
+        }
         $this->enforce(false);
+    }
+
+    // ---------------------------------------------------------------- X6.4: the handoff between the data page and the summary
+
+    /**
+     * The address of the other page with this page's state. Field keys, lookup ids, grains and measure names travel in the address,
+     * exactly as each page already keeps them there; the search words and the text filters (names, national numbers, mobiles) are
+     * stored in the session under a short random token, and only the token travels.
+     */
+    private function handoffUrl(string $route): string
+    {
+        $query = array_filter([
+            'ds' => $this->source,
+            'v' => $route === 'reports.summary' && $this->show === 'chart' ? 'chart' : null,
+            'rows' => $this->rows, 'rg' => $this->rowGrain, 'pc' => $this->columns, 'cg' => $this->columnGrain,
+            'm' => $this->measure !== 'count' ? $this->measure : null, 'mf' => $this->measureField,
+            'chart' => $this->chart !== 'bar' ? $this->chart : null, 'o' => $this->order !== 'default' ? $this->order : null,
+            'top' => $this->top !== 0 ? $this->top : null,
+            'cols' => $this->tableColumns, 'sort' => $this->tableSort,
+            'f' => $this->sanitizeFilters($this->filters, false),
+        ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+        $private = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true)];
+        if ($private['search'] !== '' || $private['textFilters'] !== []) {
+            $token = Str::random(16);
+            $kept = session(self::HANDOFF_KEY, []);
+            $kept = is_array($kept) ? $kept : [];
+            $kept[$token] = $private;
+            session([self::HANDOFF_KEY => array_slice($kept, -self::HANDOFF_KEEP, null, true)]);
+            $query['h'] = $token;
+        }
+
+        return route($route, ['locale' => app()->getLocale(), ...$query]);
+    }
+
+    /** Puts back the search words and text filters a handoff stored for this account's session (a token of another source is ignored). */
+    private function takeHandoff(): void
+    {
+        $token = $this->handoff;
+        $this->handoff = '';
+        if (preg_match('/\A[A-Za-z0-9]{16}\z/', $token) !== 1) {
+            return;
+        }
+        $state = session(self::HANDOFF_KEY, [])[$token] ?? null;
+        if (! is_array($state) || ($state['source'] ?? null) !== $this->source) {
+            return;
+        }
+        $this->search = mb_substr((string) ($state['search'] ?? ''), 0, 1000);
+        $this->textFilters = $this->sanitizeFilters(is_array($state['textFilters'] ?? null) ? $state['textFilters'] : [], true);
+    }
+
+    /** "Turn this result into a report": the summary with this list's source, filters, search and grouping. */
+    public function toSummary(): void
+    {
+        $this->enforce(false);
+        $this->redirect($this->handoffUrl('reports.summary'));
+    }
+
+    /** "Edit filters" on the summary: the data page with the same state. */
+    public function toData(): void
+    {
+        $this->redirect($this->handoffUrl('explore.index'));
+    }
+
+    /** After an action chose a view: a list belongs to the data page, a pivot or chart to the summary. */
+    private function settleShow(): bool
+    {
+        if ($this->isSummary() && $this->show === 'list') {
+            $this->redirect($this->handoffUrl('explore.index'));
+
+            return true;
+        }
+        if (! $this->isSummary() && $this->show !== 'list') {
+            $this->redirect($this->handoffUrl('reports.summary'));
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /** A saved view that stored a pivot or chart opens on the summary; a plain list opens on the data page. */
+    public function applyView(int $id): void
+    {
+        $this->traitApplyView($id);
+        $this->settleShow();
     }
 
     private function normalizeSource(): void
@@ -441,6 +570,9 @@ class ExplorePage extends Component
         $reset = false;
         if (! in_array($this->show, ExplorePresets::VIEWS, true)) {
             $this->show = 'list';
+        }
+        if ($this->isSummary() && $this->show === 'list') {
+            $this->show = 'pivot'; // the summary always groups; the list is the data page
         }
         if (! isset($groupable[$this->rows])) {
             $reset = $reset || $this->rows !== '';
@@ -528,11 +660,13 @@ class ExplorePage extends Component
         }
     }
 
+    /** Pivot or chart on the summary; asking the data page for one (or the summary for the list) opens the other page with this state. */
     public function setShow(string $show): void
     {
         if (in_array($show, ExplorePresets::VIEWS, true)) {
             $this->show = $show;
             $this->error = null;
+            $this->settleShow() || $this->enforce(false);
         }
     }
 
@@ -544,7 +678,7 @@ class ExplorePage extends Component
     public function clearAll(): void
     {
         $this->resetForSource();
-        $this->show = 'list';
+        $this->show = $this->isSummary() ? 'pivot' : 'list';
         $this->chart = 'bar';
         $this->enforce(false);
         $this->dispatch('ask-cleared', dataset: $this->source);
@@ -569,7 +703,7 @@ class ExplorePage extends Component
         $this->measureField = $preset['measureField'];
         $this->chart = $preset['chart'];
         $this->putFilters($preset['filters']);
-        $this->enforce(true);
+        $this->settleShow() || $this->enforce(true);
     }
 
     /**
@@ -614,6 +748,7 @@ class ExplorePage extends Component
         $this->activeViewId = null;
         $this->viewNotice = null;
         $this->resetPage();
+        $this->settleShow(); // on the summary: the data page lists exactly that cell's rows
     }
 
     /** The ask box (another task) sends the question it understood: {dataset, spec: QuerySpec array, report?: {rows, columns, measure}}. */
@@ -655,7 +790,8 @@ class ExplorePage extends Component
             }
             $this->show = 'pivot';
         }
-        $this->enforce(true);
+        // A question that groups ("projects by city") opens the summary with what it understood; one that only filters stays here.
+        $this->settleShow() || $this->enforce(true);
     }
 
     /** @param list<array{field: string, op: string, values: list<mixed>}> $list already valid filters of the dataset */
@@ -924,10 +1060,83 @@ class ExplorePage extends Component
     {
         $out = array_fill_keys(\App\Services\Reports\Search\SearchModes::GROUPS, []);
         foreach ($this->readable() as $key => $dataset) {
-            $dataset->group() !== '' && $out[$dataset->group()][$key] = $dataset->label();
+            // A source a main one covers is listed only while it is open (an old address or saved view), so the switch can show it.
+            $shown = DatasetRegistry::listed($key) || $key === $this->source;
+            $shown && $dataset->group() !== '' && $out[$dataset->group()][$key] = $dataset->label();
         }
 
         return array_filter($out);
+    }
+
+    // ---------------------------------------------------------------- X6.4: the summary as an item of a report document
+
+    /** The session key of a summary waiting to be added to a report document: token => {item, notes}. */
+    public const DOCUMENT_KEY = 'reports.incoming';
+
+    /**
+     * "Add to a document": this summary as one table or chart item of a report definition (data definition only: source, field keys,
+     * lookup ids), checked by ReportDefinition, handed to the Reports page through the session. As for a question there, the cities
+     * are the report's own parameters and the search words and text filters are not carried (the page says so).
+     */
+    public function addToDocument(): void
+    {
+        abort_unless($this->isSummary(), 404);
+        $this->enforce(false);
+        $dataset = $this->dataset();
+        $notes = [];
+        $filters = [];
+        foreach ($this->querySpec()->filters as $filter) {
+            $field = $dataset->field($filter['field']);
+            if ($field === null || $field->key === 'city' || $field->type === 'text' || $field->sensitive || $field->contact) {
+                $notes[] = $field?->key === 'city' ? __('reports_page.question_city') : __('reports_page.question_dropped');
+
+                continue;
+            }
+            $filters[] = $filter;
+        }
+        if (trim($this->search) !== '') {
+            $notes[] = __('reports_page.question_dropped');
+        }
+        $label = fn (string $key) => $dataset->field($key)?->label() ?? $key;
+        $measureLabel = $this->measure === 'count' ? __('reports_page.count_of', ['source' => $dataset->label()])
+            : __('report_builder.measure_'.$this->measure).($this->measureField !== '' ? ' · '.$label($this->measureField) : '');
+        $data = array_filter([
+            'source' => $this->source,
+            'rows' => array_filter(['field' => $this->rows, 'grain' => $this->rowGrain ?: null]),
+            'columns' => $this->columns === '' ? null : array_filter(['field' => $this->columns, 'grain' => $this->columnGrain ?: null]),
+            'measures' => [array_filter(['type' => $this->measure, 'field' => $this->measureField ?: null,
+                'label' => mb_substr($measureLabel, 0, ReportDefinition::MAX_LABEL)])],
+            'filters' => $filters === [] ? null : $filters,
+        ], fn ($v) => $v !== null);
+        $title = mb_substr(__('reports_page.question_title', ['measure' => $measureLabel, 'rows' => $label($this->rows)])
+            .($this->columns !== '' ? ' · '.$label($this->columns) : ''), 0, ReportDefinition::MAX_TITLE);
+        $kind = $this->show === 'chart' ? (in_array($this->chart, ['pie', 'doughnut'], true) ? 'pie' : 'bar') : 'table';
+        $item = $kind === 'table' ? ['type' => 'table', 'title' => $title, 'data' => $data] : ['type' => 'chart', 'chart' => $kind, 'title' => $title, 'data' => $data];
+        $definition = app(ReportDefinition::class);
+        $valid = function (array $item) use ($definition): bool {
+            try {
+                $definition->validate([['type' => 'page', 'title' => 'q', 'items' => [$item]]]);
+
+                return true;
+            } catch (ValidationException) {
+                return false;
+            }
+        };
+        if (! $valid($item)) {
+            unset($item['data']['filters']);
+            if ($filters === [] || ! $valid($item)) {
+                $this->error = __('data.summary_not_addable');
+
+                return;
+            }
+            $notes[] = __('reports_page.question_dropped');
+        }
+        $token = Str::random(16);
+        $kept = session(self::DOCUMENT_KEY, []);
+        $kept = is_array($kept) ? $kept : [];
+        $kept[$token] = ['item' => $item, 'notes' => array_values(array_unique($notes))];
+        session([self::DOCUMENT_KEY => array_slice($kept, -self::HANDOFF_KEEP, null, true)]);
+        $this->redirect(route('reports.documents', ['locale' => app()->getLocale(), 'add' => $token]));
     }
 
     public function render(): View
@@ -946,20 +1155,24 @@ class ExplorePage extends Component
         $rows = $this->show === 'list' ? $this->tableQuery()->toBase()->paginate($this->perPage()) : null;
         $filterBar = $this->filterBar();
 
-        return view('livewire.explore-page', [
-            'downloads' => $this->downloads($rows?->total()),
+        return view($this->isSummary() ? 'livewire.report-summary' : 'livewire.explore-page', [
+            'downloads' => $this->isSummary() ? null : $this->downloads($rows?->total()),
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
-            'reach' => $this->source === 'projects' ? app(\App\Services\Reports\ReachCounter::class)->count($this->filteredQuery()) : null,
+            'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(\App\Services\Reports\ReachCounter::class)->count($this->filteredQuery()) : null,
             'calc' => $this->calculation($spec, $result, $filterBar['chips']),
             'datasets' => array_map(fn (Dataset $d) => $d->label(), array_filter($this->readable(), fn (Dataset $d) => $d->group() === '')),
             // X4 W2b part 2: the search types, grouped as on the Search page.
             'searchSources' => $this->searchSources(),
+            // An unlisted source opened by key: the main source that holds the same data, when the account reads it.
+            'coveredBy' => ($main = DatasetRegistry::UNLISTED[$this->source] ?? null) !== null && isset($this->readable()[$main]) ? $main : null,
             'inSearch' => $dataset->group() !== '',
             'groupable' => array_map(fn ($f) => ['label' => $f->label(), 'date' => $f->type === 'date'], $dataset->groupable()),
             'measurable' => array_map(fn ($f) => $f->label().($f->type === 'money' ? ' ('.__('report_builder.per_currency').')' : ''), $dataset->measurable()),
             'measureTypes' => $this->measureTypes(),
-            'questions' => ExplorePresets::for($this->source),
-            'axes' => ExplorePresets::axes($this->source),
+            // X6.4: the ready summaries are the summary's; a ready question that only filters a list belongs to the data page's filters.
+            'questions' => $this->isSummary() ? array_values(array_filter(ExplorePresets::for($this->source), fn (array $q) => $q['view'] !== 'list')) : [],
+            'axes' => $this->isSummary() ? ExplorePresets::axes($this->source) : [],
+            'canExport' => $this->isSummary() && $this->canExportReport(),
             'kpis' => $this->kpis(),
             'rowsPage' => $rows,
             'table' => $this->dataTable(),
@@ -971,9 +1184,9 @@ class ExplorePage extends Component
             'spec' => $spec,
             'dataset' => $dataset,
             'filterBar' => $filterBar,
-            'stageTiles' => $this->stageTiles(),
+            'stageTiles' => $this->isSummary() ? [] : $this->stageTiles(),
             // The "all" tab: the same conditions without the state.
-            'stageTotal' => $this->source === 'projects' ? (int) $this->filteredQuery('state')->toBase()->reorder()->count() : 0,
+            'stageTotal' => $this->source === 'projects' && ! $this->isSummary() ? (int) $this->filteredQuery('state')->toBase()->reorder()->count() : 0,
             'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
             'canAsk' => app(AskService::class)->allowed($account, $this->source),
             'cityChips' => $this->cityChips(),

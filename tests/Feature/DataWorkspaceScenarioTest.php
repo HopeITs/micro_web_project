@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\ExplorePage;
+use App\Livewire\ReportSummary;
 use App\Models\WebAccount;
 use App\Services\Reports\WorkspaceListExport;
 use App\Support\CityContext;
@@ -59,25 +60,31 @@ class DataWorkspaceScenarioTest extends TestCase
     {
         $admin = $this->as('administrator');
         $keys = collect(Navigation::for($admin))->flatten(1)->pluck('key')->all();
+        // X6.4: two menu items, "Data" (search, filter, download) and "Reports" (quick summary, report documents).
         $this->assertContains('data', $keys);
-        foreach (['explore', 'search', 'statistics', 'reports'] as $old) {
-            $this->assertNotContains($old, $keys, "the {$old} page is a tab of Data & reports, not a menu item");
+        $this->assertContains('reports', $keys);
+        foreach (['explore', 'search', 'statistics', 'summary'] as $old) {
+            $this->assertNotContains($old, $keys, "the {$old} page is not a menu item of its own");
         }
-        // X4 W3c: the old Statistics, Search and Report builder pages are gone; their addresses redirect for every signed-in account.
+        // X4 W3c: the old Statistics, Search and Report builder pages are gone; their addresses redirect for every signed-in account
+        // (X6.4: statistics and the report builder were summaries, so they open the quick summary).
         foreach (['ar', 'en'] as $locale) {
-            $this->get('/'.$locale.'/statistics')->assertRedirect(route('explore.index', ['locale' => $locale]))->assertStatus(301);
+            $this->get('/'.$locale.'/statistics')->assertRedirect(route('reports.summary', ['locale' => $locale]))->assertStatus(301);
             $this->get('/'.$locale.'/search')->assertRedirect(route('explore.index', ['locale' => $locale]))->assertStatus(301);
-            $this->get('/'.$locale.'/reports')->assertRedirect(route('reports.documents', ['locale' => $locale]))->assertStatus(301);
+            $this->get('/'.$locale.'/reports')->assertRedirect(route('reports.summary', ['locale' => $locale]))->assertStatus(301);
         }
-        // X5.5: the Downloads tab is gone too, so there is nothing to switch between.
-        // X6.3 R3: the Reports page is the hub's second tab.
-        $this->assertSame(['explore', 'reports'], array_column(DataHub::tabs($admin), 'key'));
-        foreach (['explore.index', 'reports.documents'] as $route) {
+        // The Reports area: the quick summary first, the documents second, under one header; the data page has no tabs.
+        $this->assertSame(['summary', 'reports'], array_column(DataHub::tabs($admin), 'key'));
+        foreach (['reports.summary', 'reports.documents'] as $route) {
             foreach (['ar', 'en'] as $locale) {
                 app()->setLocale($locale);
-                $this->get(route($route, ['locale' => $locale]))->assertOk()
-                    ->assertSee(__('data.title'))->assertSee(route('reports.documents', ['locale' => $locale]), false);
+                $this->get(route($route, ['locale' => $locale]))->assertOk()->assertSee(__('data.reports_title'))
+                    ->assertSee(route('reports.summary', ['locale' => $locale]), false)->assertSee(route('reports.documents', ['locale' => $locale]), false);
             }
+        }
+        foreach (['ar', 'en'] as $locale) {
+            app()->setLocale($locale);
+            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee(__('data.title'))->assertDontSee('data-hub-tab', false);
         }
     }
 
@@ -149,10 +156,10 @@ class DataWorkspaceScenarioTest extends TestCase
         $downloads = $page->viewData('downloads');
         $this->assertSame(['list', $inCity, 'projects', $all, true],
             [$downloads['seen'], $downloads['seen_rows'], $downloads['all']['extract'], $downloads['all']['rows'], $downloads['forms']]);
-        // A pivot is "what I see" too.
-        $page->call('setShow', 'pivot');
-        $this->assertSame('report', $page->viewData('downloads')['seen']);
-        $page->assertSeeHtml("exportReport('xlsx')")->assertDontSeeHtml("exportTable('xlsx')");
+        $page->assertSeeHtml("exportTable('xlsx')")->assertDontSeeHtml("exportReport('xlsx')");
+        // X6.4: a pivot is downloaded from the quick summary under Reports.
+        Livewire::test(ReportSummary::class)->call('toggleCity', $damascus)->assertSeeHtml("exportReport('xlsx')")->assertDontSeeHtml("exportTable('xlsx')")
+            ->assertViewHas('downloads', null);
         // The whole file of a main source is its extract, never this action.
         Livewire::test(ExplorePage::class)->call('exportAll', 'csv')->assertStatus(404);
     }
@@ -205,14 +212,15 @@ class DataWorkspaceScenarioTest extends TestCase
             ->set('source', 'projects')
             ->assertViewHas('reach', fn ($reach) => $reach['beneficiaries'] > $reach['projects'])
             ->assertSee(__('data.how_calc'))->assertSee(__('data.calc_no_filters'))
-            ->call('openQuestion', 'beneficiaries_by_city')
-            ->assertSet('show', 'pivot')->assertSet('measureField', 'beneficiaries')
-            ->assertSee(__('data.beneficiaries_sum_note'))
             ->set('source', 'family_members')
-            ->call('setShow', 'list')
             ->assertViewHas('reach', null)
             ->assertSee(__('families.member'))
             ->assertSee(__('data.family_members_export_hint'));
+        Livewire::test(ReportSummary::class)
+            ->assertSee(__('data.how_calc'))
+            ->call('openQuestion', 'beneficiaries_by_city')
+            ->assertSet('show', 'pivot')->assertSet('measureField', 'beneficiaries')
+            ->assertSee(__('data.beneficiaries_sum_note'));
 
         $page = Livewire::test(ExplorePage::class)->set('source', 'family_members');
         $this->assertTrue($page->instance()->canExportTable(), 'X5.5: family members are downloaded as shown too');

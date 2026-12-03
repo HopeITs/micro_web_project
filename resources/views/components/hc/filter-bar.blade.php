@@ -4,8 +4,9 @@
     One removable chip per active filter, "+ filter" lists the dataset's filterable fields, and the editor below
     offers multi-select with in-list search and counts, ranges for dates and amounts, and relative date presets.
 --}}
-@props(['bar'])
-@php($editor = $bar['editor'])
+@props(['bar', 'viewsOnly' => false])
+{{-- viewsOnly: the saved views row alone (the quick summary under Reports: its filters are edited on the data page). --}}
+@php($editor = $viewsOnly ? null : $bar['editor'])
 @php($views = $bar['views'] ?? null)
 <div class="hc-filter-bar" x-data="{ ask: false }" {{ $attributes }}>
     @if($views && ($views['list'] !== [] || $views['can_save']))
@@ -65,6 +66,7 @@
             @endif
         </div>
     @endif
+    @unless($viewsOnly)
     <div class="hc-filter-row" role="group" aria-label="{{ __('hc.filters') }}">
         <span class="hc-filter-row-icon" aria-hidden="true"><x-hc.icon name="filter" :size="16"/></span>
         @foreach($bar['chips'] as $chip)
@@ -91,7 +93,8 @@
             </button>
         @endif
     </div>
-    @if(! empty($bar['ask']))
+    @endunless
+    @if(! $viewsOnly && ! empty($bar['ask']))
         {{-- X1: ask in plain words; the answer comes back as the `ask-applied` event this list listens for.
              X4: folded behind the "Ask in words" chip of the filter row so a list opens on one compact toolbar. --}}
         <div class="hc-ask-panel" x-show="ask" x-cloak x-transition.opacity.duration.150ms>

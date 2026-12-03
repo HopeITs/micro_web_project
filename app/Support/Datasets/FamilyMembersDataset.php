@@ -138,6 +138,13 @@ final class FamilyMembersDataset extends Dataset
             new Field('household_projects', 'families.household_projects', 'number', $householdProjects, aggregatable: true),
             new Field('national_number', 'people.fields.national_number', 'text', 'p.national_number', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
             new Field('mobile', 'people.fields.mobile', 'text', 'p.mobile', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
+            // Dec 2026 ("shorter sources list"): what the search type "Family members" (FamilySearchDataset) offered and this source lacked.
+            // Its provider's project and "has a project" are household_projects here (one row per member, not one per project).
+            new Field('person_number', 'search.columns.person_number', 'number', 'family_members.person_id', filterable: false,
+                cell: fn (object $row) => ['text' => (string) $row->col_person_number, 'href' => route('people.show', ['locale' => app()->getLocale(), 'person' => $row->col_person_number]), 'ltr' => true]),
+            new Field('father', 'search.columns.father', 'text', 'p.father_name', sortable: false, sensitive: true),
+            new Field('mother', 'search.columns.mother', 'text', 'p.mother_name', sortable: false, sensitive: true),
+            new Field('work', 'search.columns.work', 'text', 'family_members.work_name'),
         ];
     }
 

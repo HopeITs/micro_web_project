@@ -37,9 +37,10 @@ final class AskScan
 
     /**
      * @param  array<string, array{0: string, 1: int|string}>  $enIndex  English name => [field, value] of the lookup families (synonyms)
-     * @param  array<string, array<string, list<string>>>  $partial  field => word stem => values (a single word that names exactly one value)
+     * @param  array<string, array<string, list<string>>>  $partial  field => word stem => values (one word of a long name; see pick())
      * @param  list<int>  $allowedCities
      * @param  list<string>  $cityCodes
+     * @param  array<string, array<string, array<string, array<string, list<string>>>>>  $skeletons  field => script (ar|lat) => full|word => skeleton => values
      */
     public function __construct(
         private Dataset $dataset,
@@ -49,6 +50,7 @@ final class AskScan
         private array $allowedCities,
         private array $cityCodes,
         private CarbonImmutable $today,
+        private array $skeletons = [],
     ) {}
 
     public function run(string $question): ParseResult
@@ -101,6 +103,7 @@ final class AskScan
             'pwith' => fn () => $this->peopleProjectsAt($i),
             'bare' => fn () => $this->bareNumberAt($i),
             'number' => fn () => $this->projectNumbersAt($i),
+            'fundedby' => fn () => $this->fundedByAt($i),
             'neg' => fn () => $this->negAt($i),
             'with' => fn () => $this->withAt($i),
             'entity' => fn () => $this->entityAt($i),
@@ -287,15 +290,11 @@ final class AskScan
                 }
             }
         } else {
-            $stem = $this->t[$i]['alts'];
-            foreach ($this->partial as $field => $stems) {
-                foreach ($stem as $alt) {
-                    if (mb_strlen($alt) >= 4 && isset($stems[$alt]) && count($stems[$alt]) === 1 && $this->has($field)) {
-                        $byField[$field][] = $stems[$alt][0];
-                    }
-                }
-            }
+            [$found, $byField] = $this->partialAt($i);
             $len = 1;
+            if (! $found) {
+                [$len, $byField] = $this->skeletonAt($i);
+            }
         }
         if ($byField === []) {
             return null;
@@ -317,6 +316,157 @@ final class AskScan
         }
 
         return $done > 0 ? $len : null;
+    }
+
+    /**
+     * "ممولة من كاريتاس", "funded by …", "بتمويل من …": when a donor or donor group follows, the words mean "by that donor",
+     * so they are used up here without the state filter and the donor is read next. Without one they are left alone and
+     * "ممولة" keeps meaning the state Financed.
+     */
+    private function fundedByAt(int $i): ?int
+    {
+        $m = $this->lex->matchAt($this->t, $i, ['fundedby']);
+
+        return $m !== null && $this->donorAt($i + $m['len']) ? $m['len'] : null;
+    }
+
+    /** Whether a donor or donor group (exact name, one word of it, or its skeleton) starts at $k; nothing is used up. */
+    private function donorAt(int $k): bool
+    {
+        if (! isset($this->t[$k]) || $this->t[$k]['used']) {
+            return false;
+        }
+        $kinds = ['donor', 'group'];
+        $m = $this->lex->matchAt($this->t, $k, ['entity']);
+        foreach ($m['payloads'] ?? [] as $payload) {
+            if (is_array($payload) && in_array($payload[0], $kinds, true) && $this->has($payload[0])) {
+                return true;
+            }
+        }
+        if ($m !== null) {
+            return false;
+        }
+        [$found, $byField] = $this->partialAt($k);
+        if (! $found) {
+            $byField = $this->skeletonAt($k)[1];
+        }
+
+        return array_intersect(array_keys($byField), $kinds) !== [];
+    }
+
+    /** Most values one word may stand for: "كاريتاس" naming three donors selects all three; more is too vague. */
+    private const MAX_HITS = 6;
+
+    /**
+     * The values one word of a long name stands for (same script, folded and stemmed, 4+ letters).
+     *
+     * @return array{0: bool, 1: array<string, list<string>>} whether any list has the word, and field => values (see pick())
+     */
+    private function partialAt(int $i): array
+    {
+        $hits = [];
+        foreach ($this->partial as $field => $stems) {
+            foreach ($this->t[$i]['alts'] as $alt) {
+                if (mb_strlen($alt) >= 4 && isset($stems[$alt]) && $this->has($field) && ! $this->lex->knowsAsWord($alt)) {
+                    $hits[$field] = [...($hits[$field] ?? []), ...$stems[$alt]];
+                }
+            }
+        }
+
+        return [$hits !== [], $this->pick($hits)];
+    }
+
+    /**
+     * Keeps a word's hits only when they are in one list and at most MAX_HITS values of it; otherwise nothing is picked
+     * and the word is reported as not understood.
+     *
+     * @param  array<string, list<string>>  $hits
+     * @return array<string, list<string>>
+     */
+    private function pick(array $hits): array
+    {
+        $hits = array_map(fn ($ids) => array_values(array_unique($ids)), array_filter($hits));
+        if (count($hits) !== 1 || count(reset($hits)) > self::MAX_HITS) {
+            return [];
+        }
+
+        return $hits;
+    }
+
+    /**
+     * A name typed in the other script («كاريتاس» for "Caritas"), compared by AskSkeleton: first the whole stored name over
+     * up to four words (longest first), then one significant word of it. Only words the vocabulary does not know take part.
+     * Hits follow pick(): up to MAX_HITS values of one list are all selected; more, or two lists, select nothing.
+     *
+     * @return array{0: int, 1: array<string, list<string>>} words used and field => values
+     */
+    private function skeletonAt(int $i): array
+    {
+        if ($this->skeletons === []) {
+            return [0, []];
+        }
+        $words = [];
+        $script = null;
+        for ($k = $i; $k < $i + 4 && isset($this->t[$k]); $k++) {
+            $tok = $this->t[$k];
+            $s = AskSkeleton::isArabic($tok['raw']) ? 'ar' : 'lat';
+            if ($tok['used'] || $tok['num'] !== null || ($script !== null && $s !== $script) || array_filter($tok['alts'], $this->lex->knows(...)) !== []) {
+                break;
+            }
+            $script ??= $s;
+            $words[] = $tok['raw'];
+        }
+        if ($words === []) {
+            return [0, []];
+        }
+        $other = $script === 'ar' ? 'lat' : 'ar';
+        for ($len = count($words); $len >= 1; $len--) {
+            if ($len === 1 && mb_strlen(AskText::norm($words[0])) < 4) {
+                break;
+            }
+            $keys = AskSkeleton::alternatives($words[0]);
+            foreach (array_slice($words, 1, $len - 1) as $word) {
+                $folds = AskSkeleton::folds($word);
+                if ($folds !== []) {
+                    $keys = array_merge(...array_map(fn ($k) => array_map(fn ($s) => $k.' '.$s, $folds), $keys));
+                }
+            }
+            foreach ($len === 1 ? ['full', 'word'] : ['full'] as $level) {
+                $hits = [];
+                foreach ($this->skeletons as $field => $scripts) {
+                    foreach ($keys as $key) {
+                        if ($this->has($field) && isset($scripts[$other][$level][$key])) {
+                            $hits[$field] = [...($hits[$field] ?? []), ...$scripts[$other][$level][$key]];
+                        }
+                    }
+                }
+                if ($hits !== []) {
+                    $byField = $this->pick($hits);
+
+                    return [$byField === [] ? 0 : $len, $byField];
+                }
+            }
+        }
+
+        // A short one-word name ("Alma" typed «ألما»): 2 consonants, a 4+ letter word, and exactly one entry in all lists.
+        if (mb_strlen(AskText::norm($words[0])) >= 4) {
+            $hits = [];
+            foreach ($this->skeletons as $field => $scripts) {
+                foreach (AskSkeleton::alternatives($words[0], AskSkeleton::MIN_SHORT) as $key) {
+                    foreach ($scripts[$other]['short'][$key] ?? [] as $id) {
+                        $hits[$field.':'.$id] = [$field, $id];
+                    }
+                }
+            }
+            if (count($hits) === 1) {
+                [$field, $id] = reset($hits);
+                if ($this->has($field)) {
+                    return [1, [$field => [$id]]];
+                }
+            }
+        }
+
+        return [0, []];
     }
 
     private function payAt(int $i): ?int

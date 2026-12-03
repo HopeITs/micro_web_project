@@ -41,20 +41,23 @@ final class LocalQueryParser
     {
         $dataset = DatasetRegistry::find($datasetKey) ?? throw new InvalidArgumentException("Unknown dataset [{$datasetKey}].");
         $allowed = array_values(array_map('intval', $allowedCityIds));
-        [$lex, $enIndex, $partial, $codes] = $this->vocabulary($dataset);
+        [$lex, $enIndex, $partial, $codes, $skeletons] = $this->vocabulary($dataset);
 
-        return (new AskScan($dataset, $lex, $enIndex, $partial, $allowed, $codes, $today ?? CarbonImmutable::today()))->run($question);
+        return (new AskScan($dataset, $lex, $enIndex, $partial, $allowed, $codes, $today ?? CarbonImmutable::today(), $skeletons))->run($question);
     }
 
     /**
-     * @return array{0: AskLexicon, 1: array<string, array{0: string, 1: int}>, 2: array<string, array<string, list<string>>>, 3: list<string>}
+     * @return array{0: AskLexicon, 1: array<string, array{0: string, 1: int}>, 2: array<string, array<string, list<string>>>, 3: list<string>, 4: array<string, array<string, array<string, array<string, list<string>>>>>}
      */
     private function vocabulary(Dataset $dataset): array
     {
         $lex = AskLexicon::fixed();
         $enIndex = [];
         $partial = [];
+        $skeletons = [];
         $codes = City::query()->pluck('code')->map(fn ($c) => strtoupper((string) $c))->all();
+        $aliases = $this->aliases();
+        $abbreviations = [];
 
         foreach (self::FAMILIES as $field => $model) {
             $f = $dataset->field($field);
@@ -68,6 +71,26 @@ final class LocalQueryParser
                 }
                 foreach ($this->variants((string) ($row->name_en ?? ''), $field) as $phrase) {
                     $lex->add($phrase, 'entity', [$field, $id]);
+                }
+                foreach ([(string) $row->name_ar, (string) ($row->name_en ?? '')] as $name) {
+                    foreach ($aliases[$field][AskText::norm($name)] ?? [] as $alias) {
+                        $lex->add($alias, 'entity', [$field, $id]);
+                    }
+                }
+                if (in_array($field, self::PARTIAL, true)) {
+                    foreach ([(string) $row->name_ar, (string) ($row->name_en ?? '')] as $name) {
+                        $this->addSkeletons($skeletons, $field, $name, $id);
+                    }
+                }
+                $abbr = $field === 'donor' ? trim((string) $row->getAttribute('abbreviation')) : '';
+                // An abbreviation: one Latin token of 2+ letters ("CP", "KIA"), typed on its own in any letter case. One that is
+                // already a word of the vocabulary ("if", "no", a city code) or a single letter is ignored.
+                if (preg_match('/^[A-Za-z][A-Za-z0-9.&]*[A-Za-z0-9]$/', $abbr) === 1 && preg_match_all('/[A-Za-z]/', $abbr) >= 2) {
+                    $abbreviations[AskText::stem($abbr)][] = [$field, $id]; // added after every name, below
+                    $s = AskSkeleton::fold($abbr); // typed in Arabic letters only with 3+ consonants
+                    if (strlen($s) >= AskSkeleton::MIN) {
+                        $skeletons[$field]['lat']['word'][$s] = array_values(array_unique([...($skeletons[$field]['lat']['word'][$s] ?? []), (string) $id]));
+                    }
                 }
                 if ($row->name_en) {
                     $enIndex[(string) $row->name_en] ??= [$field, $id];
@@ -84,6 +107,13 @@ final class LocalQueryParser
                             }
                         }
                     }
+                }
+            }
+        }
+        foreach ($abbreviations as $stem => $payloads) {
+            if (! $lex->knows($stem)) {
+                foreach ($payloads as $payload) {
+                    $lex->add($stem, 'entity', $payload);
                 }
             }
         }
@@ -104,7 +134,67 @@ final class LocalQueryParser
             }
         }
 
-        return [$lex, $enIndex, $partial, $codes];
+        return [$lex, $enIndex, $partial, $codes, $skeletons];
+    }
+
+    /**
+     * The skeletons of one stored name (see AskSkeleton): the whole name ("full", word skeletons joined by a space) and each
+     * significant word of it (4+ letters, 3+ consonants), kept apart by the script the name is written in.
+     */
+    private function addSkeletons(array &$skeletons, string $field, string $name, int $id): void
+    {
+        $name = trim($name);
+        if ($name === '') {
+            return;
+        }
+        $script = AskSkeleton::isArabic($name) ? 'ar' : 'lat';
+        $keys = [''];
+        foreach (AskText::tokenize($name) as $word) {
+            if (preg_match('/^\d+$/', $word) === 1) {
+                continue;
+            }
+            $folds = AskSkeleton::folds($word); // a Latin "ch" gives two
+            if ($folds === []) {
+                continue;
+            }
+            $next = [];
+            foreach ($folds as $s) {
+                foreach ($keys as $key) {
+                    $next[] = ltrim($key.' '.$s);
+                }
+                if (mb_strlen(AskText::norm($word)) >= 4 && strlen($s) >= AskSkeleton::MIN) {
+                    $skeletons[$field][$script]['word'][$s] = array_values(array_unique([...($skeletons[$field][$script]['word'][$s] ?? []), (string) $id]));
+                }
+            }
+            $keys = array_slice(array_values(array_unique($next)), 0, 16);
+        }
+        foreach ($keys as $key) {
+            if (! str_contains($key, ' ') && strlen($key) === AskSkeleton::MIN_SHORT) {
+                $skeletons[$field][$script]['short'][$key] = array_values(array_unique([...($skeletons[$field][$script]['short'][$key] ?? []), (string) $id]));
+            }
+            if (strlen(str_replace(' ', '', $key)) >= AskSkeleton::MIN) {
+                $skeletons[$field][$script]['full'][$key] = array_values(array_unique([...($skeletons[$field][$script]['full'][$key] ?? []), (string) $id]));
+            }
+        }
+    }
+
+    /**
+     * Alias phrases from config/ask_aliases.php, by field and by the folded stored name they stand for.
+     *
+     * @return array<string, array<string, list<string>>>
+     */
+    private function aliases(): array
+    {
+        $out = [];
+        foreach ((array) config('ask_aliases', []) as $field => $map) {
+            foreach ((array) $map as $alias => $stored) {
+                if (is_string($alias) && trim($alias) !== '' && is_string($stored) && trim($stored) !== '') {
+                    $out[(string) $field][AskText::norm($stored)][] = $alias;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -167,6 +167,8 @@ class SearchTypeParityTest extends TestCase
         $this->assertSame(1, DB::table('account_audit_events')->where('event_type', 'reports.exported')->where('decision_locator', 'like', '%workspace:search_special_cases%')->count());
         $this->get(route('data.list-export', ['locale' => 'ar', 'token' => $token]))->assertNotFound(); // single use
         $this->assertNull(Cache::get('workspace-list-export:'.$token));
-        $this->assertContains('explore', array_column(DataHub::tabs(WebAccount::where('username', 'role.administrator')->first()), 'key'));
+        $admin = WebAccount::where('username', 'role.administrator')->first();
+        $this->assertTrue(DataHub::allows($admin, 'data'));
+        $this->assertContains('summary', array_column(DataHub::tabs($admin), 'key'));
     }
 }

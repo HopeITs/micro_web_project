@@ -341,7 +341,7 @@ final class DeskSummary
         $holds('people.manage') && $out[] = ['key' => 'add_person', 'icon' => 'user', 'href' => route('people.create', $locale)];
         $holds('tasks.view') && $out[] = ['key' => 'task_board', 'icon' => 'task', 'href' => route('tasks.board', $locale)];
         $holds('notifications.send') && $out[] = ['key' => 'send_message', 'icon' => 'mail', 'href' => route('notifications.create', $locale)];
-        DatasetRegistry::readableBy($account) !== [] && $out[] = ['key' => 'reports', 'icon' => 'chart', 'href' => route('reports.documents', $locale)];
+        DatasetRegistry::readableBy($account) !== [] && $out[] = ['key' => 'reports', 'icon' => 'chart', 'href' => route('reports.summary', $locale)];
 
         return $out;
     }
@@ -444,11 +444,14 @@ final class DeskSummary
             $rows = $spec['rows'] ?? null;
             $columns = $spec['columns'] ?? null;
             $measure = $spec['measure'] ?? null;
-            $query = $locale + ['ds' => $item->dataset, 'v' => 'pivot', 'rows' => is_array($rows) ? (string) ($rows['field'] ?? '') : (string) $rows, 'rg' => is_array($rows) ? (string) ($rows['grain'] ?? '') : '',
+            // X6.4: a summary opens the quick summary under Reports (as a chart when it was saved as one); a list saved with this
+            // kind on the data page opens there.
+            $shown = $spec['explore_view'] ?? 'pivot';
+            $query = $locale + ['ds' => $item->dataset, 'v' => $shown === 'chart' ? 'chart' : '', 'rows' => is_array($rows) ? (string) ($rows['field'] ?? '') : (string) $rows, 'rg' => is_array($rows) ? (string) ($rows['grain'] ?? '') : '',
                 'pc' => is_array($columns) ? (string) ($columns['field'] ?? '') : (string) $columns, 'cg' => is_array($columns) ? (string) ($columns['grain'] ?? '') : '',
                 'm' => is_array($measure) ? (string) ($measure['type'] ?? 'count') : (string) ($measure ?: 'count'), 'mf' => is_array($measure) ? (string) ($measure['field'] ?? '') : ''];
 
-            return route('explore.index', array_filter($query, fn ($v) => $v !== '') + ($filters === [] ? [] : ['f' => $filters]));
+            return route($shown === 'list' ? 'explore.index' : 'reports.summary', array_filter($query, fn ($v) => $v !== '') + ($filters === [] ? [] : ['f' => $filters]));
         }
 
         $query = $locale;

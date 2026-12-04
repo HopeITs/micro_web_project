@@ -6,10 +6,10 @@ Plan: [x9-project-strength](../planning/x9-project-strength/plan.md).
 
 | Task | Depends on | State |
 |---|---|---|
-| X9.1 Schema addendum v1.10: `project_strength_assessments` | owner approval | proposed 4 Dec: `unified-schema-v1.10.json`, SHA-256 `9216ce142633d7d40cabb2a235c92875e104b62a511ceddd036bc032de40822d`; **waiting for the owner's approval**, `approved.php` still declares v1.9 |
-| X9.2 Scoring engine and parity test | — | todo; final comparison with the source after the owner declares the rules final (expected 7 Dec) |
-| X9.3 Assessment form on the project page | X9.1, X9.2 | todo |
-| X9.4 A4 report and appendix | X9.3 | todo |
+| X9.1 Schema addendum v1.10: `project_strength_assessments` | owner approval | **approved 4 Dec** (SHA-256 `9216ce14…de40822d`), migration and model generated (`41ad501`). The table reached the online database on 4 Dec with another session's deployment (`7b3346f`): empty, no screen used it then |
+| X9.2 Scoring engine and parity test | — | built 4 Dec (`346fa76`): 282 parity cases against the source engine at `f73c917`, same marks and same Arabic texts. Final comparison with the source after the owner declares the rules final (expected 7 Dec) |
+| X9.3 Assessment form on the project page | X9.1, X9.2 | built 4 Dec (`f836e0d`), 7 scenario tests. Checked in the browser on the local synthetic database with the data-entry test account: header read from the project file, live score 78.0 matching a hand calculation, save, 375 px wide without side scroll. **Not yet online** (needs the front-end build) |
+| X9.4 A4 report and appendix | X9.3 | built 4 Dec (`f836e0d`); report and English appendix opened locally. Printing on paper and the read-only role not yet checked in the browser. **Not yet online** |
 | X9.5 List, Excel, data page source | X9.3 | todo |
 | X9.6 Move of the Strength assessments | X9.3, the database from the owner (expected 7 Dec) | todo |
 | X9.7 Tests, deployment, check online | X9.3–X9.6 | todo |

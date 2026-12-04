@@ -1,62 +1,38 @@
 @php
     $en = app()->getLocale() === 'en';
-    $name = fn ($row) => $en && $row->name_en ? $row->name_en : $row->name_ar;
     $locale = app()->getLocale();
     $invalid = $filters['invalid'] ?? false;
 @endphp
 <div>
     @include('partials.filters-style')
     <x-hc.card :flush="true">
-        <div class="hc-filters"><div class="hc-filters-grid" style="--cols:4">
-            <div class="hc-field">
-                <label class="hc-label" for="sl-from">{{ __('special_cases.list.from') }}</label>
-                <input id="sl-from" class="hc-input num ltr" type="date" wire:model.live="from">
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="sl-to">{{ __('special_cases.list.to') }}</label>
-                <input id="sl-to" class="hc-input num ltr" type="date" wire:model.live="to">
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="sl-type">{{ __('special_cases.fields.type') }}</label>
-                <select id="sl-type" class="hc-select" wire:model.live="type">
-                    <option value="">{{ __('special_cases.list.all') }}</option>
-                    @foreach($types as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="sl-recorder">{{ __('special_cases.fields.recorder') }}</label>
-                <select id="sl-recorder" class="hc-select" wire:model.live="recorder">
-                    <option value="">{{ __('special_cases.list.all') }}</option>
-                    @foreach($recorders as $r)<option value="{{ $r->id }}">{{ $r->username }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="sl-state">{{ __('special_cases.list.state') }}</label>
-                <select id="sl-state" class="hc-select" wire:model.live="state">
-                    <option value="">{{ __('special_cases.list.all') }}</option>
-                    @foreach($states as $s)<option value="{{ $s->id }}">{{ $name($s) }}</option>@endforeach
-                </select>
-            </div>
+        <div class="hc-toolbar">
             <div class="hc-field grow">
-                <label class="hc-label" for="sl-q">{{ __('special_cases.list.q') }}</label>
-                <input id="sl-q" class="hc-input" type="search" wire:model.live.debounce.400ms="q" maxlength="100" placeholder="{{ __('special_cases.list.q_placeholder') }}" autocomplete="off">
+                <label class="hc-label" for="sl-q">{{ __('hc.search') }}</label>
+                <div style="position:relative">
+                    <input id="sl-q" class="hc-input" type="search" wire:model.live.debounce.400ms="search" maxlength="100" placeholder="{{ __('special_cases.list.q_placeholder') }}" autocomplete="off" style="padding-inline-start:40px">
+                    <x-hc.icon name="search" :size="18" style="position:absolute;inset-inline-start:12px;inset-block-start:12px;color:var(--muted)"/>
+                </div>
             </div>
         </div>
-        @error('from')<x-hc.alert type="danger" style="margin-block-start:12px">{{ $message }}</x-hc.alert>@enderror
-        </div>
+        <x-hc.filter-bar :bar="$filterBar"/>
+        @error('from')<x-hc.alert type="danger" style="margin:0 20px 8px">{{ $message }}</x-hc.alert>@enderror
         <div class="hc-toolbar" style="align-items:center;flex-wrap:wrap">
             @if($cityOptions->count() > 1)
+                <span class="hc-label">{{ __('hc.cities') }}</span>
                 <div class="hc-chips" role="group" aria-label="{{ __('special_cases.columns.city') }}">
                     @foreach($cityOptions as $c)
                         <button type="button" class="hc-chip" wire:click="toggleCity({{ $c->id }})" aria-pressed="{{ in_array((int) $c->id, array_map('intval', $this->cities), true) ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }} <span class="muted ltr">{{ $c->code }}</span></button>
                     @endforeach
                 </div>
             @endif
-            <span class="muted" style="margin-inline-start:auto" aria-live="polite">{{ __('special_cases.list.total', ['count' => number_format($rows->total())]) }}</span>
+            <span class="muted" style="margin-inline-start:auto" aria-live="polite">{{ __('hc.results', ['count' => number_format($rows->total())]) }}</span>
             @if($canExport && ! $invalid)
-                <x-hc.export-buttons to="special-cases.export" :query="$query" :private="$filters['q'] !== ''"/>
+                <x-hc.export-buttons to="special-cases.export" :query="$query" :private="$private"/>
             @endif
-            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('special_cases.list.clear') }}</x-hc.button>
+            @if($this->cities !== [] || $search !== '' || $filterBar['chips'] !== [])
+                <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('special_cases.list.clear') }}</x-hc.button>
+            @endif
         </div>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">

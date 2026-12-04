@@ -10,7 +10,11 @@ use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
 use App\Services\ProjectNumberAllocator;
 use App\Support\ArabicSearch;
+use App\Support\Datasets\InvalidQuerySpec;
+use App\Support\Datasets\QuerySpec;
+use App\Support\Datasets\SpecialCasesSearchDataset;
 use App\Support\TableTools\TableSort;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -70,6 +74,8 @@ final class SpecialCaseListService
             'recorder' => $int($input['recorder'] ?? null), 'state' => $int($input['state'] ?? null),
             'cities' => array_values(array_filter(array_map(fn ($c) => $int($c), (array) ($input['cities'] ?? [])))),
             'q' => mb_substr(trim(is_string($input['q'] ?? null) ? $input['q'] : ''), 0, 100),
+            // The filter bar's filters (QuerySpec filters over SpecialCasesSearchDataset); checked against the dataset when the query is built.
+            'spec' => array_values(array_filter((array) ($input['spec'] ?? []), 'is_array')),
         ];
         [$filters['sort'], $dir] = TableSort::clean($input['sort'] ?? null, $input['dir'] ?? null, self::SORT_KEYS);
         $filters['dir'] = $filters['sort'] === null ? null : $dir;
@@ -97,6 +103,9 @@ final class SpecialCaseListService
             ->leftJoin('project_subcategories as ps', 'ps.id', '=', 'p.project_subcategory_id')
             ->whereIn('s.city_id', $cities)->whereNull('s.deleted_at')->whereNull('p.deleted_at');
         ($filters['invalid'] ?? false) && $query->whereRaw('1 = 0');
+        if (! $this->applySpec($query, $filters['spec'] ?? [])) {
+            $query->whereRaw('1 = 0');
+        }
         $filters['from'] && $query->where('s.case_date', '>=', $filters['from']);
         $filters['to'] && $query->where('s.case_date', '<=', $filters['to']);
         $filters['type'] && $query->where('s.special_case_type_id', $filters['type']);
@@ -135,6 +144,40 @@ final class SpecialCaseListService
             't.name_ar as type_ar', 't.name_en as type_en', 'w.username as recorder', 'cr.name_ar as career_ar', 'cr.name_en as career_en',
             'pc.name_ar as category_ar', 'pc.name_en as category_en', 'ps.name_ar as subcategory_ar', 'ps.name_en as subcategory_en',
         ]);
+    }
+
+    /** Restricts the cases to the ones the bar's filters keep; false when the filters are not valid for the dataset. */
+    private function applySpec(Builder $query, array $spec, ?string $except = null): bool
+    {
+        if ($spec === []) {
+            return true;
+        }
+        $dataset = new SpecialCasesSearchDataset;
+        try {
+            $ids = (new QuerySpec($spec))->apply($dataset->query(), $dataset, $except !== null ? [$except] : [], false)->toBase()->reorder()->select('special_cases.id');
+        } catch (InvalidQuerySpec) {
+            return false;
+        }
+        $query->whereIn('s.id', $ids);
+
+        return true;
+    }
+
+    /**
+     * The dataset query of the filter bar's facet counts: the cases of the permitted cities and the search, under every bar filter but `$except`'s.
+     */
+    public function facetQuery(WebAccount $account, array $filters, ?string $except = null): EloquentBuilder
+    {
+        $cities = $this->ids($this->permitted($account, false), $filters);
+        $dataset = new SpecialCasesSearchDataset;
+        $base = $this->query($cities, ['spec' => []] + $filters)->select('s.id');
+        $query = $dataset->query()->whereIn('special_cases.id', $base);
+        $spec = $filters['spec'] ?? [];
+        try {
+            return $spec === [] ? $query : (new QuerySpec($spec))->apply($query, $dataset, $except !== null ? [$except] : [], false);
+        } catch (InvalidQuerySpec) {
+            return $query->whereRaw('1 = 0');
+        }
     }
 
     /** The order of the screen and the file: the asked header column, then newest first. */
@@ -185,15 +228,10 @@ final class SpecialCaseListService
         $page = $this->ordered($this->query($cities, $filters), $filters)->paginate(self::PER_PAGE);
         $links = $page->getCollection()->map(fn ($c) => ['id' => (int) $c->id, 'project' => (int) $c->project_id])->values()->all();
         $page->setCollection($this->rows($page->getCollection()));
-        $all = $permitted->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $recorders = DB::table('special_cases')->whereIn('city_id', $all)->whereNull('deleted_at')->whereNotNull('account_id')->distinct()->pluck('account_id')->all();
 
         return [
             'rows' => $page, 'links' => $links, 'cityOptions' => $permitted, 'headings' => self::headings(),
             'canExport' => $permitted->contains(fn ($c) => $this->access->check($account, (int) $c->id, 'reports.export')),
-            'types' => app(SpecialCaseService::class)->types(DB::table('special_case_types')->pluck('id')->all()),
-            'recorders' => DB::table('web_accounts')->whereIn('id', $recorders ?: [0])->orderBy('username')->get(['id', 'username']),
-            'states' => DB::table('project_states')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
         ];
     }
 

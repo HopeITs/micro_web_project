@@ -224,7 +224,16 @@ class SpecialCaseScenarioTest extends TestCase
         $this->assertSame(DB::table('special_cases')->where('account_id', $admin)->count(), Livewire::test(SpecialCaseList::class)->set('recorder', (string) $admin)->viewData('rows')->total());
         $rejected = (string) DB::table('project_states')->where('name_en', 'Rejected')->value('id');
         $this->assertSame(DB::table('cities')->count(), Livewire::test(SpecialCaseList::class)->set('state', $rejected)->viewData('rows')->total(), 'One objection per city.');
-        $this->assertSame(DB::table('cities')->count(), Livewire::test(SpecialCaseList::class)->set('q', 'اعتراض')->viewData('rows')->total());
+        $this->assertSame(DB::table('cities')->count(), Livewire::test(SpecialCaseList::class)->set('search', 'اعتراض')->viewData('rows')->total());
+        // The same filters through the shared filter bar (type, state, date, recorder) give the same rows as the earlier address parameters.
+        $bar = Livewire::test(SpecialCaseList::class)->call('setFilterOp', 'case_type', 'in')->call('toggleFilterValue', 'case_type', (string) $this->type('Interview'));
+        $this->assertSame($interviews, $bar->viewData('rows')->total());
+        $this->assertSame($interviews, Livewire::withQueryParams(['type' => (string) $this->type('Interview')])->test(SpecialCaseList::class)->viewData('rows')->total(), 'An old link with type= still works.');
+        Livewire::withQueryParams([]);
+        $this->assertSame(DB::table('cities')->count(), Livewire::test(SpecialCaseList::class)->call('toggleFilterValue', 'state', $rejected)->viewData('rows')->total());
+        $this->assertSame(DB::table('special_cases')->where('case_date', '2025-09-15')->count(), Livewire::test(SpecialCaseList::class)->call('setFilterRange', 'case_date', '2025-09-15', '2025-09-15')->viewData('rows')->total());
+        $this->assertSame(DB::table('special_cases')->where('account_id', $admin)->count(), Livewire::withQueryParams(['recorder' => (string) $admin])->test(SpecialCaseList::class)->viewData('rows')->total());
+        Livewire::withQueryParams([]);
         $hms = (int) DB::table('cities')->where('code', 'HMS')->value('id');
         $this->assertSame(DB::table('special_cases')->where('city_id', $hms)->count(), Livewire::test(SpecialCaseList::class)->call('toggleCity', $hms)->viewData('rows')->total());
         $this->assertSame(DB::table('special_cases')->where('case_date', '2025-09-15')->count(), Livewire::test(SpecialCaseList::class)->set('from', '2025-09-15')->set('to', '2025-09-15')->viewData('rows')->total());
@@ -234,10 +243,10 @@ class SpecialCaseScenarioTest extends TestCase
         $this->assertSame(0, $wrong->viewData('rows')->total());
         // Project number search: "HMS-1001" finds only that project's cases.
         $code = DB::table('special_cases as s')->join('projects as p', 'p.id', '=', 's.project_id')->join('cities as c', 'c.id', '=', 's.city_id')->orderBy('s.id')->first(['c.code', 'p.project_number', 's.project_id']);
-        $this->assertSame(DB::table('special_cases')->where('project_id', $code->project_id)->count(), Livewire::test(SpecialCaseList::class)->set('q', $code->code.'-'.$code->project_number)->viewData('rows')->total());
+        $this->assertSame(DB::table('special_cases')->where('project_id', $code->project_id)->count(), Livewire::test(SpecialCaseList::class)->set('search', $code->code.'-'.$code->project_number)->viewData('rows')->total());
         // The beneficiary by name.
         $person = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $code->project_id)->first(['pe.first_name', 'pe.last_name']);
-        $this->assertGreaterThanOrEqual(1, Livewire::test(SpecialCaseList::class)->set('q', $person->first_name.' '.$person->last_name)->viewData('rows')->total());
+        $this->assertGreaterThanOrEqual(1, Livewire::test(SpecialCaseList::class)->set('search', $person->first_name.' '.$person->last_name)->viewData('rows')->total());
 
         $csv = $this->get('/en/special-cases/export?format=csv&type='.$this->type('Interview'));
         $csv->assertOk();

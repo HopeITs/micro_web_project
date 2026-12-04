@@ -487,29 +487,35 @@ const capsWarning = (event) => {
 };
 document.addEventListener('keydown', capsWarning);
 document.addEventListener('keyup', capsWarning);
-// X10 T8 sign-out: wipe this device's offline pack and drafts of the account that signs out. Waiting visits are never deleted (the person is
-// told they stay). Sign-out is never blocked by an error, a missing IndexedDB or a slow one (about 1.5 s).
+// X10 T8 sign-out: remove the stored account id at once (so a cached offline page shows nobody's visits), then delete this device's offline pack of the
+// account. Waiting visits and unsent online-form drafts are never deleted (the person is told they stay). Sign-out is never blocked by an error,
+// a missing IndexedDB or a slow one (about 1.5 s). The wipe functions are imported statically: no extra network round trip while signing out.
+import { waitingCount, wipePack } from './offline/queue.js';
 document.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.matches('form[data-offline-wipe]') || form.dataset.wiped === '1') return;
     event.preventDefault();
+    let previous = null;
+    try { previous = localStorage.getItem('mp-offline.account'); localStorage.removeItem('mp-offline.account'); } catch (_) { /* no localStorage */ }
     const account = Number(form.dataset.account);
     const within = (promise, ms = 1500) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(undefined), ms))]);
     const leave = () => { form.dataset.wiped = '1'; HTMLFormElement.prototype.submit.call(form); };
     (async () => {
         try {
             if (!Number.isFinite(account) || account <= 0) return;
-            const queue = await within(import('./offline/queue.js'));
-            if (!queue) return;
-            const waiting = await within(queue.waitingCount(account));
+            const waiting = await within(waitingCount(account));
             if (typeof waiting === 'number' && waiting > 0 && !window.confirm((form.dataset.confirm || '').replace(':n', String(waiting)))) {
                 form.dataset.cancelled = '1';
                 return;
             }
-            await within(queue.wipePack(account));
-            try { queue.wipeDrafts(account); } catch (_) { /* no localStorage */ }
+            await within(wipePack(account));
         } catch (_) { /* never block sign-out */ }
-    })().then(() => { if (form.dataset.cancelled === '1') { delete form.dataset.cancelled; } else { leave(); } }, leave);
+    })().then(() => {
+        if (form.dataset.cancelled === '1') {
+            delete form.dataset.cancelled;
+            try { if (previous !== null) localStorage.setItem('mp-offline.account', previous); } catch (_) { /* ignore */ }
+        } else { leave(); }
+    }, leave);
 });
 
 // X10 T8 "Continue offline" for the online Kobo visit form: the inline draft script asks whether this project and form are in the account's

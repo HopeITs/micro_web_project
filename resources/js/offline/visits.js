@@ -58,6 +58,7 @@ Alpine.data('offlineVisits', () => ({
     signedOut: false,
     note: null, // {type: info|success|warning|danger, text}
     busy: null, // 'download' | 'send' | null
+    saving: false,
     cities: [], // pack metas with state
     city: '', // search city filter ('' = all)
     q: '',
@@ -95,14 +96,15 @@ Alpine.data('offlineVisits', () => ({
             }
         }
         this.account = id;
-        if (id !== null) {
-            try {
-                await queue.forgetOtherPacks(id);
+        try {
+            // Second net of the sign-out wipe: packs of any account but the signed-in one go; with nobody known, every pack row goes (never queue rows).
+            await queue.forgetOtherPacks(id);
+            if (id !== null) {
                 await queue.purgeExpired(id, Date.now());
                 await this.reload();
-            } catch (_) {
-                this.storage = false;
             }
+        } catch (_) {
+            if (id !== null) this.storage = false;
         }
         this.ready = true;
     },
@@ -136,17 +138,25 @@ Alpine.data('offlineVisits', () => ({
         try {
             const s = await api.session(this.locale);
             if (s.status === 401) { this.signedOut = true; this.say('warning', this.t.sign_in_needed); return; }
+            if (s.status === 429) { this.say('warning', this.t.rate_limited); return; }
             if (s.status !== 200 || !s.data?.account) { this.say('danger', s.status === 0 ? this.t.need_online : this.t.download_failed); return; }
             await this.useAccount(asId(s.data.account.id));
             this.signedOut = false;
             if (!s.data.cities?.length) { this.say('warning', this.t.no_cities); return; }
             const f = await api.forms(this.locale);
+            if (f.status === 429) { this.say('warning', this.t.rate_limited); return; }
             if (f.status !== 200 || !f.data) { this.say('danger', f.status === 401 ? this.t.sign_in_needed : this.t.download_failed); return; }
             const defs = Object.values(f.data.forms ?? {});
             let projects = 0;
+            // Fetch every city first, save afterwards: a failure (or the 6-per-minute limit of the pack route) leaves every previous pack untouched.
+            const packs = [];
             for (const city of s.data.cities) {
                 const p = await api.pack(this.locale, city.id);
+                if (p.status === 429) { this.say('warning', this.t.rate_limited); return; }
                 if (p.status !== 200 || !p.data) { this.say('danger', this.t.download_failed); return; }
+                packs.push([city, p]);
+            }
+            for (const [city, p] of packs) {
                 await db.savePack(this.account, city.id, {
                     meta: { name: city.name, code: city.code, opening: Boolean(city.opening), monitoring: Boolean(city.monitoring), formsVersion: f.data.forms_version, projects: p.data.projects.length },
                     forms: defs.filter((d) => Number(d.city) === Number(city.id)),
@@ -234,31 +244,54 @@ Alpine.data('offlineVisits', () => ({
     /** Save into the waiting list: `ready` when nothing is missing, otherwise `draft` with the list of what is missing. */
     async save() {
         const ed = this.ed;
-        if (!ed) return;
-        ed.tried = true;
-        ed.refresh();
-        const problems = ed.problems();
-        const data = ed.snapshot();
-        const now = Date.now();
-        let row;
-        if (ed.uuid) {
-            row = await queue.updateVisit(this.account, ed.uuid, data, now);
-        } else {
-            row = await queue.addVisit(this.account, {
+        if (!ed || this.saving) return;
+        this.saving = true;
+        const created = !ed.uuid;
+        if (created) ed.uuid = queue.newUuid(); // before the first await: a second tap can never make a second row
+        try {
+            ed.tried = true;
+            ed.refresh();
+            const problems = ed.problems();
+            const data = ed.snapshot();
+            const now = Date.now();
+            const base = {
                 project: Number(ed.project.id), city: Number(ed.project.city), formUid: ed.def.uid, formName: ed.def.name, formType: ed.def.type,
                 projectNumber: ed.project.number, beneficiaryName: ed.project.beneficiary, ...data,
-            }, now);
-            ed.uuid = row?.uuid ?? null;
-        }
-        if (!row) return;
-        await queue.setStatus(this.account, row.uuid, problems.length ? 'draft' : 'ready', null, now);
-        this.visits = await queue.listVisits(this.account);
-        if (problems.length) {
-            this.edNote = { type: 'warning', text: this.t.saved_draft, list: problems };
-        } else {
-            this.closeForm();
-            this.say('success', this.t.saved_ready);
-            this.scrollTop();
+            };
+            let row;
+            let message = null;
+            if (created) {
+                row = await queue.addVisit(this.account, { ...base, uuid: ed.uuid }, now);
+            } else {
+                row = await queue.updateVisit(this.account, ed.uuid, data, now);
+                if (!row) {
+                    const existing = await queue.getVisit(this.account, ed.uuid);
+                    if (existing && existing.status === 'accepted') {
+                        this.closeForm();
+                        this.visits = await queue.listVisits(this.account);
+                        this.say('warning', this.t.visit_locked);
+                        return;
+                    }
+                    // Discarded in another tab: keep the edits as a new visit.
+                    row = await queue.addVisit(this.account, base, now);
+                    ed.uuid = row.uuid;
+                    message = this.t.visit_readded;
+                }
+            }
+            await queue.setStatus(this.account, row.uuid, problems.length ? 'draft' : 'ready', null, now);
+            this.visits = await queue.listVisits(this.account);
+            if (problems.length) {
+                this.edNote = { type: 'warning', text: message ? `${message} ${this.t.saved_draft}` : this.t.saved_draft, list: problems };
+            } else {
+                this.closeForm();
+                this.say('success', message ? `${message} ${this.t.saved_ready}` : this.t.saved_ready);
+                this.scrollTop();
+            }
+        } catch (_) {
+            if (created) ed.uuid = null;
+            this.edNote = { type: 'warning', text: this.t.save_failed, list: [] };
+        } finally {
+            this.saving = false;
         }
     },
 
@@ -273,6 +306,8 @@ Alpine.data('offlineVisits', () => ({
         for (const m of Object.values(v.result.general ?? {})) out.push(m);
         return out;
     },
+    /** A visit the site refused for good: it can never be sent again, only discarded. */
+    locked(v) { return v.status === 'refused' && ['deleted_on_server', 'uuid_conflict'].includes(v.result?.reason); },
     get waiting() { return this.visits.filter((v) => v.status !== 'accepted').length; },
     get readyCount() { return this.visits.filter((v) => v.status === 'ready').length; },
 
@@ -305,6 +340,7 @@ Alpine.data('offlineVisits', () => ({
             const list = sendOrder(await queue.listVisits(this.account));
             if (!list.length) { this.say('info', this.t.nothing_ready); return; }
             const count = { accepted: 0, refused: 0, waiting: 0 };
+            let limited = false;
             for (const v of list) {
                 let outcome = await this.sendOne(v, csrf, fresh.data);
                 if (outcome.kind === 'csrf') {
@@ -315,13 +351,14 @@ Alpine.data('offlineVisits', () => ({
                     const again = await api.forms(this.locale);
                     if (again.status === 200 && again.data) { fresh = again; outcome = await this.sendOne(v, csrf, fresh.data); }
                 }
+                if (outcome.kind === 'ratelimit') { this.say('warning', this.t.rate_limited); count.waiting++; limited = true; break; }
                 if (outcome.kind === 'signin') { this.signedOut = true; this.say('warning', this.t.sign_in_needed); break; }
                 if (outcome.kind === 'offline') { count.waiting++; this.perVisit[v.uuid] = this.t.no_network; this.say('warning', this.t.no_network); break; }
                 await this.record(v, outcome);
                 count[outcome.kind === 'accepted' ? 'accepted' : outcome.kind === 'refused' ? 'refused' : 'waiting']++;
             }
             this.visits = await queue.listVisits(this.account);
-            if (!this.signedOut && this.note?.text !== this.t.no_network) {
+            if (!this.signedOut && !limited && this.note?.text !== this.t.no_network) {
                 this.say(count.refused || count.waiting ? 'warning' : 'success', this.fmt(this.t.sent_summary, { sent: count.accepted, refused: count.refused, waiting: this.readyCount }));
             }
         } catch (_) {
@@ -344,6 +381,7 @@ Alpine.data('offlineVisits', () => ({
         if (res.status === 0) return { kind: 'offline' };
         if (res.status === 401) return { kind: 'signin' };
         if (res.status === 419) return { kind: 'csrf' };
+        if (res.status === 429) return { kind: 'ratelimit' };
         if (res.status !== 200 || !res.data?.result) return { kind: 'waiting', text: this.t.server_error };
         const result = res.data.result;
         if (result === 'accepted' || result === 'already_sent') return { kind: 'accepted', result: { result, submission_id: res.data.submission_id ?? null, url: res.data.url ?? null } };

@@ -147,7 +147,15 @@
     const projectId = @js((int) $projectId);
     const isNew = @js($submissionId === null);
     const key = @js('kobo-draft:'.(int) auth()->id().':'.$projectId.':'.($submissionId ?? 'new'));
-    try { localStorage.removeItem(@js('kobo-draft:'.$projectId.':'.($submissionId ?? 'new'))); } catch (e) {}
+    // The old-format key (before X10) moves to the account-qualified key when that one is empty; then it is removed.
+    try {
+        const oldKey = @js('kobo-draft:'.$projectId.':'.($submissionId ?? 'new'));
+        const oldValue = localStorage.getItem(oldKey);
+        if (oldValue !== null) {
+            if (localStorage.getItem(key) === null) { localStorage.setItem(key, oldValue); }
+            localStorage.removeItem(oldKey);
+        }
+    } catch (e) {}
     const offlineUrl = @js(route('offline.visits', ['locale' => app()->getLocale()]));
     const text = @js(['found' => __('kobo.draft.found'), 'lost' => __('kobo.draft.lost'), 'restore' => __('kobo.draft.restore'), 'send' => __('kobo.draft.send')]);
     const props = ['formUid', 'person', 'date', 'a', 'r', 'visitors'];

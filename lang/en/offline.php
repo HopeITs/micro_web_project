@@ -48,5 +48,12 @@ return [
         // X10 T8
         'signout_confirm' => ':n visits are waiting to be sent and stay on this device. Sign out?',
         'continue_offline' => 'Continue offline', 'link' => 'Visits offline',
+        // X10 review fixes
+        'sign_in_first' => 'Sign in while connected first. Nothing is shown here until you do.',
+        'rate_limited' => 'Too many requests. Wait a minute, then press the button again. Nothing was lost.',
+        'visit_locked' => 'This visit was already recorded and cannot be changed.',
+        'visit_readded' => 'The visit was discarded in another window; your edits were saved as a new visit.',
+        'save_failed' => 'The visit could not be saved on this device (storage full or blocked). Free some space and try again.',
+        'cannot_resend' => 'This visit cannot be sent again. Discard it and enter a new one if needed.',
     ],
 ];

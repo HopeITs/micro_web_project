@@ -169,3 +169,38 @@ test('wipeDrafts removes only this account kobo-draft keys', () => {
     assert.equal(q.wipeDrafts('a1', storage), 2);
     assert.deepEqual([...data.keys()].sort(), ['kobo-draft:a10:5:new', 'kobo-draft:a2:5:new', 'other']);
 });
+
+test('an accepted visit refuses update and status change', async () => {
+    const v = await q.addVisit('a1', visit(), T0);
+    await q.setStatus('a1', v.uuid, 'accepted', { id: 7 }, T0 + 1);
+    assert.equal(await q.updateVisit('a1', v.uuid, { answers: { a: 9 } }, T0 + 2), null);
+    assert.equal(await q.setStatus('a1', v.uuid, 'ready', null, T0 + 3), null);
+    assert.equal((await q.getVisit('a1', v.uuid)).status, 'accepted');
+});
+
+test('savePack keeps projects that waiting visits refer to, stale and not offered for new visits', async () => {
+    await db.savePack('a1', 'alp', pack('x'), T0);
+    await q.addVisit('a1', visit({ project: 1, city: 'alp' }), T0);
+    const done = await q.addVisit('a1', visit({ project: 2, city: 'alp' }), T0);
+    await q.setStatus('a1', done.uuid, 'accepted', null, T0);
+    await db.savePack('a1', 'alp', { forms: [], projects: [{ id: 5, number: 'ALP-050', name: 'New' }] }, T0 + DAY);
+    assert.equal((await db.getProject('a1', 1)).stale, true);
+    assert.equal(await db.getProject('a1', 2), null);
+    assert.deepEqual((await db.searchProjects('a1', '')).map((p) => p.id), [5]);
+    assert.equal((await db.searchProjects('a1', 'ALP-001')).length, 0);
+});
+
+test('uuid fallback is a version 4 uuid', () => {
+    const fake = { getRandomValues: (b) => { b.fill(255); return b; } };
+    assert.match(q.newUuid(fake), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.match(q.newUuid(undefined), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.notEqual(q.newUuid({ getRandomValues: (b) => b }), q.newUuid({ getRandomValues: (b) => { b.fill(1); return b; } }));
+});
+
+test('forgetOtherPacks(null) deletes every pack row and no queue row', async () => {
+    await db.savePack('a1', 'alp', pack('x'), T0);
+    await q.addVisit('a1', visit(), T0);
+    await q.forgetOtherPacks(null);
+    assert.equal((await db.getMetas('a1')).length, 0);
+    assert.equal((await q.listVisits('a1')).length, 1);
+});

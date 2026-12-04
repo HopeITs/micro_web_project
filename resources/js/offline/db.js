@@ -89,8 +89,17 @@ export function openDb() {
             }
             const r = f.open(DB_NAME, DB_VERSION);
             r.onupgradeneeded = () => upgrade(r.result);
-            r.onsuccess = () => resolve(r.result);
+            r.onsuccess = () => {
+                const conn = r.result;
+                // Another tab upgrades the database: let go of this connection so it is not blocked; the next call reopens.
+                conn.onversionchange = () => {
+                    conn.close();
+                    opening = null;
+                };
+                resolve(conn);
+            };
             r.onerror = () => reject(r.error);
+            r.onblocked = () => reject(new Error('IndexedDB is blocked by another open tab: close the other tabs of this site'));
         });
         opening.catch(() => {
             opening = null;
@@ -155,12 +164,22 @@ export async function requestPersistence() {
  */
 export function savePack(account, city, pack, now) {
     const meta = { ...(pack.meta || {}), account, city, downloadedAt: now };
-    return withStores(PACK_STORES, 'readwrite', async (s) => {
-        for (const name of ['forms', 'projects']) {
-            const keys = await req(s[name].index('city').getAllKeys([account, city]));
-            for (const k of keys) {
-                await req(s[name].delete(k));
-            }
+    return withStores([...PACK_STORES, 'queue'], 'readwrite', async (s) => {
+        // Projects that waiting visits (draft, ready, refused) of this account and city refer to stay, marked `stale`, even when the new pack dropped them.
+        const waiting = (await req(s.queue.index('account').getAll(account)))
+            .filter((v) => v.status !== 'accepted' && String(v.city) === String(city))
+            .map((v) => String(v.project));
+        const newIds = new Set((pack.projects || []).map((p) => String(p.id)));
+        const keep = [];
+        for (const row of await req(s.projects.index('city').getAll([account, city]))) {
+            if (waiting.includes(String(row.id)) && !newIds.has(String(row.id))) keep.push({ ...row, stale: true });
+        }
+        const formKeys = await req(s.forms.index('city').getAllKeys([account, city]));
+        for (const k of formKeys) {
+            await req(s.forms.delete(k));
+        }
+        for (const k of await req(s.projects.index('city').getAllKeys([account, city]))) {
+            await req(s.projects.delete(k));
         }
         await req(s.meta.put(meta));
         await req(s.cityData.put({ account, city, data: pack.cityData ?? null }));
@@ -169,6 +188,9 @@ export function savePack(account, city, pack, now) {
         }
         for (const p of pack.projects || []) {
             await req(s.projects.put({ ...p, account, city }));
+        }
+        for (const row of keep) {
+            await req(s.projects.put(row));
         }
         return meta;
     });
@@ -235,7 +257,7 @@ export function getProject(account, id) {
 }
 
 /**
- * Search the account's projects: the query is a case-insensitive substring of the number or the name.
+ * Search the account's projects (projects kept only for waiting visits, `stale`, are not offered): the query is a case-insensitive substring of the number or the name.
  * An empty query lists the first projects. Sorted by number.
  * @param {string|number} account
  * @param {string} query
@@ -251,7 +273,7 @@ export function searchProjects(account, query, opts = {}) {
                 ? await req(s.projects.index('city').getAll([account, opts.city]))
                 : await req(s.projects.index('account').getAll(account));
         return rows
-            .filter((p) => !q || String(p.number ?? '').toLowerCase().includes(q) || String(p.name ?? '').toLowerCase().includes(q))
+            .filter((p) => !p.stale && (!q || String(p.number ?? '').toLowerCase().includes(q) || String(p.name ?? '').toLowerCase().includes(q)))
             .sort((a, b) => String(a.number ?? '').localeCompare(String(b.number ?? ''), undefined, { numeric: true }))
             .slice(0, limit);
     });
@@ -281,7 +303,7 @@ export function deletePackRows(account, city) {
 }
 
 /**
- * Delete the pack rows of every account except `account`.
+ * Delete the pack rows of every account except `account` (`null` deletes every pack row). Never touches the queue.
  * @param {string|number} account
  * @returns {Promise<void>}
  */

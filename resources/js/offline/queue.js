@@ -17,6 +17,22 @@ export const EXPIRE_AFTER = 30 * DAY;
 export const ACCEPTED_KEEP = DAY;
 export const STATUSES = ['draft', 'ready', 'refused', 'accepted'];
 
+/**
+ * A version 4 uuid: crypto.randomUUID when present (secure contexts, newer browsers), else getRandomValues (iOS Safari before 15.4).
+ * @param {Crypto} [c]
+ * @returns {string}
+ */
+export function newUuid(c = globalThis.crypto) {
+    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    const b = new Uint8Array(16);
+    if (c && typeof c.getRandomValues === 'function') c.getRandomValues(b);
+    else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 const own = (row, account) => (row && row.account === account ? row : null);
 
 /**
@@ -30,7 +46,7 @@ export function addVisit(account, fields, now) {
     const row = {
         answers: {},
         ...fields,
-        uuid: globalThis.crypto.randomUUID(),
+        uuid: fields.uuid || newUuid(),
         account,
         status: 'draft',
         result: null,
@@ -49,12 +65,12 @@ export function addVisit(account, fields, now) {
  * @param {string} uuid
  * @param {object} patch
  * @param {number} now
- * @returns {Promise<object|null>} the new row, or null when it is not this account's visit
+ * @returns {Promise<object|null>} the new row, or null when it is not this account's visit or is already accepted
  */
 export function updateVisit(account, uuid, patch, now) {
     return withStores(['queue'], 'readwrite', async (s) => {
         const row = own(await req(s.queue.get(uuid)), account);
-        if (!row) return null;
+        if (!row || row.status === 'accepted') return null;
         const { uuid: _u, account: _a, status: _s, result: _r, ...rest } = patch;
         const next = { ...row, ...rest, updatedAt: now };
         await req(s.queue.put(next));
@@ -90,7 +106,7 @@ export function listVisits(account) {
  * @param {'draft'|'ready'|'refused'|'accepted'} status
  * @param {any} [result] server result or refusal reason
  * @param {number} now
- * @returns {Promise<object|null>} the new row, or null when it is not this account's visit
+ * @returns {Promise<object|null>} the new row, or null when it is not this account's visit or is already accepted
  */
 export function setStatus(account, uuid, status, result, now) {
     if (!STATUSES.includes(status)) {
@@ -98,7 +114,7 @@ export function setStatus(account, uuid, status, result, now) {
     }
     return withStores(['queue'], 'readwrite', async (s) => {
         const row = own(await req(s.queue.get(uuid)), account);
-        if (!row) return null;
+        if (!row || row.status === 'accepted') return null;
         const next = { ...row, status, result: result ?? null, updatedAt: now };
         if (status === 'accepted') {
             next.answers = null;
@@ -184,7 +200,7 @@ export function wipePack(account) {
 }
 
 /**
- * On boot: delete the packs of other accounts. Their queue rows stay (and stay invisible to this account).
+ * On boot: delete the packs of other accounts (`null`: every pack, when nobody is signed in). Their queue rows stay (and stay invisible to this account).
  * @param {string|number} account the signed-in account
  * @returns {Promise<void>}
  */

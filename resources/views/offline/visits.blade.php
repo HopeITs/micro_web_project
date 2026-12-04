@@ -28,7 +28,7 @@
         <span class="hc-badge hc-badge-info" x-show="waiting > 0" x-cloak x-text="fmt(t.waiting, { count: waiting })"></span>
         <span class="hc-ov-actions">
             <button type="button" class="hc-btn hc-btn-ghost" @click="download()" :disabled="busy !== null || !online"><x-hc.icon name="download" :size="18"/>{{ __('offline.page.download') }}</button>
-            <button type="button" class="hc-btn hc-btn-primary" @click="send()" :disabled="busy !== null || account === null || readyCount === 0"><x-hc.icon name="upload" :size="18"/>{{ __('offline.page.send') }}<span class="num" x-show="readyCount > 0" x-cloak x-text="'(' + readyCount + ')'"></span></button>
+            <button type="button" class="hc-btn hc-btn-primary" @click="send()" :disabled="busy !== null || account === null || readyCount === 0 || ed !== null"><x-hc.icon name="upload" :size="18"/>{{ __('offline.page.send') }}<span class="num" x-show="readyCount > 0" x-cloak x-text="'(' + readyCount + ')'"></span></button>
         </span>
     </div></section>
 
@@ -67,8 +67,11 @@
     <template x-if="ready && !storage">
         <div class="hc-alert hc-alert-danger" role="alert"><x-hc.icon name="warning"/><div><p>{{ __('offline.page.storage_off') }}</p></div></div>
     </template>
-    <template x-if="ready && account === null">
+    <template x-if="ready && account === null && online">
         <div class="hc-alert hc-alert-info" role="status"><x-hc.icon name="info"/><div><p>{{ __('offline.page.no_account') }}</p></div></div>
+    </template>
+    <template x-if="ready && account === null && !online">
+        <div class="hc-alert hc-alert-warning" role="alert"><x-hc.icon name="warning"/><div><p>{{ __('offline.page.sign_in_first') }}</p></div></div>
     </template>
 
     {{-- ============================================================ the form --}}
@@ -170,7 +173,7 @@
             </template>
 
             <div class="hc-ov-actions">
-                <button type="button" class="hc-btn hc-btn-primary" @click="save()"><x-hc.icon name="check" :size="18"/>{{ __('offline.page.save') }}</button>
+                <button type="button" class="hc-btn hc-btn-primary" @click="save()" :disabled="saving"><x-hc.icon name="check" :size="18"/>{{ __('offline.page.save') }}</button>
                 <button type="button" class="hc-btn hc-btn-ghost" @click="closeForm()">{{ __('offline.page.back') }}</button>
             </div>
         </div>
@@ -270,9 +273,10 @@
                                 <p class="muted" style="margin:0"><span x-text="v.formName || v.formUid"></span> · <span class="num ltr" x-text="v.date"></span></p>
                                 <ul class="hc-ov-reasons" x-show="reasons(v).length"><template x-for="(m, n) in reasons(v)" :key="n"><li x-text="m"></li></template></ul>
                                 <p class="hc-hint" style="margin:0" x-show="perVisit[v.uuid]" x-text="perVisit[v.uuid]"></p>
+                                <p class="hc-hint" style="margin:0" x-show="locked(v)" x-text="t.cannot_resend"></p>
                                 <div class="hc-ov-actions">
                                     <template x-if="v.status === 'accepted' && v.result && v.result.url"><a class="hc-btn hc-btn-ghost hc-btn-sm" :href="v.result.url">{{ __('offline.page.open') }}</a></template>
-                                    <template x-if="v.status !== 'accepted'"><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" @click="openVisit(v)"><x-hc.icon name="edit" :size="18"/>{{ __('offline.page.edit') }}</button></template>
+                                    <template x-if="v.status !== 'accepted' && !locked(v)"><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" @click="openVisit(v)"><x-hc.icon name="edit" :size="18"/>{{ __('offline.page.edit') }}</button></template>
                                     <template x-if="v.status !== 'accepted'"><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" @click="discard(v)"><x-hc.icon name="x" :size="18"/>{{ __('offline.page.discard') }}</button></template>
                                 </div>
                             </li>

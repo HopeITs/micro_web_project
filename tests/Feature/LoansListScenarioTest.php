@@ -104,6 +104,67 @@ class LoansListScenarioTest extends TestCase
         $this->assertSame([(int) $dam->city_id], collect($rows->items())->map(fn ($r) => (int) DB::table('loans')->where('id', $r->id)->value('city_id'))->unique()->values()->all());
     }
 
+    /** X7 T8a: the one-row list bar (tabs with counts, search and ask, city menu, filters drawer, chips, columns and density). */
+    public function test_the_list_bar_tabs_cities_ask_and_drawer_filter_the_loans(): void
+    {
+        foreach (DB::table('cities')->pluck('id') as $city) {
+            if ($p = $this->project((int) $city)) {
+                $this->loan($p, 500);
+            }
+        }
+        $this->actingAs(WebAccount::where('username', 'role.financial')->firstOrFail());
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+
+        $html = $this->get('/ar/loans')->assertOk()->getContent();
+        foreach (['data-list-bar=', 'hc-stage-tabs', 'data-tab="all"', 'data-ask="search"', 'data-open="filters"', 'hc-drawer', 'hc-density-toggle', 'column-picker-panel'] as $part) {
+            $this->assertStringContainsString($part, $html, $part);
+        }
+        $this->get('/en/loans')->assertOk()->assertSee(__('hc.list_bar.filters', [], 'en'))->assertSee(__('hc.list_bar.ask', [], 'en'));
+
+        // Tabs: "all" counts every loan shown; each stage counts its loans and, clicked, narrows the list to exactly that many.
+        $list = Livewire::test(LoansList::class);
+        $bar = $list->viewData('listBar');
+        $total = $list->viewData('rows')->total();
+        $this->assertSame('all', $bar['tabs'][0]['key']);
+        $this->assertTrue($bar['tabs'][0]['active']);
+        $this->assertSame($total, $bar['tabs'][0]['count']);
+        $this->assertGreaterThan(0, $total);
+        $stage = collect($bar['tabs'])->first(fn ($t) => $t['key'] !== 'all' && $t['count'] > 0);
+        $this->assertNotNull($stage);
+        $this->assertLessThanOrEqual($total, collect($bar['tabs'])->where('key', '!=', 'all')->sum('count'));
+        $list->call('selectTab', $stage['key']);
+        $this->assertSame($stage['count'], $list->viewData('rows')->total());
+        $this->assertTrue(collect($list->viewData('listBar')['tabs'])->firstWhere('key', $stage['key'])['active']);
+        $this->assertSame($total, $list->viewData('listBar')['tabs'][0]['count'], 'the tab counts leave their own filter out');
+        $list->call('selectTab', 'all');
+        $this->assertArrayNotHasKey('state', $list->get('filters'));
+
+        // Cities menu: the account's cities, one ticked narrows the list and the tab counts.
+        $cities = $list->viewData('listBar')['cities'];
+        $this->assertGreaterThan(1, count($cities));
+        $dam = $this->city('DAM');
+        $list->call('toggleCity', $dam);
+        $this->assertSame([(string) $dam], $list->viewData('listBar')['chosen_cities']);
+        $rows = $list->viewData('rows');
+        $this->assertSame([$dam], collect($rows->items())->map(fn ($r) => (int) DB::table('loans')->where('id', $r->id)->value('city_id'))->unique()->values()->all());
+        $this->assertSame($rows->total(), $list->viewData('listBar')['tabs'][0]['count']);
+
+        // Drawer: a filter set there becomes a chip with its remove button, and Clear removes everything.
+        $list->call('toggleFilterValue', 'currency', 'USD');
+        $this->assertSame(['currency'], array_column($list->viewData('listBar')['chips'], 'key'));
+        $list->assertSee(__('hc.filter_remove', ['field' => __('search.columns.currency')]));
+        $list->call('clearFilters')->assertSet('cities', [])->assertSet('filters', []);
+
+        // Ask: the question becomes filters (the city it names goes to the city menu); unknown words are named.
+        $alp = $this->city('ALP');
+        $list->set('search', 'المشاريع الممولة في حلب')->call('askSearch')->assertSet('search', '')->assertSet('askNote', '');
+        $this->assertArrayHasKey('state', $list->get('filters'));
+        $this->assertArrayNotHasKey('city', $list->get('filters'));
+        $this->assertSame([$alp], array_map('intval', $list->get('cities')));
+        $list->set('search', 'zzzxq qqqzz')->call('askSearch')->assertSet('askNote', __('ask.nothing_understood'));
+        $list->set('search', 'zzzxq')->assertSet('askNote', '');
+    }
+
     public function test_an_account_without_finance_view_is_refused_and_does_not_see_the_item(): void
     {
         $this->actingAs(WebAccount::where('username', 'role.guest')->firstOrFail());

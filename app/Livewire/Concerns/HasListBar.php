@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Livewire\Concerns;
+
+use App\Models\WebAccount;
+use App\Services\Ask\AskService;
+use App\Support\ProjectStatus;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * X7 T8a (owner, 4 Dec 2026): the one-row list bar of the data page for every list, drawn by <x-hc.list-bar :bar="$this->listBar($total)">.
+ * For a Livewire list that already uses HasSmartFilters (and optionally HasDatasetColumns) and has a public `$search`.
+ * The list keeps its own `public array $cities` + toggleCity() (their addresses and saved views keep working); the bar only shows them.
+ *
+ * Hooks a list may override: listBarCities() [id => label], listTabs() (a row of tabs with counts; projectStageTabs() gives the
+ * application path), selectTab($key), listBarPlaceholder(). askSearch() reads the search box as a question with the local parser.
+ */
+trait HasListBar
+{
+    /** What the last question was not understood as (shown under the bar); cleared when the search changes. */
+    public string $askNote = '';
+
+    public function updatedHasListBar(string $property): void
+    {
+        if ($property === 'search') {
+            $this->askNote = '';
+        }
+    }
+
+    /**
+     * The search box read as a question (the ask box's local parser; nothing leaves the server). What it understood replaces the
+     * filters; the list's own cities stay. A city the question named moves to the list's city menu (never past the account's cities).
+     */
+    public function askSearch(AskService $service): void
+    {
+        $account = auth()->user();
+        $key = $this->askDataset();
+        $question = trim(mb_substr((string) $this->search, 0, AskService::MAX_LENGTH));
+        $this->askNote = '';
+        if ($key === null || $question === '' || ! $account instanceof WebAccount || ! $service->allowed($account, $key)) {
+            return;
+        }
+        $result = $service->ask($account, $key, $question);
+        if ($result === null) {
+            return;
+        }
+        if ($result->isEmpty()) {
+            $this->askNote = __('ask.nothing_understood');
+
+            return;
+        }
+        $this->applyAsk($key, $result->spec());
+        $this->moveCityFilterToList();
+        if ($result->unknown !== []) {
+            $this->askNote = __('ask.not_understood').' '.implode(app()->isLocale('en') ? ', ' : '، ', $result->unknown);
+        }
+    }
+
+    /** A tab of listTabs() was clicked ('all' is the first tab). Lists with tabs override it. */
+    public function selectTab(string $key): void {}
+
+    /** @return list<array{key: string, label: string, count: int, active: bool, tone?: ?string}> tabs after "all"; none by default */
+    protected function listTabs(): array
+    {
+        return [];
+    }
+
+    /** @return array<int|string, string> the cities of the city menu (only shown with two or more) */
+    protected function listBarCities(): array
+    {
+        return [];
+    }
+
+    protected function listBarPlaceholder(): string
+    {
+        return __('hc.list_bar.search');
+    }
+
+    /** Everything <x-hc.list-bar> draws; $total is the number of rows the list shows (for "N results" and the drawer's button). */
+    public function listBar(int $total): array
+    {
+        $account = auth()->user();
+        $key = $this->askDataset();
+        $filterBar = $this->filterBar();
+        $tabs = $this->listTabs();
+        if ($tabs !== []) {
+            $active = collect($tabs)->contains(fn ($t) => $t['active']);
+            $tabs = [['key' => 'all', 'label' => __('hc.list_bar.all'), 'count' => $this->listTabsTotal(), 'active' => ! $active, 'tone' => null], ...$tabs];
+        }
+
+        return [
+            'id' => 'lb-'.$this->getId(),
+            'search' => (string) $this->search,
+            'placeholder' => $this->listBarPlaceholder(),
+            'can_ask' => $key !== null && $account instanceof WebAccount && app(AskService::class)->allowed($account, $key),
+            'ask_note' => $this->askNote,
+            'filter_bar' => [...$filterBar, 'ask' => null],
+            'chips' => $filterBar['chips'],
+            'cities' => $this->listBarCities(),
+            'chosen_cities' => property_exists($this, 'cities') ? array_map('strval', $this->cities) : [],
+            'tabs' => $tabs,
+            'total' => $total,
+        ];
+    }
+
+    /** The count of the "all" tab: every filter but the one the tabs set. */
+    protected function listTabsTotal(): int
+    {
+        return (int) $this->filteredQuery($this->listTabsField())->toBase()->reorder()->count();
+    }
+
+    /** The filter field the tabs set (its own filter is left out of their counts). */
+    protected function listTabsField(): ?string
+    {
+        return 'state';
+    }
+
+    // ---------------------------------------------------------------- the application path as tabs (lists whose dataset has `state`)
+
+    /** @return list<array{key: string, label: string, count: int, active: bool, tone: ?string}> rows per stage under every other filter */
+    protected function projectStageTabs(): array
+    {
+        $byState = $this->filteredQuery('state')->toBase()->reorder()->select('st.name_en')->selectRaw('COUNT(*) as n')->groupBy('st.name_en')->pluck('n', 'name_en');
+        $active = $this->activeProjectStage();
+        $out = [];
+        foreach (ProjectStatus::groups() as $group => $states) {
+            $out[] = ['key' => $group, 'label' => __('hc.path_group_'.$group), 'count' => (int) collect($states)->sum(fn ($s) => $byState[$s] ?? 0),
+                'active' => $active === $group, 'tone' => ProjectStatus::groupTone($group)];
+        }
+
+        return $out;
+    }
+
+    /** "all" removes the `state` filter; a stage sets it to that stage's states, a second click removes it. */
+    protected function selectProjectStage(string $group): void
+    {
+        $ids = $this->projectStageStates()[$group] ?? [];
+        $field = $this->dataset()->field('state');
+        if ($group === 'all' || $ids === [] || $field === null || $this->activeProjectStage() === $group) {
+            $this->removeFilter('state');
+
+            return;
+        }
+        $this->put($field, 'in', $ids);
+    }
+
+    /** @return array<string, list<string>> stage => ids of its states */
+    private function projectStageStates(): array
+    {
+        $ids = DB::table('project_states')->pluck('id', 'name_en');
+
+        return array_map(fn (array $names) => array_values(array_map('strval', array_filter(array_map(fn ($n) => $ids[$n] ?? null, $names)))), ProjectStatus::groups());
+    }
+
+    private function activeProjectStage(): ?string
+    {
+        $filter = $this->filters['state'] ?? null;
+        if (! is_array($filter) || ($filter['op'] ?? null) !== 'in') {
+            return null;
+        }
+        $chosen = array_map('strval', (array) ($filter['values'] ?? []));
+        sort($chosen);
+        foreach ($this->projectStageStates() as $group => $ids) {
+            sort($ids);
+            if ($ids !== [] && $ids === $chosen) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    /** A `city` filter the question set goes to the list's own city menu, kept to the cities the menu offers. */
+    private function moveCityFilterToList(): void
+    {
+        $filter = $this->filters['city'] ?? null;
+        if ($filter === null || ! property_exists($this, 'cities') || ! in_array('city', $this->smartFilterHidden(), true)) {
+            return;
+        }
+        unset($this->filters['city']);
+        if (($filter['op'] ?? null) === 'in') {
+            $offered = array_map('intval', array_keys($this->listBarCities()));
+            $this->cities = array_values(array_intersect(array_map('intval', (array) $filter['values']), $offered));
+        }
+    }
+}

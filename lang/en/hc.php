@@ -108,4 +108,11 @@ return [
         'hint' => ['loan' => 'Amount, instalments and funding', 'executive' => 'The legal file of the project', 'deeds' => 'Deeds for tools, solar systems and vehicles', 'special_case' => 'Record a new special case',
             'checklist' => 'The study of the family', 'purchasing' => 'Quotes, invoices and purchases', 'visit' => 'Record or open a visit', 'attachments' => 'Upload files below'],
     ],
+    // X7 T8a: the one-row list bar of every list (<x-hc.list-bar>).
+    'list_bar' => [
+        'tabs' => 'Application stages', 'all' => 'All', 'search' => 'Search or ask', 'search_loans' => 'Project number, beneficiary or question',
+        'ask' => 'Ask', 'ask_hint' => 'Read what you typed as a question and turn it into filters',
+        'all_cities' => 'All cities', 'cities_count' => 'Cities chosen: :count',
+        'filters' => 'Filters', 'filters_title' => 'Filters and saved views', 'show_results' => 'Show results (:count)', 'close' => 'Close',
+    ],
 ];

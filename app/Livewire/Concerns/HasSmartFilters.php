@@ -660,7 +660,7 @@ trait HasSmartFilters
         return $this->offeredFields()[$key] ?? null;
     }
 
-    private function put(Field $field, string $op, array $values): void
+    protected function put(Field $field, string $op, array $values): void
     {
         $filter = ['op' => $op, 'values' => array_values($values)];
         if ($field->type === 'text' || $field->sensitive) {

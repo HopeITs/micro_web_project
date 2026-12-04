@@ -279,6 +279,23 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 .hc-calc ul { margin: 0; padding-inline-start: 18px; }
 @media (max-width: 560px) { .hc-calc dl { grid-template-columns: 1fr; } }
 
+/* ------------------------------------------------------------------ X7 T8a: pressed chips stay readable, and the list bar */
+/* app.css paints the words inside a pressed chip in the surface colour (made for its dark pressed fill); the pressed fill here is
+   the pale brand tint, so the words take the chip's own colour. In dark themes the brighter brand keeps 4.5:1 on the dark tint. */
+.hc-chip[aria-pressed="true"] span { color: inherit; background: transparent; }
+.hc-chip[aria-pressed="true"] span.muted { opacity: .8; }
+:root[data-theme="dark"] .hc-chip[aria-pressed="true"] { color: var(--brand-hover); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hc-chip[aria-pressed="true"] { color: var(--brand-hover); } }
+/* the density toggle looks like the other buttons of the one-row bar */
+.hc-data-bar .hc-density-toggle { min-height: 40px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-2); font-weight: 600; box-shadow: var(--shadow-sm); }
+.hc-data-bar .hc-density-toggle:hover { background: var(--surface-2); color: var(--ink); }
+.hc-data-bar .hc-density-toggle[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); box-shadow: none; }
+:root[data-theme="dark"] .hc-data-bar .hc-density-toggle[aria-pressed="true"] { color: var(--brand-hover); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hc-data-bar .hc-density-toggle[aria-pressed="true"] { color: var(--brand-hover); } }
+.hc-list-bar .hc-table-tools { gap: 8px; }
+.hc-list-bar-count { margin-inline-start: auto; font-size: .86rem; font-variant-numeric: tabular-nums; }
+@media print { .hc-list-bar .hc-stage-tabs, .hc-list-bar .hc-applied > .hc-btn { display: none !important; } }
+
 /* ------------------------------------------------------------------ charts */
 .hc-chart { margin: 0; }
 .hc-chart-canvas { position: relative; }

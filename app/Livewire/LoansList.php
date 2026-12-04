@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\HasDatasetColumns;
+use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Services\Finance\PaymentScheduleService;
 use App\Support\Datasets\Dataset;
@@ -17,10 +18,12 @@ use Livewire\WithPagination;
  * X7 T7c: the list of all loans and funding (one row per loan) of the cities where the account reads finance (applications.view + finance.view,
  * as the payment schedule), built like the payment schedule: search by project number or beneficiary, smart filters, city chips,
  * chosen columns, header sort, paging and the export of what is shown (finance.export). Each project number opens its finance page.
+ * X7 T8a: drawn with the one-row list bar (<x-hc.list-bar>): the application path as tabs, search and ask, the city menu, the filters drawer.
  */
 class LoansList extends Component
 {
     use HasDatasetColumns;
+    use HasListBar;
     use HasSmartFilters;
     use WithPagination;
 
@@ -90,21 +93,43 @@ class LoansList extends Component
         $this->resetPage();
     }
 
+    /** The tabs: "all" and the application path of the loan's project. */
+    protected function listTabs(): array
+    {
+        return $this->projectStageTabs();
+    }
+
+    public function selectTab(string $key): void
+    {
+        $this->selectProjectStage($key);
+    }
+
+    protected function listBarCities(): array
+    {
+        $en = app()->isLocale('en');
+
+        return app(PaymentScheduleService::class)->cities(auth()->user())->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
+    }
+
+    protected function listBarPlaceholder(): string
+    {
+        return __('hc.list_bar.search_loans');
+    }
+
     public function clearFilters(): void
     {
-        $this->reset(['cities', 'search']);
+        $this->reset(['cities', 'search', 'askNote']);
         $this->clearSmartFilters();
         $this->resetPage();
     }
 
-    public function render(PaymentScheduleService $schedule): View
+    public function render(): View
     {
-        $query = $this->tableQuery();
+        $rows = $this->tableQuery()->toBase()->paginate($this->perPage());
 
         return view('livewire.loans-list', [
-            'rows' => $query->toBase()->paginate($this->perPage()),
-            'cityOptions' => $schedule->cities(auth()->user()),
-            'filterBar' => $this->filterBar(),
+            'rows' => $rows,
+            'listBar' => $this->listBar($rows->total()),
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),
         ]);

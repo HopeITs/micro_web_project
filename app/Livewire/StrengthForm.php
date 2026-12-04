@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\ProjectStrengthAssessment as Assessment;
+use App\Services\Strength\StrengthService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/** X9.3: the project strength assessment in five steps, with the live summary and score beside the form. */
+class StrengthForm extends Component
+{
+    /** The fields of each step (the form jumps to the first step that has an error). */
+    public const STEPS = [
+        1 => ['profession_type', 'experience', 'market_demand'],
+        2 => ['currency', 'exchange_rate', 'annual_rent', 'setup_cost', 'monthly_operating', 'monthly_salaries', 'monthly_revenue'],
+        3 => ['place_status', 'dedication'],
+        4 => ['employment', 'marketing', 'license'],
+        5 => ['competition', 'debt', 'debt_amount'],
+    ];
+
+    #[Locked]
+    public int $projectId;
+
+    /** @var array<string, string> the ten answers, the amounts, the currency and rate, and `lock_version` */
+    public array $form = [];
+
+    public int $step = 1;
+
+    public string $message = '';
+
+    public function mount(int $projectId): void
+    {
+        $this->projectId = $projectId;
+        $this->form = app(StrengthService::class)->load(auth()->user(), $projectId);
+    }
+
+    public function go(int $step): void
+    {
+        $this->step = max(1, min(count(self::STEPS), $step));
+    }
+
+    public function updated(string $property): void
+    {
+        // "No need" for debt forces the amount to zero, as the schema note says; "needs" clears that zero so a real amount is typed.
+        if ($property === 'form.debt') {
+            $this->form['debt_amount'] = $this->form['debt'] === 'no_need' ? '0' : (($this->form['debt_amount'] ?? '') === '0' ? '' : ($this->form['debt_amount'] ?? ''));
+        }
+        if ($property === 'form.currency' && $this->form['currency'] === 'USD') {
+            $this->form['exchange_rate'] = '';
+        }
+    }
+
+    /** Throws the stale page away and shows the stored assessment. */
+    public function reload(): void
+    {
+        $this->resetErrorBag();
+        $this->form = app(StrengthService::class)->load(auth()->user(), $this->projectId);
+        $this->message = '';
+    }
+
+    public function save(): void
+    {
+        $this->resetErrorBag();
+        $this->message = '';
+        try {
+            app(StrengthService::class)->save(auth()->user(), $this->projectId, $this->form);
+        } catch (ValidationException $e) {
+            $first = null;
+            foreach ($e->errors() as $field => $messages) {
+                $this->addError($field === 'lock_version' ? 'form.lock_version' : 'form.'.$field, $messages[0]);
+                foreach (self::STEPS as $step => $fields) {
+                    if (in_array($field, $fields, true)) {
+                        $first = min($first ?? $step, $step);
+                    }
+                }
+            }
+            if ($first !== null) {
+                $this->step = $first;
+            }
+            $this->dispatch('form-errors');
+
+            return;
+        }
+        $this->form = app(StrengthService::class)->load(auth()->user(), $this->projectId);
+        $this->message = __('strength.saved');
+    }
+
+    public function render(): View
+    {
+        $service = app(StrengthService::class);
+        $account = auth()->user();
+        $project = $service->project($account, $this->projectId);
+        $result = $service->score($this->form);
+
+        return view('livewire.strength-form', [
+            'header' => $service->header($project),
+            'editable' => $service->canWrite($account, (int) $project->city_id),
+            'exists' => ($this->form['lock_version'] ?? '0') !== '0',
+            'result' => $result,
+            'choices' => Assessment::CHOICES,
+            'similar' => $service->similarFunded($project),
+        ]);
+    }
+}

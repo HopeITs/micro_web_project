@@ -16,6 +16,7 @@ return [
         'donor_group' => 'Donor group', 'currency' => 'Currency', 'exchange_rate' => 'Exchange rate', 'amount' => 'Amount', 'taken_on' => 'Loan date', 'returned_amount' => 'Amount to return', 'installment_amount' => 'Instalment amount', 'installments_count' => 'Number of instalments', 'rate' => 'Repayment rate', 'receipt_number' => 'Receipt number', 'note' => 'Note', 'loan' => 'Loan', 'installment' => 'Instalment', 'installments' => 'Instalments', 'visit_notices' => 'Visit notices', 'notices_removed' => 'Notices removed',
         'visit' => 'Visit', 'visit_date' => 'Visit date', 'vehicle_number' => 'Plate number', 'street' => 'Project area', 'address_after_fund' => 'Detailed address', 'indicators' => 'Indicators', 'office_comments' => 'Beneficiary comments', 'answer' => 'Answer', 'office' => 'Office rating', 'visitors' => 'Visitors', 'notices_seen' => 'Notices read', 'notices_unseen' => 'Notices unread again', 'visit_number' => 'Visit number', 'profit' => 'Net profit', 'answer_1' => 'Text answer', 'notes' => 'Beneficiary notes', 'result' => 'Result', 'notice' => 'Notice', 'notice_date' => 'Notice date', 'change_reason' => 'Reason for the change',
         'case' => 'Case', 'case_date' => 'Case date', 'case_type' => 'Case type', 'recorder' => 'Recorded by', 'reason' => 'Reason', 'description' => 'Details', 'action' => 'Action taken',
+        'profession_type' => 'Profession type', 'experience' => 'Experience', 'market_demand' => 'Market and customers', 'annual_rent' => 'Annual rent', 'setup_cost' => 'Setup cost', 'monthly_operating' => 'Monthly operating costs', 'monthly_salaries' => 'Monthly salaries', 'monthly_revenue' => 'Expected monthly revenue', 'place_status' => 'Premises', 'dedication' => 'Dedication', 'employment' => 'Staffing', 'marketing' => 'Marketing', 'license' => 'Licences', 'competition' => 'Competition', 'debt' => 'Debt', 'debt_amount' => 'Debt amount',
         'attachment' => ['original_name' => 'File name', 'type' => 'Attachment type', 'category' => 'Attachment category'],
         'report' => ['name' => 'Report name', 'params' => 'Report parameters', 'pages' => 'Report pages', 'is_shared' => 'Sharing']],
     'col' => [
@@ -51,6 +52,7 @@ return [
         'projects_exported' => 'Exported the projects list',
         'people_exported' => 'Exported the people list', 'family_members_exported' => 'Downloaded all families with their members',
         'search_loans_exported' => 'Exported the loans and funding list', 'search_checklists_exported' => 'Exported the checklists list', 'search_meetings_exported' => 'Exported the profession meetings list', 'families_exported' => 'Exported the families list', 'purchases_list_exported' => 'Exported the purchases list',
+        'strength_saved' => 'Saved the strength score', 'strength_printed' => 'Printed the strength report',
         'installments_exported' => 'Exported the payment schedule',
     ],
     'verbs' => [
@@ -64,6 +66,6 @@ return [
     'nouns' => [
         'applications' => 'application', 'projects' => 'project', 'people' => 'person', 'lookups' => 'list value', 'assessments' => 'checklist', 'finance' => 'finance',
         'executive_files' => 'executive files', 'purchasing' => 'purchasing', 'special_cases' => 'special case', 'visits' => 'visit', 'me_visits' => 'M&E visit',
-        'profession_meetings' => 'profession meeting', 'tasks' => 'task', 'notifications' => 'notice', 'accounts' => 'accounts', 'reports' => 'report', 'attachments' => 'attachment', 'papers' => 'official paper',
+        'profession_meetings' => 'profession meeting', 'tasks' => 'task', 'notifications' => 'notice', 'accounts' => 'accounts', 'reports' => 'report', 'strength' => 'strength score', 'attachments' => 'attachment', 'papers' => 'official paper',
     ],
 ];

@@ -76,6 +76,8 @@ final class GlobalSearch
         'visit' => ['route' => 'visits.hub', 'any' => ['visits.view', 'me_visits.view'], 'base' => true, 'icon' => 'map'],
         'payment' => ['route' => 'finance.show', 'any' => ['finance.view'], 'base' => true, 'icon' => 'wallet'],
         'checklist' => ['route' => 'checklists.show', 'any' => ['assessments.view'], 'base' => false, 'icon' => 'task'],
+        // X9.3: the strength score opens for whoever may see the project; saving is checked again by StrengthService.
+        'strength' => ['route' => 'strength.show', 'any' => ['projects.view'], 'base' => false, 'icon' => 'chart'],
         'edit' => ['route' => 'applications.edit', 'any' => ['applications.manage'], 'all' => ['people.manage'], 'base' => false, 'icon' => 'edit'], // ApplicationService::canWrite
         'special_cases' => ['route' => 'special-cases.project', 'any' => ['special_cases.view'], 'base' => true, 'icon' => 'flag'],
         'executive' => ['route' => 'executive.show', 'any' => ['executive_files.view'], 'base' => true, 'icon' => 'clipboard'],

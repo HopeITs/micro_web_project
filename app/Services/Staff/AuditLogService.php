@@ -44,7 +44,7 @@ final class AuditLogService
         'accounts' => ['accounts', 'account', 'legacy', 'capability'],
         'people' => ['people'],
         'applications' => ['applications', 'application_draft', 'projects'],
-        'lifecycle' => ['lifecycle', 'assessments', 'tasks'],
+        'lifecycle' => ['lifecycle', 'assessments', 'strength', 'tasks'],
         'finance' => ['finance', 'executive_files', 'purchasing'],
         'visits' => ['visits', 'me_visits', 'special_cases', 'kobo'],
         'meetings' => ['profession_meetings'],

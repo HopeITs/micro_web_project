@@ -14,6 +14,7 @@ use App\Services\Attachments\AttachmentService;
 use App\Services\Lifecycle\StageChecklist;
 use App\Services\Papers\ProjectPaper;
 use App\Services\People\PeopleService;
+use App\Services\Strength\StrengthScoring;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -27,9 +28,9 @@ final class ProjectWorkspace
 {
     /** X7 T1: the sections that belong to the work of each stage of the path; the others stay one click away under the stage. */
     public const STAGE_MODULES = [
-        'intake' => ['annex', 'checklist'],
-        'assessment' => ['checklist', 'visits', 'annex'],
-        'decision' => ['checklist', 'visits'],
+        'intake' => ['annex', 'checklist', 'strength'],
+        'assessment' => ['checklist', 'strength', 'visits', 'annex'],
+        'decision' => ['checklist', 'strength', 'visits'],
         'funding' => ['finance', 'purchasing'],
         'followup' => ['finance', 'visits', 'special-cases', 'executive', 'purchasing'],
         'closing' => ['finance', 'executive'],
@@ -312,6 +313,18 @@ final class ProjectWorkspace
         if ($flags['checklist']) {
             $modules[] = $tile('checklist', 'clipboard', 'Checklist', $this->url('checklists.show', ['project' => $id]),
                 [__(StageChecklist::hasChecklist((int) $project->id) ? 'project_page.tile.checklist_done' : 'project_page.tile.checklist_none')]);
+        }
+        // X9.3: the strength score is open to whoever may see the project (the page checks the writing right itself).
+        if ($this->can('projects.view')) {
+            $strength = $live('project_strength_assessments')->first();
+            try {
+                $scored = $strength === null ? null : StrengthScoring::compute((array) $strength);
+            } catch (\InvalidArgumentException) {
+                $scored = null; // a stored row that cannot be scored (no exchange rate) is shown as not scored
+            }
+            $modules[] = $tile('strength', 'chart', __('strength.title'), $this->url('strength.show', ['project' => $id]), [
+                $scored === null ? __('strength.tile.none') : __('strength.tile.score', ['score' => StrengthScoring::fixed((float) $scored['total'], 1), 'status' => __('strength.status.'.$scored['status'])]),
+            ]);
         }
         if ($flags['specialCases']) {
             $count = $live('special_cases')->count();

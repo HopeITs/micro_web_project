@@ -16,6 +16,7 @@ return [
         'donor_group' => 'المجموعة', 'currency' => 'العملة', 'exchange_rate' => 'سعر الصرف', 'amount' => 'المبلغ', 'taken_on' => 'تاريخ القرض', 'returned_amount' => 'المبلغ المسترد', 'installment_amount' => 'مبلغ القسط', 'installments_count' => 'عدد الأقساط', 'rate' => 'نسبة الاسترداد', 'receipt_number' => 'رقم الإيصال', 'note' => 'ملاحظات', 'loan' => 'القرض', 'installment' => 'القسط', 'installments' => 'الأقساط', 'visit_notices' => 'إشعارات الزيارات', 'notices_removed' => 'إشعارات حُذفت',
         'visit' => 'الزيارة', 'visit_date' => 'تاريخ الزيارة', 'vehicle_number' => 'رقم اللوحة', 'street' => 'منطقة المشروع', 'address_after_fund' => 'العنوان التفصيلي', 'indicators' => 'المؤشرات', 'office_comments' => 'ملاحظات المستفيد', 'answer' => 'إجابة', 'office' => 'تقييم المكتب', 'visitors' => 'الزوار', 'notices_seen' => 'إشعارات قُرئت', 'notices_unseen' => 'إشعارات أعيدت غير مقروءة', 'visit_number' => 'رقم الزيارة', 'profit' => 'الربح الصافي', 'answer_1' => 'إجابة نصية', 'notes' => 'ملاحظات المستفيد', 'result' => 'النتيجة', 'notice' => 'الإشعار', 'notice_date' => 'تاريخ الإشعار', 'change_reason' => 'سبب التغيير',
         'case' => 'المراجعة', 'case_date' => 'تاريخ المراجعة', 'case_type' => 'نوع المراجعة', 'recorder' => 'مسجّل الطلب', 'reason' => 'سبب المراجعة', 'description' => 'تفاصيل المراجعة', 'action' => 'الإجراء المتّبع',
+        'profession_type' => 'طبيعة المهنة', 'experience' => 'الخبرة', 'market_demand' => 'السوق والزبائن', 'annual_rent' => 'الإيجار السنوي', 'setup_cost' => 'المصاريف التأسيسية', 'monthly_operating' => 'المصاريف التشغيلية الشهرية', 'monthly_salaries' => 'الرواتب الشهرية', 'monthly_revenue' => 'الإيرادات المتوقعة شهرياً', 'place_status' => 'مكان المشروع', 'dedication' => 'التفرغ', 'employment' => 'التوظيف', 'marketing' => 'التسويق', 'license' => 'التراخيص', 'competition' => 'المنافسة', 'debt' => 'الاستدانة', 'debt_amount' => 'قيمة الدين',
         'attachment' => ['original_name' => 'اسم الملف', 'type' => 'نوع المرفق', 'category' => 'فئة المرفق'],
         'report' => ['name' => 'اسم التقرير', 'params' => 'معاملات التقرير', 'pages' => 'صفحات التقرير', 'is_shared' => 'المشاركة']],
     'col' => [
@@ -51,6 +52,7 @@ return [
         'projects_exported' => 'تصدير قائمة المشاريع',
         'people_exported' => 'تصدير قائمة الأشخاص', 'family_members_exported' => 'تنزيل كل العائلات مع أفرادها',
         'search_loans_exported' => 'تصدير قائمة القروض والتمويل', 'search_checklists_exported' => 'تصدير قائمة Checklist', 'search_meetings_exported' => 'تصدير قائمة لقاءات المهن', 'families_exported' => 'تصدير قائمة العائلات', 'purchases_list_exported' => 'تصدير قائمة المشتريات',
+        'strength_saved' => 'حفظ مؤشر قوة المشروع', 'strength_printed' => 'طباعة تقرير قوة المشروع',
         'installments_exported' => 'تصدير جدول الدفعات',
     ],
     'verbs' => [
@@ -63,6 +65,6 @@ return [
     'nouns' => [
         'applications' => 'طلب', 'projects' => 'مشروع', 'people' => 'شخص', 'lookups' => 'قيمة قائمة', 'assessments' => 'Checklist', 'finance' => 'المالية',
         'executive_files' => 'الملفات التنفيذية', 'purchasing' => 'المشتريات', 'special_cases' => 'حالة خاصة', 'visits' => 'زيارة', 'me_visits' => 'زيارة M&E',
-        'profession_meetings' => 'اجتماع مهنة', 'tasks' => 'مهمة', 'notifications' => 'تنبيه', 'accounts' => 'الحسابات', 'reports' => 'تقرير', 'attachments' => 'مرفق', 'papers' => 'ورقة رسمية',
+        'profession_meetings' => 'اجتماع مهنة', 'tasks' => 'مهمة', 'notifications' => 'تنبيه', 'accounts' => 'الحسابات', 'reports' => 'تقرير', 'strength' => 'مؤشر قوة المشروع', 'attachments' => 'مرفق', 'papers' => 'ورقة رسمية',
     ],
 ];

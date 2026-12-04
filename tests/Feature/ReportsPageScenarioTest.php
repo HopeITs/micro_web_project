@@ -770,4 +770,83 @@ class ReportsPageScenarioTest extends TestCase
         $page->call('openReport', $kept)->call('closeReport');
         $this->assertNotNull(Report::query()->find($kept));
     }
+
+    /** Two writing pages (first content page and one added after it) with their texts; returns [component, p, q]. */
+    private function twoWritingPages(): array
+    {
+        app()->setLocale('en');
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'blank');
+        $p = $this->contentPage($page->get('pages'));
+        $page->call('addItem', 'text', $p)->call('setBlocks', $p, 0, [['kind' => 'p', 'text' => 'First page text']]);
+        $page->call('addPage', 'page');
+        $q = $page->get('current');
+        $page->call('addItem', 'text', $q)->call('setBlocks', $q, 0, [['kind' => 'p', 'text' => 'Second page text']]);
+
+        return [$page, $p, $q];
+    }
+
+    public function test_text_and_a_page_move_sent_together_are_both_kept_and_the_sheets_drawn_again(): void
+    {
+        [$page, $p, $q] = $this->twoWritingPages();
+        $rev = $page->get('rev');
+        // One request: the editor's pending text, then the move clicked while it was on its way.
+        $page->update(calls: [
+            ['method' => 'setBlocks', 'params' => [$p, 0, [['kind' => 'p', 'text' => 'First page edited']], $rev], 'path' => ''],
+            ['method' => 'movePage', 'params' => [$q, -1, $rev], 'path' => ''],
+        ]);
+        $this->assertGreaterThan($rev, $page->get('rev'));
+        $this->assertSame([$p => 'Second page text', $q => 'First page edited'], $this->writers($page->html()));
+        $page->assertSee('wire:key="sheet-'.$q.'-page-'.$page->get('rev').'"', false)->assertSet('dirty', false);
+        $stored = Report::query()->findOrFail($page->get('reportId'))->pages;
+        $this->assertSame('Second page text', $stored[$p]['items'][0]['blocks'][0]['text']);
+        $this->assertSame('First page edited', $stored[$q]['items'][0]['blocks'][0]['text']);
+    }
+
+    public function test_calls_from_an_editor_drawn_before_a_reorder_are_refused_and_current_ones_kept(): void
+    {
+        [$page, $p, $q] = $this->twoWritingPages();
+        $old = $page->get('rev');
+        $page->call('movePage', $q, -1, $old);
+        $now = $page->get('rev');
+        $id = $page->get('reportId');
+
+        // Text from the old editor of page $p (now holding the other page's block): not taken, nothing stored changes.
+        $page->call('setBlocks', $p, 0, [['kind' => 'p', 'text' => 'Typed in the old editor']], $old);
+        $this->assertSame('Second page text', $page->get('pages')[$p]['items'][0]['blocks'][0]['text']);
+        $this->assertSame('Second page text', Report::query()->findOrFail($id)->pages[$p]['items'][0]['blocks'][0]['text']);
+        $this->assertSame([$p => 'Second page text', $q => 'First page text'], $this->writers($page->html()));
+        // The same for removing, moving or changing a block, moving or removing a page and "+ number" from the old drawing.
+        $page->call('removeItem', 0, $p, $old)->call('moveItem', 0, 1, $p, $old)->call('removePage', $p, $old)->call('movePage', $q, -1, $old)
+            ->call('addNumber', $p, 0, $old)->assertSet('editing', null);
+        $this->assertCount(1, $page->get('pages')[$p]['items']);
+        $this->assertSame('Second page text', Report::query()->findOrFail($id)->pages[$p]['items'][0]['blocks'][0]['text']);
+        $this->assertSame('First page text', Report::query()->findOrFail($id)->pages[$q]['items'][0]['blocks'][0]['text']);
+
+        // The current drawing's text is saved.
+        $page->call('setBlocks', $p, 0, [['kind' => 'p', 'text' => 'Typed in the new editor']], $now)->assertSet('dirty', false);
+        $this->assertSame('Typed in the new editor', Report::query()->findOrFail($id)->pages[$p]['items'][0]['blocks'][0]['text']);
+    }
+
+    public function test_titles_text_order_and_new_blocks_compute_no_figure_again(): void
+    {
+        app()->setLocale('en');
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'city_statistical');
+        $last = count($page->get('pages')) - 1;
+        $this->assertSame('page', $page->get('pages')[$last - 1]['type']);
+        $before = $page->html();
+        $this->assertStringContainsString('<svg', $before);
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        $page->call('movePage', $last, -1, $page->get('rev'))
+            ->set('pages.'.$last.'.title', 'A new title')
+            ->call('addItem', 'text', $last)
+            ->call('addItem', 'section', $last);
+        // Figures read the records (projects, people ...) or count them; saving the definition only reads lookup names to check it.
+        $data = array_values(array_filter($queries, fn ($sql) => preg_match('/\b(count|sum|avg)\s*\(|group by|from\s+["`]?(projects|people|beneficiaries)["`]?\b/i', $sql) === 1));
+        $this->assertSame([], $data, 'A data query ran for a change that does not touch any figure.');
+        $this->assertStringContainsString('<svg', $page->html());
+    }
 }

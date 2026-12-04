@@ -20,6 +20,7 @@ use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ReportSpec;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -48,6 +49,11 @@ class ReportsPage extends Component
 
     /** The ready questions offered beside the sentence box (reports_page.suggestions.*). */
     public const SUGGESTIONS = ['projects_state', 'projects_type', 'people_sex'];
+
+    /** The computed figures of the screen are kept this many minutes (application cache, prefix below); files are always computed anew. */
+    public const FIGURE_MINUTES = 5;
+
+    public const FIGURE_CACHE = 'reports_page:figure:';
 
     #[Locked]
     public ?int $reportId = null;
@@ -243,8 +249,28 @@ class ReportsPage extends Component
         return $this->reportId !== null && $this->own;
     }
 
+    /**
+     * A call from a page drawn before the pages or blocks were reordered (its page/block numbers may now point at another block):
+     * not done, and the page is drawn again so the person sees where things are now.
+     */
+    private function stale(?int $rev): bool
+    {
+        if ($rev === null || $rev === $this->rev) {
+            return false;
+        }
+        $this->mustRender = true;
+        \Livewire\store($this)->set('skipRender', false);
+
+        return true;
+    }
+
+    /** Something other than typed text changed in this request: the page is drawn again even when a text save came with it. */
+    private bool $mustRender = false;
+
     private function changed(): void
     {
+        $this->mustRender = true;
+        \Livewire\store($this)->set('skipRender', false);
         $this->fresh = null;
         $this->dirty = true;
         $this->message = null;
@@ -419,8 +445,11 @@ class ReportsPage extends Component
         $this->dispatch('report-scroll', id: 'rp-page-'.$at);
     }
 
-    public function removePage(int $index): void
+    public function removePage(int $index, ?int $rev = null): void
     {
+        if ($this->stale($rev)) {
+            return;
+        }
         $this->finishEdit();
         $this->closeAsk();
         if (! $this->editable() || ! isset($this->pages[$index]) || count($this->pages) <= 1) {
@@ -432,8 +461,11 @@ class ReportsPage extends Component
         $this->changed();
     }
 
-    public function movePage(int $index, int $delta): void
+    public function movePage(int $index, int $delta, ?int $rev = null): void
     {
+        if ($this->stale($rev)) {
+            return;
+        }
         $this->finishEdit();
         $this->closeAsk();
         $to = $index + ($delta < 0 ? -1 : 1);
@@ -508,8 +540,11 @@ class ReportsPage extends Component
         }
     }
 
-    public function removeItem(int $index, ?int $page = null): void
+    public function removeItem(int $index, ?int $page = null, ?int $rev = null): void
     {
+        if ($this->stale($rev)) {
+            return;
+        }
         $this->finishEdit();
         $p = $this->contentPage($page);
         if (! $this->editable() || $p === null || ! isset($this->pages[$p]['items'][$index])) {
@@ -521,8 +556,11 @@ class ReportsPage extends Component
         $this->changed();
     }
 
-    public function moveItem(int $index, int $delta, ?int $page = null): void
+    public function moveItem(int $index, int $delta, ?int $page = null, ?int $rev = null): void
     {
+        if ($this->stale($rev)) {
+            return;
+        }
         $this->finishEdit();
         $p = $this->contentPage($page);
         $to = $index + ($delta < 0 ? -1 : 1);
@@ -597,8 +635,16 @@ class ReportsPage extends Component
     }
 
     /** The text of a writing block from the browser editor; an older text item takes the new shape. */
-    public function setBlocks(int $page, int $index, mixed $blocks): void
+    public function setBlocks(int $page, int $index, mixed $blocks, ?int $rev = null): void
     {
+        if ($rev !== null && $rev !== $this->rev) {
+            // The pages were reordered or changed after this editor was drawn: its page/item numbers may point at another
+            // block now, so the text is not taken and the page is drawn again with what is stored.
+            $this->mustRender = true;
+            \Livewire\store($this)->set('skipRender', false);
+
+            return;
+        }
         $p = $this->contentPage($page);
         $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
         if (! $this->editable() || ($item['type'] ?? null) !== 'text') {
@@ -607,22 +653,25 @@ class ReportsPage extends Component
         $clean = self::cleanBlocks($blocks, array_column((array) ($item['numbers'] ?? []), 'key'));
         $new = ['type' => 'text', 'blocks' => $clean, ...(isset($item['numbers']) ? ['numbers' => $item['numbers']] : [])];
         if ($new === $item) {
-            $this->skipRender();
+            $this->mustRender || $this->skipRender();
 
             return;
         }
         $quiet = $this->message === null && $this->error === null && ! $this->conflict;
         $sent = array_map(fn ($b) => is_array($b) ? ['kind' => $b['kind'] ?? null, 'text' => $b['text'] ?? null] : null, is_array($blocks) ? array_values($blocks) : []);
         $this->pages[$p]['items'][$index] = $new;
+        $structural = $this->mustRender;
         $this->changed();
+        $this->mustRender = $structural;
         if ($sent !== $clean) {
             $this->rev++; // the server changed the text: the editor shows the stored one
+            $this->mustRender = true;
 
             return;
         }
         // Only the text changed: saved now, and the page (whose figures do not depend on it) is not computed again.
         $this->save();
-        if ($quiet && $this->error === null && ! $this->dirty) {
+        if ($quiet && ! $this->mustRender && $this->error === null && ! $this->dirty) {
             $this->skipRender();
         }
     }
@@ -655,9 +704,9 @@ class ReportsPage extends Component
     }
 
     /** The shape of a table or chart (table, bars, horizontal bars, pie), checked like any edit of it. */
-    public function setKind(int $page, int $index, string $kind): void
+    public function setKind(int $page, int $index, string $kind, ?int $rev = null): void
     {
-        if (! in_array($kind, ReportItemEditor::KINDS, true)) {
+        if (! in_array($kind, ReportItemEditor::KINDS, true) || $this->stale($rev)) {
             return;
         }
         $p = $this->contentPage($page);
@@ -721,8 +770,11 @@ class ReportsPage extends Component
     }
 
     /** "+ number" of a writing block: a new live number, written at the end of its text and then chosen in the form under it. */
-    public function addNumber(int $page, int $index): void
+    public function addNumber(int $page, int $index, ?int $rev = null): void
     {
+        if ($this->stale($rev)) {
+            return;
+        }
         $this->editNumbers($index, $page);
         if ($this->editing !== $index || ! $this->numbersMode() || ($this->draft['item'] ?? '') !== 'text'
             || count($this->draft['entries'] ?? []) >= ReportDefinition::MAX_NUMBERS) {
@@ -1507,29 +1559,68 @@ class ReportsPage extends Component
             }
         }
         $out = ['css' => '', 'items' => [], 'numbers' => []];
-        foreach (array_chunk($probes, ReportDefinition::MAX_PAGES) as $chunk) {
+        if ($probes === []) {
+            return $out;
+        }
+        // X8.5b: a computed figure is kept for a few minutes under its own definition, the report's cities and years as they apply to
+        // this account, the account's grants and the language, so text, titles, order and new blocks cost no data query, and one
+        // account never gets another's figures (the account id and its grants are part of the key; a change of grants is a new key).
+        $base = $this->figureBase($account, $locale);
+        $cssKey = self::FIGURE_CACHE.'css:'.$locale;
+        $out['css'] = (string) Cache::get($cssKey, '');
+        $missing = [];
+        foreach ($probes as $i => [$probe, $kind, $key, $keys]) {
+            $cacheKey = self::FIGURE_CACHE.md5($base.json_encode([$probe, $kind, $keys]));
+            $hit = Cache::get($cacheKey);
+            if ($hit === null) {
+                $missing[$i] = $cacheKey;
+
+                continue;
+            }
+            $kind === 'item' ? $out['items'][$key] = (string) $hit : $out['numbers'][$key] = [...($out['numbers'][$key] ?? []), ...(array) $hit];
+        }
+        foreach (array_chunk($missing, ReportDefinition::MAX_PAGES, true) as $chunkKeys) {
+            $chunk = array_map(fn ($i) => $probes[$i], array_keys($chunkKeys));
             $document = app(ReportOutput::class)->preview($account, $this->params(), array_column($chunk, 0), $locale, $this->name);
             $html = app(HtmlReport::class)->fragment($document);
-            if ($out['css'] === '' && preg_match('~<style>(.*?)</style>~s', $html, $style) === 1) {
+            if (preg_match('~<style>(.*?)</style>~s', $html, $style) === 1) {
                 $out['css'] = $style[1];
+                Cache::put($cssKey, $style[1], now()->addMinutes(self::FIGURE_MINUTES));
             }
             preg_match_all('~<div class="rd-elements">(.*?)</div><footer class="rd-footer">~s', $html, $found);
-            foreach ($chunk as $k => [, $kind, $key, $keys]) {
+            foreach (array_values($chunkKeys) as $k => $cacheKey) {
+                [, $kind, $key, $keys] = $chunk[$k];
                 if ($kind === 'item') {
-                    $out['items'][$key] = $found[1][$k] ?? '';
-
-                    continue;
-                }
-                $page = $document->pages[$k] ?? null;
-                foreach ($page instanceof ContentPage ? $page->elements : [] as $e => $element) {
-                    if ($element instanceof Note && isset($keys[$e])) {
-                        $out['numbers'][$key][$keys[$e]] = $element->text;
+                    $value = $found[1][$k] ?? '';
+                    $out['items'][$key] = $value;
+                } else {
+                    $value = [];
+                    $page = $document->pages[$k] ?? null;
+                    foreach ($page instanceof ContentPage ? $page->elements : [] as $e => $element) {
+                        if ($element instanceof Note && isset($keys[$e])) {
+                            $value[$keys[$e]] = $element->text;
+                        }
                     }
+                    $out['numbers'][$key] = [...($out['numbers'][$key] ?? []), ...$value];
                 }
+                Cache::put($cacheKey, $value, now()->addMinutes(self::FIGURE_MINUTES));
             }
         }
 
         return $out;
+    }
+
+    /**
+     * What every figure of this report depends on besides its own definition: the account, whether it is still enabled, every grant
+     * it holds (cities and capabilities, which decide the cities each source covers), the cities and years in effect and the language.
+     */
+    private function figureBase(WebAccount $account, string $locale): string
+    {
+        $grants = DB::table('account_city_capabilities')->where('account_id', $account->getKey())->whereNull('revoked_at')
+            ->orderBy('city_id')->orderBy('capability')->get(['city_id', 'capability'])->map(fn ($g) => $g->city_id.':'.$g->capability)->all();
+        $enabled = WebAccount::query()->whereKey($account->getKey())->whereNull('disabled_at')->exists();
+
+        return (string) json_encode([$account->getKey(), $enabled, $grants, app(ReportComputer::class)->scope($account, $this->params()), $locale]);
     }
 
     /** The list's rows with what they may download (reports.export in a city the report covers for the viewer). */

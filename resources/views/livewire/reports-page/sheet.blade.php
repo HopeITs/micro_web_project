@@ -5,9 +5,9 @@
         <span id="rp-page-{{ $p }}-no">{{ __('reports_page.page_n', ['n' => $p + 1]) }}@if($type !== 'page') · {{ $type === 'cover' ? __('reports_page.page_cover') : __('reports_page.contents') }}@endif</span>
         @if($editable)
             <span class="rpb-tools">
-                <button type="button" class="rpb-icon" wire:click="movePage({{ $p }}, -1)" @disabled($p === 0) aria-label="{{ __('reports_page.page_up', ['n' => $p + 1]) }}" title="{{ __('reports_page.move_up') }}">↑</button>
-                <button type="button" class="rpb-icon" wire:click="movePage({{ $p }}, 1)" @disabled($p === count($pages) - 1) aria-label="{{ __('reports_page.page_down', ['n' => $p + 1]) }}" title="{{ __('reports_page.move_down') }}">↓</button>
-                <button type="button" class="rpb-icon" wire:click="removePage({{ $p }})" wire:confirm="{{ __('reports_page.remove_page_confirm') }}" @disabled(count($pages) <= 1) aria-label="{{ __('reports_page.remove_page', ['n' => $p + 1]) }}" title="{{ __('reports_page.remove') }}">✕</button>
+                <button type="button" class="rpb-icon" wire:click="movePage({{ $p }}, -1, {{ $rev }})" @disabled($p === 0) aria-label="{{ __('reports_page.page_up', ['n' => $p + 1]) }}" title="{{ __('reports_page.move_up') }}">↑</button>
+                <button type="button" class="rpb-icon" wire:click="movePage({{ $p }}, 1, {{ $rev }})" @disabled($p === count($pages) - 1) aria-label="{{ __('reports_page.page_down', ['n' => $p + 1]) }}" title="{{ __('reports_page.move_down') }}">↓</button>
+                <button type="button" class="rpb-icon" wire:click="removePage({{ $p }}, {{ $rev }})" wire:confirm="{{ __('reports_page.remove_page_confirm') }}" @disabled(count($pages) <= 1) aria-label="{{ __('reports_page.remove_page', ['n' => $p + 1]) }}" title="{{ __('reports_page.remove') }}">✕</button>
             </span>
         @endif
     </div>

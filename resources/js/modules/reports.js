@@ -68,7 +68,7 @@ export function readBlocks(root) {
 }
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('rpWriter', (page, index) => ({
+    window.Alpine.data('rpWriter', (page, index, rev) => ({
         last: '',
         range: null,
         timer: null,
@@ -112,7 +112,7 @@ document.addEventListener('alpine:init', () => {
             const json = JSON.stringify(blocks);
             if (json === this.last) return Promise.resolve();
             this.last = json;
-            return this.$wire.setBlocks(page, index, blocks);
+            return this.$wire.setBlocks(page, index, blocks, rev);
         },
         restore() {
             const area = this.$refs.area;
@@ -142,12 +142,12 @@ document.addEventListener('alpine:init', () => {
             this.typed();
         },
         number() {
-            Promise.resolve(this.sync()).then(() => this.$wire.addNumber(page, index));
+            Promise.resolve(this.sync()).then(() => this.$wire.addNumber(page, index, rev));
         },
         remove() {
             clearTimeout(this.timer);
             this.timer = null;
-            this.$wire.removeItem(index, page);
+            this.$wire.removeItem(index, page, rev);
         },
     }));
 });

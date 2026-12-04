@@ -14,7 +14,7 @@ final class AccountAuditTrail
         'assessments.view' => ['application_entity'], 'assessments.saved' => ['application_entity'], 'assessments.printed' => ['application_entity'], 'applications.printed' => ['application_entity'],
         'finance.list' => [], 'finance.view' => ['application_entity'], 'finance.donor_assigned' => ['application_entity'], 'finance.group_created' => ['application_entity'],
         'finance.loan_saved' => ['application_entity'], 'finance.payments_saved' => ['application_entity'], 'finance.loan_deleted' => ['application_entity'], 'finance.installment_deleted' => ['application_entity'],
-        'executive_files.view' => ['application_entity'], 'executive_files.saved' => ['application_entity'], 'executive_files.deleted' => ['application_entity'],
+        'executive_files.view' => ['application_entity'], 'executive_files.saved' => ['application_entity'], 'executive_files.deleted' => ['application_entity'], 'executive_files.exported' => [],
         'purchasing.view' => ['application_entity'], 'purchasing.saved' => ['application_entity'], 'purchasing.deleted' => ['application_entity'],
         'special_cases.list' => [], 'special_cases.view' => ['application_entity'], 'special_cases.saved' => ['application_entity'],
         'visits.schedule' => [], 'visits.results' => [], 'visits.statistics' => [], 'visits.view' => ['application_entity'], 'visits.saved' => ['application_entity'],
@@ -36,7 +36,7 @@ final class AccountAuditTrail
         'attachments.download.failed' => ['attachment_record'], 'attachments.download.denied' => [],
         'attachments.uploaded' => ['application_entity', 'person_entity'], 'attachments.deleted' => ['application_entity', 'person_entity'], 'attachments.view' => ['application_entity', 'person_entity'],
         'legacy.restored' => ['legacy_link'], 'capability.granted' => ['capability_grant'], 'capability.revoked' => ['capability_grant'],
-        'saved_views.created' => [], 'saved_views.deleted' => [], 'projects.exported' => [], 'people.exported' => [], 'installments.exported' => [], 'search_loans.exported' => [], 'search_checklists.exported' => [], 'search_meetings.exported' => [], 'family_members.exported' => [], 'families.exported' => [],
+        'saved_views.created' => [], 'saved_views.deleted' => [], 'projects.exported' => [], 'people.exported' => [], 'installments.exported' => [], 'search_loans.exported' => [], 'purchases_list.exported' => [], 'search_checklists.exported' => [], 'search_meetings.exported' => [], 'family_members.exported' => [], 'families.exported' => [],
         'identity.read' => ['person_entity'],
         'national.checked' => [], 'kobo.view' => ['application_entity'], 'kobo.list' => [], 'kobo.exported' => [], 'kobo.visit_saved' => ['application_entity'], 'kobo.visit_deleted' => ['application_entity'], 'papers.downloaded' => [], 'papers.uploaded' => [], 'papers.removed' => [], 'papers.restored' => [], 'papers.settings_saved' => [], 'papers.data_saved' => ['application_entity'], 'papers.signatory_saved' => [], 'papers.signatory_removed' => [], 'papers.printed' => ['application_entity', 'person_entity', 'meeting_entity'], 'lookups.created' => ['lookup_value'], 'lookups.updated' => ['lookup_value'], 'lookups.hidden' => ['lookup_value'], 'lookups.shown' => ['lookup_value'], 'lookups.deleted' => ['lookup_value'], 'lookups.exported' => [],
     ];

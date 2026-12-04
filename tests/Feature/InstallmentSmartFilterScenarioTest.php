@@ -128,7 +128,8 @@ class InstallmentSmartFilterScenarioTest extends TestCase
         $this->fixture();
         $page = $this->usd()->call('toggleFilterValue', 'status', 'overdue')->set('search', 'x')->call('saveView', 'متأخرة')->assertSet('viewError', null);
         $view = SavedView::where('dataset', 'installments')->firstOrFail();
-        $this->assertSame('overdue', $view->spec['filters'][0]['values'][0]);
+        // X7 T9a: the currency is a filter of the bar too, so the view holds both; the status one is looked up by its field.
+        $this->assertSame(['overdue'], collect($view->spec['filters'])->firstWhere('field', 'status')['values'] ?? null);
         $this->assertStringNotContainsString('x', json_encode($view->spec));
         $page->call('clearFilters');
         $this->assertSame(0, count($page->get('filters')));

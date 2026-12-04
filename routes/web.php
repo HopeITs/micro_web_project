@@ -12,6 +12,8 @@ use App\Http\Controllers\ChecklistListController;
 use App\Http\Controllers\ChecklistsExportController;
 use App\Http\Controllers\DataDownloadController;
 use App\Http\Controllers\ExecutiveFileController;
+use App\Http\Controllers\ExecutiveFilesExportController;
+use App\Http\Controllers\ExecutiveFilesListController;
 use App\Http\Controllers\FamiliesController;
 use App\Http\Controllers\FamiliesExportController;
 use App\Http\Controllers\FinanceController;
@@ -35,6 +37,8 @@ use App\Http\Controllers\ProfessionMeetingController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectExportController;
 use App\Http\Controllers\PurchasePaperController;
+use App\Http\Controllers\PurchasesExportController;
+use App\Http\Controllers\PurchasesListController;
 use App\Http\Controllers\PurchasingController;
 use App\Http\Controllers\QuickAddController;
 use App\Http\Controllers\ReportBuilderExportController;
@@ -112,6 +116,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // X7 T7c: the list of all loans and funding of the account's finance cities, with the add (+) button in the head (like special cases).
             Route::get('/loans', [FinanceController::class, 'loans'])->name('finance.loans');
             Route::get('/loans/export/{token}', LoansExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('loans.export');
+            // X7 T12a: the list of all purchased items of the account's purchasing cities (applications.view + purchasing.view), with the add (+) button.
+            Route::get('/purchases', PurchasesListController::class)->name('finance.purchases');
+            Route::get('/purchases/export/{token}', PurchasesExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('purchases.export');
             Route::get('/payments/export', [FinanceController::class, 'export'])->middleware('throttle:10,1')->name('finance.payments.export');
             // Smart-search phase 2: the payment schedule as shown (columns, filters, search, sort) from the list's single-use token; DatasetExport rechecks finance.export per city.
             Route::get('/payments/export/{token}', PaymentExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('payments.export');
@@ -234,6 +241,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/applications/{project}/file/print', [PaperPrintController::class, 'file'])->whereNumber('project')->name('applications.file');
             // M4.10 executive file and purchasing (the services recheck applications.view + executive_files.view / purchasing.view and the manage capability per city).
             Route::get('/applications/{project}/executive-file', [ExecutiveFileController::class, 'show'])->whereNumber('project')->name('executive.show');
+            // X7 T12c: the list of all executive files of the account's cities (applications.view + executive_files.view), with the add (+) button; Excel from a single-use token.
+            Route::get('/executive-files', [ExecutiveFilesListController::class, 'index'])->name('executive.index');
+            Route::get('/executive-files/export/{token}', ExecutiveFilesExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('executive.export');
             Route::get('/applications/{project}/purchases', [PurchasingController::class, 'show'])->whereNumber('project')->name('purchasing.show');
 
             // M4.3 people and families (PeopleService rechecks people.view / people.manage per city on every action).
@@ -255,6 +265,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // M4.11 attachments (AttachmentService rechecks the owner, attachments.download and the category grant on every file).
             Route::get('/attachments', [AttachmentFileController::class, 'index'])->name('attachments.index');
             Route::get('/attachments/export', [AttachmentFileController::class, 'export'])->middleware('throttle:10,1')->name('attachments.export');
+            // X7 T12b: the "Legal matters" list of all executive files (applications.view + executive_files.view per city; the service re-checks).
             Route::get('/attachments/{attachment}', [AttachmentFileController::class, 'show'])->whereNumber('attachment')->name('attachments.file');
 
             // M4.2 lists (every action rechecks lookups.manage per city / in all cities in LookupAdminService).

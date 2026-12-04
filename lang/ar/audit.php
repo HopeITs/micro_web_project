@@ -50,6 +50,7 @@ return [
         'papers_signatory_saved' => 'حفظ اسم موقِّع', 'papers_signatory_removed' => 'حذف اسم موقِّع',
         'projects_exported' => 'تصدير قائمة المشاريع',
         'people_exported' => 'تصدير قائمة الأشخاص', 'family_members_exported' => 'تنزيل كل العائلات مع أفرادها',
+        'search_loans_exported' => 'تصدير قائمة القروض والتمويل', 'search_checklists_exported' => 'تصدير قائمة Checklist', 'search_meetings_exported' => 'تصدير قائمة لقاءات المهن', 'families_exported' => 'تصدير قائمة العائلات', 'purchases_list_exported' => 'تصدير قائمة المشتريات',
         'installments_exported' => 'تصدير جدول الدفعات',
     ],
     'verbs' => [

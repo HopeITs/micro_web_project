@@ -50,6 +50,7 @@ return [
         'papers_signatory_saved' => 'Saved a signatory', 'papers_signatory_removed' => 'Removed a signatory',
         'projects_exported' => 'Exported the projects list',
         'people_exported' => 'Exported the people list', 'family_members_exported' => 'Downloaded all families with their members',
+        'search_loans_exported' => 'Exported the loans and funding list', 'search_checklists_exported' => 'Exported the checklists list', 'search_meetings_exported' => 'Exported the profession meetings list', 'families_exported' => 'Exported the families list', 'purchases_list_exported' => 'Exported the purchases list',
         'installments_exported' => 'Exported the payment schedule',
     ],
     'verbs' => [

@@ -17,6 +17,8 @@ Plan: [x9-project-strength](../planning/x9-project-strength/plan.md).
 
 Full local suite on `b7758ce`, 4 Dec: 1214 tests, no failures.
 
+Online, 4 Dec (`b4ec201`, front-end rebuilt on the server, nothing to migrate), with the owner's signed-in session: the sidebar item and the list open (empty, tabs and bar present); the form opens on a real Aleppo project with trade, neighbourhood and project subtype read from its file and the suggestion note shown; the English appendix opens; the project page links to the score; the print page answers 404 while the project has no assessment. Without signing in the four addresses go to the login page. **Not checked online:** saving an assessment (no test entry was written on the real data), the report with figures, Excel download, a limited role and a role without the city, phone width, printing. The server log has no entry of today.
+
 ## X4 W3: every other screen — resumed 2 December 2026
 
 Plan: [x4-data-workspace-and-redesign](../planning/x4-data-workspace-and-redesign.md), section 5. Found on 2 Dec: all 59 routed pages already use the HC layout; the nine pages on the old layout were reachable from no route.

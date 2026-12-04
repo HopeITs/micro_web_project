@@ -128,3 +128,11 @@
 - **Tooling note:** a table may declare `fk_index: false` (passed through by `build-schema.php`, honoured by `generate-migrations.php`), so `reports` gets no index beyond the approved ones: the unique (`account_id`, `name`) serves its foreign key. v1.8 regenerates byte-identical (SHA unchanged).
 - **Approved SHA-256:** `ad4b7c778a28edce298bf483ef8c067f33220673e3248965e4a77c01eb5acf34`, covering [unified-schema-v1.9.json](unified-schema-v1.9.json).
 - **What this allows:** the migration, model and code for saved reports follow v1.9 without asking again. No other table, column or index change is approved.
+
+## Addendum v1.10 — project strength assessment (X9, merge of the Strength tool)
+
+- **Approved by the user:** 4 December 2026, with the word "موافق", on the table `project_strength_assessments` with the columns presented in chat (first in principle on the plan, then on the final columns after the currency choice was added and new/existing was left to the project file).
+- **What it adds:** one city table, one row per project (unique `project_id`): ten answer columns holding fixed keys, `currency` and `exchange_rate` as on loans, six amounts, `rules_version`, `lock_version`, `strength_uuid` (the id of a record moved from the old Strength database), and the accounts that created and last changed the row.
+- **Not stored:** owner name, trade, project number, neighbourhood and new/existing (read from the project file); the score, status, risks and recommendations (computed from the answers with the rules of `config/strength.php`).
+- **Approved SHA-256:** `9216ce142633d7d40cabb2a235c92875e104b62a511ceddd036bc032de40822d`, covering [unified-schema-v1.10.json](unified-schema-v1.10.json).
+- **What this allows:** the migration, model and code of X9 follow v1.10 without asking again. No other table, column or index change is approved.

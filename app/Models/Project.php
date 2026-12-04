@@ -168,6 +168,11 @@ class Project extends CityModel
         return $this->hasMany(Checklist::class, 'project_id');
     }
 
+    public function projectStrengthAssessments(): HasMany
+    {
+        return $this->hasMany(ProjectStrengthAssessment::class, 'project_id');
+    }
+
     public function projectTasks(): HasMany
     {
         return $this->hasMany(ProjectTask::class, 'project_id');

@@ -18,6 +18,17 @@ const freeze = (o) => {
     return o;
 };
 
+/**
+ * The form the rules run on: flat questions the project file answers read-only (donor, career) are left out, as the server does
+ * (KoboVisitService::answers(), `$asked`): they are not asked, not required, not checked, and they read as unanswered in other
+ * questions' show-if rules. The server fills their stored value itself from the project file, so the phone never sends them.
+ * @param {{fields: object[]}} form
+ * @param {Object<number, {locked: boolean}>} auto
+ */
+export function askedForm(form, auto) {
+    return { ...form, fields: form.fields.filter((f) => !(f.group === null && auto?.[f.index]?.locked)) };
+}
+
 /** Questions grouped by section, a repeat group as one item where its first question stands. Role questions are not asked. */
 function layout(form) {
     const sections = [];
@@ -71,6 +82,7 @@ export function createEditor({ def, project, cityData, visit = null, today, t })
     const controls = {};
     form.fields.forEach((f) => { controls[f.index] = control(form, f); });
     const auto = fill(form.fields, project.known ?? {}, {});
+    const asked = askedForm(form, auto);
     const multi = form.fields.filter((f) => f.kind === 'select_multiple');
 
     const blankRow = (g) => {
@@ -129,7 +141,7 @@ export function createEditor({ def, project, cityData, visit = null, today, t })
 
         /** Recompute what is hidden, the rule errors and the warning; a shown repeat group always has its first row. */
         refresh() {
-            const hid = hidden(this.form, this.a, this.r);
+            const hid = hidden(asked, this.a, this.r);
             for (const g of Object.values(this.form.groups)) {
                 if (!hid.groups.includes(g) && !(this.r[g]?.length > 0)) {
                     this.r[g] = [blankRow(g)];
@@ -137,7 +149,7 @@ export function createEditor({ def, project, cityData, visit = null, today, t })
             }
             this.hid = hid;
             const errs = {};
-            errors(this.form, this.a, this.r).forEach((e) => { errs[e.key] ??= e; });
+            errors(asked, this.a, this.r).forEach((e) => { errs[e.key] ??= e; });
             this.errs = errs;
             this.used = usedNumber(this.def, this.project, this.person, this.a);
         },

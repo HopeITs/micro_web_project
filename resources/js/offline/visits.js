@@ -40,6 +40,11 @@ async function cacheShell() {
         ['/assets/fonts/SomarSans-Regular.otf', '/assets/fonts/SOMARSANS-MEDIUM.OTF', '/assets/fonts/SOMARSANS-BOLD.OTF', '/assets/brand/micro-projects.svg']
             .forEach((u) => urls.add(u));
         await Promise.all([...urls].map((u) => cache.add(new Request(u, { credentials: 'same-origin' })).catch(() => undefined)));
+        // Drop built files of older builds (their hashed names are no longer in the page).
+        for (const req of await cache.keys()) {
+            const path = new URL(req.url).pathname;
+            if (path.startsWith('/build/') && !urls.has(path)) await cache.delete(req).catch(() => false);
+        }
     } catch (_) { /* no Cache API */ }
 }
 

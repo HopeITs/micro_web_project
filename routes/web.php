@@ -45,6 +45,8 @@ use App\Http\Controllers\ReportBuilderExportController;
 use App\Http\Controllers\ReportDocumentController;
 use App\Http\Controllers\SpecialCaseController;
 use App\Http\Controllers\StrengthController;
+use App\Http\Controllers\StrengthExportController;
+use App\Http\Controllers\StrengthListController;
 use App\Http\Controllers\TableSearchController;
 use App\Http\Controllers\TaskBoardController;
 use App\Http\Controllers\VisitController;
@@ -111,6 +113,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/applications/{project}/checklist', [ChecklistController::class, 'show'])->whereNumber('project')->name('checklists.show');
             Route::get('/applications/{project}/checklist/print', [ChecklistController::class, 'print'])->whereNumber('project')->name('checklists.print');
             // X9.3/X9.4 project strength score: StrengthService rechecks projects.view and, for saving, applications/assessments/visits.manage; saving is a Livewire call.
+            // X9.5: the list of all strength assessments of the account's cities (projects.view); Excel from a single-use token (reports.export, rechecked).
+            Route::get('/strength', [StrengthListController::class, 'index'])->name('strength.index');
+            Route::get('/strength/export/{token}', StrengthExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('strength.export');
             Route::get('/projects/{project}/strength', [StrengthController::class, 'show'])->whereNumber('project')->name('strength.show');
             Route::get('/projects/{project}/strength/print', [StrengthController::class, 'print'])->whereNumber('project')->middleware('throttle:30,1')->name('strength.print');
             Route::get('/projects/{project}/strength/appendix', [StrengthController::class, 'appendix'])->whereNumber('project')->name('strength.appendix');

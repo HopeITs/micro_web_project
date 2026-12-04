@@ -33,6 +33,8 @@ final class Navigation
             // Opens on the families view; the individuals view is its second tab.
             ['key' => 'people', 'icon' => 'users', 'route' => 'families.index', 'capability' => 'people.view'],
             ['key' => 'checklist', 'icon' => 'clipboard', 'route' => 'checklists.index', 'capability' => 'assessments.view'],
+            // X9.5: the list of all project strength assessments (each row opens the project's assessment page).
+            ['key' => 'strength', 'icon' => 'chart', 'route' => 'strength.index', 'capability' => 'projects.view'],
             ['key' => 'national_number', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ],
         'finance' => [
@@ -123,7 +125,7 @@ final class Navigation
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
                     'current' => $route !== null && ! ($route === 'meetings.index' && request()->routeIs('meetings.report*')) && request()->routeIs(match ($route) {
-                        'meetings.index' => 'meetings.*', 'meetings.report' => 'meetings.report*', 'finance.purchases' => ['finance.purchases', 'purchases.*'], 'executive.index' => ['executive.index', 'executive.export'], 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.payments' => ['finance.payments', 'finance.show'], 'finance.loans' => ['finance.loans'], default => $route
+                        'meetings.index' => 'meetings.*', 'meetings.report' => 'meetings.report*', 'finance.purchases' => ['finance.purchases', 'purchases.*'], 'executive.index' => ['executive.index', 'executive.export'], 'strength.index' => ['strength.index', 'strength.export'], 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.payments' => ['finance.payments', 'finance.show'], 'finance.loans' => ['finance.loans'], default => $route
                     }),
                 ];
             }

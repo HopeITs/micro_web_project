@@ -181,4 +181,11 @@ return [
             'payback' => 'The capital cannot be recovered, or the payback period is :months months or more.', 'debt' => 'The debt takes more than :years years of profit to repay (it exceeds the ability to repay).',
         ],
     ],
+    // X9.5: the list of all strength assessments.
+    'list' => [
+        'title' => 'Strength scores', 'intro' => 'The strength assessments of the projects in the cities where you can see projects; open a project number to read or edit its assessment.',
+        'search' => 'Project number, owner or question', 'none' => 'No strength assessment matches.', 'none_hint' => 'Change the search or the filters, or enter an assessment from a project page.',
+        'number' => 'Project number', 'owner' => 'Owner', 'trade' => 'Trade', 'neighbourhood' => 'Neighbourhood', 'score' => 'Total score', 'status' => 'Status',
+        'profit' => 'Net monthly profit', 'currency' => 'Currency', 'version' => 'Rules version', 'updated' => 'Updated at', 'by' => 'Updated by', 'export_name' => 'strength-scores',
+    ],
 ];

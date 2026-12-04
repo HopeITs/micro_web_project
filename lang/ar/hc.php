@@ -10,7 +10,7 @@ return [
     'group_applications' => 'الطلبات', 'group_finance' => 'المالية', 'group_field' => 'المتابعة والتقييم', 'group_tools' => 'أدوات العمل', 'group_data' => 'البيانات والتقارير', 'group_admin' => 'الإدارة',
     'bottom_navigation' => 'التنقل السريع', 'bottom_home' => 'الرئيسية', 'bottom_data' => 'البيانات', 'bottom_new_application' => 'طلب جديد', 'bottom_reports' => 'التقارير', 'bottom_tasks' => 'المهام', 'bottom_notifications' => 'الإشعارات', 'bottom_more' => 'المزيد',
     'nav_home' => 'الرئيسية', 'nav_projects' => 'المشاريع', 'nav_new_application' => 'طلب جديد', 'nav_people' => 'الأشخاص والعائلات',
-    'nav_checklist' => 'Checklist', 'nav_national_number' => 'فحص الرقم الوطني', 'nav_loans' => 'القروض والتمويل', 'nav_payments' => 'جدول الدفعات',
+    'nav_checklist' => 'Checklist', 'nav_strength' => 'مؤشر قوة المشروع', 'nav_national_number' => 'فحص الرقم الوطني', 'nav_loans' => 'القروض والتمويل', 'nav_payments' => 'جدول الدفعات',
     'nav_attachments' => 'المرفقات', 'nav_visits' => 'جدول الزيارات', 'nav_visit_results' => 'نتائج الزيارات', 'nav_visitor_statistics' => 'إحصائيات الزوار', 'nav_special_cases' => 'الحالات الخاصة', 'nav_kobo' => 'الزيارات', 'nav_purchases' => 'المشتريات', 'nav_executive_files' => 'الملفات التنفيذية (القانونية)', 'nav_meetings_report' => 'إحصاءات اللقاءات', 'nav_meetings' => 'اجتماعات المهن',
     'nav_notifications' => 'الإشعارات', 'nav_search' => 'البحث', 'nav_statistics' => 'الإحصاءات', 'nav_tasks' => 'لوحة المهام', 'nav_accounts' => 'الحسابات والصلاحيات', 'nav_lookups' => 'القوائم', 'nav_audit' => 'سجل الأحداث', 'nav_papers' => 'الأوراق الرسمية', 'nav_design' => 'مكونات التصميم',
 

@@ -1,4 +1,4 @@
-{{-- X5.8: the cards of a cards item, or the live numbers of a text or note (ReportItemEditor::numbersDraft()); applied only after the editor
+{{-- X5.8 (X8.5b: in place under its block; each change is applied as it is made): the cards of a cards item, or the live numbers of a text or note (ReportItemEditor::numbersDraft()); applied only after the editor
      and ReportDefinition accept them. A live number keeps its key, so the text that shows it keeps working. --}}
 @php($cards = ($draft['item'] ?? '') === 'cards')
 <div class="rp-editor" wire:key="numbers-{{ $current }}-{{ $j }}" role="group" aria-label="{{ $cards ? __('reports_page.edit_cards') : __('reports_page.edit_numbers') }}">
@@ -10,7 +10,7 @@
         <div class="rp-measure" wire:key="entry-{{ $e }}">
             @if($cards)
                 <label class="sr-only" for="{{ $eid }}-label">{{ __('reports_page.card_label') }}</label>
-                <input id="{{ $eid }}-label" type="text" class="hc-input" maxlength="120" wire:model="draft.entries.{{ $e }}.label" placeholder="{{ __('reports_page.card_label') }}">
+                <input id="{{ $eid }}-label" type="text" class="hc-input" maxlength="120" wire:model.blur="draft.entries.{{ $e }}.label" placeholder="{{ __('reports_page.card_label') }}">
             @else
                 @php($token = '{'.'{n:'.$entry['key'].'}'.'}')
                 <p class="rp-inline"><span class="hc-label">{{ __('reports_page.number_key') }}</span> <code dir="ltr">{{ $token }}</code></p>
@@ -25,7 +25,7 @@
             </select>
             @if(in_array($entry['type'], \App\Support\Datasets\ReportSpec::FIELD_MEASURES, true))
                 <label class="sr-only" for="{{ $eid }}-field">{{ __('report_builder.measure_field') }}</label>
-                <select id="{{ $eid }}-field" class="hc-select" wire:model="draft.entries.{{ $e }}.field">
+                <select id="{{ $eid }}-field" class="hc-select" wire:model.live="draft.entries.{{ $e }}.field">
                     @foreach($opts['measureFields'] ?? [] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
                 </select>
             @endif
@@ -42,7 +42,7 @@
     @endforeach
     <div><x-hc.button variant="ghost" size="sm" icon="plus" wire:click="addEntry">{{ $cards ? __('reports_page.add_card') : __('reports_page.add_number') }}</x-hc.button></div>
     <div class="rp-row">
-        <x-hc.button icon="check" wire:click="applyEdit">{{ __('reports_page.edit_apply') }}</x-hc.button>
-        <x-hc.button variant="secondary" wire:click="cancelEdit">{{ __('reports_page.edit_cancel') }}</x-hc.button>
+        <x-hc.button size="sm" icon="check" wire:click="applyEdit">{{ __('reports_page.done') }}</x-hc.button>
+        <x-hc.button variant="ghost" size="sm" wire:click="cancelEdit">{{ __('reports_page.undo') }}</x-hc.button>
     </div>
 </div>

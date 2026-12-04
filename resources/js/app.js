@@ -4,6 +4,7 @@ import './modules/project';
 import './modules/people';
 import './modules/tables';
 import './modules/insights';
+import './modules/reports';
 
 // Column picker (x-hc.column-picker, smart-search phase 2): drag or arrow buttons reorder, checkboxes show/hide;
 // every change sends the ticked keys in their order to the Livewire list's setColumns(). At least one stays shown.

@@ -1,0 +1,88 @@
+{{-- One block of page $p: item $j ($item). Tables, charts and number cards show the report's own computed HTML for the viewer. --}}
+@php($type = $item['type'] ?? null)
+@php($open = $editing === $j && $current === $p)
+@php($moves = $editable ? view('livewire.reports-page.moves', ['p' => $p, 'j' => $j, 'last' => count($page['items']) - 1])->render() : '')
+@if($type === 'text')
+    @php($values = $figures['numbers'][$p.'.'.$j] ?? [])
+    @if($editable)
+        <div class="rpb-write" id="rp-b-{{ $p }}-{{ $j }}" wire:key="w-{{ $p }}-{{ $j }}-{{ $rev }}-{{ $paramsKey }}-{{ md5(json_encode($item['numbers'] ?? [])) }}" x-data="rpWriter({{ $p }}, {{ $j }})">
+            <div class="rpb-tb" role="toolbar" aria-label="{{ __('reports_page.toolbar') }}" aria-controls="rp-w-{{ $p }}-{{ $j }}">
+                <button type="button" x-on:mousedown.prevent x-on:click="bold()" aria-label="{{ __('reports_page.bold') }}" title="{{ __('reports_page.bold') }}"><b>{{ __('reports_page.bold_short') }}</b></button>
+                <button type="button" x-on:mousedown.prevent x-on:click="heading()" aria-label="{{ __('reports_page.heading') }}" title="{{ __('reports_page.heading') }}">{{ __('reports_page.heading_short') }}</button>
+                <button type="button" x-on:mousedown.prevent x-on:click="list()" aria-label="{{ __('reports_page.list') }}" title="{{ __('reports_page.list') }}">{{ __('reports_page.list_short') }}</button>
+                <button type="button" x-on:mousedown.prevent x-on:click="number()" aria-label="{{ __('reports_page.add_number_hint') }}" title="{{ __('reports_page.add_number_hint') }}">{{ __('reports_page.add_number_short') }}</button>
+                <span class="rpb-sp"></span>
+                {!! $moves !!}
+                <button type="button" x-on:click="remove()" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button>
+            </div>
+            <div wire:ignore>
+                <div id="rp-w-{{ $p }}-{{ $j }}" class="rpb-txt" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true"
+                    aria-label="{{ __('reports_page.write_label', ['n' => $p + 1]) }}" data-ph="{{ __('reports_page.write_here') }}" x-ref="area"
+                    x-on:blur="sync()" x-on:input="typed()" x-on:paste.prevent="paste($event)">{!! \App\Livewire\ReportsPage::blocksHtml($item, $values, true) !!}</div>
+            </div>
+            @if($open && $editOptions && ($draft['mode'] ?? null) === 'numbers')
+                @include('livewire.reports-page.numbers')
+            @elseif(! empty($item['numbers']))
+                <div class="rpb-under"><x-hc.button variant="ghost" size="sm" icon="edit" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_numbers') }}</x-hc.button></div>
+            @endif
+        </div>
+    @else
+        <div class="rpb-txt is-ro">{!! \App\Livewire\ReportsPage::blocksHtml($item, $values, false) !!}</div>
+    @endif
+@elseif($type === 'section')
+    @if($editable)
+        <div class="rpb-line" wire:key="s-{{ $p }}-{{ $j }}">
+            <label class="sr-only" for="rp-it-{{ $p }}-{{ $j }}">{{ __('reports_page.item_section') }}</label>
+            <input id="rp-it-{{ $p }}-{{ $j }}" type="text" class="rpb-section" maxlength="200" wire:model.blur="pages.{{ $p }}.items.{{ $j }}.title">
+            <span class="rpb-tools">{!! $moves !!}<button type="button" class="rpb-icon" wire:click="removeItem({{ $j }}, {{ $p }})" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button></span>
+        </div>
+    @else
+        <h3 class="rpb-section">{{ $item['title'] ?? '' }}</h3>
+    @endif
+@elseif($type === 'note')
+    @if($editable)
+        <div class="rpb-line" wire:key="n-{{ $p }}-{{ $j }}">
+            <label class="sr-only" for="rp-it-{{ $p }}-{{ $j }}">{{ __('reports_page.note_text') }}</label>
+            <input id="rp-it-{{ $p }}-{{ $j }}" type="text" class="rpb-note" maxlength="2000" wire:model.blur="pages.{{ $p }}.items.{{ $j }}.text">
+            <span class="rpb-tools">{!! $moves !!}<button type="button" class="rpb-icon" wire:click="removeItem({{ $j }}, {{ $p }})" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button></span>
+        </div>
+        @if($open && $editOptions && ($draft['mode'] ?? null) === 'numbers')
+            @include('livewire.reports-page.numbers')
+        @elseif(! empty($item['numbers']))
+            <div class="rpb-under"><x-hc.button variant="ghost" size="sm" icon="edit" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_numbers') }}</x-hc.button></div>
+        @endif
+    @else
+        <p class="rpb-note">{!! \App\Livewire\ReportsPage::noteHtml((string) ($item['text'] ?? ''), $figures['numbers'][$p.'.'.$j] ?? []) !!}</p>
+    @endif
+@else
+    {{-- table, chart, number cards --}}
+    <div class="rpb-block {{ $open ? 'is-open' : '' }}" id="rp-b-{{ $p }}-{{ $j }}" wire:key="b-{{ $p }}-{{ $j }}">
+        @if($editable)
+            <div class="rpb-block-tools">
+                @if(in_array($type, ['table', 'chart'], true))
+                    @php($kind = $type === 'chart' ? ($item['chart'] ?? 'bar') : 'table')
+                    <div class="rpb-seg" role="group" aria-label="{{ __('reports_page.shape') }}">
+                        @foreach(\App\Services\Reports\Builder\ReportItemEditor::KINDS as $k)
+                            <button type="button" wire:click="setKind({{ $p }}, {{ $j }}, '{{ $k }}')" aria-pressed="{{ $kind === $k ? 'true' : 'false' }}">{{ __('reports_page.kind.'.$k) }}</button>
+                        @endforeach
+                    </div>
+                @endif
+                <span class="rpb-sp"></span>
+                @if(in_array($type, ['table', 'chart'], true))
+                    @unless($open)
+                        <x-hc.button variant="secondary" size="sm" wire:click="editItem({{ $j }}, {{ $p }})">{{ __('reports_page.edit_data') }}</x-hc.button>
+                    @endunless
+                @elseif(isset($item['cards']) && ! $open)
+                    <x-hc.button variant="secondary" size="sm" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_cards') }}</x-hc.button>
+                @endif
+                <span class="rpb-tools">{!! $moves !!}<button type="button" class="rpb-icon" wire:click="removeItem({{ $j }}, {{ $p }})" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button></span>
+            </div>
+            @if($open && $editOptions && ($draft['mode'] ?? 'data') === 'data')
+                @include('livewire.reports-page.sentence')
+            @elseif($open && $editOptions && ($draft['mode'] ?? null) === 'numbers')
+                @include('livewire.reports-page.numbers')
+            @endif
+        @endif
+        <div class="rd rpb-figure" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}">{!! $figures['items'][$p.'.'.$j] ?? '' !!}</div>
+    </div>
+@endif

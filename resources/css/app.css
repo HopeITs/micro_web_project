@@ -473,6 +473,8 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-view-form .hc-hint { flex-basis: 100%; }
 .hc-view-msg { flex-basis: 100%; margin: 0; font-size: .85rem; color: var(--muted); }
 .hc-view-msg.is-error { color: var(--danger, #b42318); }
+.hc-add-report-menu { min-width: 260px; }
+.hc-add-report-menu small { display: block; font-weight: 400; }
 .hc-filter-menu .is-danger { color: var(--danger, #b42318); }
 @media (max-width: 640px) { .hc-filter-bar { padding: 10px 16px; } .hc-filter-chip-main { max-width: 220px; } .hc-view-chip { max-width: 200px; } }
 /* Dataset table tools (x-hc.column-picker, x-hc.data-table; smart-search phase 2) */
@@ -523,3 +525,4 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/data.css';
 @import './modules/shell.css';
 @import './modules/guided.css';
+@import './modules/reports.css';

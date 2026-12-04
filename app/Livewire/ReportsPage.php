@@ -2,12 +2,16 @@
 
 namespace App\Livewire;
 
+use App\Models\Report;
 use App\Models\WebAccount;
+use App\Services\Reports\Builder\HtmlReport;
 use App\Services\Reports\Builder\ReportComputer;
 use App\Services\Reports\Builder\ReportItemEditor;
 use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\Builder\ReportQuestion;
 use App\Services\Reports\Builder\ReportTemplates;
+use App\Services\Reports\Document\ContentPage;
+use App\Services\Reports\Document\Elements\Note;
 use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
 use App\Support\Datasets\Conditions;
@@ -22,26 +26,36 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * X6.3 R3 + R4b: the "Reports" page of Data & reports (docs/planning/x6-simple-ui/reports-plan.md §2–§3, README T3).
+ * X8.5b: the report documents screen (docs/planning/x8-simple-data/report-builder-mockup.html, screens 2 and 3).
  *
- * The page edits a report DEFINITION (ReportDefinition: pages of cover / contents / page with section, text, note, cards, table and
- * chart items; data definitions only) and shows it computed for the viewer (ReportOutput::previewHtml(): the viewer's cities and
- * capabilities, checked per city at compute time). A one-sentence question adds a table or chart (ReportQuestion, the local ask
- * parser). Parameters: cities and request years. Print (landscape A4) and PowerPoint, Word and Excel come from ReportOutput (saved:
- * by id; unsaved or changed: a single-use token), each audited. Save, save as / copy, share / unshare and delete go through
- * ReportStore and its approved rules: the owner alone changes, shares and deletes; a shared report is read-only for others (their
- * own cities' numbers) and they may copy it; text holding a national or mobile number is refused; a stale save is refused
- * (lock_version). Single pivots stay saved views of the workspace.
+ * Without an open report: the two starts (the city statistical template, a blank report) and the list of the viewer's reports and those
+ * shared with them, each downloadable directly (route reports.saved.document: the same checks as a download from inside). A started
+ * report is stored at once (ReportStore::create) and every change of its owner is saved when the request that made it ends
+ * (ReportStore::update with lock_version: a save made meanwhile elsewhere is refused and offered again or reloaded).
+ *
+ * One building screen: the name, the cities and years it covers, the pages stacked as they come out, each table, chart or cards item
+ * computed for the viewer (ReportOutput::preview: the viewer's cities and capabilities, checked per city at compute time). A table or
+ * chart changes shape in one click and "what it shows" through one sentence (measure, rows, second field, conditions) that drives
+ * ReportItemEditor's draft; everything else of the draft stays in "more options" of the same block. Writing blocks store
+ * {type: text, blocks: [{kind: p|h|li, text}]} where "**x**" is bold and "{{n:key}}" a live number; whatever the browser sends is
+ * reduced to that shape here. The owner alone changes, shares and deletes; a shared report is read-only for others (their own cities'
+ * numbers) and they may copy it; text holding a national or mobile number is refused by ReportStore.
  */
 class ReportsPage extends Component
 {
+    /** The kinds of a writing block. */
+    public const BLOCK_KINDS = ['p', 'h', 'li'];
+
+    /** The ready questions offered beside the sentence box (reports_page.suggestions.*). */
+    public const SUGGESTIONS = ['projects_state', 'projects_type', 'people_sex'];
+
     #[Locked]
     public ?int $reportId = null;
 
     #[Locked]
     public int $lockVersion = 0;
 
-    /** The viewer owns the open report (or it is not saved yet): it may edit, save, share and delete it. */
+    /** The viewer owns the open report: it may edit, share and delete it. */
     #[Locked]
     public bool $own = true;
 
@@ -58,6 +72,18 @@ class ReportsPage extends Component
     #[Locked]
     public bool $outOfScope = false;
 
+    /** The last automatic save was refused because the report was saved meanwhile elsewhere. */
+    #[Locked]
+    public bool $conflict = false;
+
+    /** Changes when the server rewrites a writing block, so the browser editor takes the new text. */
+    #[Locked]
+    public int $rev = 0;
+
+    /** The report a start button stored in this window, while nothing in it has been changed: going back deletes it again. */
+    #[Locked]
+    public ?int $fresh = null;
+
     public string $name = '';
 
     /** @var list<array<string, mixed>> the definition being edited */
@@ -70,24 +96,40 @@ class ReportsPage extends Component
 
     public string $yearTo = '';
 
+    /** The page the open table, chart or numbers editor belongs to. */
     public int $current = 0;
 
     public string $question = '';
 
     public string $questionKind = 'table';
 
-    /** @var array{item: array<string, mixed>, notes: list<string>}|null the question's table or chart, waiting to be added */
-    public ?array $answer = null;
+    /** Where a question's table or chart goes: a page and the place in it (null: a new page at the end). */
+    #[Locked]
+    public ?int $askPage = null;
+
+    #[Locked]
+    public ?int $askIndex = null;
 
     public string $saveAsName = '';
 
     public bool $dirty = false;
 
-    /** X6.3 R3c: the table or chart of the current page being edited (its index), and its form (ReportItemEditor::draft()). */
+    /** The table, chart or numbers being changed (its index on the page $current), and its form (ReportItemEditor::draft()). */
+    #[Locked]
     public ?int $editing = null;
 
     /** @var array<string, mixed> */
     public array $draft = [];
+
+    /** The item as it was when its editor opened: "undo" puts it back. */
+    #[Locked]
+    public ?array $editingOriginal = null;
+
+    /** @var list<string> live numbers added with "+ number": their {{n:key}} is written at the end of the text */
+    #[Locked]
+    public array $insertKeys = [];
+
+    public bool $showConditions = false;
 
     public ?string $draftError = null;
 
@@ -108,73 +150,157 @@ class ReportsPage extends Component
         return app(ReportStore::class);
     }
 
+    private function editor(): ReportItemEditor
+    {
+        return app(ReportItemEditor::class);
+    }
+
     public function mount(): void
     {
         abort_unless($this->store()->allowed($this->account()), 403);
         $id = request()->query('r');
         if (is_string($id) && preg_match('/\A\d{1,9}\z/', $id) === 1) {
             $this->openReport((int) $id);
-        } else {
-            $this->startTemplate('blank');
         }
         $this->takeIncoming(request()->query('add'));
     }
 
     /**
-     * X6.4 "Add to a document" on the quick summary: its table or chart waits here as an answer to add (the same panel as a question's
-     * answer). The item was built and checked by ExplorePage::addToDocument and kept in this session under a random token.
+     * "Add to a report" on the summary page (ExplorePage::addToDocument): its table or chart, kept in this session under a random
+     * token, becomes a new page at the end of the open report of the viewer's own, else of a new report. The token is used once.
      */
     private function takeIncoming(mixed $token): void
     {
         if (! is_string($token) || preg_match('/\A[A-Za-z0-9]{16}\z/', $token) !== 1) {
             return;
         }
-        $incoming = session(ExplorePage::DOCUMENT_KEY, [])[$token] ?? null;
-        if (! is_array($incoming) || ! is_array($incoming['item'] ?? null) || ! $this->editable()) {
+        $kept = session(ExplorePage::DOCUMENT_KEY, []);
+        $incoming = is_array($kept) ? ($kept[$token] ?? null) : null;
+        if (! is_array($incoming) || ! is_array($incoming['item'] ?? null)) {
             return;
         }
-        $item = $incoming['item'];
-        $this->questionKind = ($item['type'] ?? '') === 'chart' && in_array($item['chart'] ?? '', ReportQuestion::KINDS, true) ? $item['chart'] : 'table';
-        $this->answer = ['item' => $item, 'notes' => array_values(array_filter((array) ($incoming['notes'] ?? []), 'is_string'))];
+        unset($kept[$token]);
+        session([ExplorePage::DOCUMENT_KEY => $kept]);
+        session()->forget(ExplorePage::TARGET_KEY);
+        // X8.5c: a result sent to one report goes to that report only, and only while it is the viewer's own (checked again here).
+        $wanted = isset($incoming['report']) ? (int) $incoming['report'] : null;
+        if ($wanted !== null && ($this->reportId !== $wanted || ! $this->own)) {
+            $this->error = __('reports_page.incoming_refused');
+
+            return;
+        }
+        $fresh = false;
+        if ($this->reportId === null || ! $this->own) {
+            $this->startTemplate('blank');
+            if ($this->reportId === null) {
+                return;
+            }
+            $fresh = true;
+        }
+        if ($fresh && is_array($incoming['cities'] ?? null)) {
+            // The data page's city filter becomes the new report's cities (only those the viewer may name).
+            $allowed = $this->store()->cities($this->account());
+            $this->cities = array_values(array_intersect(array_map('intval', $incoming['cities']), $allowed));
+        }
+        $notes = array_values(array_filter((array) ($incoming['notes'] ?? []), 'is_string'));
+        $n = $this->appendPage($incoming['item']);
+        if ($n === null) {
+            return;
+        }
+        $page = $n - 1;
+        if (is_string($incoming['page_title'] ?? null) && trim($incoming['page_title']) !== '') {
+            $this->pages[$page]['title'] = mb_substr($incoming['page_title'], 0, ReportDefinition::MAX_TITLE);
+        }
+        $from = $incoming['from'] ?? '';
+        if (is_string($from) && trim($from) !== '' && count($this->pages[$page]['items']) < ReportDefinition::MAX_ITEMS) {
+            // "Came from the data page": a note item, which the definition already accepts, so it is saved with the page.
+            $this->pages[$page]['items'][] = ['type' => 'note', 'text' => mb_substr($from, 0, ReportDefinition::MAX_TEXT)];
+        }
+        $this->changed();
+        $this->message = trim(__('reports_page.incoming_added', ['n' => $n]).' '.implode(' ', $notes));
+        $this->dispatch('report-scroll', id: 'rp-page-'.$page);
     }
 
-    /** The open report may be changed here: a new one, or the viewer's own. */
+    /**
+     * "A result from the data page" in the "add here" row: the open report (kept first) is remembered in the session, so the data
+     * page's menu offers "Add to: <name>" first. The result is added as a page at the end; a place inside a page is not remembered.
+     */
+    public function chooseFromData(): void
+    {
+        if (! $this->flush()) {
+            return;
+        }
+        $this->finishEdit();
+        if ($this->editable()) {
+            session([ExplorePage::TARGET_KEY => ['id' => (int) $this->reportId]]);
+        }
+        $this->redirect(route('explore.index', ['locale' => app()->getLocale()]));
+    }
+
+    /** The open report may be changed here: the viewer's own. */
     public function editable(): bool
     {
-        return $this->reportId === null || $this->own;
+        return $this->reportId !== null && $this->own;
     }
 
     private function changed(): void
     {
+        $this->fresh = null;
         $this->dirty = true;
         $this->message = null;
-        $this->error = null;
+        if (! $this->conflict) {
+            $this->error = null;
+        }
     }
 
-    // ---------------------------------------------------------------- open / new
+    private function locationFor(?int $id): void
+    {
+        $url = route('reports.documents', ['locale' => app()->getLocale(), ...($id === null ? [] : ['r' => $id])]);
+        $this->js('history.replaceState(null, "", '.json_encode($url).')');
+    }
 
+    // ---------------------------------------------------------------- start, open, close
+
+    /** A free name of the viewer's own reports: the given one, else with " (2)", " (3)" ... */
+    private function freeName(string $base): string
+    {
+        $base = trim(mb_substr(trim($base), 0, ReportStore::MAX_NAME - 6));
+        $taken = Report::query()->where('account_id', $this->account()->id)->pluck('name')->map(fn ($n) => mb_strtolower((string) $n))->all();
+        $name = $base;
+        for ($n = 2; in_array(mb_strtolower($name), $taken, true); $n++) {
+            $name = $base.' ('.$n.')';
+        }
+
+        return $name;
+    }
+
+    /** A new report from a template ("blank" starts with one empty page), stored at once and opened. */
     public function startTemplate(string $key): void
     {
-        if (! in_array($key, ReportTemplates::KEYS, true)) {
+        if (! in_array($key, ReportTemplates::KEYS, true) || ! $this->flush()) {
             return;
         }
-        $template = ReportTemplates::make($key, app()->getLocale());
-        $this->reportId = null;
-        $this->lockVersion = 0;
-        $this->own = true;
-        $this->shared = false;
-        $this->owner = null;
-        $this->templateKey = $template['template_key'];
-        $this->cancelEdit();
-        $this->outOfScope = false;
-        $this->name = $template['name'];
-        $this->pages = $template['pages'];
-        $this->cities = [];
-        $this->yearFrom = $this->yearTo = '';
-        $this->current = 0;
-        $this->answer = null;
-        $this->dirty = false;
-        $this->message = $this->error = null;
+        $locale = app()->getLocale();
+        $template = ReportTemplates::make($key, $locale);
+        $pages = $template['pages'];
+        $name = $template['name'];
+        if ($key === 'blank') {
+            foreach ($pages as $i => $page) {
+                if (($page['type'] ?? null) === 'page') {
+                    $pages[$i]['items'] = [];
+                }
+            }
+            $name = __('reports_page.new_report_name', ['date' => now()->locale($locale)->translatedFormat('j F Y')]);
+        }
+        try {
+            $report = $this->store()->create($this->account(), $this->freeName($name), $template['template_key'], [], $pages);
+        } catch (ValidationException $e) {
+            $this->refused($e);
+
+            return;
+        }
+        $this->openReport((int) $report->id);
+        $this->fresh = $this->reportId === (int) $report->id ? $this->reportId : null;
     }
 
     public function openReport(int|string $id): void
@@ -182,7 +308,14 @@ class ReportsPage extends Component
         if (! is_int($id) && preg_match('/\A\d{1,9}\z/', $id) !== 1) {
             return;
         }
+        if (! $this->flush()) {
+            return;
+        }
         $opened = $this->store()->open($this->account(), (int) $id);
+        if ((int) $id !== $this->reportId) {
+            $this->dropFresh();
+        }
+        $this->fresh = null;
         $report = $opened->report;
         $this->reportId = (int) $report->id;
         $this->lockVersion = (int) $report->lock_version;
@@ -190,7 +323,8 @@ class ReportsPage extends Component
         $this->shared = (bool) $report->is_shared;
         $this->owner = $opened->own ? null : (string) $report->account?->username;
         $this->templateKey = $report->template_key;
-        $this->cancelEdit();
+        $this->finishEdit();
+        $this->closeAsk();
         $this->outOfScope = $opened->outOfScope;
         $this->name = (string) $report->name;
         $this->pages = array_values((array) $report->pages);
@@ -198,171 +332,480 @@ class ReportsPage extends Component
         $this->yearFrom = (string) ($opened->params['year_from'] ?? '');
         $this->yearTo = (string) ($opened->params['year_to'] ?? '');
         $this->current = 0;
-        $this->answer = null;
         $this->dirty = false;
+        $this->conflict = false;
         $this->error = null;
+        $this->rev++;
         $this->message = match (true) {
             $opened->outOfScope => __('reports_page.out_of_scope'),
             $opened->citiesDropped > 0 => __('reports_page.cities_dropped', ['count' => $opened->citiesDropped]),
             default => null,
         };
+        $this->locationFor($this->reportId);
+    }
+
+    /** Back to the list (a pending change is saved first). */
+    public function closeReport(): void
+    {
+        if (! $this->flush()) {
+            return; // the refused save's error stays shown and the changes stay here
+        }
+        $this->dropFresh();
+        $this->fresh = null;
+        $this->finishEdit();
+        $this->closeAsk();
+        $this->reportId = null;
+        $this->lockVersion = 0;
+        $this->own = true;
+        $this->shared = false;
+        $this->owner = null;
+        $this->templateKey = null;
+        $this->outOfScope = false;
+        $this->conflict = false;
+        $this->name = '';
+        $this->pages = [];
+        $this->cities = [];
+        $this->yearFrom = $this->yearTo = '';
+        $this->dirty = false;
+        $this->error = null;
+        $this->locationFor(null);
+    }
+
+    /** A report a start button stored here and nobody changed is deleted again when another is opened or the list shown. */
+    private function dropFresh(): void
+    {
+        if ($this->fresh === null || $this->fresh !== $this->reportId || $this->dirty || $this->shared || ! $this->own) {
+            return;
+        }
+        try {
+            $this->store()->delete($this->account(), $this->fresh);
+        } catch (\Throwable) {
+            // already gone or no longer the viewer's: nothing to clean up
+        }
+        $this->fresh = null;
     }
 
     // ---------------------------------------------------------------- pages
 
+    /** Kept for the page list: the page whose editors open. */
     public function selectPage(int $index): void
     {
-        $this->cancelEdit();
+        $this->finishEdit();
         if (isset($this->pages[$index])) {
             $this->current = $index;
         }
     }
 
+    /** A new page at the end; a cover goes first and contents after the covers. */
     public function addPage(?string $type = 'page'): void
     {
+        $this->finishEdit();
         if (! $this->editable() || count($this->pages) >= ReportDefinition::MAX_PAGES) {
             return;
         }
-        $page = match ($type) {
-            'cover' => ['type' => 'cover', 'title' => $this->name !== '' ? mb_substr($this->name, 0, 200) : __('reports_page.new_cover')],
-            'contents' => ['type' => 'contents', 'title' => __('reports_page.contents')],
-            default => ['type' => 'page', 'title' => __('reports_page.new_page', ['n' => count($this->pages) + 1]), 'items' => []],
+        $covers = 0;
+        while (($this->pages[$covers]['type'] ?? null) === 'cover') {
+            $covers++;
+        }
+        [$page, $at] = match ($type) {
+            'cover' => [['type' => 'cover', 'title' => $this->name !== '' ? mb_substr($this->name, 0, ReportDefinition::MAX_TITLE) : __('reports_page.new_cover')], 0],
+            'contents' => [['type' => 'contents', 'title' => __('reports_page.contents')], $covers],
+            default => [['type' => 'page', 'title' => __('reports_page.new_page', ['n' => count($this->pages) + 1]), 'items' => []], count($this->pages)],
         };
-        array_splice($this->pages, $this->current + 1, 0, [$page]);
-        $this->current = min($this->current + 1, count($this->pages) - 1);
+        array_splice($this->pages, $at, 0, [$page]);
+        $this->current = $at;
+        $this->rev++;
         $this->changed();
+        $this->dispatch('report-scroll', id: 'rp-page-'.$at);
     }
 
     public function removePage(int $index): void
     {
-        $this->cancelEdit();
+        $this->finishEdit();
+        $this->closeAsk();
         if (! $this->editable() || ! isset($this->pages[$index]) || count($this->pages) <= 1) {
             return;
         }
         array_splice($this->pages, $index, 1);
         $this->current = max(0, min($this->current, count($this->pages) - 1));
+        $this->rev++;
         $this->changed();
     }
 
     public function movePage(int $index, int $delta): void
     {
-        $this->cancelEdit();
+        $this->finishEdit();
+        $this->closeAsk();
         $to = $index + ($delta < 0 ? -1 : 1);
         if (! $this->editable() || ! isset($this->pages[$index], $this->pages[$to])) {
             return;
         }
         [$this->pages[$index], $this->pages[$to]] = [$this->pages[$to], $this->pages[$index]];
         $this->current = $to;
+        $this->rev++;
         $this->changed();
+        $this->dispatch('report-scroll', id: 'rp-page-'.$to);
     }
 
-    // ---------------------------------------------------------------- items of the current page
-
-    private function contentPage(): ?int
+    /** A new page at the end holding one table or chart; its number (1-based), or null when the report is full. */
+    private function appendPage(array $item): ?int
     {
-        return ($this->pages[$this->current]['type'] ?? null) === 'page' ? $this->current : null;
+        $last = count($this->pages) - 1;
+        if ($last >= 0 && ($this->pages[$last]['type'] ?? null) === 'page' && ($this->pages[$last]['items'] ?? []) === []) {
+            // The empty page a blank report starts with takes it.
+            $this->pages[$last]['items'][] = $item;
+            if (isset($item['title'])) {
+                $this->pages[$last]['title'] = (string) $item['title'];
+            }
+        } elseif (count($this->pages) >= ReportDefinition::MAX_PAGES) {
+            $this->error = __('report_saved.errors.pages', ['max' => ReportDefinition::MAX_PAGES]);
+
+            return null;
+        } else {
+            $this->pages[] = ['type' => 'page', 'title' => (string) ($item['title'] ?? __('reports_page.new_page', ['n' => count($this->pages) + 1])), 'items' => [$item]];
+        }
+        $this->current = count($this->pages) - 1;
+        $this->changed();
+
+        return count($this->pages);
     }
 
-    public function addItem(string $type): void
+    // ---------------------------------------------------------------- items
+
+    /** The content page an item action works on: the given page, else the current one (the page of the open editor). */
+    private function contentPage(?int $page = null): ?int
     {
-        $p = $this->contentPage();
+        $page ??= $this->current;
+
+        return ($this->pages[$page]['type'] ?? null) === 'page' ? $page : null;
+    }
+
+    /** A writing block (text), a section title or a note at a place of a page (default: its end). */
+    public function addItem(string $type, ?int $page = null, ?int $at = null): void
+    {
+        $this->finishEdit();
+        $p = $this->contentPage($page);
         if (! $this->editable() || $p === null || count($this->pages[$p]['items']) >= ReportDefinition::MAX_ITEMS) {
             return;
         }
         $item = match ($type) {
             'section' => ['type' => 'section', 'title' => __('reports_page.new_section')],
-            'text' => ['type' => 'text', 'paragraphs' => [__('reports_page.new_text')]],
+            'text' => ['type' => 'text', 'blocks' => []],
             'note' => ['type' => 'note', 'text' => __('reports_page.new_note')],
             default => null,
         };
-        if ($item !== null) {
-            $this->pages[$p]['items'][] = $item;
-            $this->changed();
+        if ($item === null) {
+            return;
+        }
+        $count = count($this->pages[$p]['items']);
+        $at = $at === null ? $count : max(0, min($at, $count));
+        array_splice($this->pages[$p]['items'], $at, 0, [$item]);
+        $this->closeAsk();
+        $this->rev++;
+        $this->changed();
+        if ($type === 'text') {
+            $this->dispatch('report-focus', id: 'rp-w-'.$p.'-'.$at);
         }
     }
 
-    public function removeItem(int $index): void
+    public function removeItem(int $index, ?int $page = null): void
     {
-        $this->cancelEdit();
-        $p = $this->contentPage();
+        $this->finishEdit();
+        $p = $this->contentPage($page);
         if (! $this->editable() || $p === null || ! isset($this->pages[$p]['items'][$index])) {
             return;
         }
         array_splice($this->pages[$p]['items'], $index, 1);
+        $this->closeAsk();
+        $this->rev++;
         $this->changed();
     }
 
-    public function moveItem(int $index, int $delta): void
+    public function moveItem(int $index, int $delta, ?int $page = null): void
     {
-        $this->cancelEdit();
-        $p = $this->contentPage();
+        $this->finishEdit();
+        $p = $this->contentPage($page);
         $to = $index + ($delta < 0 ? -1 : 1);
         if (! $this->editable() || $p === null || ! isset($this->pages[$p]['items'][$index], $this->pages[$p]['items'][$to])) {
             return;
         }
         $items = &$this->pages[$p]['items'];
         [$items[$index], $items[$to]] = [$items[$to], $items[$index]];
+        $this->closeAsk();
+        $this->rev++;
         $this->changed();
     }
 
-    /** The paragraphs (or bullets) of a text item from one text box, one per line. */
-    public function setLines(int $index, string $part, string $value): void
+    /** The blocks of a text item: its own, or an older item's paragraphs then bullets. */
+    public static function blocksOf(array $item): array
     {
-        $p = $this->contentPage();
-        if (! $this->editable() || $p === null || ($this->pages[$p]['items'][$index]['type'] ?? null) !== 'text' || ! in_array($part, ['paragraphs', 'bullets'], true)) {
+        if (isset($item['blocks']) && is_array($item['blocks'])) {
+            return array_values($item['blocks']);
+        }
+
+        return [
+            ...array_map(fn ($line) => ['kind' => 'p', 'text' => (string) $line], (array) ($item['paragraphs'] ?? [])),
+            ...array_map(fn ($line) => ['kind' => 'li', 'text' => (string) $line], (array) ($item['bullets'] ?? [])),
+        ];
+    }
+
+    /**
+     * Whatever the browser sends reduced to plain blocks: a kind of p, h or li and one line of plain text without control
+     * characters, "**" in pairs, "{{n:key}}" only for the item's own live numbers; empty blocks go.
+     *
+     * @return list<array{kind: string, text: string}>
+     */
+    public static function cleanBlocks(mixed $blocks, array $numberKeys): array
+    {
+        $clean = [];
+        foreach (is_array($blocks) ? array_values($blocks) : [] as $block) {
+            if (! is_array($block) || ! is_string($block['text'] ?? null)) {
+                continue;
+            }
+            $kind = in_array($block['kind'] ?? null, self::BLOCK_KINDS, true) ? $block['kind'] : 'p';
+            // Plain text: "<" stays a character (every output escapes it).
+            $text = mb_substr($block['text'], 0, ReportDefinition::MAX_TEXT * 2);
+            $text = (string) preg_replace('/[\x00-\x1F\x7F\x{200B}-\x{200D}\x{2028}\x{2029}\x{FEFF}]+/u', ' ', $text);
+            $text = (string) preg_replace_callback('/\{\{(.*?)\}\}/su', fn ($m) => str_starts_with($m[1], 'n:') && in_array(substr($m[1], 2), $numberKeys, true) ? $m[0] : '', $text);
+            $parts = preg_split('/(\{\{n:[a-z][a-z0-9_]{0,31}\}\})/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+            $text = implode('', array_map(fn ($part, $i) => $i % 2 === 1 ? $part : str_replace(['{{', '}}'], '', $part), $parts, array_keys($parts)));
+            $text = (string) preg_replace('/\*{3,}/', '**', $text);
+            if (substr_count($text, '**') % 2 === 1) {
+                $last = strrpos($text, '**');
+                $text = substr($text, 0, $last).substr($text, $last + 2);
+            }
+            $text = str_replace('****', '', $text);
+            $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+            if ($text === '' || trim(str_replace('**', '', $text)) === '') {
+                continue;
+            }
+            if (mb_strlen($text) > ReportDefinition::MAX_TEXT) {
+                $text = mb_substr($text, 0, ReportDefinition::MAX_TEXT);
+                if (substr_count($text, '**') % 2 === 1) {
+                    $last = strrpos($text, '**');
+                    $text = substr($text, 0, $last).substr($text, $last + 2);
+                }
+                $text = rtrim($text);
+            }
+            $clean[] = ['kind' => $kind, 'text' => $text];
+            if (count($clean) >= ReportDefinition::MAX_LINES) {
+                break;
+            }
+        }
+
+        return $clean;
+    }
+
+    /** The text of a writing block from the browser editor; an older text item takes the new shape. */
+    public function setBlocks(int $page, int $index, mixed $blocks): void
+    {
+        $p = $this->contentPage($page);
+        $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
+        if (! $this->editable() || ($item['type'] ?? null) !== 'text') {
             return;
         }
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', mb_substr($value, 0, 20000)) ?: []), fn ($l) => $l !== ''));
-        if ($lines === []) {
-            unset($this->pages[$p]['items'][$index][$part]);
-        } else {
-            $this->pages[$p]['items'][$index][$part] = $lines;
+        $clean = self::cleanBlocks($blocks, array_column((array) ($item['numbers'] ?? []), 'key'));
+        $new = ['type' => 'text', 'blocks' => $clean, ...(isset($item['numbers']) ? ['numbers' => $item['numbers']] : [])];
+        if ($new === $item) {
+            $this->skipRender();
+
+            return;
         }
+        $quiet = $this->message === null && $this->error === null && ! $this->conflict;
+        $sent = array_map(fn ($b) => is_array($b) ? ['kind' => $b['kind'] ?? null, 'text' => $b['text'] ?? null] : null, is_array($blocks) ? array_values($blocks) : []);
+        $this->pages[$p]['items'][$index] = $new;
         $this->changed();
+        if ($sent !== $clean) {
+            $this->rev++; // the server changed the text: the editor shows the stored one
+
+            return;
+        }
+        // Only the text changed: saved now, and the page (whose figures do not depend on it) is not computed again.
+        $this->save();
+        if ($quiet && $this->error === null && ! $this->dirty) {
+            $this->skipRender();
+        }
     }
 
-    // ---------------------------------------------------------------- editing a table or chart (X6.3 R3c)
-
-    private function editor(): ReportItemEditor
+    /** "{{n:key}}" of a live number is still in the text or note: the number cannot be removed. */
+    private static function numberUsed(array $item, string $key): bool
     {
-        return app(ReportItemEditor::class);
+        $lines = ($item['type'] ?? null) === 'note' ? [(string) ($item['text'] ?? '')] : array_column(self::blocksOf($item), 'text');
+
+        return str_contains(implode("\n", $lines), '{{n:'.$key.'}}');
     }
 
-    public function editItem(int $index): void
+    /** A text item whose text ends with "{{n:key}}" for each of the keys it does not show yet. */
+    private static function withTokens(array $item, array $keys): array
     {
-        $p = $this->contentPage();
+        $missing = array_values(array_filter($keys, fn ($key) => ! self::numberUsed($item, $key)));
+        if ($missing === [] || ($item['type'] ?? null) !== 'text') {
+            return $item;
+        }
+        $blocks = self::blocksOf($item);
+        $tokens = implode(' ', array_map(fn ($key) => '{{n:'.$key.'}}', $missing));
+        if ($blocks === []) {
+            $blocks[] = ['kind' => 'p', 'text' => $tokens];
+        } else {
+            $blocks[count($blocks) - 1]['text'] .= ' '.$tokens;
+        }
+        unset($item['paragraphs'], $item['bullets']);
+
+        return ['type' => 'text', 'blocks' => $blocks, ...array_diff_key($item, ['type' => 1, 'blocks' => 1])];
+    }
+
+    /** The shape of a table or chart (table, bars, horizontal bars, pie), checked like any edit of it. */
+    public function setKind(int $page, int $index, string $kind): void
+    {
+        if (! in_array($kind, ReportItemEditor::KINDS, true)) {
+            return;
+        }
+        $p = $this->contentPage($page);
         $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
         if (! $this->editable() || ! in_array($item['type'] ?? null, ['table', 'chart'], true)) {
             return;
         }
+        if ($this->editing === $index && $p === $this->current && ! $this->numbersMode()) {
+            $this->draft['kind'] = $kind;
+            $this->tryApply();
+
+            return;
+        }
+        $draft = $this->editor()->draft($item);
+        $draft['kind'] = $kind;
+        try {
+            $new = $this->editor()->item($this->account(), $draft);
+        } catch (ValidationException $e) {
+            $this->error = collect($e->errors())->flatten()->first();
+
+            return;
+        }
+        if ($new !== $item) {
+            $this->pages[$p]['items'][$index] = $new;
+            $this->changed();
+        }
+    }
+
+    // ---------------------------------------------------------------- editing a table, chart or numbers in place
+
+    public function editItem(int $index, ?int $page = null): void
+    {
+        $this->finishEdit();
+        $p = $this->contentPage($page);
+        $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
+        if (! $this->editable() || ! in_array($item['type'] ?? null, ['table', 'chart'], true)) {
+            return;
+        }
+        $this->current = $p;
         $this->editing = $index;
+        $this->editingOriginal = $item;
         $this->draft = $this->editor()->draft($item);
+        $this->showConditions = ($this->draft['where']['groups'] ?? []) !== [];
         $this->draftError = null;
     }
 
-    /** X5.8: the cards of a cards item, or the live numbers ({{n:key}}) of a text or note. */
-    public function editNumbers(int $index): void
+    /** The cards of a cards item, or the live numbers ({{n:key}}) of a text or note. */
+    public function editNumbers(int $index, ?int $page = null): void
     {
-        $p = $this->contentPage();
+        $this->finishEdit();
+        $p = $this->contentPage($page);
         $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
         if (! $this->editable() || ! (in_array($item['type'] ?? null, ['text', 'note'], true) || (($item['type'] ?? null) === 'cards' && isset($item['cards'])))) {
             return;
         }
+        $this->current = $p;
         $this->editing = $index;
+        $this->editingOriginal = $item;
         $this->draft = $this->editor()->numbersDraft($item);
         $this->draftError = null;
     }
 
-    public function cancelEdit(): void
+    /** "+ number" of a writing block: a new live number, written at the end of its text and then chosen in the form under it. */
+    public function addNumber(int $page, int $index): void
+    {
+        $this->editNumbers($index, $page);
+        if ($this->editing !== $index || ! $this->numbersMode() || ($this->draft['item'] ?? '') !== 'text'
+            || count($this->draft['entries'] ?? []) >= ReportDefinition::MAX_NUMBERS) {
+            return;
+        }
+        $entry = $this->editor()->newEntry($this->account(), $this->draft);
+        $this->draft['entries'][] = $entry;
+        $this->insertKeys = [(string) $entry['key']];
+        $this->tryApply();
+    }
+
+    /** Leaves the editor; what it changed stays (every change is applied as it is made). */
+    public function finishEdit(): void
     {
         $this->editing = null;
+        $this->editingOriginal = null;
+        $this->insertKeys = [];
         $this->draft = [];
         $this->draftError = null;
+        $this->showConditions = false;
+    }
+
+    /** Puts the item back as it was when its editor opened, and leaves the editor. */
+    public function cancelEdit(): void
+    {
+        $p = $this->contentPage();
+        if ($this->editable() && $p !== null && $this->editing !== null && $this->editingOriginal !== null
+            && isset($this->pages[$p]['items'][$this->editing]) && $this->pages[$p]['items'][$this->editing] !== $this->editingOriginal) {
+            $this->pages[$p]['items'][$this->editing] = $this->editingOriginal;
+            $this->rev++;
+            $this->changed();
+        }
+        $this->finishEdit();
     }
 
     private function numbersMode(): bool
     {
         return ($this->draft['mode'] ?? null) === 'numbers';
+    }
+
+    /**
+     * The form applied to its item when ReportItemEditor and ReportDefinition accept it; else the reason is shown and the item stays.
+     */
+    private function tryApply(): bool
+    {
+        $p = $this->contentPage();
+        if (! $this->editable() || $p === null || $this->editing === null || ! isset($this->pages[$p]['items'][$this->editing])) {
+            return false;
+        }
+        $item = $this->pages[$p]['items'][$this->editing];
+        try {
+            if ($this->numbersMode()) {
+                $base = $this->insertKeys === [] ? $item : self::withTokens($item, array_values(array_intersect($this->insertKeys, array_column($this->draft['entries'] ?? [], 'key'))));
+                $new = $this->editor()->numbersItem($this->account(), $this->draft, $base);
+            } else {
+                $new = $this->editor()->item($this->account(), $this->draft);
+            }
+        } catch (ValidationException $e) {
+            $this->draftError = collect($e->errors())->flatten()->first();
+
+            return false;
+        }
+        $this->draftError = null;
+        if ($new !== $item) {
+            if (($item['type'] ?? null) === 'text' && ($new['blocks'] ?? null) !== ($item['blocks'] ?? null)) {
+                $this->rev++;
+            }
+            $this->pages[$p]['items'][$this->editing] = $new;
+            $this->changed();
+        }
+
+        return true;
+    }
+
+    /** Applies the form and leaves the editor ("done"); a refusal keeps it open with its reason. */
+    public function applyEdit(): void
+    {
+        if ($this->editing === null) {
+            return;
+        }
+        if ($this->tryApply()) {
+            $this->finishEdit();
+        }
     }
 
     /** The source of the part of the draft a key belongs to: a card's or live number's own, else the table's or chart's. */
@@ -378,7 +821,7 @@ class ReportsPage extends Component
 
     /**
      * A new source resets the fields and conditions; a new row or column field resets its grain, groups and bands; a condition's new
-     * field or relation resets its operator and values.
+     * field or relation resets its operator and values. Then the form is applied when it is valid.
      */
     public function updatedDraft(mixed $value, ?string $key = null): void
     {
@@ -416,12 +859,51 @@ class ReportsPage extends Component
             $subject = (string) Arr::get($this->draft, $m[1].'.subject');
             Arr::set($this->draft, $m[1], [...ReportItemEditor::emptyCondition(), 'subject' => $subject, 'op' => $this->editor()->firstOp($dataset, $subject)]);
         }
+        $this->tryApply();
+    }
+
+    /** The sentence's "show [measure]": a measure of the source ("type" or "type|field"), or "source:key" for a count of another source. */
+    public function sentenceMeasure(string $value): void
+    {
+        if ($this->editing === null || $this->numbersMode() || ! $this->editable()) {
+            return;
+        }
+        if (str_starts_with($value, 'source:')) {
+            $this->draft['source'] = substr($value, 7);
+            $this->updatedDraft($this->draft['source'], 'source');
+
+            return;
+        }
+        [$type, $field] = array_pad(explode('|', $value, 2), 2, '');
+        $this->draft['measures'][0]['type'] = $type;
+        $this->draft['measures'][0]['field'] = $field;
+        $this->updatedDraft($type, 'measures.0.type');
+    }
+
+    /** The sentence's "for [all / chosen conditions]". */
+    public function sentenceScope(string $value): void
+    {
+        if ($this->editing === null || $this->numbersMode() || ! $this->editable()) {
+            return;
+        }
+        if ($value === 'all') {
+            $this->draft = [...$this->draft, 'filters' => [], 'whereOriginal' => null, 'where' => ReportItemEditor::treeDraft(null), 'reset' => true];
+            $this->showConditions = false;
+            $this->tryApply();
+
+            return;
+        }
+        $this->showConditions = true;
+        if (($this->draft['where']['groups'] ?? []) === []) {
+            $this->addCondition('where');
+        }
     }
 
     public function addMeasure(): void
     {
         if ($this->editing !== null && ! $this->numbersMode() && count($this->draft['measures'] ?? []) < ReportSpec::MAX_MEASURES) {
             $this->draft['measures'][] = ReportItemEditor::newMeasure($this->draft['measures']);
+            $this->tryApply();
         }
     }
 
@@ -429,6 +911,7 @@ class ReportsPage extends Component
     {
         if ($this->editing !== null && ! $this->numbersMode() && count($this->draft['measures'] ?? []) > 1 && isset($this->draft['measures'][$index])) {
             array_splice($this->draft['measures'], $index, 1);
+            $this->tryApply();
         }
     }
 
@@ -446,6 +929,7 @@ class ReportsPage extends Component
         if ($bands !== null && count($bands) < ReportSpec::MAX_BANDS) {
             $bands[] = ['from' => '', 'to' => '', 'label' => ''];
             Arr::set($this->draft, $path.'.bands', $bands);
+            $this->tryApply();
         }
     }
 
@@ -456,6 +940,7 @@ class ReportsPage extends Component
         if (isset($bands[$index])) {
             array_splice($bands, $index, 1);
             Arr::set($this->draft, $path.'.bands', $bands);
+            $this->tryApply();
         }
     }
 
@@ -465,10 +950,11 @@ class ReportsPage extends Component
         $path = $this->dimensionPath($dimension);
         if ($path !== null) {
             Arr::set($this->draft, $path.'.groups', []);
+            $this->tryApply();
         }
     }
 
-    /** X5.8: a new named group of values (its values are then ticked in the form). */
+    /** A new named group of values (its values are then ticked in the form). */
     public function addGroup(string $dimension): void
     {
         $path = $this->dimensionPath($dimension);
@@ -476,6 +962,7 @@ class ReportsPage extends Component
         if ($groups !== null && count($groups) < ReportSpec::MAX_GROUPS) {
             $groups[] = ['label' => __('reports_page.new_group', ['n' => count($groups) + 1]), 'values' => []];
             Arr::set($this->draft, $path.'.groups', $groups);
+            $this->tryApply();
         }
     }
 
@@ -486,15 +973,17 @@ class ReportsPage extends Component
         if (isset($groups[$index])) {
             array_splice($groups, $index, 1);
             Arr::set($this->draft, $path.'.groups', $groups);
+            $this->tryApply();
         }
     }
 
-    /** X5.7: one more row field under the rows (tables only; a chart keeps one row field). */
+    /** One more row field under the rows (tables only; a chart keeps one row field). */
     public function addSubrow(): void
     {
         $dataset = $this->editing === null || $this->numbersMode() ? null : $this->draftSource('source');
         if ($dataset !== null && count($this->draft['subrows'] ?? []) < ReportSpec::MAX_SUBROWS) {
             $this->draft['subrows'][] = $this->editor()->newSubrow($this->draft, $dataset);
+            $this->tryApply();
         }
     }
 
@@ -503,6 +992,7 @@ class ReportsPage extends Component
         if ($this->editing !== null && ! $this->numbersMode() && isset($this->draft['subrows'][$index])) {
             array_splice($this->draft['subrows'], $index, 1);
             $this->draft['original']['subrows'] = []; // the levels moved: none of them is the item's own any more
+            $this->tryApply();
         }
     }
 
@@ -516,7 +1006,7 @@ class ReportsPage extends Component
         return is_array(Arr::get($this->draft, $path)) ? $path : null;
     }
 
-    /** X5.7: one more condition in a group (no group: a new group of its own). */
+    /** One more condition in a group (no group: a new group of its own). */
     public function addCondition(string $path, ?int $group = null): void
     {
         $path = $this->treePath($path);
@@ -534,6 +1024,9 @@ class ReportsPage extends Component
             $tree['groups'][$group]['items'][] = ReportItemEditor::emptyCondition();
         }
         Arr::set($this->draft, $path, $tree);
+        if ($path === 'where') {
+            $this->showConditions = true;
+        }
     }
 
     public function removeCondition(string $path, int $group, int $index): void
@@ -548,14 +1041,16 @@ class ReportsPage extends Component
             array_splice($tree['groups'], $group, 1);
         }
         Arr::set($this->draft, $path, $tree);
+        $this->tryApply();
     }
 
-    /** X5.8: a new card, or a new live number with a key of its own. */
+    /** A new card, or a new live number with a key of its own. */
     public function addEntry(): void
     {
         $max = ($this->draft['item'] ?? '') === 'cards' ? ReportDefinition::MAX_CARDS : ReportDefinition::MAX_NUMBERS;
         if ($this->editing !== null && $this->numbersMode() && count($this->draft['entries'] ?? []) < $max) {
             $this->draft['entries'][] = $this->editor()->newEntry($this->account(), $this->draft);
+            $this->tryApply();
         }
     }
 
@@ -568,7 +1063,7 @@ class ReportsPage extends Component
         }
         $item = $this->pages[$p]['items'][$this->editing] ?? [];
         $key = (string) $this->draft['entries'][$index]['key'];
-        if (($item['type'] ?? null) !== 'cards' && $key !== '' && ReportItemEditor::numberInUse($item, $key)) {
+        if (($item['type'] ?? null) !== 'cards' && $key !== '' && self::numberUsed($item, $key)) {
             $this->draftError = __('reports_page.number_in_use', ['key' => '{{n:'.$key.'}}']);
 
             return;
@@ -580,32 +1075,11 @@ class ReportsPage extends Component
         }
         $this->draftError = null;
         array_splice($this->draft['entries'], $index, 1);
+        $this->insertKeys = array_values(array_diff($this->insertKeys, [$key]));
+        $this->tryApply();
     }
 
-    /** Checks the form (sources, fields and relations the account may use, then ReportDefinition) and only then replaces the item. */
-    public function applyEdit(): void
-    {
-        $p = $this->contentPage();
-        if (! $this->editable() || $p === null || $this->editing === null || ! isset($this->pages[$p]['items'][$this->editing])) {
-            $this->cancelEdit();
-
-            return;
-        }
-        try {
-            $item = $this->numbersMode()
-                ? $this->editor()->numbersItem($this->account(), $this->draft, $this->pages[$p]['items'][$this->editing])
-                : $this->editor()->item($this->account(), $this->draft);
-        } catch (ValidationException $e) {
-            $this->draftError = collect($e->errors())->flatten()->first();
-
-            return;
-        }
-        $this->pages[$p]['items'][$this->editing] = $item;
-        $this->cancelEdit();
-        $this->changed();
-    }
-
-    /** wire:model on titles and texts: empty optional texts are taken out, so the definition stays valid. */
+    /** wire:model on titles and texts: empty optional texts are taken out and an empty page title gets one, so the definition stays valid. */
     public function updatedPages(): void
     {
         if (! $this->editable()) {
@@ -616,6 +1090,10 @@ class ReportsPage extends Component
                 if (array_key_exists($optional, $page) && trim((string) $page[$optional]) === '') {
                     unset($this->pages[$i][$optional]);
                 }
+            }
+            if ($page['type'] !== 'contents' && trim((string) ($page['title'] ?? '')) === '') {
+                $this->pages[$i]['title'] = $page['type'] === 'cover' ? ($this->name !== '' ? mb_substr($this->name, 0, ReportDefinition::MAX_TITLE) : __('reports_page.new_cover'))
+                    : __('reports_page.new_page', ['n' => $i + 1]);
             }
             foreach ($page['items'] ?? [] as $j => $item) {
                 if (in_array($item['type'] ?? null, ['table', 'chart'], true) && array_key_exists('title', $item) && trim((string) $item['title']) === '') {
@@ -628,31 +1106,74 @@ class ReportsPage extends Component
 
     public function updatedName(): void
     {
-        $this->changed();
+        if ($this->editable()) {
+            $this->changed();
+        }
     }
 
     public function updatedCities(): void
     {
         $this->cities = array_values(array_unique(array_map('intval', array_filter($this->cities, 'is_numeric'))));
-        $this->changed();
+        if ($this->editable()) {
+            $this->changed();
+        }
     }
 
     public function updatedYearFrom(): void
     {
-        $this->changed();
+        if ($this->editable()) {
+            $this->changed();
+        }
     }
 
     public function updatedYearTo(): void
     {
-        $this->changed();
+        if ($this->editable()) {
+            $this->changed();
+        }
     }
 
-    // ---------------------------------------------------------------- question
+    // ---------------------------------------------------------------- "table or chart" by a sentence
 
+    /** Opens the sentence box at a place of a page. */
+    public function openAsk(int $page, int $at): void
+    {
+        $this->finishEdit();
+        if (! $this->editable() || ($this->pages[$page]['type'] ?? null) !== 'page') {
+            return;
+        }
+        $this->askPage = $page;
+        $this->askIndex = max(0, min($at, count($this->pages[$page]['items'])));
+        $this->question = '';
+        $this->error = null;
+        $this->dispatch('report-focus', id: 'rp-ask-input');
+    }
+
+    public function closeAsk(): void
+    {
+        $this->askPage = null;
+        $this->askIndex = null;
+    }
+
+    /** A ready question of the chips. */
+    public function askSuggestion(string $key): void
+    {
+        if (in_array($key, self::SUGGESTIONS, true)) {
+            $this->question = (string) __('reports_page.suggestions.'.$key);
+            $this->ask();
+        }
+    }
+
+    /**
+     * The sentence becomes a table (or the chosen kind) at the place of the open box, or a new page at the end; the person then
+     * changes its shape or what it shows in place.
+     */
     public function ask(): void
     {
-        $this->answer = null;
         $this->error = null;
+        if (! $this->editable()) {
+            return;
+        }
         if (! in_array($this->questionKind, ReportQuestion::KINDS, true)) {
             $this->questionKind = 'table';
         }
@@ -662,45 +1183,20 @@ class ReportsPage extends Component
 
             return;
         }
-        $this->answer = $answer;
-    }
-
-    /** Changes the kind of the waiting answer (table, bars, horizontal bars, pie) without asking again. */
-    public function updatedQuestionKind(): void
-    {
-        if (! in_array($this->questionKind, ReportQuestion::KINDS, true)) {
-            $this->questionKind = 'table';
-        }
-        if ($this->answer !== null) {
-            $item = $this->answer['item'];
-            $this->answer['item'] = $this->questionKind === 'table'
-                ? array_filter(['type' => 'table', 'title' => $item['title'] ?? null, 'data' => $item['data']], fn ($v) => $v !== null)
-                : array_filter(['type' => 'chart', 'chart' => $this->questionKind, 'title' => $item['title'] ?? null, 'data' => $item['data']], fn ($v) => $v !== null);
-        }
-    }
-
-    /** Adds the answer to the current page, or as a new page of its own. */
-    public function addAnswer(bool $newPage): void
-    {
-        if (! $this->editable() || $this->answer === null) {
+        $item = $answer['item'];
+        $p = $this->askPage;
+        if ($p !== null && ($this->pages[$p]['type'] ?? null) === 'page' && count($this->pages[$p]['items']) < ReportDefinition::MAX_ITEMS) {
+            $at = max(0, min((int) $this->askIndex, count($this->pages[$p]['items'])));
+            array_splice($this->pages[$p]['items'], $at, 0, [$item]);
+            $this->current = $p;
+            $this->rev++;
+            $this->changed();
+        } elseif ($this->appendPage($item) === null) {
             return;
         }
-        $item = $this->answer['item'];
-        $p = $this->contentPage();
-        if ($newPage || $p === null || count($this->pages[$p]['items']) >= ReportDefinition::MAX_ITEMS) {
-            if (count($this->pages) >= ReportDefinition::MAX_PAGES) {
-                $this->error = __('report_saved.errors.pages', ['max' => ReportDefinition::MAX_PAGES]);
-
-                return;
-            }
-            array_splice($this->pages, $this->current + 1, 0, [['type' => 'page', 'title' => (string) ($item['title'] ?? __('reports_page.new_page', ['n' => count($this->pages) + 1])), 'items' => [$item]]]);
-            $this->current++;
-        } else {
-            $this->pages[$p]['items'][] = $item;
-        }
-        $this->answer = null;
+        $this->closeAsk();
         $this->question = '';
-        $this->changed();
+        $this->message = trim(__('reports_page.answer_added').' '.implode(' ', array_values(array_filter((array) ($answer['notes'] ?? []), 'is_string'))));
     }
 
     // ---------------------------------------------------------------- save, share, delete
@@ -715,28 +1211,38 @@ class ReportsPage extends Component
         ];
     }
 
+    /** The definition to store, print or compute: writing blocks still empty are left out. */
+    private function storedPages(): array
+    {
+        $pages = $this->pages;
+        foreach ($pages as $i => $page) {
+            if (($page['type'] ?? null) !== 'page') {
+                continue;
+            }
+            $pages[$i]['items'] = array_values(array_filter((array) ($page['items'] ?? []),
+                fn ($item) => ($item['type'] ?? null) !== 'text' || self::blocksOf((array) $item) !== []));
+        }
+
+        return $pages;
+    }
+
     private function refused(ValidationException $e): void
     {
         $this->message = null;
         $this->error = collect($e->errors())->flatten()->first() ?? __('reports_page.not_saved');
     }
 
+    /** Saves the owner's open report over the version it holds; a save made meanwhile elsewhere refuses it (a conflict). */
     public function save(): void
     {
         if (! $this->editable()) {
             return;
         }
-        $account = $this->account();
         try {
-            if ($this->reportId === null) {
-                $report = $this->store()->create($account, $this->name, $this->templateKey, $this->params(), $this->pages);
-                $this->reportId = (int) $report->id;
-                $this->own = true;
-            } else {
-                $report = $this->store()->update($account, $this->reportId, $this->lockVersion,
-                    ['name' => $this->name, 'params' => $this->params(), 'pages' => $this->pages]);
-            }
+            $report = $this->store()->update($this->account(), (int) $this->reportId, $this->lockVersion,
+                ['name' => $this->name, 'params' => $this->params(), 'pages' => $this->storedPages()]);
         } catch (ValidationException $e) {
+            $this->conflict = array_key_exists('lock_version', $e->errors());
             $this->refused($e);
 
             return;
@@ -744,23 +1250,65 @@ class ReportsPage extends Component
         $this->lockVersion = (int) $report->lock_version;
         $this->name = (string) $report->name;
         $this->dirty = false;
+        $this->conflict = false;
         $this->error = null;
-        $this->message = __('reports_page.saved');
+    }
+
+    /** A pending change is saved now (before opening another report or going back to the list). */
+    /** True when nothing is left unsaved (or the report is not the viewer's to save). */
+    private function flush(): bool
+    {
+        if (! $this->editable()) {
+            return true;
+        }
+        if ($this->dirty && ! $this->conflict) {
+            $this->save();
+        }
+        if ($this->dirty && $this->error === null) {
+            $this->error = __('reports_page.not_saved');
+        }
+
+        return ! $this->dirty;
+    }
+
+    /** After a conflict: this version is saved over the one saved elsewhere. */
+    public function saveOver(): void
+    {
+        if (! $this->editable() || ! $this->conflict) {
+            return;
+        }
+        $this->lockVersion = (int) $this->store()->open($this->account(), (int) $this->reportId)->report->lock_version;
+        $this->conflict = false;
+        $this->save();
+    }
+
+    /** After a conflict: the version saved elsewhere is opened (this one's changes are dropped). */
+    public function reloadSaved(): void
+    {
+        if ($this->reportId !== null) {
+            $this->dirty = false;
+            $this->conflict = false;
+            $this->openReport($this->reportId);
+        }
     }
 
     /**
-     * Save as: the edited report under a new name (the viewer's own copy). On someone else's shared report: a private copy of it
+     * A copy of the open report: the owner's under the given name (or a free one); someone else's shared report becomes a private copy
      * (ReportStore::copy(), the stored version, only the viewer's cities).
      */
     public function saveAs(): void
     {
+        if ($this->reportId === null) {
+            return;
+        }
         $account = $this->account();
         $name = trim($this->saveAsName);
         try {
-            if ($this->reportId !== null && ! $this->own) {
+            if (! $this->own) {
                 $report = $this->store()->copy($account, $this->reportId, $name === '' ? null : $name);
             } else {
-                $report = $this->store()->create($account, $name === '' ? $this->name : $name, $this->templateKey, $this->params(), $this->pages);
+                $this->flush();
+                $report = $this->store()->create($account, $name === '' ? $this->freeName($this->name) : $name, $this->templateKey, $this->params(), $this->storedPages());
             }
         } catch (ValidationException $e) {
             $this->refused($e);
@@ -774,10 +1322,10 @@ class ReportsPage extends Component
 
     public function toggleShare(): void
     {
-        if ($this->reportId === null || ! $this->own) {
+        if (! $this->editable()) {
             return;
         }
-        $report = $this->shared ? $this->store()->unshare($this->account(), $this->reportId) : $this->store()->share($this->account(), $this->reportId);
+        $report = $this->shared ? $this->store()->unshare($this->account(), (int) $this->reportId) : $this->store()->share($this->account(), (int) $this->reportId);
         $this->shared = (bool) $report->is_shared;
         $this->error = null;
         $this->message = __($this->shared ? 'reports_page.shared_on' : 'reports_page.shared_off');
@@ -785,11 +1333,13 @@ class ReportsPage extends Component
 
     public function deleteReport(): void
     {
-        if ($this->reportId === null || ! $this->own) {
+        if (! $this->editable()) {
             return;
         }
-        $this->store()->delete($this->account(), $this->reportId);
-        $this->startTemplate('blank');
+        $this->store()->delete($this->account(), (int) $this->reportId);
+        $this->dirty = false;
+        $this->fresh = null;
+        $this->closeReport();
         $this->message = __('reports_page.deleted');
     }
 
@@ -803,27 +1353,28 @@ class ReportsPage extends Component
 
     public function canExport(): bool
     {
-        return $this->hasScope() && app(ReportComputer::class)->scope($this->account(), $this->params(), export: true)['cities'] !== [];
+        return $this->reportId !== null && $this->hasScope() && app(ReportComputer::class)->scope($this->account(), $this->params(), export: true)['cities'] !== [];
     }
 
-    /** The saved report by its id when nothing changed since it was opened or saved; otherwise the edited one by a single-use token. */
+    /** The saved report by its id when it is saved as shown; otherwise the shown one by a single-use token. */
     public function download(string $format): void
     {
-        if (! in_array($format, ReportOutput::FORMATS, true)) {
+        if (! in_array($format, ReportOutput::FORMATS, true) || $this->reportId === null) {
             return;
         }
-        $account = $this->account();
         if (! $this->canExport()) {
             $this->error = __('reports_page.no_export');
 
             return;
         }
+        // Not saved (a conflict): the version shown goes out through a token; nothing here is dropped or closed.
+        $this->flush();
         $locale = app()->getLocale();
-        if ($this->reportId !== null && ! $this->dirty) {
+        if (! $this->dirty) {
             $url = route('reports.saved.document', ['locale' => $locale, 'report' => $this->reportId, 'format' => $format]);
         } else {
             try {
-                $token = app(ReportOutput::class)->issueToken($account, $format, $this->params(), $this->pages, $this->name);
+                $token = app(ReportOutput::class)->issueToken($this->account(), $format, $this->params(), $this->storedPages(), $this->name);
             } catch (ValidationException $e) {
                 $this->refused($e);
 
@@ -840,20 +1391,6 @@ class ReportsPage extends Component
 
     // ---------------------------------------------------------------- view
 
-    /** A short name of an item for the item list. */
-    public function itemLabel(array $item): string
-    {
-        $source = isset($item['data']['source']) ? DatasetRegistry::find((string) $item['data']['source']) : null;
-        $kind = $item['type'] === 'chart' ? __('reports_page.chart_'.($item['chart'] ?? 'bar')) : __('reports_page.item_'.$item['type']);
-        $detail = $item['title'] ?? ($item['type'] === 'cards' && isset($item['cards']) ? implode(' · ', array_column($item['cards'], 'label')) : null);
-        if ($detail === null && $source !== null) {
-            $rows = $item['data']['rows']['field'] ?? null;
-            $detail = $source->label().($rows !== null && $source->field($rows) ? ' · '.$source->field($rows)->label() : '');
-        }
-
-        return $kind.($detail !== null && $detail !== '' ? ' — '.mb_strimwidth((string) $detail, 0, 90, '…') : '');
-    }
-
     public function pageLabel(array $page): string
     {
         return match ($page['type'] ?? null) {
@@ -861,6 +1398,39 @@ class ReportsPage extends Component
             'contents' => (string) ($page['title'] ?? __('reports_page.contents')),
             default => (string) ($page['title'] ?? ''),
         };
+    }
+
+    /** A writing block as HTML: escaped text, "**x**" bold, "{{n:key}}" a live number shown with its value. */
+    public static function blocksHtml(array $item, array $values, bool $editable): string
+    {
+        $inline = function (string $text) use ($values, $editable): string {
+            $html = (string) preg_replace('/\*\*(.+?)\*\*/su', '<b>$1</b>', e($text));
+
+            return (string) preg_replace_callback('/\{\{n:([a-z][a-z0-9_]{0,31})\}\}/', fn ($m) => '<span class="rpb-num"'.($editable ? ' contenteditable="false"' : '')
+                .' data-key="'.$m[1].'">'.e((string) ($values[$m[1]] ?? '#'.$m[1])).'</span>', $html);
+        };
+        $html = '';
+        $list = false;
+        foreach (self::blocksOf($item) as $block) {
+            $inner = $inline((string) ($block['text'] ?? ''));
+            if (($block['kind'] ?? 'p') === 'li') {
+                $html .= ($list ? '' : '<ul>').'<li>'.$inner.'</li>';
+                $list = true;
+
+                continue;
+            }
+            $html .= ($list ? '</ul>' : '').(($block['kind'] ?? 'p') === 'h' ? '<h3>'.$inner.'</h3>' : '<p>'.$inner.'</p>');
+            $list = false;
+        }
+
+        return $html.($list ? '</ul>' : '');
+    }
+
+    /** A note as HTML: escaped text, "{{n:key}}" a live number shown with its value. */
+    public static function noteHtml(string $text, array $values): string
+    {
+        return (string) preg_replace_callback('/\{\{n:([a-z][a-z0-9_]{0,31})\}\}/', fn ($m) => '<span class="rpb-num" data-key="'.$m[1].'">'
+            .e((string) ($values[$m[1]] ?? '#'.$m[1])).'</span>', e($text));
     }
 
     /** The choices of the editors: only sources the account reads, fields a report may use and relations whose records it may read. */
@@ -902,7 +1472,7 @@ class ReportsPage extends Component
         return [
             // A search type a main source covers stays choosable only where a saved report already uses it (DatasetRegistry::UNLISTED).
             'sources' => array_map(fn ($d) => $d->label(), array_filter($sources,
-                fn ($key) => \App\Support\Datasets\DatasetRegistry::listed($key) || in_array($key, array_map('strval', $used), true), ARRAY_FILTER_USE_KEY)),
+                fn ($key) => DatasetRegistry::listed($key) || in_array($key, array_map('strval', $used), true), ARRAY_FILTER_USE_KEY)),
             'bySource' => $bySource,
             'fields' => $main['fields'] ?? [],
             'types' => $main['types'] ?? [],
@@ -910,43 +1480,113 @@ class ReportsPage extends Component
         ];
     }
 
+    /**
+     * The figures of the open report, computed once for the viewer: each table, chart or cards item as the report's own HTML, and the
+     * value of each live number. Every item is computed on a page of its own (and each live number as a note), so the HTML of one
+     * item is found by its page.
+     *
+     * @return array{css: string, items: array<string, string>, numbers: array<string, array<string, string>>}
+     */
+    private function figures(WebAccount $account, string $locale): array
+    {
+        $probes = [];
+        foreach ($this->pages as $p => $page) {
+            if (($page['type'] ?? null) !== 'page') {
+                continue;
+            }
+            foreach ($page['items'] as $j => $item) {
+                $type = $item['type'] ?? null;
+                if (in_array($type, ['table', 'chart', 'cards'], true)) {
+                    $probes[] = [['type' => 'page', 'title' => 'x', 'items' => [$item]], 'item', "{$p}.{$j}", []];
+                } elseif (in_array($type, ['text', 'note'], true) && ! empty($item['numbers'])) {
+                    foreach (array_chunk((array) $item['numbers'], ReportDefinition::MAX_ITEMS) as $chunk) {
+                        $notes = array_map(fn ($n) => ['type' => 'note', 'text' => '{{n:'.$n['key'].'}}', 'numbers' => [$n]], $chunk);
+                        $probes[] = [['type' => 'page', 'title' => 'x', 'items' => $notes], 'numbers', "{$p}.{$j}", array_column($chunk, 'key')];
+                    }
+                }
+            }
+        }
+        $out = ['css' => '', 'items' => [], 'numbers' => []];
+        foreach (array_chunk($probes, ReportDefinition::MAX_PAGES) as $chunk) {
+            $document = app(ReportOutput::class)->preview($account, $this->params(), array_column($chunk, 0), $locale, $this->name);
+            $html = app(HtmlReport::class)->fragment($document);
+            if ($out['css'] === '' && preg_match('~<style>(.*?)</style>~s', $html, $style) === 1) {
+                $out['css'] = $style[1];
+            }
+            preg_match_all('~<div class="rd-elements">(.*?)</div><footer class="rd-footer">~s', $html, $found);
+            foreach ($chunk as $k => [, $kind, $key, $keys]) {
+                if ($kind === 'item') {
+                    $out['items'][$key] = $found[1][$k] ?? '';
+
+                    continue;
+                }
+                $page = $document->pages[$k] ?? null;
+                foreach ($page instanceof ContentPage ? $page->elements : [] as $e => $element) {
+                    if ($element instanceof Note && isset($keys[$e])) {
+                        $out['numbers'][$key][$keys[$e]] = $element->text;
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** The list's rows with what they may download (reports.export in a city the report covers for the viewer). */
+    private function listRows(WebAccount $account): array
+    {
+        $list = $this->store()->list($account);
+        $ids = $list['own']->pluck('id')->merge($list['shared']->pluck('id'))->all();
+        $params = Report::query()->whereIn('id', $ids ?: [0])->get(['id', 'params'])->mapWithKeys(fn ($r) => [(int) $r->id => (array) $r->params]);
+        // The cities the viewer may export from (ReportOutput checks the same again when the file is asked for).
+        $exporting = app(ReportComputer::class)->scope($account, [], export: true)['cities'];
+        $exportable = function ($report) use ($params, $exporting): bool {
+            $named = array_map('intval', (array) ($params[(int) $report->id]['cities'] ?? []));
+
+            return $named === [] ? $exporting !== [] : array_intersect($named, $exporting) !== [];
+        };
+
+        return [
+            'own' => $list['own']->map(fn ($r) => ['report' => $r, 'export' => $exportable($r)])->all(),
+            'shared' => $list['shared']->map(fn ($r) => ['report' => $r, 'export' => $exportable($r)])->all(),
+        ];
+    }
+
     public function render(): View
     {
+        if ($this->dirty && $this->editable() && ! $this->conflict) {
+            $this->save(); // the owner's changes are saved when the request that made them ends
+        }
         $account = $this->account();
         $locale = app()->getLocale();
-        $output = app(ReportOutput::class);
-        $previewHtml = null;
-        $previewError = null;
-        try {
-            $previewHtml = $this->hasScope() ? $output->previewHtml($account, $this->params(), $this->pages, $locale, $this->name) : null;
-        } catch (ValidationException $e) {
-            $previewError = collect($e->errors())->flatten()->first();
+        if ($this->reportId === null) {
+            return view('livewire.reports-page', ['open' => false, 'rows' => $this->listRows($account), 'starts' => ['city_statistical', 'blank']]);
         }
-        $previewError ??= $this->hasScope() ? null : __('reports_page.out_of_scope');
-        $answerHtml = null;
-        if ($this->answer !== null) {
+
+        $figures = ['css' => '', 'items' => [], 'numbers' => []];
+        $previewError = null;
+        if ($this->hasScope()) {
             try {
-                $answerHtml = $output->previewHtml($account, $this->params(),
-                    [['type' => 'page', 'title' => (string) ($this->answer['item']['title'] ?? __('reports_page.answer')), 'items' => [$this->answer['item']]]], $locale, $this->name);
-            } catch (ValidationException) {
-                $this->answer = null;
+                $figures = $this->figures($account, $locale);
+            } catch (ValidationException $e) {
+                $previewError = collect($e->errors())->flatten()->first();
             }
+        } else {
+            $previewError = __('reports_page.out_of_scope');
         }
         $allowedCities = $this->store()->cities($account);
         $en = $locale === 'en';
 
         return view('livewire.reports-page', [
-            'list' => $this->store()->list($account),
-            'templates' => ReportTemplates::list($locale),
+            'open' => true,
             'cityOptions' => DB::table('cities')->whereIn('id', $allowedCities ?: [0])->orderBy('id')->get(['id', 'name_ar', 'name_en'])
                 ->mapWithKeys(fn ($c) => [(int) $c->id => $en && (string) $c->name_en !== '' ? $c->name_en : $c->name_ar])->all(),
-            'previewHtml' => $previewHtml,
+            'figures' => $figures,
             'previewError' => $previewError,
-            'answerHtml' => $answerHtml,
             'editable' => $this->editable(),
             'canExport' => $this->canExport(),
-            'currentPage' => $this->pages[$this->current] ?? null,
             'editOptions' => $this->editOptions(),
+            'paramsKey' => substr(md5((string) json_encode($this->params())), 0, 8),
         ]);
     }
 }

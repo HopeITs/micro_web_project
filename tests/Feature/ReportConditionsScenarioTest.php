@@ -326,8 +326,8 @@ class ReportConditionsScenarioTest extends TestCase
         $this->assertFalse($this->table(new ProjectsDataset, ['rows' => 'stage'], $limited)->isEmpty());
 
         // The editor refuses the relation and a contact field.
-        $page = Livewire::actingAs($limited)->test(ReportsPage::class)
-            ->set('question', 'number of projects by status')->call('ask')->call('addAnswer', true)
+        $page = Livewire::actingAs($limited)->test(ReportsPage::class)->call('startTemplate', 'blank')
+            ->set('question', 'number of projects by status')->call('ask')
             ->call('editItem', 0)->call('addCondition', 'where')
             ->set('draft.where.groups.0.items.0.subject', '@loan')->call('applyEdit')
             ->assertSet('draftError', __('reports_page.edit_not_allowed'));
@@ -339,15 +339,16 @@ class ReportConditionsScenarioTest extends TestCase
 
     public function test_the_page_adds_a_row_field_and_and_or_conditions_in_both_languages(): void
     {
-        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)
-            ->set('question', 'number of projects by status')->set('questionKind', 'table')->call('ask')->call('addAnswer', true);
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'blank')
+            ->set('question', 'number of projects by status')->set('questionKind', 'table')->call('ask');
         $p = $page->get('current');
         $page->call('editItem', 0)->set('draft.rows.field', 'stage')->call('addSubrow')
-            ->assertSee(__('reports_page.edit_subrows', ['n' => 2]))->assertSee(__('reports_page.conditions'));
+            ->assertSee(__('reports_page.edit_subrows', ['n' => 2]))->assertSee(__('reports_page.sentence_some'));
         $page->set('draft.subrows.0.field', 'donor')
             ->call('addCondition', 'where')->set('draft.where.groups.0.items.0.subject', 'stage')
             ->assertSet('draft.where.groups.0.items.0.op', 'in')
             ->set('draft.where.groups.0.items.0.values', ['full'])
+            ->assertSee(__('reports_page.sentence_some_n', ['count' => 1]))
             ->call('addCondition', 'where', 0)->set('draft.where.groups.0.items.1.subject', '@loan')
             ->assertSet('draft.where.groups.0.items.1.op', 'has')
             ->set('draft.where.groups.0.join', 'or')
@@ -389,8 +390,8 @@ class ReportConditionsScenarioTest extends TestCase
 
     public function test_value_groups_are_edited_a_value_in_one_group_only_and_the_rest_keep_their_rows(): void
     {
-        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)
-            ->set('question', 'number of projects by status')->set('questionKind', 'table')->call('ask')->call('addAnswer', true);
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'blank')
+            ->set('question', 'number of projects by status')->set('questionKind', 'table')->call('ask');
         $p = $page->get('current');
         $current = DB::table('project_state_history as h')->join('projects as p', 'p.id', '=', 'h.project_id')->whereNull('p.deleted_at')
             ->where('h.is_current', true)->whereNull('h.deleted_at')->whereNotNull('h.project_state_id')
@@ -460,9 +461,13 @@ class ReportConditionsScenarioTest extends TestCase
         $this->assertSame($template['numbers'][0], $item['numbers'][0], 'An untouched number is written back as it was.');
 
         // The text shows it.
-        $page->call('setLines', $j, 'paragraphs', 'Without a loan: {{n:n3}}.')->call('removeEntry', 0)->assertSet('draftError', null);
+        // X8.5b: written in the page (the text item takes the blocks shape), and shown there with its value.
+        $page->call('setBlocks', $p, $j, [['kind' => 'p', 'text' => 'Without a loan: {{n:n3}}.']])->assertSet('error', null);
+        $value = number_format($this->projects()->count() - $this->withLoan()->count());
+        // Only the text changed: the page is not drawn again until the next request.
+        $page->call('$refresh')->assertSee('data-key="n3">'.$value.'</span>', false);
         $text = collect($this->elements($this->preview([$page->get('pages')[$p]])))->first(fn ($e) => $e instanceof Text);
-        $this->assertSame('Without a loan: '.number_format($this->projects()->count() - $this->withLoan()->count()).'.', $text->paragraphs[0]);
+        $this->assertSame('Without a loan: '.$value.'.', $text->blocks[0]['text']);
         // Now {{n:n3}} is used and {{n:projects}} is not: the first may go, the new one may not.
         $page->call('editNumbers', $j)->call('removeEntry', 0)->assertSet('draftError', null);
         $page->call('removeEntry', 1)->assertSet('draftError', __('reports_page.number_in_use', ['key' => '{{n:n3}}']));

@@ -1,0 +1,2 @@
+{{-- Move block $j of page $p up or down ($last: the index of the page's last block). --}}
+<button type="button" class="rpb-icon" wire:click="moveItem({{ $j }}, -1, {{ $p }})" @disabled($j === 0) aria-label="{{ __('reports_page.block_up') }}" title="{{ __('reports_page.block_up') }}">↑</button><button type="button" class="rpb-icon" wire:click="moveItem({{ $j }}, 1, {{ $p }})" @disabled($j === $last) aria-label="{{ __('reports_page.block_down') }}" title="{{ __('reports_page.block_down') }}">↓</button>

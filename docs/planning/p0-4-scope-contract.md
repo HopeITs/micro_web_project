@@ -63,6 +63,8 @@ User decision: build an online system with save-as-draft and, where useful, loca
 
 Internet-wide versus office/VPN access will be asked with hosting at project completion, before deployment. Track that question in the delivery board and release checklist; no recurring reminder automation is requested. No host, DNS or network boundary is chosen by silence.
 
+Changed for visits on 4 December 2026: see x10-offline-visits/plan.md (the Kobo visit forms may be filled offline in the installed site; no other record changes).
+
 ## Decisions and disagreements log
 
 | ID | State | Decision / evidence needed | Blocks |
@@ -71,7 +73,7 @@ Internet-wide versus office/VPN access will be asked with hosting at project com
 | D02 | Accepted in source plan | One operational DB; all original records and source-qualified relationships retained | None |
 | D03 | Accepted in source plan | Reuse FTP paths; new namespace; independent file backup before cutover | Cutover until verified |
 | D04 | User deferred to project completion | Build locally; ask hosting target, access boundary, PHP/MySQL and operations before deployment; verify local runtime first | Production deployment, not local discovery/foundation |
-| D05 | Decided | Online system with draft save/recovery; no automatic offline business writes | Draft validation/conflict/privacy checks in implementation |
+| D05 | Decided | Online system with draft save/recovery; no automatic offline business writes. Changed for visits on 4 December 2026: see x10-offline-visits/plan.md | Draft validation/conflict/privacy checks in implementation |
 | D06 | Decided | Reuse compatible desktop credentials; preserve separate source actors and explicit city grants | P2.3 verifier vectors, isolated format profiling, incompatible-account handling |
 | D07 | Pending staff owner | Resolve contradictory role checks; approve intended capabilities, including indirect entry paths | Authorization implementation |
 | D08 | Pending inventory review | Resolve differences among active source, routines and documentation; do not choose a financial formula silently | Affected domain/schema implementation |

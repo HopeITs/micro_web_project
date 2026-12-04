@@ -1,5 +1,22 @@
 # Delivery task board
 
+## X10: visit forms filled offline in the installed site — approved 4 December 2026
+
+Plan: [x10-offline-visits](../planning/x10-offline-visits/plan.md).
+
+| Task | Depends on | State |
+|---|---|---|
+| X10.T0 Records of the decisions (AGENTS.md, p0-4 scope contract, UX borrowed features, task board) | — | done 4 Dec |
+| X10.T1 Rule vectors export and parity test (`tools/kobo/export-rule-vectors.php`, `tests/Fixtures/kobo-rule-vectors.json`, `KoboRuleVectorsTest`) | T0 | todo |
+| X10.T2 Server: offline pack, forms and session endpoints (`OfflinePack`, `OfflineVisitController`, routes, `KoboAutofill::knownFor`, `lang/*/offline.php`) | T0, T1 | todo |
+| X10.T3 Server: send one visit (`OfflineVisitSend`, send route, two edits in `KoboVisitService`) | T2 | todo |
+| X10.T4 Phone rules and autofill ports (`resources/js/offline/rules.js`, `autofill.js`, `tests/js/rules.test.mjs`) | T1 | todo |
+| X10.T5 Phone storage and queue (IndexedDB `mp-offline`: `db.js`, `queue.js`, `tests/js/db.test.mjs`) | T0, T1, T2 | todo |
+| X10.T6 Offline visits page and form (`visits.js`, `form.js`, page and layout, page route, Vite entry, `alpinejs`) | T2, T4, T5 | todo |
+| X10.T7 Service worker and install (`public/sw.js`, `public/offline.html`, `ManifestController.php`) | T6 | todo |
+| X10.T8 Existing online form: draft key, "Continue offline", wipe on sign-out (`resources/js/app.js`, `kobo-visit-form.blade.php`, `kobo/index.blade.php`) | T6 | todo |
+| X10.T9 Review of the whole diff, deployment, acceptance online (installed site, airplane mode, Android, tablet, Apple device) | T1–T8 | todo |
+
 ## X9: project strength score (merge of the Strength tool) — approved 4 December 2026
 
 Plan: [x9-project-strength](../planning/x9-project-strength/plan.md).

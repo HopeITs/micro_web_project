@@ -248,6 +248,20 @@ class SpecialCaseScenarioTest extends TestCase
         $person = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $code->project_id)->first(['pe.first_name', 'pe.last_name']);
         $this->assertGreaterThanOrEqual(1, Livewire::test(SpecialCaseList::class)->set('search', $person->first_name.' '.$person->last_name)->viewData('rows')->total());
 
+        // X7 T8b: the shared bar draws «الكل» and a tab per case type; the counts follow the other filters; a click filters.
+        $tabs = fn ($l) => collect($l->viewData('listBar')['tabs'])->keyBy('key');
+        $bar = Livewire::test(SpecialCaseList::class);
+        $this->assertSame($all, $tabs($bar)['all']['count']);
+        $this->assertSame($interviews, $tabs($bar)[(string) $this->type('Interview')]['count']);
+        $bar->assertSee('data-tab="all"', false)->call('selectTab', (string) $this->type('Interview'));
+        $this->assertSame($interviews, $bar->viewData('rows')->total());
+        $this->assertTrue($tabs($bar)[(string) $this->type('Interview')]['active']);
+        $this->assertSame($all, $tabs($bar)['all']['count'], 'The tabs do not count their own filter.');
+        $bar->call('selectTab', 'all');
+        $this->assertSame($all, $bar->viewData('rows')->total());
+        $this->assertSame(DB::table('special_cases')->where('city_id', $hms)->where('special_case_type_id', $this->type('Interview'))->count(),
+            $tabs(Livewire::test(SpecialCaseList::class)->call('toggleCity', $hms))[(string) $this->type('Interview')]['count'], 'Counts respect the chosen cities.');
+
         $csv = $this->get('/en/special-cases/export?format=csv&type='.$this->type('Interview'));
         $csv->assertOk();
         $stream = fopen('php://memory', 'r+');

@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
+use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Livewire\Concerns\HasTableSort;
 use App\Services\Field\SpecialCaseListService;
@@ -24,6 +25,7 @@ use Livewire\WithPagination;
 class SpecialCaseList extends Component
 {
     use ExportsPrivately;
+    use HasListBar;
     use HasSmartFilters {
         savableViewFilters as smartSavableViewFilters;
         loadViewFilters as smartLoadViewFilters;
@@ -125,9 +127,56 @@ class SpecialCaseList extends Component
         $this->resetPage();
     }
 
+    /** The tabs: "all" and one per case type, counted under every other filter and the account's cities. */
+    protected function listTabs(): array
+    {
+        $counts = $this->filteredQuery('case_type')->toBase()->reorder()->select('special_cases.special_case_type_id as type_id')->selectRaw('COUNT(*) as n')->groupBy('special_cases.special_case_type_id')->pluck('n', 'type_id');
+        $active = $this->activeCaseType();
+        $en = app()->isLocale('en');
+
+        return DB::table('special_case_types')->orderBy('id')->get()->map(fn ($t) => ['key' => (string) $t->id,
+            'label' => $en && ($t->name_en ?? '') !== '' ? $t->name_en : $t->name_ar, 'count' => (int) ($counts[$t->id] ?? 0), 'active' => $active === (string) $t->id, 'tone' => null])->all();
+    }
+
+    protected function listTabsField(): ?string
+    {
+        return 'case_type';
+    }
+
+    /** "all" removes the type filter; a type sets it, a second click on the same type removes it. */
+    public function selectTab(string $key): void
+    {
+        $field = $this->dataset()->field('case_type');
+        if ($key === 'all' || $field === null || $this->activeCaseType() === $key || ! DB::table('special_case_types')->where('id', (int) $key)->exists()) {
+            $this->removeFilter('case_type');
+
+            return;
+        }
+        $this->put($field, 'in', [(string) (int) $key]);
+    }
+
+    private function activeCaseType(): ?string
+    {
+        $filter = $this->filters['case_type'] ?? null;
+
+        return is_array($filter) && ($filter['op'] ?? null) === 'in' && count((array) $filter['values']) === 1 ? (string) array_values((array) $filter['values'])[0] : null;
+    }
+
+    protected function listBarCities(): array
+    {
+        $en = app()->isLocale('en');
+
+        return app(SpecialCaseListService::class)->cities(auth()->user())->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
+    }
+
+    protected function listBarPlaceholder(): string
+    {
+        return __('special_cases.list.q_placeholder');
+    }
+
     public function clearFilters(): void
     {
-        $this->reset(['from', 'to', 'type', 'recorder', 'state', 'search', 'cities']);
+        $this->reset(['from', 'to', 'type', 'recorder', 'state', 'search', 'cities', 'askNote']);
         $this->clearSmartFilters();
         $this->resetPage();
     }
@@ -200,8 +249,10 @@ class SpecialCaseList extends Component
         }
         $private = $filters['q'] !== '' || $filters['spec'] !== [];
 
-        return view('livewire.special-case-list', $list->report(auth()->user(), $filters) + ['filters' => $filters, 'private' => $private,
+        $report = $list->report(auth()->user(), $filters);
+
+        return view('livewire.special-case-list', $report + ['filters' => $filters, 'private' => $private,
             'query' => array_filter(array_diff_key($filters, ['spec' => 1]), fn ($v) => $v !== null && $v !== [] && $v !== ''),
-            'filterBar' => $this->filterBar()]);
+            'listBar' => $this->listBar($report['rows']->total())]);
     }
 }

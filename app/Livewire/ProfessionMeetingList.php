@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Services\Field\ProfessionMeetingService;
 use App\Support\Datasets\Dataset;
@@ -20,6 +21,7 @@ use Livewire\WithPagination;
  */
 class ProfessionMeetingList extends Component
 {
+    use HasListBar;
     use HasSmartFilters {
         savableViewFilters as smartSavableViewFilters;
         loadViewFilters as smartLoadViewFilters;
@@ -49,11 +51,6 @@ class ProfessionMeetingList extends Component
     protected function smartFilterHidden(): array
     {
         return ['city']; // the city chips
-    }
-
-    protected function askDataset(): ?string
-    {
-        return null;
     }
 
     protected function savedViewShareCapability(): string
@@ -161,22 +158,63 @@ class ProfessionMeetingList extends Component
         $this->resetPage();
     }
 
+    /** The tabs: "all", draft and final, counted under every other filter. */
+    protected function listTabs(): array
+    {
+        $counts = $this->filteredQuery('record_state')->toBase()->reorder()->select('profession_meetings.record_state as st')->selectRaw('COUNT(*) as n')->groupBy('profession_meetings.record_state')->pluck('n', 'st');
+        $filter = $this->filters['record_state'] ?? null;
+        $active = is_array($filter) && ($filter['op'] ?? null) === 'in' && count((array) $filter['values']) === 1 ? (string) array_values((array) $filter['values'])[0] : null;
+
+        return array_map(fn ($key) => ['key' => $key, 'label' => __('field.meeting.state_'.$key), 'count' => (int) ($counts[$key] ?? 0), 'active' => $active === $key, 'tone' => null], ['draft', 'final']);
+    }
+
+    protected function listTabsField(): ?string
+    {
+        return 'record_state';
+    }
+
+    /** "all" removes the status filter; a status sets it, a second click on the same one removes it. */
+    public function selectTab(string $key): void
+    {
+        $field = $this->dataset()->field('record_state');
+        $filter = $this->filters['record_state'] ?? null;
+        $already = is_array($filter) && ($filter['values'] ?? []) === [$key];
+        if ($key === 'all' || $field === null || $already || ! in_array($key, ['draft', 'final'], true)) {
+            $this->removeFilter('record_state');
+
+            return;
+        }
+        $this->put($field, 'in', [$key]);
+    }
+
+    protected function listBarCities(): array
+    {
+        $en = app()->isLocale('en');
+
+        return $this->access()['cities']->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all();
+    }
+
+    protected function listBarPlaceholder(): string
+    {
+        return __('tables.meetings_placeholder');
+    }
+
     public function clearFilters(): void
     {
-        $this->reset(['cities', 'search']);
+        $this->reset(['cities', 'search', 'askNote']);
         $this->clearSmartFilters();
         $this->resetPage();
     }
 
     public function render(ProfessionMeetingService $meetings): View
     {
-        $access = $this->access();
         [$sort, $dir] = TableSort::clean($this->sort, $this->dir, ProfessionMeetingService::SORT_KEYS);
 
+        $rows = $meetings->list($this->filteredQuery(), $sort, $dir);
+
         return view('livewire.profession-meeting-list', [
-            'rows' => $meetings->list($this->filteredQuery(), $sort, $dir),
-            'cityOptions' => $access['cities'], 'sort' => $sort, 'dir' => $dir,
-            'filterBar' => $this->filterBar(),
+            'rows' => $rows, 'sort' => $sort, 'dir' => $dir,
+            'listBar' => $this->listBar($rows->total()),
         ]);
     }
 }

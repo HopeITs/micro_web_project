@@ -220,6 +220,17 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertSame(2, $list()->set('filters', ['meeting_date' => ['op' => 'between', 'values' => [$year.'-01-01', $year.'-12-31']]])->viewData('rows')->total());
         $this->assertSame(0, $list()->set('filters', ['meeting_date' => ['op' => 'between', 'values' => ['2001-01-01', '2001-12-31']]])->viewData('rows')->total());
 
+        // X7 T8b: tabs «الكل» / draft / final with counts; a click filters; the counts ignore their own filter.
+        $tabs = fn ($l) => collect($l->viewData('listBar')['tabs'])->keyBy('key');
+        $bar = $list();
+        $this->assertSame([2, 1, 1], [$tabs($bar)['all']['count'], $tabs($bar)['draft']['count'], $tabs($bar)['final']['count']]);
+        $bar->call('selectTab', 'draft');
+        $this->assertSame(1, $bar->viewData('rows')->total());
+        $this->assertTrue($tabs($bar)['draft']['active']);
+        $this->assertSame([2, 1], [$tabs($bar)['all']['count'], $tabs($bar)['final']['count']]);
+        $bar->call('selectTab', 'all');
+        $this->assertSame(2, $bar->viewData('rows')->total());
+
         // The old addresses still work (state, year, career) and the page shows the shared bar and the count.
         $this->get('/ar/profession-meetings?state=draft')->assertOk()->assertSeeLivewire(ProfessionMeetingList::class)->assertSee('hc-filter-bar', false);
         $this->assertSame(1, Livewire::withQueryParams(['state' => 'draft'])->test(ProfessionMeetingList::class)->viewData('rows')->total());

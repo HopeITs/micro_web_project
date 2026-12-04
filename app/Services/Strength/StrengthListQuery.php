@@ -9,9 +9,11 @@ use App\Services\AccountAccess;
 use App\Services\People\PeopleService;
 use App\Services\ProjectNumberAllocator;
 use App\Services\Reports\ProjectReportFilters;
+use App\Services\Staff\AuditLogService;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
 use App\Support\Datasets\SearchTerms;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -158,7 +160,7 @@ final class StrengthListQuery
                 $row->owner = PeopleService::fullName((object) ['first_name' => $row->first_name, 'father_name' => $row->father_name, 'last_name' => $row->last_name]);
                 $row->trade = $pick($row->trade_ar, $row->trade_en);
                 $row->neighbourhood = $pick($row->hood_ar, $row->hood_en);
-                $row->updated_on = substr((string) $row->updated_at, 0, 16);
+                $row->updated_on = $row->updated_at === null ? '' : CarbonImmutable::parse((string) $row->updated_at, 'UTC')->setTimezone(AuditLogService::TIMEZONE)->format('Y-m-d H:i'); // stored in UTC, shown in local time as the audit log does
                 $row->updated_by = (string) $row->updated_by_name;
 
                 return $row;

@@ -4,7 +4,7 @@
     $f = $result['financials'];
     $cur = $currency === 'USD' ? '$' : $currency;
     $money = fn ($v) => $v === null ? '—' : "\u{2066}".number_format((float) $v, 0).' '.$cur."\u{2069}";
-    $date = \Illuminate\Support\Carbon::parse($row->updated_at)->format('d/m/Y');
+    $date = \Illuminate\Support\Carbon::parse($row->updated_at, 'UTC')->setTimezone(\App\Services\Staff\AuditLogService::TIMEZONE)->format('d/m/Y');
     $back = route('strength.show', ['locale' => app()->getLocale(), 'project' => $project->id]);
     $title = $L('title').' · '.$header['number'];
     $risk = $result['status'] === 'rejected';

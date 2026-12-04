@@ -287,6 +287,22 @@ class ReportComputeScenarioTest extends TestCase
         $this->assertTrue(collect($elements)->contains(fn ($e) => $e instanceof Note && $e->text === trans('report_compute.cards_hidden', [], 'ar')));
     }
 
+    public function test_text_blocks_of_a_saved_definition_reach_the_document_with_their_numbers(): void
+    {
+        $pages = [['type' => 'page', 'title' => 'x', 'items' => [
+            ['type' => 'text', 'blocks' => [['kind' => 'h', 'text' => 'عنوان'], ['kind' => 'p', 'text' => 'العدد {{n:all}} **مهم**'], ['kind' => 'li', 'text' => 'نقطة']],
+                'numbers' => [['key' => 'all', 'data' => ['source' => 'projects', 'measures' => [['type' => 'count']]]]]],
+            ['type' => 'text', 'blocks' => [['kind' => 'p', 'text' => 'ثاني {{n:all}}']], 'numbers' => [['key' => 'all', 'data' => ['source' => 'projects', 'measures' => [['type' => 'count']]]]]],
+        ]]];
+        $document = app(ReportOutput::class)->preview($this->admin, [], $pages, 'ar');
+        $texts = array_values(array_filter($this->elements($document), fn ($e) => $e instanceof Text));
+        $this->assertCount(2, $texts);
+        $this->assertSame(['h', 'p', 'li'], array_column($texts[0]->ordered(), 'kind'));
+        $this->assertStringNotContainsString('{{', $texts[0]->ordered()[1]['text']);
+        $this->assertStringContainsString('**مهم**', $texts[0]->ordered()[1]['text']);
+        $this->assertStringNotContainsString('{{', $texts[1]->ordered()[0]['text']);
+    }
+
     // ---------------------------------------------------------------- X6.3 acceptance fixes
 
     private function tableWith(ReportDocument $document, string $title): ?Table

@@ -25,6 +25,7 @@ final class WordParts
             .$style('Subtitle', 'Subtitle', '<w:spacing w:before="240"/><w:jc w:val="center"/>', $run(16, Brand::GREY))
             .$style('Heading1', 'heading 1', '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="'.Brand::RED.'"/></w:pBdr><w:spacing w:after="200"/><w:outlineLvl w:val="0"/>', $run(18, Brand::INK, true))
             .$style('Heading2', 'heading 2', '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="24" w:space="2" w:color="'.Brand::RED.'"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="'.Brand::PANEL.'"/><w:spacing w:before="160" w:after="200"/><w:jc w:val="center"/><w:outlineLvl w:val="1"/>', $run(20, Brand::INK, true))
+            .$style('SubHeading', 'Sub Heading', '<w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="2"/>', $run(13, Brand::INK, true))
             .$style('Caption', 'caption', '<w:keepNext/><w:spacing w:before="120" w:after="80"/>', $run(12, Brand::INK, true))
             .$style('Note', 'Report Note', '', '<w:i/><w:iCs/>'.$run(9, Brand::GREY))
             .$style('TableText', 'Table Text', '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/>', '<w:sz w:val="19"/><w:szCs w:val="19"/>')

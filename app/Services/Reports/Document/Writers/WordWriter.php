@@ -13,6 +13,7 @@ use App\Services\Reports\Document\Elements\Note;
 use App\Services\Reports\Document\Elements\Section;
 use App\Services\Reports\Document\Elements\Table;
 use App\Services\Reports\Document\Elements\Text;
+use App\Services\Reports\Document\Input;
 use App\Services\Reports\Document\ReportDocument;
 
 /**
@@ -188,14 +189,26 @@ final class WordWriter extends ReportWriter
     private function text(Text $text): string
     {
         $body = '';
-        foreach ($text->paragraphs as $paragraph) {
-            $body .= $this->paragraph($this->run($paragraph));
-        }
-        foreach ($text->bullets as $bullet) {
-            $body .= $this->paragraph($this->run($bullet), numbered: true, spacing: '<w:spacing w:after="60"/>');
+        foreach ($text->ordered() as $block) {
+            $body .= match ($block['kind']) {
+                'h' => $this->paragraph($this->run(Input::plain($block['text'])), style: 'SubHeading'),
+                'li' => $this->paragraph($this->boldRuns($block['text']), numbered: true, spacing: '<w:spacing w:after="60"/>'),
+                default => $this->paragraph($this->boldRuns($block['text'])),
+            };
         }
 
         return $body;
+    }
+
+    /** Runs of a text whose "**word**" parts are bold. */
+    private function boldRuns(string $text): string
+    {
+        $runs = '';
+        foreach (Input::spans($text) as [$piece, $bold]) {
+            $runs .= $this->run($piece, bold: $bold);
+        }
+
+        return $runs;
     }
 
     /** Grey number cards, four to a line, separated by thick white borders. */

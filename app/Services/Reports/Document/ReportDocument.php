@@ -17,7 +17,7 @@ use App\Services\Reports\Document\Elements\Table;
  *       ['type' => 'contents', 'title'?],
  *       ['type' => 'page', 'title', 'elements' => [
  *           ['type' => 'section', 'title'],
- *           ['type' => 'text', 'paragraphs'? => [..], 'bullets'? => [..]],
+ *           ['type' => 'text', 'paragraphs'? => [..], 'bullets'? => [..]]   or   ['type' => 'text', 'blocks' => [['kind' => 'p'|'h'|'li', 'text'], ..]] ("**bold**"),
  *           ['type' => 'cards', 'cards' => [['value', 'label', 'format'?]]],
  *           ['type' => 'table', 'title'?, 'headers' => [..], 'rows' => [[..]], 'total'? => [..], 'formats'? => [..]],
  *           ['type' => 'chart', 'kind' => 'bar'|'hbar'|'pie', 'title'?, 'category_label'?, 'categories' => [..],

@@ -14,6 +14,7 @@ use App\Services\Reports\Document\Elements\Note;
 use App\Services\Reports\Document\Elements\Section;
 use App\Services\Reports\Document\Elements\Table;
 use App\Services\Reports\Document\Elements\Text;
+use App\Services\Reports\Document\Input;
 use App\Services\Reports\Document\ReportDocument;
 use App\Services\Reports\Document\Writers\Brand;
 
@@ -106,15 +107,33 @@ final class HtmlReport
     private function text(Text $text): string
     {
         $html = '';
-        foreach ($text->paragraphs as $paragraph) {
-            $html .= '<p class="rd-text">'.nl2br(self::e($paragraph), false).'</p>';
-        }
-        if ($text->bullets !== []) {
-            $html .= '<ul class="rd-bullets">';
-            foreach ($text->bullets as $bullet) {
-                $html .= '<li>'.self::e($bullet).'</li>';
+        $open = false;
+        foreach ($text->ordered() as $block) {
+            if ($block['kind'] !== 'li' && $open) {
+                $html .= '</ul>';
+                $open = false;
             }
-            $html .= '</ul>';
+            if ($block['kind'] === 'li') {
+                $html .= $open ? '' : '<ul class="rd-bullets">';
+                $open = true;
+                $html .= '<li>'.self::bold($block['text'], false).'</li>';
+            } elseif ($block['kind'] === 'h') {
+                $html .= '<h4 class="rd-subhead">'.self::e(Input::plain($block['text'])).'</h4>';
+            } else {
+                $html .= '<p class="rd-text">'.self::bold($block['text']).'</p>';
+            }
+        }
+
+        return $html.($open ? '</ul>' : '');
+    }
+
+    /** Escaped text with the "**bold**" parts in <strong>; line ends become <br>. */
+    private static function bold(string $text, bool $breaks = true): string
+    {
+        $html = '';
+        foreach (Input::spans($text) as [$piece, $bold]) {
+            $piece = $breaks ? nl2br(self::e($piece), false) : self::e($piece);
+            $html .= $bold ? '<strong>'.$piece.'</strong>' : $piece;
         }
 
         return $html;
@@ -220,6 +239,7 @@ final class HtmlReport
 .rd-section{font-size:14pt;color:{$red};margin:2mm 0 3mm;padding-bottom:1mm;border-bottom:1px solid {$red}}
 .rd-elements{display:flex;flex-direction:column;gap:4mm;flex:1}
 .rd-text{margin:0}
+.rd-subhead{margin:.6em 0 .2em;font-size:1.05em}
 .rd-bullets{margin:0;padding-inline-start:7mm}
 .rd-note{margin:0;font-size:9pt;color:{$grey}}
 .rd-cards{display:flex;flex-wrap:wrap;gap:4mm}

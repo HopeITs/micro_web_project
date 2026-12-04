@@ -80,7 +80,7 @@ final class WordPageEstimate
 
         return match (true) {
             $element instanceof Section => 900,
-            $element instanceof Text => array_sum(array_map(fn (string $text) => $lines($text, 130) * 290 + 120, [...$element->paragraphs, ...$element->bullets])),
+            $element instanceof Text => array_sum(array_map(fn (array $block) => $lines($block['text'], 130) * 290 + 120, $element->ordered())),
             $element instanceof Cards => (int) ceil(count($element->cards) / 4) * 1300 + 200,
             $element instanceof Chart => intdiv(self::chartHeight($element), 635) + 200,
             $element instanceof Note => $lines($element->text, 165) * 240 + 120,

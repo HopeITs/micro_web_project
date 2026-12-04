@@ -274,16 +274,20 @@ final class SlidePlanner
     private function placeText(Text $text, string $continued, string $key): void
     {
         $pieces = [];
-        foreach (['paragraphs' => false, 'bullets' => true] as $list => $bullet) {
-            foreach ($text->{$list} as $paragraph) {
-                foreach (self::cut($paragraph) as $i => $piece) {
-                    $pieces[] = [
-                        'text' => $piece,
-                        'bullet' => $bullet && $i === 0,
-                        'indent' => $bullet,
-                        'height' => self::lines($piece, self::CONTENT_WIDTH - ($bullet ? 400000 : 182880), 16) * 270000 + 80000,
-                    ];
-                }
+        foreach ($text->ordered() as $block) {
+            $bullet = $block['kind'] === 'li';
+            $heading = $block['kind'] === 'h';
+            $content = $heading ? Input::plain($block['text']) : $block['text'];
+            foreach (self::cut($content) as $i => $piece) {
+                $pieces[] = [
+                    'text' => $piece,
+                    'bullet' => $bullet && $i === 0,
+                    'indent' => $bullet,
+                    'heading' => $heading,
+                    'height' => $heading
+                        ? self::lines($piece, self::CONTENT_WIDTH - 182880, 18) * 300000 + 160000
+                        : self::lines(Input::plain($piece), self::CONTENT_WIDTH - ($bullet ? 400000 : 182880), 16) * 270000 + 80000,
+                ];
             }
         }
         $items = [];

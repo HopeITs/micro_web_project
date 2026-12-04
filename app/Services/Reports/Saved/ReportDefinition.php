@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  *   page     {type, title, items: [item]}
  *   item     {type: section, title}
  *            {type: note, text, numbers?: [number]}
- *            {type: text, paragraphs?: [text], bullets?: [text], numbers?: [number]}   "{{n:key}}" in the text
+ *            {type: text, paragraphs?: [text], bullets?: [text] | blocks?: [{kind: p|h|li, text}], numbers?: [number]}   "{{n:key}}" in the text
  *            {type: cards, cards: [{label, ...ref}]}           one card per definition
  *            {type: cards, data, measure?}                     one card per row of the data
  *            {type: table, data, title?, total?: bool, sort?}
@@ -67,6 +67,8 @@ final class ReportDefinition
     public const MAX_TEXT = 2000;
 
     public const MAX_LINES = 40;
+
+    public const BLOCK_KINDS = ['p', 'h', 'li'];
 
     public const MAX_NUMBERS = 30;
 
@@ -223,8 +225,22 @@ final class ReportDefinition
 
     private function textItem(array $item, string $at): void
     {
-        $this->keys($item, $at, ['type'], ['paragraphs', 'bullets', 'numbers']);
+        $this->keys($item, $at, ['type'], ['paragraphs', 'bullets', 'blocks', 'numbers']);
         $numbers = $this->numbers($item['numbers'] ?? [], "{$at}.numbers");
+        if (array_key_exists('blocks', $item)) {
+            if (($item['paragraphs'] ?? []) !== [] || ($item['bullets'] ?? []) !== []) {
+                $this->refuse("{$at}.blocks");
+            }
+            foreach ($this->items($item['blocks'], "{$at}.blocks", self::MAX_LINES, 1) as $i => $block) {
+                $this->keys($block, "{$at}.blocks.{$i}", ['kind', 'text']);
+                if (! in_array($block['kind'], self::BLOCK_KINDS, true)) {
+                    $this->refuse("{$at}.blocks.{$i}.kind");
+                }
+                $this->line($block['text'], "{$at}.blocks.{$i}.text", $numbers);
+            }
+
+            return;
+        }
         $lines = 0;
         foreach (['paragraphs', 'bullets'] as $part) {
             foreach ($this->items($item[$part] ?? [], "{$at}.{$part}", self::MAX_LINES) as $i => $line) {

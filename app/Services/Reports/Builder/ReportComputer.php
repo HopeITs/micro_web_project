@@ -167,6 +167,15 @@ final class ReportComputer
 
     private function text(WebAccount $account, array $scope, array $item, string $prefix, array &$numbers): array
     {
+        if (isset($item['blocks'])) {
+            [$lines, $notes] = $this->withNumbers($account, $scope, array_column($item['blocks'], 'text'), $item['numbers'] ?? [], $prefix, $numbers);
+            $blocks = [];
+            foreach ($item['blocks'] as $i => $block) {
+                $blocks[] = ['kind' => $block['kind'], 'text' => $lines[$i]];
+            }
+
+            return [['type' => 'text', 'blocks' => $blocks], ...$this->notes($notes)];
+        }
         $paragraphs = $item['paragraphs'] ?? [];
         $bullets = $item['bullets'] ?? [];
         [$lines, $notes] = $this->withNumbers($account, $scope, [...$paragraphs, ...$bullets], $item['numbers'] ?? [], $prefix, $numbers);

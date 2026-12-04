@@ -122,6 +122,37 @@ final class Input
         return $text;
     }
 
+    /**
+     * The bold spans of a text: "**word**" is bold, nothing else is markup, an unmatched "**" stays literal.
+     *
+     * @return list<array{0: string, 1: bool}> pieces of text with their bold flag, in order
+     */
+    public static function spans(string $text): array
+    {
+        $spans = [];
+        $at = 0;
+        if (preg_match_all('/\*\*(.+?)\*\*/su', $text, $found, PREG_OFFSET_CAPTURE | PREG_SET_ORDER) > 0) {
+            foreach ($found as $match) {
+                if ($match[0][1] > $at) {
+                    $spans[] = [substr($text, $at, $match[0][1] - $at), false];
+                }
+                $spans[] = [$match[1][0], true];
+                $at = $match[0][1] + strlen($match[0][0]);
+            }
+        }
+        if ($at < strlen($text)) {
+            $spans[] = [substr($text, $at), false];
+        }
+
+        return $spans;
+    }
+
+    /** The text without its bold markers. */
+    public static function plain(string $text): string
+    {
+        return implode('', array_column(self::spans($text), 0));
+    }
+
     /** A finite number within Excel's precision, or null for "no value". */
     public static function number(mixed $value, string $path): int|float|null
     {

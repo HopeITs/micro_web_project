@@ -10,6 +10,7 @@ use App\Services\Reports\Document\Elements\Note;
 use App\Services\Reports\Document\Elements\Section;
 use App\Services\Reports\Document\Elements\Table;
 use App\Services\Reports\Document\Elements\Text;
+use App\Services\Reports\Document\Input;
 use App\Services\Reports\Document\ReportDocument;
 
 /**
@@ -233,7 +234,9 @@ final class PowerPointWriter extends ReportWriter
     {
         $paragraphs = '';
         foreach ($items as $item) {
-            $paragraphs .= $this->paragraph($item['text'], 16, Brand::INK, bullet: $item['bullet'], indent: $item['indent'], after: 600);
+            $paragraphs .= ($item['heading'] ?? false)
+                ? $this->paragraph($item['text'], 18, Brand::INK, bold: true, after: 300)
+                : $this->paragraph($item['text'], 16, Brand::INK, bullet: $item['bullet'], indent: $item['indent'], after: 600, marked: true);
         }
 
         return $this->textBox(SlidePlanner::LEFT, $y, SlidePlanner::CONTENT_WIDTH, $height, $paragraphs);
@@ -383,17 +386,32 @@ final class PowerPointWriter extends ReportWriter
         bool $bullet = false,
         bool $indent = false,
         int $after = 0,
+        bool $marked = false,
     ): string {
         $rtl ??= $indent ? $this->rtl : $this->readsRightToLeft($text);
         $side = $align === 'center' ? 'ctr' : ($this->rtl ? 'r' : 'l');
         $margin = $indent ? ' '.($rtl ? 'marR' : 'marL').'="342900" indent="'.($bullet ? -342900 : 0).'"' : '';
         $properties = ($after > 0 ? '<a:spcAft><a:spcPts val="'.$after.'"/></a:spcAft>' : '')
             .($bullet ? '<a:buClr><a:srgbClr val="'.Brand::RED.'"/></a:buClr><a:buFont typeface="'.Brand::FALLBACK.'"/><a:buChar char="•"/>' : '<a:buNone/>');
+        // Each line is a list of (text, bold) pieces; "**word**" marks bold only when the caller says the text is marked.
+        $rows = [[]];
+        foreach ($marked ? Input::spans($text) : [[$text, false]] as [$piece, $isBold]) {
+            foreach (explode("\n", $piece) as $n => $part) {
+                if ($n > 0) {
+                    $rows[] = [];
+                }
+                if ($part !== '') {
+                    $rows[array_key_last($rows)][] = [$part, $isBold];
+                }
+            }
+        }
         $lines = [];
-        foreach (explode("\n", $text) as $line) {
+        foreach ($rows as $row) {
             $runs = '';
-            foreach ($line === '' ? [] : $this->segments($line, $rtl) as [$segment, $arabic]) {
-                $runs .= '<a:r>'.$this->runProperties('rPr', $size, $colour, $bold, $italic, $arabic).'<a:t>'.Xml::esc($segment).'</a:t></a:r>';
+            foreach ($row as [$part, $isBold]) {
+                foreach ($this->segments($part, $rtl) as [$segment, $arabic]) {
+                    $runs .= '<a:r>'.$this->runProperties('rPr', $size, $colour, $bold || $isBold, $italic, $arabic).'<a:t>'.Xml::esc($segment).'</a:t></a:r>';
+                }
             }
             $lines[] = $runs;
         }

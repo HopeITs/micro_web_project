@@ -25,8 +25,11 @@
                     @foreach($rows as $i => $row)
                         <tr wire:key="sc-{{ $links[$i]['id'] }}">
                             @foreach($row as $j => $cell)
-                                <td @class(['num ltr' => in_array($j, [1, 7], true)]) @style(['white-space:pre-line' => $j >= 11])>
-                                    @if($j === 1)<a href="{{ route('special-cases.project', ['locale' => $locale, 'project' => $links[$i]['project']]) }}#case-{{ $links[$i]['id'] }}">{{ $cell }}</a>@else{{ $cell === '' ? '—' : $cell }}@endif
+                                <td @class(['num ltr' => in_array($j, [1, 7], true)]) style="vertical-align:top">
+                                    {{-- Long reason/details/action texts show three lines; a click opens the whole text (a 900-letter cell made the row 750px tall). --}}
+                                    @if($j === 1)<a href="{{ route('special-cases.project', ['locale' => $locale, 'project' => $links[$i]['project']]) }}#case-{{ $links[$i]['id'] }}">{{ $cell }}</a>
+                                    @elseif($j >= 10 && mb_strlen((string) $cell) > 90)<div x-data="{ open: false }" @click="open = ! open" role="button" tabindex="0" @keydown.enter="open = ! open" :aria-expanded="open" style="white-space:pre-line;cursor:pointer;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3" :style="{ webkitLineClamp: open ? 'unset' : '3' }">{{ $cell }}</div>
+                                    @else{{ $cell === '' ? '—' : $cell }}@endif
                                 </td>
                             @endforeach
                         </tr>

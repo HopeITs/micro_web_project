@@ -24,6 +24,7 @@ use App\Http\Controllers\PaperDataController;
 use App\Http\Controllers\PaperLibraryController;
 use App\Http\Controllers\PaperPrintController;
 use App\Http\Controllers\PaperSettingsController;
+use App\Http\Controllers\LoansExportController;
 use App\Http\Controllers\PaymentExportController;
 use App\Http\Controllers\PeopleController;
 use App\Http\Controllers\PeopleExportController;
@@ -103,6 +104,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // M4.9 finance (FinanceService / PaymentScheduleService recheck applications.view + finance.view, finance.manage, finance.export per city).
             Route::get('/applications/{project}/finance', [FinanceController::class, 'show'])->whereNumber('project')->name('finance.show');
             Route::get('/payments', [FinanceController::class, 'payments'])->name('finance.payments');
+            // X7 T7c: the list of all loans and funding of the account's finance cities, with the add (+) button in the head (like special cases).
+            Route::get('/loans', [FinanceController::class, 'loans'])->name('finance.loans');
+            Route::get('/loans/export/{token}', LoansExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('loans.export');
             Route::get('/payments/export', [FinanceController::class, 'export'])->middleware('throttle:10,1')->name('finance.payments.export');
             // Smart-search phase 2: the payment schedule as shown (columns, filters, search, sort) from the list's single-use token; DatasetExport rechecks finance.export per city.
             Route::get('/payments/export/{token}', PaymentExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('payments.export');

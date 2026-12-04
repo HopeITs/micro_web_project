@@ -72,9 +72,9 @@ class QuickAddScenarioTest extends TestCase
         $this->as('role.financial');
         $project = $this->project('DAM');
         $add = route('quick-add', ['locale' => 'ar']);
-        $loan = route('quick-add', ['locale' => 'ar', 'kind' => 'finance']);
-        $this->get('/ar')->assertOk()->assertSee($add, false)->assertSee($loan, false)->assertSee(__('hc.nav_quick_add', [], 'ar'))->assertSee(__('hc.nav_add_loan', [], 'ar'));
-        $this->get('/en')->assertOk()->assertSee('Add loan and funding')->assertSee('Add on a project');
+        $loan = route('finance.loans', ['locale' => 'ar']);
+        $this->get('/ar')->assertOk()->assertSee($add, false)->assertSee($loan, false)->assertSee(__('hc.nav_quick_add', [], 'ar'))->assertSee(__('hc.nav_loans', [], 'ar'));
+        $this->get('/en')->assertOk()->assertSee('Loans and funding')->assertSee('Add on a project');
 
         $this->get('/ar/add?kind=finance')->assertOk()->assertSee(__('hc.qa.finance_title', [], 'ar'));
         $this->get('/en/add')->assertOk()->assertSee('Add on a project');
@@ -102,7 +102,7 @@ class QuickAddScenarioTest extends TestCase
     public function test_a_view_only_account_sees_no_shortcut_and_gets_403(): void
     {
         $this->as('role.guest');
-        $this->get('/ar')->assertOk()->assertDontSee(route('quick-add', ['locale' => 'ar']), false)->assertDontSee(__('hc.nav_add_loan', [], 'ar'));
+        $this->get('/ar')->assertOk()->assertDontSee(route('quick-add', ['locale' => 'ar']), false)->assertDontSee(route('finance.loans', ['locale' => 'ar']), false);
         $this->get('/ar/add')->assertForbidden();
         $this->get('/ar/add?kind=finance')->assertForbidden();
         // Monitoring may add visits, so it sees the general page but not the finance form.

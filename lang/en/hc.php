@@ -10,7 +10,7 @@ return [
     'group_applications' => 'Applications', 'group_finance' => 'Finance', 'group_field' => 'Monitoring & evaluation', 'group_tools' => 'Work tools', 'group_data' => 'Data & reports', 'group_admin' => 'Administration',
     'bottom_navigation' => 'Quick navigation', 'bottom_home' => 'Home', 'bottom_data' => 'Data', 'bottom_new_application' => 'New', 'bottom_reports' => 'Reports', 'bottom_tasks' => 'Tasks', 'bottom_notifications' => 'Notices', 'bottom_more' => 'More',
     'nav_home' => 'Home', 'nav_projects' => 'Projects', 'nav_new_application' => 'New application', 'nav_people' => 'People & families',
-    'nav_checklist' => 'Checklist', 'nav_national_number' => 'National number check', 'nav_loans' => 'Loans & payments', 'nav_payments' => 'Payment schedule',
+    'nav_checklist' => 'Checklist', 'nav_national_number' => 'National number check', 'nav_loans' => 'Loans and funding', 'nav_payments' => 'Payment schedule',
     'nav_attachments' => 'Attachments', 'nav_visits' => 'Visit schedule', 'nav_visit_results' => 'Visit results', 'nav_visitor_statistics' => 'Visitor statistics', 'nav_special_cases' => 'Special cases', 'nav_kobo' => 'Visits', 'nav_meetings' => 'Profession meetings',
     'nav_notifications' => 'Notifications', 'nav_search' => 'Search', 'nav_statistics' => 'Statistics', 'nav_tasks' => 'Task board', 'nav_accounts' => 'Accounts & permissions', 'nav_lookups' => 'Lists', 'nav_audit' => 'Audit log', 'nav_papers' => 'Official papers', 'nav_design' => 'Design components',
 

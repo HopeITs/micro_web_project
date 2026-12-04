@@ -37,8 +37,8 @@ final class Navigation
         ],
         'finance' => [
             // M4.9: loans are recorded from each project's finance page; the schedule lists every instalment.
-            // X7 T6: record a loan and funding on a searched project (the owner's "add loan and funding"; the desktop had it in Finance).
-            ['key' => 'add_loan', 'icon' => 'wallet', 'route' => 'quick-add', 'capability' => 'finance.manage', 'gate' => 'add', 'kind' => 'finance'],
+            // X7 T7c: the list of all loans and funding; its head carries the add (+) button (search a project, then its finance page), like special cases.
+            ['key' => 'loans', 'icon' => 'wallet', 'route' => 'finance.loans', 'capability' => 'finance.view'],
             ['key' => 'payments', 'icon' => 'coins', 'route' => 'finance.payments', 'capability' => 'finance.view'],
             ['key' => 'attachments', 'icon' => 'file', 'route' => 'attachments.index', 'capability' => 'attachments.download'],
         ],
@@ -119,7 +119,7 @@ final class Navigation
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
                     'current' => $route !== null && request()->routeIs(match ($route) {
-                        'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.payments' => ['finance.payments', 'finance.show'], default => $route
+                        'meetings.index' => 'meetings.*', 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.payments' => ['finance.payments', 'finance.show'], 'finance.loans' => ['finance.loans'], default => $route
                     }),
                 ];
             }

@@ -31,9 +31,9 @@ final class GlobalSearch
         ['key' => 'new_person', 'icon' => 'users', 'route' => 'people.create', 'capability' => 'people.manage'],
         ['key' => 'national_check', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ['key' => 'change_password', 'icon' => 'settings', 'route' => 'account.password', 'capability' => null],
-        // X7 T6: the two "add on a project" shortcuts; shown only when some city allows at least one of the writes (addCities).
+        // X7 T6: the "add on a project" shortcut (shown only when some city allows at least one write, addCities); X7 T7c: add loan opens the loans page.
         ['key' => 'quick_add', 'icon' => 'plus', 'route' => 'quick-add', 'capability' => null, 'add' => ''],
-        ['key' => 'add_loan', 'icon' => 'wallet', 'route' => 'quick-add', 'capability' => null, 'add' => 'finance'],
+        ['key' => 'add_loan', 'icon' => 'wallet', 'route' => 'finance.loans', 'capability' => 'finance.manage'],
     ];
 
     /**

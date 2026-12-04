@@ -31,6 +31,11 @@ final class FinanceController
         return view('finance.payments');
     }
 
+    public function loans(): View
+    {
+        return view('finance.loans');
+    }
+
     public function export(Request $request, string $locale, PaymentScheduleService $schedule, TableExport $export): StreamedResponse
     {
         $filters = $request->validate([

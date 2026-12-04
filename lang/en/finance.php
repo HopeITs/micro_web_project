@@ -32,6 +32,7 @@ return [
         'generate_hint' => 'Monthly rows of the instalment amount from the first due date; the last row takes the remainder so the rows add up to the amount to be returned. Check and edit the rows, then save.',
         'generated' => 'The rows are created. Check them and press "Save instalments".', 'number' => '#',
     ],
+    'loans' => ['title' => 'Loans and funding', 'intro' => 'Every loan and funding of the cities where you can read finance. To record a new loan use the add (+) button, then find the project by its number or the beneficiary name.', 'none' => 'No loans match', 'none_hint' => 'Change the search or the filters.'],
     'payments' => [
         'title' => 'Payment schedule', 'intro' => 'Instalments of every city you can read. It opens on the unpaid instalments due by the end of this month, overdue ones included.',
         'tiles' => ['overdue' => 'Overdue', 'month' => 'Due this month', 'paid_month' => 'Paid this month'],

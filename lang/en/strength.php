@@ -110,7 +110,7 @@ return [
     // X9.3 / X9.4: the screens, the report and the appendix.
     'title' => 'Project strength score',
     'intro' => 'Rate the strength of the project in five steps. The score, the status and the figures update as you type. The project file is not changed.',
-    'saved' => 'The strength score is saved.',
+    'saved' => 'The strength score is saved.', 'deleted' => 'The strength assessment is deleted.',
     'header' => ['owner' => 'Owner', 'trade' => 'Trade', 'number' => 'Project number', 'neighbourhood' => 'Neighbourhood', 'subtype' => 'Project nature'],
     'steps' => [1 => 'Profession and experience', 2 => 'Figures', 3 => 'Premises and dedication', 4 => 'Marketing and operation', 5 => 'Competition and debt'],
     'fields' => [
@@ -126,6 +126,10 @@ return [
         'simple_note' => 'A simple profession scores experience out of :simple only; the other :bonus marks are spread over the other axes.',
         'rate_hint' => 'How many :currency equal one US dollar. The monthly profit is converted with it.', 'live_summary' => 'Live financial summary', 'live_score' => 'Live score',
         'nothing_yet' => 'Answer the questions and the score appears here.', 'print' => 'Print the report', 'appendix' => 'How the score is worked out',
+        // X9.11 / X9.13: the provisional score and deleting.
+        'provisional' => 'Provisional', 'pending' => 'Answer the remaining questions to see the result.', 'pending_count' => '{1} One answer left.|[2,*] :count answers left.',
+        'step_count' => ':filled of :total answered', 'meter' => 'Score :score out of 100', 'delete' => 'Delete the assessment',
+        'delete_confirm' => 'Delete the strength assessment of this project? It disappears from the project page, the list and the report. A new assessment can be entered afterwards.',
     ],
     'summary' => [
         'annual_revenue' => 'Annual revenue', 'annual_expenses' => 'Annual expenses', 'net_annual_profit' => 'Net annual profit', 'payback' => 'Capital payback', 'never' => 'not recovered', 'months' => 'months',

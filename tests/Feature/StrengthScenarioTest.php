@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\StrengthForm;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
+use App\Services\AccountAccess;
 use App\Services\AccountProvisioner;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\Strength\StrengthScoring;
@@ -245,6 +246,84 @@ class StrengthScenarioTest extends TestCase
         $this->assertSame(1, $service->similarFunded($project));
         $this->assertSame(0, $service->similarFunded((object) array_merge((array) $project, ['street_id' => null])));
         $this->assertSame(0, $service->similarFunded((object) array_merge((array) $project, ['career_id' => null])));
+    }
+
+    public function test_only_the_administrator_deletes_and_a_new_assessment_takes_the_deleted_row_back(): void
+    {
+        $writer = $this->as('role.data-entry');
+        $project = $this->project();
+        $page = '/ar/projects/'.$project->id.'/strength';
+        $this->fill(Livewire::test(StrengthForm::class, ['projectId' => $project->id]), $this->answers())->call('save')->assertHasNoErrors();
+        $row = DB::table('project_strength_assessments')->where('project_id', $project->id)->first();
+
+        // A writer without strength.delete: no button, and the action is refused with nothing changed.
+        $this->assertFalse(app(AccountAccess::class)->check($writer, (int) $project->city_id, 'strength.delete'));
+        $this->get($page)->assertOk()->assertDontSee(__('strength.ui.delete', [], 'ar'));
+        Livewire::test(StrengthForm::class, ['projectId' => $project->id])->call('delete')->assertForbidden();
+        $this->assertNull(DB::table('project_strength_assessments')->where('id', $row->id)->value('deleted_at'));
+        $this->assertFalse(DB::table('account_audit_events')->where('event_type', 'strength.deleted')->exists());
+
+        // The administrator sees the button, deletes, and lands on the project page with the message.
+        $admin = $this->as('super.admin');
+        $this->assertContains('strength.delete', AccessRoles::capabilities('administrator'));
+        $this->get($page)->assertOk()->assertSee(__('strength.ui.delete', [], 'ar'))->assertSee(__('strength.ui.delete_confirm', [], 'ar'));
+        Livewire::test(StrengthForm::class, ['projectId' => $project->id])->call('delete')->assertHasNoErrors()
+            ->assertRedirect(route('projects.show', ['locale' => 'ar', 'project' => $project->id]));
+        $deleted = DB::table('project_strength_assessments')->where('id', $row->id)->first();
+        $this->assertNotNull($deleted->deleted_at);
+        $event = DB::table('account_audit_events')->where('event_type', 'strength.deleted')->first();
+        $this->assertSame($admin->id, (int) $event->actor_account_id);
+        $this->assertSame($project->id, (int) $event->subject_id);
+        $details = collect(json_decode($event->details, true))->keyBy('field');
+        $this->assertSame('1000', (string) $details['monthly_revenue']['before']);
+        $this->assertNull($details['monthly_revenue']['after']);
+        $this->assertSame('rent', $details['place_status']['before']);
+
+        // Gone from the report, the list and the project page.
+        $this->get($page.'/print')->assertNotFound();
+        $this->get('/ar/strength')->assertOk()->assertDontSee(route('strength.show', ['locale' => 'ar', 'project' => $project->id]), false);
+        $this->get('/ar/projects/'.$project->id)->assertOk()->assertSee('لا يوجد مؤشر قوة بعد');
+        $this->get($page)->assertOk()->assertDontSee(__('strength.ui.delete', [], 'ar'));
+
+        // A new assessment reuses the row: fresh answers, a new author, the lock version going on.
+        $this->as('role.data-entry');
+        $form = Livewire::test(StrengthForm::class, ['projectId' => $project->id])->assertSet('form.lock_version', '0');
+        $this->fill($form, $this->answers(['monthly_revenue' => '2000', 'place_status' => 'owned']))->call('save')->assertHasNoErrors()->assertSet('form.lock_version', '2');
+        $this->assertSame(1, DB::table('project_strength_assessments')->where('project_id', $project->id)->count());
+        $back = DB::table('project_strength_assessments')->where('project_id', $project->id)->first();
+        $this->assertSame($row->id, $back->id);
+        $this->assertNull($back->deleted_at);
+        $this->assertSame(2, (int) $back->lock_version);
+        $this->assertSame('owned', $back->place_status);
+        $this->assertEquals(2000, $back->monthly_revenue);
+        $this->assertSame($writer->id, (int) $back->created_by_account_id);
+        $this->get($page.'/print')->assertOk();
+
+        // A stale page (loaded before an edit) cannot delete the newer version.
+        $this->as('super.admin');
+        $stale = Livewire::test(StrengthForm::class, ['projectId' => $project->id]);
+        $this->as('role.data-entry');
+        $this->fill(Livewire::test(StrengthForm::class, ['projectId' => $project->id]), ['monthly_revenue' => '2500'])->call('save')->assertHasNoErrors();
+        $this->as('super.admin');
+        $stale->call('delete')->assertHasErrors('form.lock_version');
+        $this->assertNull(DB::table('project_strength_assessments')->where('id', $row->id)->value('deleted_at'));
+    }
+
+    public function test_the_form_shows_a_provisional_total_until_every_answer_is_given(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $form = Livewire::test(StrengthForm::class, ['projectId' => $project->id]);
+        $this->fill($form, ['profession_type' => 'specialized', 'experience' => 'strong', 'place_status' => '', 'debt' => '', 'debt_amount' => '']);
+        $form->assertSee(__('strength.ui.provisional', [], 'ar'))->assertSee(__('strength.ui.pending', [], 'ar'))->assertDontSee('hc-badge-danger', false);
+        $this->assertGreaterThan(0, $form->viewData('progress')['missing']);
+        $this->assertFalse($form->viewData('progress')['axes']['financial']);
+        $this->assertTrue($form->viewData('progress')['axes']['experience']);
+
+        $this->fill($form, $this->answers());
+        $this->assertSame(0, $form->viewData('progress')['missing']);
+        $status = StrengthScoring::compute($this->answers())['status'];
+        $form->assertDontSee(__('strength.ui.pending', [], 'ar'))->assertSee(__('strength.status.'.$status, [], 'ar'));
     }
 
     public function test_report_shows_the_engine_total_and_the_appendix_the_config_values_in_both_languages(): void

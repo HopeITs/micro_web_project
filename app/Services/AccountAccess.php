@@ -21,13 +21,17 @@ final class AccountAccess
         // M4.12 (owner decisions of 21 Nov 2026): who may be chosen as a visitor in a city, and the visitor statistics (administrator only).
         'visits.visitor', 'visits.statistics',
         // Export rules (owner decision of 27 Oct 2026): money exports, every other data export, and the three attachment categories.
-        'finance.export', 'reports.export', 'attachments.personal', 'attachments.legal', 'attachments.financial'];
+        'finance.export', 'reports.export', 'attachments.personal', 'attachments.legal', 'attachments.financial',
+        // X9.13 (owner decision of 4 Dec 2026): only the system administrator deletes a project strength assessment.
+        'strength.delete'];
 
     /** The capabilities added by the export rules; roles that already exist receive them through `staff:sync-export-roles`. */
     public const EXPORT_CAPABILITIES = ['finance.export', 'reports.export', 'attachments.personal', 'attachments.legal', 'attachments.financial'];
 
     /** Capabilities added to roles after accounts were already assigned them; `staff:sync-export-roles` grants them to existing holders. */
-    public const ADDED_CAPABILITIES = [...self::EXPORT_CAPABILITIES, 'lookups.manage', 'tasks.manage', 'purchasing.view', 'purchasing.manage', 'visits.visitor', 'visits.statistics', 'papers.manage'];
+    public const ADDED_CAPABILITIES = [...self::EXPORT_CAPABILITIES, 'lookups.manage', 'tasks.manage', 'purchasing.view', 'purchasing.manage', 'visits.visitor', 'visits.statistics', 'papers.manage',
+        // X9.13 (owner decision of 4 Dec 2026): the administrators who already hold their role receive the strength deletion.
+        'strength.delete'];
 
     /** Capabilities taken away from a role (M4.10, owner decision of 21 Nov 2026); `staff:sync-export-roles` revokes them from existing holders unless another role of the account in that city still includes them. */
     public const REMOVED_CAPABILITIES = ['financial' => ['executive_files.manage', 'purchasing.view', 'purchasing.manage', 'visits.visitor', 'visits.statistics'],

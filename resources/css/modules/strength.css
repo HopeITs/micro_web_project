@@ -1,0 +1,71 @@
+/* X9.11: the project strength score screens, on the site's own pieces (page head, card + hc-dl, the guided steps of X7 T2, hc-section,
+ * hc-choice, hc-form-grid, hc-action-bar). Only what those pieces do not already cover lives here. */
+.st-page { display: grid; gap: 20px; }
+.st-page > * { min-width: 0; }
+.st-page .hc-page-head { margin-block-end: 0; }
+.st-page .hc-dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.st-head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+
+/* The steps are buttons (one step is shown at a time), drawn as the guided form's step links. :where() keeps the specificity of
+ * .hc-guided-step, so the current step and the hover of guided.css still win; the phone pill is restated because this file loads later. */
+:where(button).hc-guided-step { inline-size: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+/* With the score under the steps the rail is taller than a laptop screen: it scrolls with the page instead of inside itself, so the steps never scroll out of their own box. */
+@media (min-width: 1100px) { .st-page .hc-guided-rail { max-block-size: none; overflow: visible; } }
+@media (max-width: 1099px) { :where(button).hc-guided-step { inline-size: auto; border: 1px solid var(--line); background: var(--surface); } }
+
+/* One question: its legend, then its answers as a grid of equal choice cards (hc-choice, squared to the field corner). */
+.st-questions { display: grid; gap: 12px; }
+.st-q { margin: 0; min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--r-section); background: var(--surface); }
+.st-q.has-error { border-color: var(--danger); }
+.st-q > legend { float: inline-start; inline-size: 100%; padding: 0; margin: 0; }
+.st-q > legend + * { clear: both; }
+.hc-choice.st-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 8px; margin-block-start: 10px; }
+.st-choice label { align-items: flex-start; min-height: 44px; padding: 10px 12px; border-radius: var(--r-field); line-height: 1.45; font-size: var(--t-sm); }
+.st-choice input { flex: none; margin: .1em 0 0; }
+.st-choice input:focus-visible { box-shadow: none; outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 50%; }
+.st-choice label:has(input:focus-visible) { box-shadow: var(--focus); }
+.st-q .hc-hint, .st-q .hc-error { margin: 10px 0 0; }
+.st-subhead { margin: 20px 0 10px; font-size: var(--t-md); font-weight: 700; }
+.st-note { margin: 12px 0 0; }
+
+/* The live score (in the review box of the guided rail): the total, a meter, then one line per axis. */
+.st-score { display: grid; gap: 10px; }
+.st-score h2 { margin: 0; font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
+.st-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.st-total strong { font-size: var(--t-xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-total .of { color: var(--muted); font-size: var(--t-sm); }
+.st-total .hc-badge { margin-inline-start: auto; align-self: center; }
+.st-total.is-provisional strong { color: var(--muted); }
+.st-meter { height: 10px; }
+.st-meter.is-ok span { background: var(--ok); }
+.st-meter.is-info span { background: var(--info); }
+.st-meter.is-warn span { background: var(--warn); }
+.st-meter.is-danger span { background: var(--danger); }
+.st-meter.is-provisional span { background: var(--line-strong); }
+.st-pending { margin: 0; padding: 8px 10px; border-radius: var(--r-field); background: var(--surface-2); color: var(--ink-2); }
+.st-pending b { display: block; font-weight: 700; color: var(--ink); }
+.st-risks { margin: 0; padding: 10px 12px; border-radius: var(--r-field); background: var(--danger-soft); color: var(--ink); }
+.st-risks strong { color: var(--danger); }
+.st-risks ul { margin: 4px 0 0; padding-inline-start: 18px; display: grid; gap: 2px; }
+.st-axes { margin: 0; display: grid; }
+.st-axes > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-block: 5px; border-block-end: 1px solid var(--line); }
+.st-axes > div:last-child { border-block-end: 0; }
+.st-axes dt { min-width: 0; color: var(--ink-2); }
+.st-axes dd { margin: 0; flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.st-axes dd small { color: var(--muted); font-weight: 400; font-size: var(--t-xs); }
+.st-axes .is-open dd { color: var(--muted); font-weight: 400; }
+.st-similar { margin: 0; color: var(--muted); font-size: var(--t-xs); }
+
+/* The appendix: one block per axis inside its section (not nested cards). */
+.st-appendix-axes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.st-axis { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-section); background: var(--surface-2); }
+.st-axis h3 { margin: 0; font-size: var(--t-md); }
+.st-axis .hc-hint { margin: 2px 0 8px; }
+.st-list { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; line-height: 1.7; max-width: 80ch; }
+.st-axis .st-list { gap: 3px; font-size: var(--t-sm); }
+.st-axis .st-axis-note { margin: 10px 0 0; padding-block-start: 8px; border-block-start: 1px solid var(--line); font-size: var(--t-sm); color: var(--ink-2); }
+.st-levels { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.st-levels li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.st-levels .hc-badge { min-inline-size: 72px; justify-content: center; }
+
+@media print { .st-head-actions, .hc-guided-rail { display: none !important; } }

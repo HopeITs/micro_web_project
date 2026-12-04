@@ -53,7 +53,7 @@ return [
         'projects_exported' => 'Exported the projects list',
         'people_exported' => 'Exported the people list', 'family_members_exported' => 'Downloaded all families with their members',
         'search_loans_exported' => 'Exported the loans and funding list', 'search_checklists_exported' => 'Exported the checklists list', 'search_meetings_exported' => 'Exported the profession meetings list', 'families_exported' => 'Exported the families list', 'purchases_list_exported' => 'Exported the purchases list',
-        'strength_exported' => 'Exported the strength assessments list', 'strength_saved' => 'Saved the strength score', 'strength_printed' => 'Printed the strength report',
+        'strength_exported' => 'Exported the strength assessments list', 'strength_saved' => 'Saved the strength score', 'strength_printed' => 'Printed the strength report', 'strength_deleted' => 'Deleted the strength score',
         'installments_exported' => 'Exported the payment schedule',
     ],
     'verbs' => [

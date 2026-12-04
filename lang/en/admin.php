@@ -39,7 +39,7 @@ return [
     'enable_review' => 'Enabling brings these permissions back', 'enable_keep' => 'Enable with these permissions', 'enable_clear' => 'Enable without any permission', 'enable_none' => 'This account holds no saved permissions.',
     'errors' => [
         'permissions' => 'Choose: enable with the permissions shown, or without any permission.',
-        'capability' =>'Choose only capabilities you hold in this city.', 'role' => 'Choose a listed role.', 'role_beyond' => 'That role includes capabilities you do not hold in this city.',
+        'capability' => 'Choose only capabilities you hold in this city.', 'role' => 'Choose a listed role.', 'role_beyond' => 'That role includes capabilities you do not hold in this city.',
         'identity' => 'Choose a valid, unlinked staff identity of a city you administer.', 'credential' => 'Choose, among the selected identities, the one whose password the account will use.',
         'username' => 'Enter a valid user name (up to 200 characters, no surrounding spaces).', 'username_taken' => 'This user name is already used by another account.', 'confirm' => 'Confirm that you reviewed these identities.',
         'credential_link' => 'This identity supplies the account\'s password, so it cannot be revoked.',
@@ -56,6 +56,6 @@ return [
         'profession_meetings' => ['view' => 'View profession meetings', 'manage' => 'Edit profession meetings', 'delete' => 'Delete profession meetings'],
         'imported' => ['delete' => 'Delete and restore imported records'], 'tasks' => ['view' => 'View the task board', 'manage' => 'Change the tasks they are responsible for', 'manage_all' => 'Change any task'],
         'notifications' => ['view' => 'Read notifications', 'send' => 'Send messages'], 'accounts' => ['manage' => 'Administer accounts'], 'lookups' => ['manage' => 'Edit the lists'],
-        'papers' => ['manage' => 'Manage the official paper files'], 'reports' => ['export' => 'Export reports and lists'],
+        'papers' => ['manage' => 'Manage the official paper files'], 'reports' => ['export' => 'Export reports and lists'], 'strength' => ['delete' => 'Delete project strength assessments'],
     ],
 ];

@@ -52,6 +52,12 @@ class StrengthList extends Component
 
     public int $perPage = 20;
 
+    /** X9.12: the shown columns in their order, comma separated ('' = every column in the default order). */
+    #[Url(as: 'cols', except: '')]
+    public string $tableColumns = '';
+
+    public ?string $columnError = null;
+
     public function mount(): void
     {
         $this->tab = in_array($this->tab, StrengthListQuery::STATUSES, true) ? $this->tab : '';
@@ -127,6 +133,111 @@ class StrengthList extends Component
         $this->{$key} = $values;
     }
 
+    // ---------------------------------------------------------------- X9.12: columns, header filters (the list standard of 4 Dec 2026)
+
+    /** @return list<string> the shown columns, in order (every column by default) */
+    public function visibleColumns(): array
+    {
+        $keys = array_values(array_intersect(array_unique(array_filter(explode(',', $this->tableColumns))), StrengthListQuery::COLUMNS));
+
+        return $keys === [] ? StrengthListQuery::COLUMNS : $keys;
+    }
+
+    /** The column picker (x-hc.column-picker): ticked columns in their order; an unknown key refuses the whole change. */
+    public function setColumns(array $keys): void
+    {
+        $keys = array_values(array_unique(array_map('strval', $keys)));
+        if ($keys === [] || array_diff($keys, StrengthListQuery::COLUMNS) !== []) {
+            $this->columnError = __('hc.columns_invalid');
+
+            return;
+        }
+        $this->columnError = null;
+        $this->tableColumns = $keys === StrengthListQuery::COLUMNS ? '' : implode(',', $keys);
+    }
+
+    public function resetColumns(): void
+    {
+        $this->columnError = null;
+        $this->tableColumns = '';
+    }
+
+    /** @return array{items: list<array{key: string, label: string, visible: bool, sensitive: bool}>, is_default: bool, error: ?string, can_export: bool} */
+    public function columnPicker(): array
+    {
+        $visible = $this->visibleColumns();
+        $labels = StrengthListQuery::columnLabels();
+        $items = [];
+        foreach ([...$visible, ...array_diff(StrengthListQuery::COLUMNS, $visible)] as $key) {
+            $items[] = ['key' => $key, 'label' => $labels[$key], 'visible' => in_array($key, $visible, true), 'sensitive' => false];
+        }
+
+        return ['items' => $items, 'is_default' => $visible === StrengthListQuery::COLUMNS, 'error' => $this->columnError, 'can_export' => $this->canExportTable()];
+    }
+
+    /** @return array<int, string> city id => menu label, the cities this account may list */
+    private function cityMenu(): array
+    {
+        $en = app()->isLocale('en');
+
+        return app(StrengthListQuery::class)->cities(auth()->user())->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
+    }
+
+    /**
+     * The row of filters under the headers (x-hc.col-filters): several values for the trade, the neighbourhood, the currency and the city
+     * (the same choices as the drawer and the city menu), one status (the tab). Number and owner are what the search box searches.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function columnFilters(): array
+    {
+        $out = [];
+        foreach ($this->plainFilters() as $key => $filter) {
+            $chosen = $this->plainGet($key);
+            $out[$key] = ['field' => $key, 'kind' => 'multi', 'label' => $filter['label'], 'options' => array_map('strval', $filter['options']), 'selected' => $chosen,
+                'value' => $chosen === [] ? '' : (count($chosen) === 1 ? $chosen[0] : '__multi'), 'summary' => count($chosen) > 1 ? implode(app()->isLocale('en') ? ', ' : '، ', $chosen) : ''];
+        }
+        $cities = $this->cityMenu();
+        if (count($cities) > 1) {
+            $chosen = array_values(array_intersect(array_map('strval', $this->cities), array_map('strval', array_keys($cities))));
+            $out['city'] = ['field' => 'city', 'kind' => 'multi', 'label' => __('hc.city'), 'options' => array_map('strval', $cities), 'selected' => $chosen,
+                'value' => $chosen === [] ? '' : (count($chosen) === 1 ? $chosen[0] : '__multi'), 'summary' => count($chosen) > 1 ? __('hc.list_bar.cities_count', ['count' => count($chosen)]) : ''];
+        }
+        $out['status'] = ['field' => 'status', 'kind' => 'select', 'label' => __('strength.list.status'), 'value' => $this->tab,
+            'options' => array_combine(StrengthListQuery::STATUSES, array_map(fn ($s) => __('strength.status.'.$s), StrengthListQuery::STATUSES))];
+
+        return $out;
+    }
+
+    public function setColumnFilter(string $field, string $value = ''): void
+    {
+        $value = trim(mb_substr($value, 0, 200));
+        if ($field === 'status') {
+            $this->tab = in_array($value, StrengthListQuery::STATUSES, true) ? $value : '';
+        } elseif ($field === 'city') {
+            if ($value === '' || array_key_exists((int) $value, $this->cityMenu())) {
+                $this->cities = $value === '' ? [] : [(int) $value];
+            }
+        } elseif (isset($this->plainFilters()[$field])) {
+            if ($value === '') {
+                $this->plainSet($field, []);
+            } elseif (array_key_exists($value, $this->plainFilters()[$field]['options'])) {
+                $this->plainSet($field, [$value]);
+            }
+        }
+        $this->resetPage();
+    }
+
+    public function toggleColumnValue(string $field, string $value): void
+    {
+        if ($field === 'city') {
+            array_key_exists((int) $value, $this->cityMenu()) && $this->toggleCity((int) $value);
+
+            return;
+        }
+        $this->togglePick($field, $value);
+    }
+
     // ---------------------------------------------------------------- export (one Excel button: every assessment the filters match)
 
     public function canExportTable(): bool
@@ -145,7 +256,7 @@ class StrengthList extends Component
         $token = Str::random(40);
         Cache::put('strength-export:'.$token, ['account' => $account->id, 'state' => [
             'search' => $this->search, 'cities' => $this->cities, 'tab' => $this->tab, 'trade' => $this->trade, 'neighbourhood' => $this->neighbourhood,
-            'currency' => $this->currency, 'sort' => $this->sort, 'dir' => $this->dir,
+            'currency' => $this->currency, 'sort' => $this->sort, 'dir' => $this->dir, 'columns' => $this->visibleColumns(),
         ]], now()->addMinutes(5));
         $this->redirect(route('strength.export', ['locale' => app()->getLocale(), 'token' => $token]));
     }
@@ -162,17 +273,19 @@ class StrengthList extends Component
         $per = in_array($this->perPage, StrengthListQuery::PER_PAGE, true) ? $this->perPage : StrengthListQuery::PER_PAGE[0];
         $paged = new LengthAwarePaginator($rows->forPage($page, $per)->values(), $rows->count(), $per, $page);
 
-        $en = app()->isLocale('en');
         $tab = fn (string $key, int $count, ?string $tone) => ['key' => $key, 'label' => $key === 'all' ? __('hc.list_bar.all') : __('strength.status.'.$key), 'count' => $count,
             'active' => ($key === 'all' ? '' : $key) === $this->tab, 'tone' => $tone];
         $tabs = [$tab('all', $matching->count(), null), $tab('excellent', (int) $counts->get('excellent', 0), 'ok'), $tab('good', (int) $counts->get('good', 0), 'info'),
             $tab('fair', (int) $counts->get('fair', 0), 'warn'), $tab('weak', (int) $counts->get('weak', 0), 'warn'), $tab('rejected', (int) $counts->get('rejected', 0), 'danger')];
-        $cityMenu = $list->cities($account)->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
-        $bar = $this->plainBar($tabs, $rows->count(), $this->search, __('strength.list.search'), $cityMenu, $this->cities, $this->canExportTable());
+        $bar = $this->plainBar($tabs, $rows->count(), $this->search, __('strength.list.search'), $this->cityMenu(), $this->cities, $this->canExportTable());
+        $filtered = $this->search !== '' || $this->tab !== '' || $this->cities !== [] || $this->trade !== [] || $this->neighbourhood !== [] || $this->currency !== [];
 
         return view('livewire.strength-list', [
             'rows' => $paged,
             'listBar' => $bar,
+            'shown' => $this->visibleColumns(),
+            'labels' => StrengthListQuery::columnLabels(),
+            'filtered' => $filtered,
             'direction' => $this->dir ?: StrengthListQuery::SORTS[$this->sort],
             'perPageChoices' => StrengthListQuery::PER_PAGE,
         ]);

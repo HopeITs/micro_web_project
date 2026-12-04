@@ -6,6 +6,7 @@ use App\Livewire\StrengthList;
 use App\Models\WebAccount;
 use App\Services\AccountProvisioner;
 use App\Services\ProjectNumberAllocator;
+use App\Services\Strength\StrengthListQuery;
 use App\Services\Strength\StrengthScoring;
 use App\Support\CityContext;
 use Database\Seeders\DatabaseSeeder;
@@ -159,6 +160,47 @@ class StrengthListScenarioTest extends TestCase
         $this->assertNotSame((int) $p['risk']->id, $this->ids($list)[0], 'the default score order is highest first');
         $list->call('sortBy', 'score');
         $this->assertSame((int) $p['risk']->id, $this->ids($list)[0]);
+    }
+
+    /** X9.12: the list standard: columns chosen and ordered, a filter under the headers, and an Excel of the shown columns. */
+    public function test_columns_header_filters_and_the_excel_follow_what_is_shown(): void
+    {
+        $p = $this->sample();
+        $this->actingAs(WebAccount::where('username', 'role.financial')->firstOrFail());
+        $list = Livewire::test(StrengthList::class);
+        $this->assertSame(StrengthListQuery::COLUMNS, $list->viewData('shown'));
+
+        $list->call('setColumns', ['owner', 'number', 'score']);
+        $this->assertSame(['owner', 'number', 'score'], $list->viewData('shown'));
+        $list->call('setColumns', ['number', 'bogus'])->assertSet('columnError', __('hc.columns_invalid'));
+        $this->assertSame(['owner', 'number', 'score'], $list->viewData('shown'));
+
+        // The status header is the tab; the city header ticks cities; a trade header narrows like the drawer.
+        $risk = StrengthScoring::compute($this->answers(['monthly_revenue' => '100', 'monthly_operating' => '900', 'dedication' => 'none', 'experience' => 'none']))['status'];
+        $list->call('setColumnFilter', 'status', $risk)->assertSet('tab', $risk);
+        $this->assertSame([(int) $p['risk']->id], $this->ids($list));
+        $list->call('setColumnFilter', 'status', '')->call('toggleColumnValue', 'city', (string) $p['other']->city_id);
+        $this->assertSame([(int) $p['other']->id], $this->ids($list));
+        $list->call('setColumnFilter', 'city', '')->call('setColumnFilter', 'trade', 'no-such-trade');
+        $this->assertCount(3, $this->ids($list), 'a value that is not offered is ignored');
+
+        // The Excel holds the shown columns only, in their order.
+        $url = $list->call('exportTable', 'xlsx')->effects['redirect'];
+        $file = tempnam(sys_get_temp_dir(), 'sl').'.xlsx';
+        file_put_contents($file, $this->get($url)->assertOk()->streamedContent());
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($file));
+        $xml = '';
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $xml .= $zip->getFromIndex($i);
+        }
+        $zip->close();
+        @unlink($file);
+        $this->assertStringContainsString(__('strength.list.score'), $xml);
+        $this->assertStringNotContainsString(__('strength.list.version'), $xml);
+
+        $list->call('resetColumns');
+        $this->assertSame(StrengthListQuery::COLUMNS, $list->viewData('shown'));
     }
 
     public function test_export_needs_reports_export_is_audited_single_use_and_never_holds_the_identifiers(): void

@@ -110,6 +110,7 @@ return [
         'kobo_index' => 'Back to visits', 'visits_hub' => 'Back to the visits', 'visits_schedule' => 'Back to the visit schedule', 'visits_results' => 'Back to visit results',
         'visits_statistics' => 'Back to visit statistics', 'explore_index' => 'Back to search', 'reports_summary' => 'Back to the summary', 'data_downloads' => 'Back to data',
         'lookups_index' => 'Back to the lists', 'admin_accounts_index' => 'Back to accounts', 'quick-add' => 'Back to add',
+        'strength_index' => 'Back to strength scores', 'strength_show' => 'Back to the strength score',
     ],
     'qa' => [
         'title' => 'Add on a project', 'intro' => 'Find the project, then choose what to add to it.',

@@ -2,47 +2,59 @@
     @php
         $en = app()->getLocale() === 'en';
         $locale = app()->getLocale();
-        $columns = ['number' => __('strength.list.number'), 'owner' => __('strength.list.owner'), 'trade' => __('strength.list.trade'), 'neighbourhood' => __('strength.list.neighbourhood'),
-            'city' => __('hc.city'), 'score' => __('strength.list.score'), 'status' => __('strength.list.status'), 'profit' => __('strength.list.profit'),
-            'currency' => __('strength.list.currency'), 'version' => __('strength.list.version'), 'updated' => __('strength.list.updated'), 'by' => __('strength.list.by')];
         $tones = ['excellent' => 'ok', 'good' => 'info', 'fair' => 'warn', 'weak' => 'warn', 'rejected' => 'danger'];
+        $numeric = \App\Services\Strength\StrengthListQuery::NUMERIC;
+        $blank = fn (string $text) => $text !== '' ? $text : __('hc.not_set');
     @endphp
-    <x-hc.card :flush="true">
-        {{-- X9.5: the shared one-row list bar (tabs by status with counts, search and ask, cities, multi-choice filters, one Excel button). --}}
-        <x-hc.list-bar :bar="$listBar" :export="true">
+    <x-hc.card :flush="true" class="hc-data-card">
+        {{-- X9.5 / X9.12: the shared one-row list bar (tabs by status with counts, search and ask, cities, multi-choice filters, columns and row height, one Excel button). --}}
+        <x-hc.list-bar :bar="$listBar" :picker="$this->columnPicker()" :export="true">
             <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
         </x-hc.list-bar>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
-        @if($rows->isEmpty())
+        @if($rows->isEmpty() && ! $filtered)
             <x-hc.empty :title="__('strength.list.none')" icon="clipboard">{{ __('strength.list.none_hint') }}</x-hc.empty>
         @else
-            {{-- Server-side search, sort and pages: the client-side table tools stay off. --}}
-            <table class="hc-table" data-smart="off">
-                <thead><tr>
-                    @foreach($columns as $key => $label)
-                        <th scope="col" @class(['num' => in_array($key, ['score', 'profit'], true)]) aria-sort="{{ $sort === $key ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+            {{-- Server-side search, sort and pages (the client-side table tools stay off); a filter under each column, the same state as the drawer. --}}
+            <table class="hc-table stack" data-smart="off">
+                <thead>
+                <tr>
+                    @foreach($shown as $key)
+                        <th scope="col" @class(['num' => in_array($key, $numeric, true)]) aria-sort="{{ $sort === $key ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' }}" wire:key="th-{{ $key }}">
                             <button type="button" class="hc-sort @if($sort === $key) is-sorted @endif" wire:click="sortBy('{{ $key }}')">
-                                <span>{{ $label }}</span><span class="hc-sort-ind" aria-hidden="true">{{ $sort === $key ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span>
+                                <span>{{ $labels[$key] }}</span><span class="hc-sort-ind" aria-hidden="true">{{ $sort === $key ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span>
+                                @if($sort === $key)<span class="sr-only">({{ __('hc.sort_'.$direction) }})</span>@endif
                             </button>
                         </th>
                     @endforeach
-                </tr></thead>
+                </tr>
+                <x-hc.col-filters :columns="$shown" :filters="$this->columnFilters()"/>
+                </thead>
                 <tbody>
+                @if($rows->isEmpty())
+                    <tr><td class="full" colspan="{{ count($shown) }}"><x-hc.empty :title="__('strength.list.none')">{{ __('strength.list.none_hint') }}</x-hc.empty></td></tr>
+                @endif
                 @foreach($rows as $row)
                     <tr wire:key="sl-{{ $row->id }}">
-                        <td data-label="{{ $columns['number'] }}"><a class="row-link hc-pnum" href="{{ route('strength.show', ['locale' => $locale, 'project' => $row->project_id]) }}">{{ $row->number }}</a></td>
-                        <td data-label="{{ $columns['owner'] }}">{{ $row->owner !== '' ? $row->owner : '—' }}</td>
-                        <td data-label="{{ $columns['trade'] }}">{{ $row->trade !== '' ? $row->trade : '—' }}</td>
-                        <td data-label="{{ $columns['neighbourhood'] }}">{{ $row->neighbourhood !== '' ? $row->neighbourhood : '—' }}</td>
-                        <td data-label="{{ $columns['city'] }}">{{ $en ? $row->city_en : $row->city_ar }}</td>
-                        <td class="num" data-label="{{ $columns['score'] }}">{{ $row->score === null ? '—' : number_format($row->score, 1) }}</td>
-                        <td data-label="{{ $columns['status'] }}">@if($row->status !== null)<x-hc.badge :tone="$tones[$row->status] ?? null">{{ __('strength.status.'.$row->status) }}</x-hc.badge>@else —@endif</td>
-                        <td class="num" data-label="{{ $columns['profit'] }}"><span class="ltr num">{{ $row->profit === null ? '—' : number_format($row->profit, 2) }}</span></td>
-                        <td data-label="{{ $columns['currency'] }}"><span class="ltr">{{ $row->currency }}</span></td>
-                        <td data-label="{{ $columns['version'] }}"><span class="ltr">{{ $row->rules_version }}</span></td>
-                        <td data-label="{{ $columns['updated'] }}"><span class="ltr num">{{ $row->updated_on }}</span></td>
-                        <td data-label="{{ $columns['by'] }}">{{ $row->updated_by !== '' ? $row->updated_by : '—' }}</td>
+                        @foreach($shown as $key)
+                            <td data-label="{{ $labels[$key] }}" @class(['num' => in_array($key, $numeric, true)])>
+                                @switch($key)
+                                    @case('number')<a class="row-link hc-pnum" href="{{ route('strength.show', ['locale' => $locale, 'project' => $row->project_id]) }}">{{ $row->number }}</a>@break
+                                    @case('owner'){{ $blank($row->owner) }}@break
+                                    @case('trade'){{ $blank($row->trade) }}@break
+                                    @case('neighbourhood'){{ $blank($row->neighbourhood) }}@break
+                                    @case('city'){{ $en ? $row->city_en : $row->city_ar }}@break
+                                    @case('score'){{ $row->score === null ? __('hc.not_set') : number_format($row->score, 1) }}@break
+                                    @case('status')@if($row->status !== null)<x-hc.badge :tone="$tones[$row->status] ?? null">{{ __('strength.status.'.$row->status) }}</x-hc.badge>@else{{ __('hc.not_set') }}@endif @break
+                                    @case('profit')<span class="ltr num">{{ $row->profit === null ? __('hc.not_set') : number_format($row->profit, 2) }}</span>@break
+                                    @case('currency')<span class="ltr">{{ $row->currency }}</span>@break
+                                    @case('version')<span class="ltr">{{ $row->rules_version }}</span>@break
+                                    @case('updated')<span class="ltr num">{{ $row->updated_on }}</span>@break
+                                    @default{{ $blank($row->updated_by) }}
+                                @endswitch
+                            </td>
+                        @endforeach
                     </tr>
                 @endforeach
                 </tbody>

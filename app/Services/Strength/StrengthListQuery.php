@@ -35,6 +35,33 @@ final class StrengthListQuery
 
     public const PER_PAGE = [20, 50, 100];
 
+    /** X9.12: the columns of the list and of its Excel, in their default order (each is also a sort key). */
+    public const COLUMNS = ['number', 'owner', 'trade', 'neighbourhood', 'city', 'score', 'status', 'profit', 'currency', 'version', 'updated', 'by'];
+
+    /** The numeric columns (right-aligned, numbers in the Excel). */
+    public const NUMERIC = ['score', 'profit'];
+
+    /** @return array<string, string> column => heading */
+    public static function columnLabels(): array
+    {
+        $labels = [];
+        foreach (self::COLUMNS as $key) {
+            $labels[$key] = $key === 'city' ? __('hc.city') : __('strength.list.'.$key);
+        }
+
+        return $labels;
+    }
+
+    /** @return array<string, mixed> one row's cells for the Excel, by column */
+    public static function exportCells(object $r): array
+    {
+        $en = app()->isLocale('en');
+
+        return ['number' => $r->number, 'owner' => $r->owner, 'trade' => $r->trade, 'neighbourhood' => $r->neighbourhood, 'city' => $en ? $r->city_en : $r->city_ar,
+            'score' => $r->score, 'status' => $r->status === null ? '' : __('strength.status.'.$r->status), 'profit' => $r->profit === null ? null : round((float) $r->profit, 2),
+            'currency' => (string) $r->currency, 'version' => (string) $r->rules_version, 'updated' => $r->updated_on, 'by' => $r->updated_by];
+    }
+
     public function __construct(private AccountAccess $access) {}
 
     /** The cities where the account may open the list, inside the active city context. @return Collection<int, object> */

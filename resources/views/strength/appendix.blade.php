@@ -94,44 +94,46 @@
     $risks = ['license', 'dedication', 'experience', 'loss', 'below_breakeven'];
 @endphp
 <x-layouts.hc :title="$A('title')">
-    <x-hc.back :to="route('strength.show', ['locale' => app()->getLocale(), 'project' => $project->id])" :label="__('strength.title')"/>
-    <div class="hc-page-head"><div><p class="hc-eyebrow">{{ $header['number'] }} · {{ __('strength.title') }}</p><h1>{{ $A('title') }}</h1><p>{{ $A('intro') }}</p></div></div>
+    <x-hc.back :to="route('strength.show', ['locale' => app()->getLocale(), 'project' => $project->id])" :label="__('hc.back_to.strength_show')"/>
+    @php($tones = ['excellent' => 'ok', 'good' => 'info', 'fair' => 'warn', 'weak' => 'warn', 'rejected' => 'danger'])
+    {{-- X9.11: the page head of the site, then the four parts as its sections (their titles already carry "First", "Second"..., so no step number). --}}
+    <div class="hc-page-head"><div><h1>{{ $A('title') }}</h1><p>{{ $A('intro') }}</p></div></div>
 
     <div class="hc-grid">
-        <x-hc.section :title="$A('s1')" step="1">
-            <ul style="margin:0;padding-inline-start:20px;display:grid;gap:6px">
+        <x-hc.section :title="$A('s1')">
+            <ul class="st-list">
                 @foreach(['annual_revenue', 'monthly_expenses', 'annual_expenses', 'net_annual_profit', 'monthly_net_profit', 'margin', 'rent_burden', 'break_even', 'break_even_ratio', 'payback', 'debt_ratio'] as $key)
                     <li><strong>{{ $A('f.'.$key.'.name') }}:</strong> {{ $A('f.'.$key.'.text') }}</li>
                 @endforeach
             </ul>
         </x-hc.section>
 
-        <x-hc.section :title="$A('s2')" step="2">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
+        <x-hc.section :title="$A('s2')">
+            <div class="st-appendix-axes">
                 @foreach($axes as $i => $axis)
-                    <div class="hc-card">
-                        <h3 style="margin:0 0 4px;font-size:1rem">{{ $i + 1 }}. {{ __('strength.axes.'.$axis['key']) }}</h3>
-                        <p class="hc-hint" style="margin:0 0 6px">{{ $axis['max'] }}</p>
-                        <ul style="margin:0;padding-inline-start:20px;display:grid;gap:3px">@foreach($axis['lines'] as $line)<li>{{ $line }}</li>@endforeach</ul>
-                        @isset($axis['note'])<p class="hc-hint" style="margin:8px 0 0"><strong>{{ $axis['note'] }}</strong></p>@endisset
-                    </div>
+                    <article class="st-axis">
+                        <h3><span class="num">{{ $i + 1 }}.</span> {{ __('strength.axes.'.$axis['key']) }}</h3>
+                        <p class="hc-hint">{{ $axis['max'] }}</p>
+                        <ul class="st-list">@foreach($axis['lines'] as $line)<li>{{ $line }}</li>@endforeach</ul>
+                        @isset($axis['note'])<p class="st-axis-note">{{ $axis['note'] }}</p>@endisset
+                    </article>
                 @endforeach
             </div>
         </x-hc.section>
 
-        <x-hc.section :title="$A('s3')" step="3">
-            <p style="margin-block:0 8px">{{ $A('risk_intro') }}</p>
-            <ul style="margin:0;padding-inline-start:20px;display:grid;gap:4px">
+        <x-hc.section :title="$A('s3')">
+            <p style="margin-block:0 10px">{{ $A('risk_intro') }}</p>
+            <ul class="st-list">
                 @foreach($risks as $key)<li>{{ $A('risk.'.$key) }}</li>@endforeach
                 <li>{{ $A('risk.payback', ['months' => $n($c['reject']['payback_months'])]) }}</li>
                 <li>{{ $A('risk.debt', ['years' => $n($c['reject']['debt_to_profit'])]) }}</li>
             </ul>
         </x-hc.section>
 
-        <x-hc.section :title="$A('s4')" step="4">
-            <ul style="margin:0;padding-inline-start:20px;display:grid;gap:4px">
-                @foreach($band as $b)<li><strong>{{ __('strength.status.'.$b['status']) }}:</strong> {{ $b['text'] }}</li>@endforeach
-                <li><strong>{{ __('strength.status.rejected') }}:</strong> {{ $A('level_risk') }}</li>
+        <x-hc.section :title="$A('s4')">
+            <ul class="st-levels">
+                @foreach($band as $b)<li><x-hc.badge :tone="$tones[$b['status']] ?? null">{{ __('strength.status.'.$b['status']) }}</x-hc.badge><span>{{ $b['text'] }}</span></li>@endforeach
+                <li><x-hc.badge tone="danger">{{ __('strength.status.rejected') }}</x-hc.badge><span>{{ $A('level_risk') }}</span></li>
             </ul>
         </x-hc.section>
     </div>

@@ -21,6 +21,7 @@ final class AccessRoles
     private const TASKS = ['tasks.view', 'tasks.manage', 'notifications.view'];
 
     public const ROLES = [
+        // Every capability. Some are the administrator's alone, e.g. `strength.delete` (X9.13, owner decision of 4 Dec 2026: only the system administrator deletes a strength assessment).
         'administrator' => AccountAccess::CAPABILITIES,
         // Reads, writes and deletes the records around an application: people, applications, assessments, visits and special cases.
         'data-entry' => [

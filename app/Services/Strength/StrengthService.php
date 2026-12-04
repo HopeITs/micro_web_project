@@ -60,6 +60,12 @@ final class StrengthService
         return false;
     }
 
+    /** X9.13 (owner decision of 4 December 2026): only the system administrator deletes an assessment (`strength.delete`). */
+    public function canDelete(WebAccount $account, int $city): bool
+    {
+        return $this->access->check($account, $city, 'strength.delete');
+    }
+
     // ---------------------------------------------------------------- reading
 
     /** The stored assessment row of the project, or null. */
@@ -229,7 +235,15 @@ final class StrengthService
                 $stale();
             }
             $payload = $values + ['rules_version' => (string) config('strength.rules_version'), 'updated_by_account_id' => $account->id, 'updated_at' => $now];
-            if ($current === null) {
+            // X9.13: project_id is unique, so a new assessment after a deletion takes the deleted row back with the fresh answers, a new author
+            // and a lock version that continues from the deleted one.
+            $deleted = $current === null ? DB::table('project_strength_assessments')->where('project_id', $project->id)->whereNotNull('deleted_at')->lockForUpdate()->first() : null;
+            if ($deleted !== null) {
+                $id = (int) $deleted->id;
+                DB::table('project_strength_assessments')->where('id', $id)->update($payload + [
+                    'deleted_at' => null, 'lock_version' => (int) $deleted->lock_version + 1, 'created_by_account_id' => $account->id, 'created_at' => $now,
+                ]);
+            } elseif ($current === null) {
                 $id = DB::table('project_strength_assessments')->insertGetId($payload + [
                     'city_id' => $city, 'project_id' => $project->id, 'lock_version' => 1, 'created_by_account_id' => $account->id, 'created_at' => $now,
                 ]);
@@ -242,6 +256,33 @@ final class StrengthService
             $this->audit->record($account->id, 'strength.saved', 'succeeded', $city, subjectType: 'application_entity', subjectId: (int) $project->id, details: $details);
 
             return DB::table('project_strength_assessments')->where('id', $id)->first();
+        });
+    }
+
+    /**
+     * X9.13 (owner decision of 4 December 2026): the system administrator deletes the project's assessment. `strength.delete` is checked in the
+     * project's city on every call; the row is soft-deleted (a later assessment takes it back, see save()) and `strength.deleted` is audited
+     * with the answers it held as "before". `$lockVersion` is the version the page was loaded with; a newer one is refused.
+     */
+    public function delete(WebAccount $account, int $projectId, int $lockVersion): void
+    {
+        $project = $this->project($account, $projectId);
+        $city = (int) $project->city_id;
+        if (! $this->canDelete($account, $city)) {
+            $this->audit->record($account->id, 'access.denied', 'denied', $city);
+            abort(403);
+        }
+        DB::transaction(function () use ($account, $project, $city, $lockVersion) {
+            $current = DB::table('project_strength_assessments')->where('project_id', $project->id)->whereNull('deleted_at')->lockForUpdate()->first();
+            abort_if($current === null, 404);
+            if ((int) $current->lock_version !== $lockVersion) {
+                throw ValidationException::withMessages(['lock_version' => __('strength.errors.stale')]);
+            }
+            $now = now();
+            DB::table('project_strength_assessments')->where('id', $current->id)->update(['deleted_at' => $now, 'updated_by_account_id' => $account->id, 'updated_at' => $now]);
+            $held = array_intersect_key((array) $current, array_flip([...$this->columns(), 'rules_version']));
+            $details = AccountAuditTrail::changes($held, array_fill_keys(array_keys($held), null));
+            $this->audit->record($account->id, 'strength.deleted', 'succeeded', $city, subjectType: 'application_entity', subjectId: (int) $project->id, details: $details);
         });
     }
 

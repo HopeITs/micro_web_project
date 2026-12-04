@@ -36,16 +36,18 @@ final class StrengthExportController
         $rows = $list->sorted($tab === '' ? $rows : $rows->where('status', $tab), (string) ($state['sort'] ?? 'number'), (string) ($state['dir'] ?? ''));
         $audit->record($account->id, 'strength.exported', 'succeeded', decision: 'export:strength/format:xlsx/rows:'.$rows->count());
 
-        $en = app()->isLocale('en');
-        $headings = [__('strength.list.number'), __('strength.list.owner'), __('strength.list.trade'), __('strength.list.neighbourhood'), __('hc.city'), __('strength.list.score'),
-            __('strength.list.status'), __('strength.list.profit'), __('strength.list.currency'), __('strength.list.version'), __('strength.list.updated'), __('strength.list.by')];
-        $lines = (function () use ($rows, $en) {
+        // X9.12: the columns shown on the list, in their order (every column when none was handed over).
+        $columns = array_values(array_intersect((array) ($state['columns'] ?? []), StrengthListQuery::COLUMNS)) ?: StrengthListQuery::COLUMNS;
+        $labels = StrengthListQuery::columnLabels();
+        $headings = array_map(fn ($key) => $labels[$key], $columns);
+        $numeric = array_keys(array_intersect($columns, StrengthListQuery::NUMERIC));
+        $lines = (function () use ($rows, $columns) {
             foreach ($rows as $r) {
-                yield [$r->number, $r->owner, $r->trade, $r->neighbourhood, $en ? $r->city_en : $r->city_ar, $r->score, $r->status === null ? '' : __('strength.status.'.$r->status),
-                    $r->profit === null ? null : round((float) $r->profit, 2), (string) $r->currency, (string) $r->rules_version, $r->updated_on, $r->updated_by];
+                $cells = StrengthListQuery::exportCells($r);
+                yield array_map(fn ($key) => $cells[$key], $columns);
             }
         })();
 
-        return $export->stream('xlsx', __('strength.list.export_name').'-'.now()->format('Ymd-His'), $headings, $lines, [5, 7], app()->isLocale('ar'));
+        return $export->stream('xlsx', __('strength.list.export_name').'-'.now()->format('Ymd-His'), $headings, $lines, $numeric, app()->isLocale('ar'));
     }
 }

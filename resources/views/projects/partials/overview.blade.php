@@ -44,15 +44,4 @@
         @endif
     </x-hc.card>
     @endif
-
-    @if($page['scores'] && $page['scores']['filled'])
-    <x-hc.card :title="__('applications.sections.scores')" :subtitle="__('applications.scores.total', ['total' => $page['scores']['total']])" :flush="true" class="hc-pj-wide">
-        <div class="hc-table-wrap"><table class="hc-table stack" data-smart="off">
-            <thead><tr><th>{{ __('applications.scores.criterion') }}</th><th>{{ __('applications.scores.answer') }}</th><th>{{ __('applications.scores.notes') }}</th></tr></thead>
-            <tbody>@foreach($page['scores']['rows'] as $row)
-                <tr><td data-label="{{ __('applications.scores.criterion') }}">{{ $row['label'] }}</td><td data-label="{{ __('applications.scores.answer') }}">{{ $row['answer'] }}</td><td data-label="{{ __('applications.scores.notes') }}" dir="auto">{{ $row['notes'] }}</td></tr>
-            @endforeach</tbody>
-        </table></div>
-    </x-hc.card>
-    @endif
 </div>

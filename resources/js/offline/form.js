@@ -61,6 +61,12 @@ function control(form, f) {
  *   def = stored form definition (OfflinePack::forms() row), project = pack project, visit = waiting-list row when editing
  */
 export function createEditor({ def, project, cityData, visit = null, today, t }) {
+    // The page hands over Alpine's reactive proxies; freezing through a proxy breaks its `get` invariant, so work on plain copies.
+    const plain = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
+    def = plain(def);
+    project = plain(project);
+    cityData = plain(cityData);
+    visit = plain(visit);
     const form = freeze(ruleForm(def));
     const controls = {};
     form.fields.forEach((f) => { controls[f.index] = control(form, f); });

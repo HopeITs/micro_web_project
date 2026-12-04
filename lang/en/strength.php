@@ -188,4 +188,8 @@ return [
         'number' => 'Project number', 'owner' => 'Owner', 'trade' => 'Trade', 'neighbourhood' => 'Neighbourhood', 'score' => 'Total score', 'status' => 'Status',
         'profit' => 'Net monthly profit', 'currency' => 'Currency', 'version' => 'Rules version', 'updated' => 'Updated at', 'by' => 'Updated by', 'export_name' => 'strength-scores',
     ],
+    // X9.10: offered where work is added (Add on a project) and in "What this stage needs" before funding.
+    'entry' => [
+        'title' => 'Project strength score', 'hint' => "Measure the project's strength before funding", 'need' => 'Measure the project strength score', 'action' => 'Open the score',
+    ],
 ];

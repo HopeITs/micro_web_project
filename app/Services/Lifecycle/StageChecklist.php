@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\Applications\ApplicationService;
 use App\Services\Attachments\AttachmentService;
 use App\Services\Finance\FinanceService;
+use App\Services\Strength\StrengthService;
 use App\Support\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
 
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class StageChecklist
 {
-    public function __construct(private ProjectTaskService $tasks, private AttachmentService $attachments, private FinanceService $finance) {}
+    public function __construct(private ProjectTaskService $tasks, private AttachmentService $attachments, private FinanceService $finance, private StrengthService $strength) {}
 
     /** A checklist for this project, or (old records had no project) one of its beneficiary's without a project. Shared with NextStep. */
     public static function hasChecklist(int $projectId): bool
@@ -35,10 +36,9 @@ final class StageChecklist
      * @param  array<string, bool>  $flags  the project page's flags ('tracks', 'write', 'checklist', 'finance')
      * @param  ?array<string, mixed>  $loan  ProjectWorkspace::loan(), only for accounts holding finance.view
      * @param  ?array<string, mixed>  $files  ProjectWorkspace::files(), null when the account may not see attachments
-     * @param  ?array<string, mixed>  $scores  ProjectWorkspace::scoreSheet()
      * @return list<array{key: string, label: string, done: bool, fact: ?string, url: ?string, action: ?string, drawer: ?string}>
      */
-    public function for(WebAccount $account, object $project, ?string $state, array $flags, ?array $loan, ?array $files, ?array $scores): array
+    public function for(WebAccount $account, object $project, ?string $state, array $flags, ?array $loan, ?array $files): array
     {
         if (! ($flags['tracks'] ?? false)) {
             return [];
@@ -72,23 +72,25 @@ final class StageChecklist
             }
         };
         $full = ($project->application_stage ?? null) === 'full';
-        $score = function () use ($full, $scores, $edit, $add) {
-            if ($full && $scores !== null) {
-                $add('scores', __('project_page.needs.scores'), (bool) $scores['filled'], null, $scores['filled'] ? null : $edit, 'scores');
-            }
+        // X9.10: a reminder before funding, never a blocker. The link is shown only to accounts that may write the assessment.
+        $strengthNeed = function () use ($id, $city, $account, &$items) {
+            $done = $this->strength->find($id) !== null;
+            $link = ! $done && $this->strength->canWrite($account, $city) ? route('strength.show', ['locale' => app()->getLocale(), 'project' => $id]) : null;
+            $items[] = ['key' => 'strength', 'label' => __('strength.entry.need'), 'done' => $done, 'fact' => null, 'url' => $link,
+                'action' => $link === null ? null : __('strength.entry.action'), 'drawer' => null];
         };
 
         switch ($state) {
             case LifecycleService::ON_HOLD:
                 $add('full', __('project_page.needs.full'), $full, null, $full ? null : $edit, 'form');
-                $score();
+                $strengthNeed();
                 break;
             case LifecycleService::WAITING:
             case LifecycleService::UNDER_REVIEW:
                 $add('checklist', __('project_page.needs.checklist'), self::hasChecklist($id), null,
                     ($flags['checklist'] ?? false) ? route('checklists.show', ['locale' => $locale, 'project' => $id]) : null, 'checklist');
                 $tasks('a');
-                $score();
+                $strengthNeed();
                 break;
             case LifecycleService::ACCEPTED:
                 $donor = $project->donor_id ? DB::table('donors')->where('id', $project->donor_id)->first(['name_ar', 'name_en']) : null;
@@ -98,6 +100,7 @@ final class StageChecklist
                 $recorded = DB::table('loans')->where('project_id', $id)->whereNull('deleted_at')->exists();
                 $add('loan', __('project_page.needs.loan'), $recorded, $recorded && $loan !== null ? ProjectWorkspace::money($loan['amount'], $loan['currency']) : null, $finance, 'finance');
                 $tasks('f');
+                $strengthNeed();
                 break;
             case LifecycleService::FINANCED:
                 $tasks('f');

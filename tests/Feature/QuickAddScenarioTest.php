@@ -67,6 +67,20 @@ class QuickAddScenarioTest extends TestCase
         return $account;
     }
 
+    public function test_the_strength_score_is_offered_right_after_the_checklist_to_writers_only(): void
+    {
+        $project = $this->project('DAM');
+        $url = route('strength.show', ['locale' => app()->getLocale(), 'project' => $project->id]);
+        $this->accountWith('qa.writer', 'DAM', ['projects.view', 'visits.view', 'visits.manage', 'assessments.view', 'assessments.manage']);
+        $html = Livewire::test(QuickAdd::class)->set('term', $this->number($project))->call('choose', $project->id)
+            ->assertSee(__('strength.entry.title'))->assertSee(__('strength.entry.hint'))->assertSee($url, false)->html();
+        $this->assertLessThan(strpos($html, 'data-add="strength"'), strpos($html, 'data-add="checklist"'));
+
+        $this->accountWith('qa.viewer', 'DAM', ['projects.view', 'applications.view', 'special_cases.view', 'special_cases.manage']);
+        Livewire::test(QuickAdd::class)->set('term', $this->number($project))->call('choose', $project->id)
+            ->assertDontSee(__('strength.entry.title'))->assertDontSee($url, false);
+    }
+
     public function test_finance_account_sees_both_shortcuts_and_reaches_the_finance_page_of_a_searched_project(): void
     {
         $this->as('role.financial');

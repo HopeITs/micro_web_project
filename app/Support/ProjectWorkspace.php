@@ -9,7 +9,6 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
 use App\Services\Applications\ProjectAnnexService;
-use App\Services\Applications\ProjectScores;
 use App\Services\Attachments\AttachmentService;
 use App\Services\Lifecycle\StageChecklist;
 use App\Services\Papers\ProjectPaper;
@@ -49,7 +48,6 @@ final class ProjectWorkspace
         private AccountAccess $access,
         private ApplicationService $applications,
         private ProjectAnnexService $annexes,
-        private ProjectScores $scores,
         private AttachmentService $attachments,
         private PeopleService $people,
         private StageChecklist $stage,
@@ -81,7 +79,6 @@ final class ProjectWorkspace
         $money = $this->can('finance.view');
         $loan = $money ? $this->loan($project) : null;
         $files = $this->files($project);
-        $scores = $views ? $this->scoreSheet($project) : null;
         $papers = $this->papers((int) $project->id, $flags);
 
         $tabs = array_keys(array_filter(['overview' => true, 'progress' => $views, 'attachments' => $files !== null, 'papers' => $papers !== []]));
@@ -94,10 +91,9 @@ final class ProjectWorkspace
             'money' => $money,
             'loan' => $loan,
             'files' => $files,
-            'scores' => $scores,
             'papers' => $papers,
             'modules' => $this->modules($project, $flags, $loan),
-            'attention' => $this->attention($project, $flags, $applicant, $loan, $files, $scores),
+            'attention' => $this->attention($project, $flags, $applicant, $loan, $files),
             'tabs' => $tabs,
         ];
     }
@@ -113,9 +109,8 @@ final class ProjectWorkspace
         $this->begin($account, $project);
         $flags = $this->flags();
         $loan = $this->can('finance.view') ? $this->loan($project) : null;
-        $scores = $flags['tracks'] ? $this->scoreSheet($project) : null;
 
-        return $this->stage->for($account, $project, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en, $flags, $loan, $this->files($project), $scores);
+        return $this->stage->for($account, $project, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en, $flags, $loan, $this->files($project));
     }
 
     private function begin(WebAccount $account, Project $project): void
@@ -133,7 +128,7 @@ final class ProjectWorkspace
 
         return [
             'write' => $this->applications->canWrite($this->account, $this->city),
-            // Next step, state card, tasks and scores follow the application itself.
+            // Next step, state card, and tasks follow the application itself.
             'tracks' => $views,
             'checklist' => $this->can('assessments.view'),
             'finance' => $this->can('finance.view') && $views,
@@ -255,26 +250,6 @@ final class ProjectWorkspace
         $list = $this->attachments->list($this->account, 'project', (int) $project->id);
 
         return ['visible' => array_sum($list['counts']), 'hidden' => $list['hidden'], 'canUpload' => $this->attachments->uploadTypes($this->account, $this->city)->isNotEmpty()];
-    }
-
-    /** The ten study scores: rows for the table, the favourable total, and whether anything was filled. */
-    private function scoreSheet(Project $project): array
-    {
-        $values = $this->scores->load((int) $project->id);
-        $filled = collect($values)->contains(fn ($s) => $s['value'] !== '' || $s['notes'] !== '');
-        $rows = [];
-        if ($filled) {
-            foreach ($this->scores->criteria() as $c) {
-                $s = $values[$c->id] ?? ['value' => '', 'notes' => ''];
-                $rows[] = [
-                    'label' => $c->label,
-                    'answer' => $s['value'] === '' ? '—' : ($c->options->firstWhere('value', (int) $s['value'])->label ?? $s['value']),
-                    'notes' => $s['notes'],
-                ];
-            }
-        }
-
-        return ['filled' => $filled, 'rows' => $rows, 'total' => ProjectScores::total($values)];
     }
 
     /** @return list<array<string, mixed>> the module tiles the account may open, each with its live summary */
@@ -412,7 +387,7 @@ final class ProjectWorkspace
      *
      * @return list<array{key: string, tone: string, text: string, url: ?string, action: ?string}>
      */
-    private function attention(Project $project, array $flags, ?array $applicant, ?array $loan, ?array $files, ?array $scores): array
+    private function attention(Project $project, array $flags, ?array $applicant, ?array $loan, ?array $files): array
     {
         $items = [];
         $item = function (string $key, string $tone, string $text, ?string $url = null, ?string $action = null) use (&$items) {
@@ -431,10 +406,6 @@ final class ProjectWorkspace
         }
         if (($applicant['contact'] ?? false) && $applicant['mobile'] === '') {
             $item('mobile', 'warn', __('project_page.attention.mobile'), $applicant['editUrl'], 'person');
-        }
-        if ($scores !== null && ! $scores['filled'] && $project->application_stage === 'full') {
-            $item('scores', 'warn', __('project_page.attention.scores'),
-                $flags['write'] ? $this->url('applications.edit', ['project' => $project->id]) : null, 'scores');
         }
         if ($files !== null && $files['visible'] + $files['hidden'] === 0) {
             $item('attachments', 'warn', __('project_page.attention.attachments'), $files['canUpload'] ? '#attachments' : null, 'attachments');

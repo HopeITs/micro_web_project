@@ -209,7 +209,7 @@ class ProjectPageScenarioTest extends TestCase
         // The administrator is offered the way to fix each item.
         $this->signIn('super.admin');
         $html = $this->page();
-        foreach (['overdue', 'national', 'mobile', 'scores', 'attachments'] as $key) {
+        foreach (['overdue', 'national', 'mobile', 'attachments'] as $key) {
             $this->assertStringContainsString('data-attention="'.$key.'"', $html, $key);
         }
         // Only the instalment due before today counts (the finance module's rule), not the one due today or the paid one.
@@ -223,7 +223,6 @@ class ProjectPageScenarioTest extends TestCase
         // A reader without those rights sees no loan and is told nothing about the numbers, and gets no link to change anything.
         $account = $this->signIn('role.guest');
         $html = $this->page();
-        $this->assertStringContainsString('data-attention="scores"', $html);
         foreach (['overdue', 'national', 'mobile'] as $key) {
             $this->assertStringNotContainsString('data-attention="'.$key.'"', $html, $key);
         }
@@ -249,11 +248,19 @@ class ProjectPageScenarioTest extends TestCase
         // Complete data: the list is gone.
         DB::table('people')->where('id', $this->person)->update(['national_number' => '09990001112', 'mobile' => '0944000111']);
         DB::table('loan_installments')->where('loan_id', $loan)->update(['is_paid' => true]);
-        $criterion = (int) DB::table('score_criteria')->orderBy('sort_order')->value('id');
-        DB::table('project_scores')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'score_criterion_id' => $criterion, 'value' => 1, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('attachments')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'original_name' => 'a.pdf', 'stored_path' => 'ftp/a.pdf', 'extension' => 'pdf', 'legacy_source' => 'file', 'created_at' => now(), 'updated_at' => now()]);
         $this->signIn('super.admin');
         $this->assertStringNotContainsString('hc-pj-attention', $this->page());
+    }
+
+    public function test_a_full_application_without_scores_no_longer_asks_for_them(): void
+    {
+        DB::table('project_scores')->where('project_id', $this->project)->delete();
+        DB::table('projects')->where('id', $this->project)->update(['application_stage' => 'full']);
+        $this->signIn('super.admin');
+        $html = $this->page();
+        $this->assertStringNotContainsString('data-attention="scores"', $html);
+        $this->assertStringNotContainsString(__('applications.sections.scores', [], 'ar'), $html);
     }
 
     public function test_the_tiles_carry_the_live_summary_of_each_module(): void

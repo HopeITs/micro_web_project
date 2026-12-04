@@ -9,10 +9,10 @@ return [
     'tabs' => ['label' => 'محتوى المشروع', 'overview' => 'نظرة عامة', 'progress' => 'الحالة والمهام', 'attachments' => 'المرفقات', 'papers' => 'الأوراق'],
     'needs' => [
         'title' => 'ما يلزم لهذه المرحلة', 'done' => 'تم', 'open' => 'لم يتم بعد',
-        'full' => 'اكتمال الطلب الكامل', 'scores' => 'تعبئة درجات تحليل المشروع', 'checklist' => 'تسجيل قائمة التقييم',
+        'full' => 'اكتمال الطلب الكامل', 'checklist' => 'تسجيل قائمة التقييم',
         'donor' => 'تحديد الجهة المانحة للمشروع', 'loan' => 'تسجيل القرض', 'instalments' => 'سداد الأقساط', 'clearance' => 'إرفاق براءة الذمة',
         'of' => ':paid من :total', 'overdue' => '{1} قسط متأخر|{2} قسطان متأخران|[3,10] :count أقساط متأخرة|[11,*] :count قسطاً متأخراً',
-        'actions' => ['form' => 'فتح النموذج', 'scores' => 'تعبئة الدرجات', 'checklist' => 'فتح القائمة', 'tasks' => 'عرض المهام', 'finance' => 'فتح المالية', 'attachments' => 'إضافة مرفقات'],
+        'actions' => ['form' => 'فتح النموذج', 'checklist' => 'فتح القائمة', 'tasks' => 'عرض المهام', 'finance' => 'فتح المالية', 'attachments' => 'إضافة مرفقات'],
         // X7: drawer. Three items completed in a side drawer without leaving the page.
         'drawer' => [
             'open_task' => 'تسجيل الإنجاز', 'open_clearance' => 'إرفاق الملف', 'open_donor' => 'اختيار الجهة',
@@ -28,9 +28,8 @@ return [
         'overdue' => '{1} قسط واحد متأخر بقيمة :money|{2} قسطان متأخران بقيمة :money|[3,10] :count أقساط متأخرة بقيمة :money|[11,*] :count قسطاً متأخراً بقيمة :money',
         'national' => 'الرقم الوطني لمقدم الطلب غير مسجل.',
         'mobile' => 'موبايل مقدم الطلب غير مسجل.',
-        'scores' => 'الاستمارة الكاملة دون درجات «تحليل المشروع».',
         'attachments' => 'لا توجد مرفقات لهذا المشروع.',
-        'actions' => ['finance' => 'افتح المالية', 'installments' => 'عرض القرض', 'person' => 'تعديل بيانات الشخص', 'scores' => 'تعبئة الدرجات', 'attachments' => 'إضافة مرفقات'],
+        'actions' => ['finance' => 'افتح المالية', 'installments' => 'عرض القرض', 'person' => 'تعديل بيانات الشخص', 'attachments' => 'إضافة مرفقات'],
     ],
     'tile' => [
         'loan' => 'القرض :money', 'paid' => 'مدفوع :percent%', 'next_due' => 'القسط القادم :date', 'last' => 'الأحدث :date',

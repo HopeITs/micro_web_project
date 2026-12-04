@@ -188,4 +188,8 @@ return [
         'number' => 'رقم المشروع', 'owner' => 'صاحب المشروع', 'trade' => 'المهنة', 'neighbourhood' => 'الحي', 'score' => 'الدرجة الكلية', 'status' => 'الحالة',
         'profit' => 'صافي الربح الشهري', 'currency' => 'العملة', 'version' => 'إصدار القواعد', 'updated' => 'آخر تحديث', 'by' => 'حدّثه', 'export_name' => 'strength-scores',
     ],
+    // X9.10: offered where work is added (Add on a project) and in "What this stage needs" before funding.
+    'entry' => [
+        'title' => 'مؤشر قوة المشروع', 'hint' => 'قياس قوة المشروع قبل التمويل', 'need' => 'قياس مؤشر قوة المشروع', 'action' => 'فتح المؤشر',
+    ],
 ];

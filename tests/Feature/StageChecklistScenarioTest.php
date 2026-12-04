@@ -78,15 +78,15 @@ class StageChecklistScenarioTest extends TestCase
         $this->signIn('super.admin');
         $this->state('On Hold');
         DB::table('projects')->where('id', $this->project)->update(['application_stage' => 'preliminary']);
-        $this->assertSame(['full=0'], $this->needs($this->page()));
+        $this->assertSame(['full=0', 'strength=0'], $this->needs($this->page()));
 
         DB::table('projects')->where('id', $this->project)->update(['application_stage' => 'full']);
-        $this->assertSame(['full=1', 'scores=0'], $this->needs($this->page()));
+        $this->assertSame(['full=1', 'strength=0'], $this->needs($this->page()));
 
         $this->state('Waiting');
-        $this->assertSame(['checklist=0', 'scores=0'], $this->needs($this->page()));
+        $this->assertSame(['checklist=0', 'strength=0'], $this->needs($this->page()));
         DB::table('checklists')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'person_id' => (int) DB::table('project_applicants')->where('project_id', $this->project)->value('person_id'), 'created_at' => now(), 'updated_at' => now()]);
-        $this->assertSame(['checklist=1', 'scores=0'], $this->needs($this->page()));
+        $this->assertSame(['checklist=1', 'strength=0'], $this->needs($this->page()));
     }
 
     public function test_assessment_lists_the_checklist_the_study_tasks_and_their_dates(): void
@@ -94,7 +94,7 @@ class StageChecklistScenarioTest extends TestCase
         $this->signIn('super.admin');
         $this->state('Under Review');
         $done = $this->task('a', true);
-        $this->assertSame(['checklist=0', 'task=1', 'scores=0'], $this->needs($html = $this->page()));
+        $this->assertSame(['checklist=0', 'task=1', 'strength=0'], $this->needs($html = $this->page()));
         $this->assertStringContainsString($done, $html);
         $this->assertStringContainsString('2026-11-20', $html);
     }
@@ -104,7 +104,7 @@ class StageChecklistScenarioTest extends TestCase
         $this->signIn('super.admin');
         $this->state('Accepted');
         DB::table('projects')->where('id', $this->project)->update(['donor_id' => null]);
-        $this->assertSame(['donor=0', 'loan=0'], $this->needs($this->page()));
+        $this->assertSame(['donor=0', 'loan=0', 'strength=0'], $this->needs($this->page()));
 
         $donor = DB::table('donors')->insertGetId(['name_ar' => 'مانح', 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('projects')->where('id', $this->project)->update(['donor_id' => $donor]);
@@ -112,7 +112,7 @@ class StageChecklistScenarioTest extends TestCase
         foreach ([[now()->subMonths(2), true], [now()->subMonth(), false], [now()->addMonth(), false]] as [$due, $paid]) {
             DB::table('loan_installments')->insert(['city_id' => $this->city, 'loan_id' => $loan, 'amount' => 100000, 'due_on' => $due->toDateString(), 'is_paid' => $paid, 'created_at' => now(), 'updated_at' => now()]);
         }
-        $this->assertSame(['donor=1', 'loan=1'], $this->needs($html = $this->page()));
+        $this->assertSame(['donor=1', 'loan=1', 'strength=0'], $this->needs($html = $this->page()));
         $this->assertStringContainsString('1,000,000', $html);
 
         $this->state('Financed');
@@ -123,6 +123,43 @@ class StageChecklistScenarioTest extends TestCase
         $type = (int) DB::table('attachment_types')->where('name_en', 'Clearance')->value('id');
         DB::table('attachments')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'attachment_type_id' => $type, 'original_name' => 'c.pdf', 'stored_path' => 'x/c.pdf', 'extension' => 'pdf', 'legacy_source' => 'file', 'created_at' => now(), 'updated_at' => now()]);
         $this->assertSame(['task=0', 'instalments=0', 'clearance=1'], $this->needs($this->page()));
+    }
+
+    public function test_the_strength_reminder_shows_before_funding_until_an_assessment_exists_and_never_after(): void
+    {
+        $this->signIn('super.admin');
+        $link = '/ar/projects/'.$this->project.'/strength';
+        // The page also has a strength tile; only the line in "what this stage needs" is judged.
+        $line = function (string $html): string {
+            preg_match('#<li[^>]*data-need="strength".*?</li>#s', $html, $m);
+
+            return $m[0] ?? '';
+        };
+        foreach (['On Hold', 'Waiting', 'Under Review', 'Accepted'] as $state) {
+            $this->state($state);
+            $html = $this->page();
+            $this->assertContains('strength=0', $this->needs($html), $state);
+            $this->assertStringContainsString($link, $line($html), $state);
+        }
+        // A reader who may not write sees the plain line, no link.
+        $this->signIn('role.guest');
+        $html = $this->page();
+        $this->assertContains('strength=0', $this->needs($html));
+        $this->assertStringNotContainsString($link, $line($html));
+        $this->signIn('super.admin');
+
+        $this->state('Waiting');
+        DB::table('project_strength_assessments')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'lock_version' => 1, 'rules_version' => (string) config('strength.rules_version'),
+            'profession_type' => 'specialized', 'experience' => 'strong', 'market_demand' => 'actual', 'currency' => 'USD', 'annual_rent' => '1200', 'setup_cost' => '3000', 'monthly_operating' => '200',
+            'monthly_salaries' => '100', 'monthly_revenue' => '1000', 'place_status' => 'rent', 'dedication' => 'full', 'employment' => 'one', 'marketing' => 'simple', 'license' => 'have_or_no_need',
+            'competition' => 'medium', 'debt' => 'no_need', 'debt_amount' => '0', 'created_at' => now(), 'updated_at' => now()]);
+        $html = $this->page();
+        $this->assertContains('strength=1', $this->needs($html));
+        $this->assertStringNotContainsString($link, $line($html));
+
+        DB::table('project_strength_assessments')->where('project_id', $this->project)->delete();
+        $this->state('Financed');
+        $this->assertStringNotContainsString('data-need="strength"', $this->page());
     }
 
     public function test_stopped_and_closed_projects_show_nothing_and_amounts_follow_finance_view(): void

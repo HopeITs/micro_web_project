@@ -7,6 +7,7 @@ use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
 use App\Services\People\PeopleService;
 use App\Services\ProjectNumberAllocator;
+use App\Services\Strength\StrengthService;
 use App\Support\ArabicSearch;
 use App\Support\Navigation;
 use App\Support\ProjectStatus;
@@ -47,6 +48,8 @@ final class GlobalSearch
         'deeds' => ['route' => 'applications.deeds', 'need' => [['applications.view'], ['finance.view'], ['finance.manage', 'executive_files.manage']], 'icon' => 'file'],
         'special_case' => ['route' => 'special-cases.project', 'query' => ['new' => 1], 'need' => [['applications.view'], ['special_cases.view'], ['special_cases.manage']], 'icon' => 'flag'],
         'checklist' => ['route' => 'checklists.show', 'need' => [['assessments.view'], ['assessments.manage']], 'icon' => 'task'],
+        // X9.10: the strength score; StrengthService::canWrite is "any of WRITERS" in the city, entered here as the same rule. Words live in strength.entry.
+        'strength' => ['route' => 'strength.show', 'need' => [['projects.view'], StrengthService::WRITERS], 'icon' => 'chart', 'title' => 'strength.entry.title', 'hint' => 'strength.entry.hint'],
         'purchasing' => ['route' => 'purchasing.show', 'need' => [['applications.view'], ['purchasing.view'], ['purchasing.manage']], 'icon' => 'cart'],
         'visit' => ['route' => 'visits.hub', 'need' => [['applications.view'], ['visits.view', 'me_visits.view'], ['visits.manage', 'me_visits.manage']], 'icon' => 'map'],
         'attachments' => ['route' => null, 'need' => [['projects.view'], ['attachments.download'], ['attachments.personal', 'attachments.legal', 'attachments.financial']], 'icon' => 'file'],
@@ -240,7 +243,7 @@ final class GlobalSearch
     /**
      * X7 T6: the actions the account may ADD on one project (ADD_ACTIONS), in the order of the work; null url = shown inline.
      *
-     * @return list<array{key: string, title: string, url: ?string, icon: string}>
+     * @return list<array{key: string, title: string, hint: string, url: ?string, icon: string}>
      */
     public function addActions(WebAccount $account, int $project, int $city, ?string $only = null): array
     {
@@ -250,7 +253,7 @@ final class GlobalSearch
             if (($only !== null && $only !== $key) || ! $this->meets($held, $action['need']) || ($action['route'] !== null && ! Route::has($action['route']))) {
                 continue;
             }
-            $out[] = ['key' => $key, 'title' => __('hc.add_act.'.$key), 'icon' => $action['icon'],
+            $out[] = ['key' => $key, 'title' => __($action['title'] ?? 'hc.add_act.'.$key), 'hint' => __($action['hint'] ?? 'hc.qa.hint.'.$key), 'icon' => $action['icon'],
                 'url' => $action['route'] === null ? null : route($action['route'], ['locale' => app()->getLocale(), 'project' => $project] + ($action['query'] ?? []))];
         }
 

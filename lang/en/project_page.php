@@ -9,10 +9,10 @@ return [
     'tabs' => ['label' => 'Project content', 'overview' => 'Overview', 'progress' => 'State and tasks', 'attachments' => 'Attachments', 'papers' => 'Papers'],
     'needs' => [
         'title' => 'What this stage needs', 'done' => 'done', 'open' => 'not done yet',
-        'full' => 'The full application is completed', 'scores' => 'The project analysis scores are filled', 'checklist' => 'The assessment checklist is recorded',
+        'full' => 'The full application is completed', 'checklist' => 'The assessment checklist is recorded',
         'donor' => 'A donor is set on the project', 'loan' => 'The loan is recorded', 'instalments' => 'The instalments are paid', 'clearance' => 'The clearance paper is attached',
         'of' => ':paid of :total', 'overdue' => '{1} one overdue|[2,*] :count overdue',
-        'actions' => ['form' => 'Open the form', 'scores' => 'Fill the scores', 'checklist' => 'Open the checklist', 'tasks' => 'Show the tasks', 'finance' => 'Open finance', 'attachments' => 'Add attachments'],
+        'actions' => ['form' => 'Open the form', 'checklist' => 'Open the checklist', 'tasks' => 'Show the tasks', 'finance' => 'Open finance', 'attachments' => 'Add attachments'],
         // X7: drawer. Three items completed in a side drawer without leaving the page.
         'drawer' => [
             'open_task' => 'Mark done', 'open_clearance' => 'Attach the file', 'open_donor' => 'Choose the donor',
@@ -28,9 +28,8 @@ return [
         'overdue' => '{1} One overdue instalment of :money|[2,*] :count overdue instalments, :money in total',
         'national' => 'The applicant has no national number recorded.',
         'mobile' => 'The applicant has no mobile number recorded.',
-        'scores' => 'The full application has no project analysis scores.',
         'attachments' => 'This project has no attachments.',
-        'actions' => ['finance' => 'Open finance', 'installments' => 'Show the loan', 'person' => 'Edit the person', 'scores' => 'Fill the scores', 'attachments' => 'Add attachments'],
+        'actions' => ['finance' => 'Open finance', 'installments' => 'Show the loan', 'person' => 'Edit the person', 'attachments' => 'Add attachments'],
     ],
     'tile' => [
         'loan' => 'Loan :money', 'paid' => ':percent% paid', 'next_due' => 'Next instalment :date', 'last' => 'Latest :date',

@@ -38,7 +38,7 @@
                         @if($action['url'])
                             <a class="hc-cmdk-item" role="listitem" href="{{ $action['url'] }}" data-add="{{ $action['key'] }}">
                                 <span class="hc-cmdk-icon"><x-hc.icon :name="$action['icon']" :size="18"/></span>
-                                <span class="hc-cmdk-text"><strong>{{ $action['title'] }}</strong><small>{{ __('hc.qa.hint.'.$action['key']) }}</small></span>
+                                <span class="hc-cmdk-text"><strong>{{ $action['title'] }}</strong><small>{{ $action['hint'] }}</small></span>
                             </a>
                         @endif
                     @endforeach

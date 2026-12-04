@@ -189,7 +189,7 @@ class NeedAssessmentScenarioTest extends TestCase
 
         // Monitoring reads the application (and its scores) but cannot edit it or open the checklist.
         $this->actingAs(WebAccount::where('username', 'role.monitoring')->firstOrFail());
-        $this->get('/ar/projects/'.$project)->assertOk()->assertSee('تحليل المشروع')->assertSee('ملاحظة الموظف');
+        $this->get('/ar/projects/'.$project)->assertOk()->assertDontSee('ملاحظة الموظف');
         $this->get('/ar/applications/'.$project.'/edit')->assertForbidden();
         $this->get('/ar/applications/'.$project.'/checklist')->assertForbidden();
 

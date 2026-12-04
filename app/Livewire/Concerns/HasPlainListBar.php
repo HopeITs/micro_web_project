@@ -5,10 +5,12 @@ namespace App\Livewire\Concerns;
 /**
  * X7 T10b (owner, 4 Dec 2026): the shared list bar for a list that has no registered Dataset (task board, attachments, notifications).
  * The list keeps its own query and describes its multi-choice filters; <x-hc.list-bar :bar="$listBar"> draws the bar and
- * <x-hc.plain-filters :filters="$this->plainFilterSections()"/> goes into its `drawer` slot. «اسأل» stays off (no dataset).
+ * <x-hc.plain-filters :filters="$this->plainFilterSections()"/> goes into its `drawer` slot. «اسأل» reads the search box with PlainAsk (AsksInWords).
  */
 trait HasPlainListBar
 {
+    use AsksInWords;
+
     /** @return array<string, array{label: string, options: array<int|string, string>, group?: ?string}> filter key => its choices (value => label) */
     abstract protected function plainFilters(): array;
 
@@ -17,6 +19,19 @@ trait HasPlainListBar
 
     /** @param  list<string>  $values */
     abstract protected function plainSet(string $key, array $values): void;
+
+    protected function askFilters(): array
+    {
+        return $this->plainFilters();
+    }
+
+    protected function askSetFilter(string $key, array $values): void
+    {
+        $options = $this->plainFilters()[$key]['options'] ?? null;
+        if ($options !== null) {
+            $this->plainSet($key, array_values(array_filter($values, fn ($v) => array_key_exists($v, $options))));
+        }
+    }
 
     /** Ticks or unticks one choice of a filter; a value that is not one of the filter's choices is ignored. */
     public function togglePick(string $key, string $value): void
@@ -86,8 +101,8 @@ trait HasPlainListBar
      */
     protected function plainBar(array $tabs, int $total, string $search, string $placeholder, array $cities, array $chosenCities, bool $canExport): array
     {
-        return [
-            'id' => 'lb-'.$this->getId(), 'search' => $search, 'placeholder' => $placeholder, 'can_ask' => false, 'ask_note' => '',
+        return $this->askBar($tabs, $cities, true, $this->plainFilters() !== []) + [
+            'id' => 'lb-'.$this->getId(), 'search' => $search, 'placeholder' => $placeholder,
             'chips' => $this->plainChips(), 'cities' => $cities, 'chosen_cities' => array_map('strval', $chosenCities), 'tabs' => $tabs, 'total' => $total, 'can_export' => $canExport,
         ];
     }

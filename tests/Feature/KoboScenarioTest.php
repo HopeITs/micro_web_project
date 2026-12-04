@@ -257,4 +257,16 @@ class KoboScenarioTest extends TestCase
         $readable = KoboCatalog::readable('unknown', ['_id' => 1, 'meta/instanceID' => 'x', 'my_field' => 'value']);
         $this->assertSame([['section' => "\u{2026}", 'items' => [['label' => 'my_field', 'value' => 'value', 'path' => 'my_field']]]], $readable);
     }
+
+    /** X7 T11b: «اسأل» on Kobo: a tab, a status filter and a date range from the words, only where the tab has a search box. */
+    public function test_ask_in_words_sets_status_dates_and_tab(): void
+    {
+        $this->as('role.monitoring');
+        $page = Livewire::test(KoboIndex::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('kobo.statuses.error').' 2025')->call('askSearch')
+            ->assertSet('statuses', ['error'])->assertSet('from', '2025-01-01')->assertSet('to', '2025-12-31')->assertSet('search', '')->assertSee(__('hc.list_bar.ask_understood'));
+        $page->call('clearFilters')->set('search', __('kobo.tabs.results'))->call('askSearch')->assertSet('tab', 'results');
+        $page->call('selectTab', 'reviews')->assertDontSeeHtml('data-ask="search"');
+        Livewire::test(KoboIndex::class)->set('search', 'qqzzx')->call('askSearch')->assertSet('statuses', [])->assertSet('from', '')->assertSet('search', 'qqzzx')->assertSee(__('hc.list_bar.ask_nothing'));
+    }
 }

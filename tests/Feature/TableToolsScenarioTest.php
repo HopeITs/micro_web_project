@@ -428,4 +428,19 @@ class TableToolsScenarioTest extends TestCase
         $this->get('/ar/explore')->assertOk()->assertSee('data-smart="off"', false);
         $this->get('/ar/payments')->assertOk()->assertSee('data-smart="off"', false);
     }
+
+    /** X7 T11b: «اسأل» on the notification box and the visit results. */
+    public function test_ask_in_words_on_notifications_and_visit_results(): void
+    {
+        $me = $this->as('role.data-entry');
+        $city = $this->city('DAM');
+        $this->notice(['city_id' => $city, 'account_id' => $me->id, 'kind' => 'visit', 'notice_date' => '2026-03-05', 'title' => 'بسّام', 'body' => 'نص']);
+        $this->notice(['city_id' => $city, 'account_id' => $me->id, 'kind' => 'message', 'notice_date' => '2026-01-05', 'title' => 'سعيد', 'body' => 'نص']);
+        Livewire::test(NotificationList::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('staff.notifications.kinds.visit'))->call('askSearch')
+            ->assertSet('kind', ['visit'])->assertSet('search', '')->assertSee('بسّام')->assertDontSee('سعيد')->assertSee(__('hc.list_bar.ask_understood'));
+        $this->as('role.administrator');
+        Livewire::test(VisitResults::class)->assertSeeHtml('data-ask="search"')
+            ->set('q', '2025')->call('askSearch')->assertSet('from', '2025-01-01')->assertSet('to', '2025-12-31')->assertSet('q', '');
+    }
 }

@@ -1,13 +1,14 @@
 <div>
-    <x-hc.card :flush="true">
+    <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8a: the one-row list bar of the data page (tabs by the application path, search and ask, cities, filters, columns). --}}
         <x-hc.list-bar :bar="$listBar" :picker="$columnPicker" :export="true"/>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
-            @if($rows->isEmpty())
+            @if($rows->isEmpty() && ! $this->columnFiltered())
                 <x-hc.empty :title="__('finance.loans.none')" icon="wallet">{{ __('finance.loans.none_hint') }}</x-hc.empty>
             @else
-                <x-hc.data-table :rows="$rows" :table="$table"/>
+                {{-- X7 T11a: sorting and a filter under each column (the drawer's filters, one state). --}}
+                <x-hc.data-table :rows="$rows" :table="$table" :filters="$this->columnFilters()"/>
             @endif
         </div>
 

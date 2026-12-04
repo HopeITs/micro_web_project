@@ -5,12 +5,12 @@
     $numeric = ['invited', 'attendance', 'absent'];
 @endphp
 <div>
-    <x-hc.card :flush="true">
+    <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8b: the shared one-row list bar (tabs by draft / final, search and ask, cities, filters). --}}
         <x-hc.list-bar :bar="$listBar" :export="true"/>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
-            @if($rows->total() === 0)
+            @if($rows->total() === 0 && ! $this->columnFiltered())
                 <x-hc.empty :title="__('field.meeting.empty')" icon="meeting"/>
             @else
             <table class="hc-table" data-smart="off">
@@ -24,8 +24,15 @@
                             </button>
                         </th>
                     @endforeach
-                </tr></thead>
-                <tbody>@foreach($rows as $r)
+                </tr>
+                {{-- X7 T11a: a filter under each column, the drawer's filters (MeetingsSearchDataset fields; one state with the chips). --}}
+                <x-hc.col-filters :columns="array_keys($headers)" :filters="$this->columnFilters(['date' => 'meeting_date', 'career' => 'career', 'city' => 'city', 'place' => 'place', 'invited' => 'invited', 'attendance' => 'attended', 'absent' => 'absent', 'state' => 'record_state'])"/>
+                </thead>
+                <tbody>
+                @if($rows->total() === 0)
+                    <tr><td colspan="{{ count($headers) }}"><x-hc.empty :title="__('field.meeting.empty')" icon="meeting"/></td></tr>
+                @endif
+                @foreach($rows as $r)
                     <tr wire:key="meeting-{{ $r->id }}"><td class="num ltr"><a href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $r->id]) }}">{{ substr((string) $r->meeting_date, 0, 10) }}</a></td>
                         <td>{{ implode('، ', $r->careers) ?: '—' }}</td><td>{{ $r->city }}</td><td>{{ $r->place ?: '—' }}</td>
                         <td class="num">{{ $r->invited_count ?? '—' }}</td><td class="num">{{ $r->attendance_count ?? '—' }}</td><td class="num">{{ $r->absence_count ?? '—' }}</td>

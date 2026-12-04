@@ -4,18 +4,24 @@
     $invalid = $filters['invalid'] ?? false;
 @endphp
 <div>
-    <x-hc.card :flush="true">
+    <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8b: the shared one-row list bar (tabs by case type, search and ask, cities, filters). --}}
         <x-hc.list-bar :bar="$listBar"/>
         @error('from')<x-hc.alert type="danger" style="margin:0 20px 8px">{{ $message }}</x-hc.alert>@enderror
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
-            @if($rows->total() === 0)
+            @if($rows->total() === 0 && ! $this->columnFiltered())
                 <x-hc.empty :title="__('special_cases.list.none')" icon="clipboard">{{ __('special_cases.list.none_hint') }}</x-hc.empty>
             @else
                 <table class="hc-table" data-smart="off">
-                    <thead><tr>@foreach($headings as $i => $c)<x-hc.sort-th :column="\App\Services\Field\SpecialCaseListService::SORT_KEYS[$i]" :label="$c" :sort="$sortKey" :dir="$sortDir" :style="$i >= 10 ? 'min-width:14rem' : 'min-width:7rem'"/>@endforeach</tr></thead>
+                    <thead><tr>@foreach($headings as $i => $c)<x-hc.sort-th :column="\App\Services\Field\SpecialCaseListService::SORT_KEYS[$i]" :label="$c" :sort="$sortKey" :dir="$sortDir" :style="$i >= 10 ? 'min-width:14rem' : 'min-width:7rem'"/>@endforeach</tr>
+                    {{-- X7 T11a: a filter under each column, the drawer's filters (SpecialCasesSearchDataset fields; one state with the chips). --}}
+                    <x-hc.col-filters :columns="\App\Services\Field\SpecialCaseListService::SORT_KEYS" :filters="$this->columnFilters(['city' => 'city', 'number' => 'number', 'beneficiary' => 'beneficiary', 'father' => 'father', 'career' => 'career', 'category' => 'category', 'subcategory' => 'subcategory', 'date' => 'case_date', 'recorder' => 'recorder', 'type' => 'case_type', 'reason' => 'reason', 'description' => 'description', 'action' => 'action'])"/>
+                    </thead>
                     <tbody>
+                    @if($rows->total() === 0)
+                        <tr><td colspan="{{ count($headings) }}"><x-hc.empty :title="__('special_cases.list.none')" icon="clipboard">{{ __('special_cases.list.none_hint') }}</x-hc.empty></td></tr>
+                    @endif
                     @foreach($rows as $i => $row)
                         <tr wire:key="sc-{{ $links[$i]['id'] }}">
                             @foreach($row as $j => $cell)

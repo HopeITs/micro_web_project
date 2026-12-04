@@ -165,4 +165,25 @@ class AdminListBarScenarioTest extends TestCase
         $list->call('clearFilters')->assertSet('groups', []);
         $this->get('/en/papers?variant=non_syrian')->assertOk()->assertSee('Non-Syrian');
     }
+
+    /** X7 T11b: «اسأل» on the administration lists reads the search box with the local plain ask. */
+    public function test_ask_in_words_sets_filters_tabs_and_keeps_the_leftover_words(): void
+    {
+        $this->as('super.admin');
+        $note = __('hc.list_bar.ask_understood');
+
+        $list = Livewire::test(AdminAccountsList::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('admin.disabled').' legal')->call('askSearch');
+        $list->assertSet('statuses', ['disabled'])->assertSet('search', 'legal')->assertSee($note);
+        $list->call('clearFilters')->set('search', __('admin.bundles.financial'))->call('askSearch')->assertSet('roles', ['financial'])->assertSet('search', '');
+        $list->call('clearFilters')->set('search', 'zzzqx')->call('askSearch')->assertSet('roles', [])->assertSet('statuses', [])->assertSet('search', 'zzzqx')->assertSee(__('hc.list_bar.ask_nothing'));
+        $list->set('search', 'x')->assertDontSee(__('hc.list_bar.ask_nothing')); // typing drops the note
+
+        Livewire::test(AdminAuditList::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('audit.kinds.denied'))->call('askSearch')->assertSet('kinds', ['denied'])->assertSet('search', '');
+        Livewire::test(AdminAuditDesktopList::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('audit.no_table'))->call('askSearch')->assertSet('tables', ['-']);
+        Livewire::test(PaperLibraryList::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('papers.groups.legal'))->call('askSearch')->assertSet('groups', ['legal'])->assertSet('search', '');
+    }
 }

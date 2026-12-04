@@ -6,7 +6,7 @@
     the ask note, the applied filters as chips, "N results" + Clear, and the side panel holding <x-hc.filter-bar> (without its own ask box).
     Its Alpine state is its own; ids and wire:keys carry the bar's id, so two bars never collide.
     Props: cityAction (default toggleCity), clearAction (default clearFilters), searchModel (default search), export (the one Excel button: the picker's, or alone when the list has no picker; shown only when bar.can_export; default on).
-    tabsOnly draws the tabs alone. (T10c: bar.with_search / bar.with_filters = false hide the search box / the filters button and drawer for a tab that has none.) Slots: `columns` replaces the column picker; `actions` adds buttons at the end of the row. Slot `drawer` replaces the drawer's <x-hc.filter-bar> for lists without a registered dataset (X7 T10b, App\Livewire\Concerns\HasPlainListBar).
+    tabsOnly draws the tabs alone. (T10c: bar.with_search / bar.with_filters = false hide the search box / the filters button and drawer for a tab that has none.) Slots: `columns` replaces the column picker; `actions` adds buttons at the end of the row. The window event `hc-open-filters` (dispatched by the column filters of the table header) opens the drawer. `can_ask` shows «اسأل» (HasListBar: datasets; AsksInWords: lists with their own query). Slot `drawer` replaces the drawer's <x-hc.filter-bar> for lists without a registered dataset (X7 T10b, App\Livewire\Concerns\HasPlainListBar).
 --}}
 @props(['bar', 'picker' => null, 'export' => true, 'cityAction' => 'toggleCity', 'clearAction' => 'clearFilters', 'searchModel' => 'search', 'columns' => null, 'actions' => null, 'drawer' => null, 'tabsOnly' => false])
 @php
@@ -16,7 +16,7 @@
     $chosen = $bar['chosen_cities'];
     $filtered = $chips !== [] || $bar['search'] !== '' || $chosen !== [];
 @endphp
-<div class="hc-list-bar" x-data="{ filtersOpen: false }" data-list-bar="{{ $id }}">
+<div class="hc-list-bar" x-data="{ filtersOpen: false }" x-on:hc-open-filters.window="filtersOpen = true" data-list-bar="{{ $id }}">
     @if($bar['tabs'] !== [])
         <div class="hc-stage-tabs" role="group" aria-label="{{ __('hc.list_bar.tabs') }}">
             @foreach($bar['tabs'] as $tab)

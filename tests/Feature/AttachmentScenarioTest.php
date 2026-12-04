@@ -386,4 +386,18 @@ class AttachmentScenarioTest extends TestCase
         $this->assertSame(0, $financial->viewData('listBar')['tabs'][0]['count']);
         $financial->assertDontSee('شهادة حلب.pdf')->assertDontSee('آجار اللاذقية.pdf');
     }
+
+    /** X7 T11b: «اسأل» on the attachments list (owner filter, category tab, city by name or code). */
+    public function test_ask_in_words_sets_filters_tab_and_city(): void
+    {
+        $this->as('role.administrator');
+        $alp = $this->project('ALP');
+        $this->upload('project', $alp->id, $this->type('Certificates'), [$this->pdf('شهادة حلب.pdf')]);
+
+        Livewire::test(AttachmentsIndex::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('attachments.owner_person').' ALP')->call('askSearch')
+            ->assertSet('owners', ['person'])->assertSet('cities', [$this->city('ALP')])->assertSet('search', '')->assertSee(__('hc.list_bar.ask_understood'));
+        Livewire::test(AttachmentsIndex::class)->set('search', 'أوراق قانونية')->call('askSearch')->assertSet('category', 'أوراق قانونية - Legal');
+        Livewire::test(AttachmentsIndex::class)->set('search', 'qqzzx')->call('askSearch')->assertSet('owners', [])->assertSet('search', 'qqzzx')->assertSee(__('hc.list_bar.ask_nothing'));
+    }
 }

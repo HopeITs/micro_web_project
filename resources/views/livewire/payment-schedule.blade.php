@@ -6,7 +6,7 @@
 @endphp
 <div>
     @include('partials.filters-style')
-    <x-hc.card :flush="true">
+    <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8c: the one-row list bar (views as tabs with counts, search and ask, cities, filters drawer, columns and export). --}}
         <x-hc.list-bar :bar="$listBar" :picker="$columnPicker" :export="true"/>
 
@@ -23,7 +23,7 @@
         @endif
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
-            @if($rows->isEmpty())
+            @if($rows->isEmpty() && ! $this->columnFiltered())
                 <x-hc.empty :title="__('finance.payments.none')" icon="calendar">{{ __('finance.payments.none_hint') }}</x-hc.empty>
             @else
             <table class="hc-table stack" data-smart="off">
@@ -44,8 +44,14 @@
                         </th>
                     @endforeach
                     <th></th>
-                </tr></thead>
+                </tr>
+                {{-- X7 T11a: a filter under each column (the drawer's filters, one state); the last column holds the row's link. --}}
+                <x-hc.col-filters :columns="array_column($table['columns'], 'key')" :filters="$this->columnFilters()" :extra="1"/>
+                </thead>
                 <tbody>
+                @if($rows->isEmpty())
+                    <tr><td class="full" colspan="{{ count($table['columns']) + 1 }}"><x-hc.empty :title="__('hc.no_results')">{{ __('hc.no_results_hint') }}</x-hc.empty></td></tr>
+                @endif
                 @foreach($rows as $r)
                     <tr wire:key="inst-{{ $r->id }}" @class(['hc-fin-overdue' => ! $r->row_paid && $r->row_due !== null && substr((string) $r->row_due, 0, 10) < now()->toDateString()])>
                         @foreach($table['columns'] as $col)

@@ -1,14 +1,15 @@
 <div>
     @include('partials.filters-style')
-    <x-hc.card :flush="true">
+    <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T10a: the one-row list bar (tabs with / without projects, search and ask, cities, filters, columns, one Excel button). --}}
         <x-hc.list-bar :bar="$listBar" :picker="$columnPicker" :export="true"/>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
-            @if($people->isEmpty())
+            @if($people->isEmpty() && ! $this->columnFiltered())
                 <x-hc.empty :title="__('hc.no_results')">{{ __('people.no_results_hint') }}</x-hc.empty>
             @else
-            <x-hc.data-table :rows="$people" :table="$table"/>
+            {{-- X7 T11a: sorting and a filter under each column (the drawer's filters, one state). --}}
+                <x-hc.data-table :rows="$people" :table="$table" :filters="$this->columnFilters()"/>
             @endif
         </div>
 

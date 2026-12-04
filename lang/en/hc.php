@@ -125,5 +125,6 @@ return [
         'ask' => 'Ask', 'ask_hint' => 'Read what you typed as a question and turn it into filters',
         'all_cities' => 'All cities', 'cities_count' => 'Cities chosen: :count',
         'filters' => 'Filters', 'filters_title' => 'Filters and saved views', 'show_results' => 'Show results (:count)', 'close' => 'Close',
+        'ask_understood' => 'Understood:', 'ask_left' => 'Left for the search: :text', 'ask_nothing' => 'No condition of the question was understood, so it stays as search text. Try the name of a choice, a city, a year or a month, or use the filter list.',
     ],
 ];

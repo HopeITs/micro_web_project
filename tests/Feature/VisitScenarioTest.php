@@ -607,4 +607,18 @@ class VisitScenarioTest extends TestCase
         $this->assertSame(DB::table('cities')->count(), DB::table('account_city_capabilities')->where('account_id', $monitoring->id)->where('capability', 'visits.visitor')->count());
         $this->assertFalse(DB::table('account_city_capabilities')->where('account_id', WebAccount::where('username', 'role.data-entry')->value('id'))->where('capability', 'visits.visitor')->exists());
     }
+
+    /** X7 T11b: «اسأل» on the visit schedule: the visit group tab and a year filter from the words, the rest stays as search text. */
+    public function test_ask_in_words_on_the_schedule_sets_the_group_and_year(): void
+    {
+        $this->as('role.data-entry');
+        $this->project();
+        $year = (string) now()->year;
+        Livewire::test(VisitSchedule::class)->assertSeeHtml('data-ask="search"')
+            ->set('q', __('visits.schedule.groups.opening').' '.$year.' 12345')->call('askSearch')
+            ->assertSet('visits', VisitScheduleService::GROUPS['opening'])->assertSet('years', [$year])->assertSet('q', '12345')->assertSee(__('hc.list_bar.ask_understood'));
+        Livewire::test(VisitSchedule::class)->set('q', 'qqzzx')->call('askSearch')->assertSet('years', [])->assertSet('q', 'qqzzx')->assertSee(__('hc.list_bar.ask_nothing'));
+        // The statistics grid has no search box, so it has no ask.
+        Livewire::test(VisitorStatistics::class)->assertDontSeeHtml('data-ask="search"');
+    }
 }

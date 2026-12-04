@@ -6,13 +6,15 @@ namespace App\Livewire\Concerns;
  * X7 T10c: the shared one-row list bar (<x-hc.list-bar>) for a Livewire list that has NO registered Dataset (Kobo, the visit schedule, the visit
  * results, the visitor statistics). A minimal adapter: the list names its drawer filters once (plainFields(): multi-choice options, or a date
  * range) and keeps its own query; this draws the bar array the component expects (chips, the "+ filter" menu, the editor) and answers the
- * same calls the bar makes (openFilter, closeFilter, removeFilter, toggleFilterValue, setFilterRange). Ask is off (there is no dataset),
+ * same calls the bar makes (openFilter, closeFilter, removeFilter, toggleFilterValue, setFilterRange). «اسأل» reads the search box with PlainAsk (AsksInWords; only where there is a search box),
  * there are no saved views, and nothing here touches the data: a list reads its own properties through plainValues() / setPlainValues().
  *
  * The list also keeps `public array $cities` + toggleCity() and calls plainBar([...]) from render().
  */
 trait HasVisitListBar
 {
+    use AsksInWords;
+
     /** The filter whose editor is open in the drawer. */
     public ?string $editingFilter = null;
 
@@ -63,6 +65,24 @@ trait HasVisitListBar
         }
         $this->setPlainValues($field, []);
         $this->editingFilter = $this->editingFilter === $field ? null : $this->editingFilter;
+        $this->plainChanged();
+    }
+
+    protected function askFilters(): array
+    {
+        return $this->plainFields();
+    }
+
+    protected function askSetFilter(string $key, array $values): void
+    {
+        $f = $this->plainField($key);
+        if ($f === null) {
+            return;
+        }
+        if (($f['type'] ?? '') === 'options') {
+            $values = array_values(array_filter($values, fn ($v) => array_key_exists($v, $f['options'] ?? [])));
+        }
+        $this->setPlainValues($key, $values);
         $this->plainChanged();
     }
 
@@ -156,16 +176,16 @@ trait HasVisitListBar
     protected function plainBar(array $parts): array
     {
         $filterBar = $this->plainFilterBar();
+        $cities = $parts['cities'] ?? [];
+        $ask = $this->askBar($parts['tabs'] ?? [], $cities, (bool) ($parts['with_search'] ?? true), (bool) ($parts['with_filters'] ?? true) && $this->plainFields() !== []);
 
-        return [
+        return $ask + [
             'id' => 'lb-'.$this->getId(),
             'search' => (string) ($parts['search'] ?? ''),
             'placeholder' => $parts['placeholder'] ?? __('hc.list_bar.search'),
-            'can_ask' => false,
-            'ask_note' => '',
             'filter_bar' => $filterBar,
             'chips' => $filterBar['chips'],
-            'cities' => $parts['cities'] ?? [],
+            'cities' => $cities,
             'chosen_cities' => property_exists($this, 'cities') ? array_map('strval', $this->cities) : [],
             'tabs' => $parts['tabs'] ?? [],
             'total' => $parts['total'],

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\ChecklistList;
 use App\Livewire\LoansList;
 use App\Livewire\PaymentSchedule;
+use App\Livewire\PeopleIndex;
 use App\Livewire\ProfessionMeetingList;
 use App\Livewire\SpecialCaseList;
 use App\Models\WebAccount;
@@ -291,5 +292,139 @@ class ListExportsScenarioTest extends TestCase
         $account = $this->as('role.monitoring');
         DB::table('account_city_capabilities')->where('account_id', $account->id)->where('capability', 'reports.export')->update(['revoked_at' => now()]);
         Livewire::test(ChecklistList::class)->assertDontSeeHtml('exportTable(')->call('exportTable', 'csv')->assertForbidden();
+    }
+
+    /** X7 T11a: the filters under the column headers are the drawer's filters (chips), multi-choice for coded values, and the file follows them. */
+    public function test_loans_header_filters_text_multi_choice_and_range_narrow_the_rows_show_as_chips_clear_and_export(): void
+    {
+        $this->as('role.financial');
+        $amounts = [];
+        foreach (DB::table('cities')->pluck('id') as $city) {
+            foreach (DB::table('projects')->where('city_id', $city)->whereNull('deleted_at')->orderBy('id')->limit(2)->pluck('id') as $i => $project) {
+                $amount = $i === 0 ? 500 : 2500;
+                DB::table('loans')->insert(['city_id' => $city, 'project_id' => $project, 'currency' => $i === 0 ? 'USD' : 'SYP', 'amount' => $amount, 'returned_amount' => $amount, 'installment_amount' => 100, 'created_at' => now(), 'updated_at' => now()]);
+                $amounts[] = $amount;
+            }
+        }
+        $html = $this->get('/ar/loans')->assertOk()->getContent();
+        $this->assertStringContainsString('class="hc-col-filters"', $html);
+        $this->assertStringContainsString('data-col-multi', $html);
+        $this->assertStringContainsString(__('data.col_search', [], 'ar'), $html);
+        $this->assertStringContainsString(__('data.col_range', [], 'ar'), $html);
+        $this->get('/en/loans')->assertOk()->assertSee(__('data.col_search', [], 'en'))->assertSee(__('data.col_all', [], 'en'));
+
+        $list = Livewire::test(LoansList::class);
+        $all = $list->viewData('rows')->total();
+        $filters = $list->instance()->columnFilters();
+        $this->assertSame(['text', 'multi', 'range'], [$filters['number']['kind'], $filters['currency']['kind'], $filters['amount']['kind']]);
+
+        // A multi-choice header: each value is added; the header and the drawer chip show the same state.
+        $list->call('toggleColumnValue', 'currency', 'USD');
+        $this->assertSame(['USD'], $list->instance()->columnFilters()['currency']['selected']);
+        $this->assertSame(['currency'], array_column($list->viewData('listBar')['chips'], 'key'));
+        $usd = $list->viewData('rows')->total();
+        $this->assertSame(DB::table('loans')->where('currency', 'USD')->whereNull('deleted_at')->count(), $usd);
+        $list->call('toggleColumnValue', 'currency', 'SYP');
+        $this->assertSame('__multi', $list->instance()->columnFilters()['currency']['value']);
+        $list->call('toggleColumnValue', 'currency', 'SYP')->call('toggleColumnValue', 'currency', 'XXX');
+        $this->assertSame(['op' => 'in', 'values' => ['USD']], $list->get('filters')['currency']);
+
+        // A text header (project numbers, several at once) and a range (the drawer's between) narrow further.
+        $number = (int) DB::table('projects')->where('id', DB::table('loans')->where('id', $list->viewData('rows')->items()[0]->id)->value('project_id'))->value('project_number');
+        $list->call('setColumnFilter', 'number', 'X-'.$number);
+        $this->assertContains('number', array_column($list->viewData('listBar')['chips'], 'key'));
+        $this->assertSame((string) $number, $list->instance()->columnFilters()['number']['value']);
+        $numbers = collect($list->viewData('rows')->items())->map(fn ($r) => (int) DB::table('projects')->where('id', DB::table('loans')->where('id', $r->id)->value('project_id'))->value('project_number'))->unique()->values()->all();
+        $this->assertSame([$number], $numbers);
+        $list->call('setColumnFilter', 'number', '')->call('openFilter', 'amount')->assertSet('editingFilter', 'amount');
+        $list->call('setFilterRange', 'amount', '400', '600');
+        $this->assertSame('400 – 600', $list->instance()->columnFilters()['amount']['value']);
+        $this->assertSame(['currency', 'amount'], array_column($list->viewData('listBar')['chips'], 'key'));
+        $expected = $list->viewData('rows')->total();
+        $this->assertSame(DB::table('loans')->where('currency', 'USD')->whereBetween('amount', [400, 600])->whereNull('deleted_at')->count(), $expected);
+
+        // The file holds exactly the rows the header filters leave.
+        $listed = $this->listedFirstColumn($list);
+        $list->call('exportTable', 'csv');
+        [, $rows] = $this->file($list);
+        $this->assertCount($expected, $rows);
+        $this->assertSame($listed, $this->column($rows));
+
+        // Nothing matches: the table and its header filters stay; an empty header value and Clear remove the filters.
+        $list->call('setColumnFilter', 'number', '99999999');
+        $this->assertSame(0, $list->viewData('rows')->total());
+        $list->assertSeeHtml('class="hc-col-filters"')->assertSee(__('hc.no_results'));
+        $list->call('setColumnFilter', 'currency', '');
+        $this->assertArrayNotHasKey('currency', $list->get('filters'));
+        $list->call('clearFilters')->assertSet('filters', [])->assertSet('textFilters', []);
+        $this->assertSame($all, $list->viewData('rows')->total());
+    }
+
+    /** X7 T11a: lists with their own table (meetings, special cases) carry the same header row; the city column edits the city menu. */
+    public function test_meetings_and_special_cases_header_filters_follow_the_drawer_and_the_city_menu_and_the_export(): void
+    {
+        $this->as('role.administrator');
+        $career = (int) DB::table('careers')->orderBy('id')->value('id');
+        $cities = DB::table('cities')->orderBy('id')->pluck('id')->take(2)->all();
+        foreach ($cities as $city) {
+            for ($i = 1; $i <= 6; $i++) {
+                DB::table('profession_meetings')->insert(['city_id' => $city, 'career_id' => $career, 'meeting_date' => sprintf('2026-%02d-10', $i), 'place' => 'قاعة '.$i, 'invited_count' => 10 + $i,
+                    'attendance_count' => $i, 'absence_count' => 1, 'record_state' => $i % 3 === 0 ? 'draft' : 'final', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        }
+        $list = Livewire::test(ProfessionMeetingList::class);
+        $list->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="state"')->assertSeeHtml("toggleColumnValue('record_state'")->assertSeeHtml('data-col-filter="invited"')->assertSeeHtml('data-col-filter="city"');
+        $list->call('toggleColumnValue', 'record_state', 'draft');
+        $this->assertSame(['record_state'], array_column($list->viewData('listBar')['chips'], 'key'));
+        $list->call('toggleColumnValue', 'city', (string) $cities[0]);
+        $this->assertSame([(int) $cities[0]], array_map('intval', $list->get('cities')));
+        $list->call('setColumnFilter', 'invited', '13, 16');
+        $expected = DB::table('profession_meetings')->where('city_id', $cities[0])->where('record_state', 'draft')->whereIn('invited_count', [13, 16])->count();
+        $this->assertSame(2, $expected);
+        $this->assertSame($expected, $list->viewData('rows')->total());
+        $list->call('exportTable', 'csv');
+        [, $rows] = $this->file($list);
+        $this->assertCount($expected, $rows);
+        $list->call('setColumnFilter', 'city', '')->assertSet('cities', []);
+        $list->call('toggleColumnValue', 'city', '999999')->assertSet('cities', []);
+
+        $cases = Livewire::test(SpecialCaseList::class);
+        $cases->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="type"')->assertSeeHtml('data-col-filter="reason"');
+        $type = (string) DB::table('special_case_types')->orderBy('id')->value('id');
+        $cases->call('toggleColumnValue', 'case_type', $type)->call('setColumnFilter', 'case_date', 'this_year')->call('setColumnFilter', 'case_date', '');
+        $this->assertSame(['case_type'], array_column($cases->viewData('listBar')['chips'], 'key'));
+        $this->assertSame(DB::table('special_cases')->where('special_case_type_id', $type)->whereNull('deleted_at')->count(), $cases->viewData('rows')->total());
+        $word = (string) DB::table('special_cases')->where('special_case_type_id', $type)->whereNotNull('reason')->where('reason', '!=', '')->value('reason');
+        $word = mb_substr(trim($word), 0, 6);
+        $cases->call('setColumnFilter', 'reason', $word);
+        $this->assertContains('reason', array_column($cases->viewData('listBar')['chips'], 'key'));
+        $narrowed = $cases->viewData('rows')->total();
+        $this->assertGreaterThan(0, $narrowed);
+        $cases->call('exportTable', 'csv');
+        [, $rows] = $this->file($cases);
+        $this->assertCount($narrowed, $rows);
+    }
+
+    /** X7 T11a: the payment schedule, the checklists and the people list draw the same header row. */
+    public function test_payments_checklists_and_people_draw_the_header_filters(): void
+    {
+        $this->as('role.administrator');
+        foreach ([ChecklistList::class, PeopleIndex::class] as $component) {
+            $page = Livewire::test($component);
+            $page->viewData($component === ChecklistList::class ? 'rows' : 'people')->total() > 0 && $page->assertSeeHtml('class="hc-col-filters"');
+            $this->assertNotSame([], $page->instance()->columnFilters());
+        }
+        $people = Livewire::test(PeopleIndex::class);
+        $filters = $people->instance()->columnFilters();
+        $this->assertSame('multi', $filters['city']['kind']);
+        $city = (string) array_key_first($filters['city']['options']);
+        $people->call('toggleColumnValue', 'city', $city);
+        $this->assertSame([$city], $people->instance()->columnFilters()['city']['selected']);
+
+        $this->as('role.financial');
+        $payments = Livewire::test(PaymentSchedule::class)->call('show', 'all');
+        $payments->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="status"');
+        $payments->call('toggleColumnValue', 'currency', 'USD');
+        $this->assertContains('currency', array_column($payments->viewData('listBar')['chips'], 'key'));
     }
 }

@@ -202,4 +202,18 @@ class TaskBoardScenarioTest extends TestCase
         $page->call('exportTable', 'xlsx')->assertRedirect();
         $this->assertNotNull($project);
     }
+
+    /** X7 T11b: «اسأل» reads the search box into the board's filters, tab and cities (never past what the account may see). */
+    public function test_ask_in_words_sets_the_state_filter_and_the_tab(): void
+    {
+        $this->as('role.administrator');
+        $this->project();
+        $state = DB::table('project_states')->where('name_en', 'Financed')->first();
+        $label = app()->isLocale('en') ? $state->name_en : $state->name_ar;
+
+        Livewire::test(TaskBoard::class)->call('selectTab', 'f')->assertSeeHtml('data-ask="search"')
+            ->set('q', $label.' '.__('staff.tasks.applications').' zzq')->call('askSearch')
+            ->assertSet('state', [(string) $state->id])->assertSet('kind', 'a')->assertSet('q', 'zzq')->assertSee(__('hc.list_bar.ask_understood'));
+        Livewire::test(TaskBoard::class)->call('selectTab', 'f')->set('q', 'zzqxw')->call('askSearch')->assertSet('state', [])->assertSet('q', 'zzqxw')->assertSee(__('hc.list_bar.ask_nothing'));
+    }
 }

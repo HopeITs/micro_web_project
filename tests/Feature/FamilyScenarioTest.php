@@ -463,7 +463,7 @@ class FamilyScenarioTest extends TestCase
         $this->damascusOnly();
         $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001');
         $bar = $list->viewData('listBar');
-        $list->assertSeeHtml('data-list-bar')->assertSeeHtml("exportTable('xlsx')")->assertDontSeeHtml('data-ask="search"');
+        $list->assertSeeHtml('data-list-bar')->assertSeeHtml("exportTable('xlsx')")->assertSeeHtml('data-ask="search"');
         $this->assertSame(['all', 'attention', 'shared', 'noworker'], array_column($bar['tabs'], 'key'));
         $this->assertSame([2, 1, 2, 1], array_column($bar['tabs'], 'count'));
         $this->assertSame(2, $list->viewData('households')->total());
@@ -550,5 +550,17 @@ class FamilyScenarioTest extends TestCase
         app()->forgetInstance(CityContext::class);
         app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
         Livewire::test(FamiliesIndex::class)->assertDontSeeHtml("exportTable('xlsx')")->call('exportTable', 'xlsx')->assertForbidden();
+    }
+
+    /** X7 T11b: «اسأل» on the families list (size and quick filters, a tab, a city), words left stay as the search. */
+    public function test_ask_in_words_sets_size_extra_and_tab(): void
+    {
+        $this->sharedBook();
+        $this->damascusOnly();
+        Livewire::test(FamiliesIndex::class)->assertSeeHtml('data-ask="search"')
+            ->set('search', __('families.sizes.4-5').' '.__('families.quicks.children').' DAM-77001')->call('askSearch')
+            ->assertSet('size', ['4-5'])->assertSet('extras', ['children'])->assertSet('search', 'DAM-77001')->assertSee(__('hc.list_bar.ask_understood'));
+        Livewire::test(FamiliesIndex::class)->set('search', __('families.tiles.noworker'))->call('askSearch')->assertSet('quick', 'noworker')->assertSet('search', '');
+        Livewire::test(FamiliesIndex::class)->set('search', 'qqzzx')->call('askSearch')->assertSet('size', [])->assertSet('search', 'qqzzx')->assertSee(__('hc.list_bar.ask_nothing'));
     }
 }

@@ -1,5 +1,20 @@
 # Delivery task board
 
+## X9: project strength score (merge of the Strength tool) — approved 4 December 2026
+
+Plan: [x9-project-strength](../planning/x9-project-strength/plan.md).
+
+| Task | Depends on | State |
+|---|---|---|
+| X9.1 Schema addendum v1.10: `project_strength_assessments` | owner approval | proposed 4 Dec: `unified-schema-v1.10.json`, SHA-256 `9216ce142633d7d40cabb2a235c92875e104b62a511ceddd036bc032de40822d`; **waiting for the owner's approval**, `approved.php` still declares v1.9 |
+| X9.2 Scoring engine and parity test | — | todo; final comparison with the source after the owner declares the rules final (expected 7 Dec) |
+| X9.3 Assessment form on the project page | X9.1, X9.2 | todo |
+| X9.4 A4 report and appendix | X9.3 | todo |
+| X9.5 List, Excel, data page source | X9.3 | todo |
+| X9.6 Move of the Strength assessments | X9.3, the database from the owner (expected 7 Dec) | todo |
+| X9.7 Tests, deployment, check online | X9.3–X9.6 | todo |
+| X9.8 Old Strength site stopped | owner acceptance | todo |
+
 ## X4 W3: every other screen — resumed 2 December 2026
 
 Plan: [x4-data-workspace-and-redesign](../planning/x4-data-workspace-and-redesign.md), section 5. Found on 2 Dec: all 59 routed pages already use the HC layout; the nine pages on the old layout were reachable from no route.

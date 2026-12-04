@@ -17,6 +17,7 @@ use App\Support\Datasets\FamilySearchDataset;
 use App\Support\Datasets\PeopleDataset;
 use App\Support\Datasets\ProjectsDataset;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\SyntheticSearchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -35,7 +36,7 @@ class ExploreSourcesListTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->seed(\Database\Seeders\SyntheticSearchSeeder::class);
+        $this->seed(SyntheticSearchSeeder::class);
     }
 
     private function as(string $username): WebAccount
@@ -75,7 +76,7 @@ class ExploreSourcesListTest extends TestCase
             $this->assertNotContains('search_family', $options);
             $this->assertContains('search_loans', $options, 'loans are per loan: installments do not cover them');
             $this->assertContains('installments', $options);
-            $this->assertCount(4 + 1 + 20, $options, 'four main sources, "All data" and 20 more details');
+            $this->assertCount(4 + 1 + 21, $options, 'four main sources, "All data" and 21 more details (the Kobo forms included)');
         }
         // every listed source has its line, in both languages
         foreach (['ar', 'en'] as $locale) {

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Livewire\ExplorePage;
 use App\Models\WebAccount;
+use App\Services\Reports\ReportQuery;
+use App\Services\Reports\Search\SearchModes;
 use App\Services\Reports\Search\SearchService;
 use App\Support\CityContext;
 use App\Support\DataHub;
@@ -12,6 +14,7 @@ use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use App\Support\Datasets\SearchTypeDataset;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\SyntheticSearchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +34,7 @@ class SearchTypeParityTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->seed(\Database\Seeders\SyntheticSearchSeeder::class); // the detail rows of every search type
+        $this->seed(SyntheticSearchSeeder::class); // the detail rows of every search type
         $this->varyLoans();
     }
 
@@ -82,7 +85,7 @@ class SearchTypeParityTest extends TestCase
     /** @return list<SearchTypeDataset> */
     private function sources(WebAccount $admin): array
     {
-        return array_values(array_filter(DatasetRegistry::readableBy($admin), fn ($d) => $d instanceof SearchTypeDataset));
+        return array_values(array_filter(DatasetRegistry::readableBy($admin), fn ($d) => $d instanceof SearchTypeDataset && $d->key() !== 'search_kobo'));
     }
 
     public function test_every_search_type_source_has_the_search_page_rows_and_values(): void
@@ -90,7 +93,7 @@ class SearchTypeParityTest extends TestCase
         $admin = $this->admin();
         $sources = $this->sources($admin);
         $this->assertCount(22, $sources, 'all 22 search types');
-        $this->assertSame(\App\Services\Reports\Search\SearchModes::keys(), array_map(fn ($d) => $d->mode(), $sources), 'in the Search page order');
+        $this->assertSame(SearchModes::keys(), array_map(fn ($d) => $d->mode(), $sources), 'in the Search page order');
         $cities = DB::table('cities')->pluck('id')->all();
 
         foreach ($sources as $dataset) {
@@ -128,7 +131,7 @@ class SearchTypeParityTest extends TestCase
                 $this->assertNotSame($field->label, $field->label(), $mode->key().'.'.$field->key);
             }
             $this->assertSame(count($expected), (int) $dataset->query()->whereIn($dataset->cityColumn(), $cities)->toBase()->count());
-            $pivot = app(\App\Services\Reports\ReportQuery::class)->run($admin, $dataset, new ReportSpec('city', null, null, null, 'count', null, new QuerySpec))->pivot();
+            $pivot = app(ReportQuery::class)->run($admin, $dataset, new ReportSpec('city', null, null, null, 'count', null, new QuerySpec))->pivot();
             $this->assertEquals(count($expected), $pivot['grand'], $mode->key().' pivot by city');
         }
     }

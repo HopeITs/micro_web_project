@@ -152,9 +152,11 @@ return [
         'search_me_visits' => 'Monitoring visit results', 'search_visit_dates' => 'Monitoring visit dates',
         'search_current_works' => 'Current work (from work records)', 'search_work_experiences' => 'Past work (from work records)',
         'search_relief_aids' => 'Relief aid received', 'search_aid_sources' => 'Who helped',
+        'search_kobo' => 'Kobo forms',
     ],
     'source_desc' => [
         'all' => 'Any mix of the sources in one file',
+        'search_kobo' => 'One row per Kobo form submission: date, form, project, beneficiary, visit number, visitors and status',
         'projects' => 'One row per project', 'people' => 'One row per person', 'installments' => 'One row per instalment',
         'family_members' => 'One row per family member, with the head of the household',
         'search_applications' => 'One row per project, applicant and loan', 'search_family' => 'One row per family member and per project of their provider',

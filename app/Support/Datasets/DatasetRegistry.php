@@ -4,7 +4,7 @@ namespace App\Support\Datasets;
 
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
-use App\Services\Reports\Search\DetailSearch;
+use App\Services\Reports\Search\SearchModes;
 
 /** The datasets the workspace and the report builder offer, by key. A dataset is offered only where the account may read it. */
 final class DatasetRegistry
@@ -35,6 +35,8 @@ final class DatasetRegistry
         'meetings' => MeetingsSearchDataset::class,
         'visit-dates' => VisitDatesSearchDataset::class,
         'special-cases' => SpecialCasesSearchDataset::class,
+        // X7 T12d: not a desktop search type (no SearchMode); listed after them, under "Visits and field".
+        'kobo' => KoboSearchDataset::class,
     ];
 
     /**
@@ -56,7 +58,10 @@ final class DatasetRegistry
     public static function keys(): array
     {
         // the Search page's order
-        $types = array_values(array_filter(\App\Services\Reports\Search\SearchModes::keys(), fn ($t) => isset(self::SEARCH_TYPES[$t]) || isset(DetailRowsDataset::MODELS[$t])));
+        $types = array_values(array_filter(SearchModes::keys(), fn ($t) => isset(self::SEARCH_TYPES[$t]) || isset(DetailRowsDataset::MODELS[$t])));
+
+        // sources that are not desktop search types follow them
+        $types = [...$types, ...array_keys(array_diff_key(self::SEARCH_TYPES, array_flip(SearchModes::keys())))];
 
         return [...array_keys(self::DATASETS), ...array_map(fn ($t) => 'search_'.str_replace('-', '_', $t), $types)];
     }

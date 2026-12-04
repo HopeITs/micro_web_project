@@ -107,7 +107,7 @@ return [
         'delete_confirm' => 'Delete this meeting?', 'report_intro' => 'Totals of the final meetings in the cities you may read, and what the participants said they are interested in (questions 19 to 22).',
         'stat_meetings' => 'Meetings', 'drafts_note' => ':count draft meeting(s) are not counted until they are marked final.', 'per_career' => 'By profession', 'interests' => 'Participants\' interests',
         'interests_hint' => 'Content providers, trainers, trainees and bazaar participants named in the meetings (questions 19 to 22).', 'report_none' => 'No final meetings match.',
-        'answers' => 'Survey answers', 'option' => 'Option', 'persons' => 'Persons',
+        'all_years' => 'All years', 'all_careers' => 'All professions', 'chosen_count' => ':count selected', 'export' => 'Export to Excel', 'table' => 'Table', 'item' => 'Item', 'count_col' => 'Attendance / persons', 'answers' => 'Survey answers', 'option' => 'Option', 'persons' => 'Persons',
         'title' => 'Profession meetings', 'intro' => 'Surveys and minutes of meetings with the practitioners of a profession, in the cities you can read.',
         'new' => 'New meeting', 'empty' => 'No meetings found.', 'header' => 'Meeting', 'career' => 'Profession', 'date' => 'Meeting date', 'place' => 'Place', 'invited' => 'Number invited', 'attendance' => 'Number attending', 'absent' => 'Number absent',
         'totals_hint' => 'Absent = invited − attending. Counts in the counted questions, the season table, the competition levels and the challenges must each add up to the number attending.',

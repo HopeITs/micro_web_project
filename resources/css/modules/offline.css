@@ -1,0 +1,24 @@
+/* X10 T6: the offline visits page (resources/views/offline/visits.blade.php): no sidebar, one column, large touch targets. */
+.hc-offline .hc-main { margin-inline: auto; max-width: 960px; padding-block-end: 48px; }
+.hc-ov-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.hc-ov-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.hc-grid > .hc-ov-actions, .hc-ov-queue .hc-ov-actions { margin-inline-start: 0; }
+.hc-ov-h { font-size: 1rem; margin: 0 0 8px; }
+.hc-ov-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.hc-ov-list, .hc-ov-results, .hc-ov-queue, .hc-ov-reasons, .hc-ov-missing { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hc-ov-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.hc-ov-results button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.hc-ov-results button:hover, .hc-ov-results button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.hc-ov-results button:disabled { cursor: not-allowed; opacity: .6; background: var(--surface-2); }
+.hc-ov-name { font-weight: 700; }
+.hc-ov-queue > li { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.hc-ov-queue-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.hc-ov-reasons li, .hc-ov-missing li { color: var(--danger); font-size: .9rem; }
+.hc-ov-missing { margin-block-start: 6px; gap: 2px; }
+.hc-ov-item.is-group { grid-column: 1 / -1; }
+.hc-ov-row { padding: 12px; display: grid; gap: 12px; justify-items: start; }
+.hc-ov-row > .hc-form-grid { width: 100%; }
+@media (max-width: 560px) {
+    .hc-ov-actions { margin-inline-start: 0; width: 100%; }
+    .hc-ov-actions > .hc-btn { flex: 1 1 auto; min-height: 48px; }
+}

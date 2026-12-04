@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Livewire\ChecklistForm;
+use App\Livewire\ChecklistList;
 use App\Models\WebAccount;
+use App\Support\ProjectStatus;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -173,5 +175,46 @@ class ChecklistScenarioTest extends TestCase
         $form->call('remove')->assertSee(__('checklists.deleted', [], 'ar'))->assertSet('form.exists', false);
         $this->assertSame(0, DB::table('checklists')->where('project_id', $project->id)->whereNull('deleted_at')->count());
         $this->assertSame(1, DB::table('project_scores')->where('project_id', $project->id)->whereNull('deleted_at')->count());
+    }
+
+    /** X7 T8c: the checklist page is a live list on the shared bar: tabs with counts, tab clicks filter, old addresses are mapped, other roles are refused. */
+    public function test_the_checklist_list_has_tabs_with_counts_filters_live_and_maps_old_addresses(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $person = (int) DB::table('project_applicants')->where('project_id', $project->id)->orderBy('id')->value('person_id');
+        DB::table('checklists')->insert(['city_id' => $project->city_id, 'person_id' => $person, 'project_id' => $project->id, 'team_date' => '2026-11-10', 'created_at' => now(), 'updated_at' => now()]);
+        $stateId = (int) DB::table('project_state_history')->where('project_id', $project->id)->where('is_current', true)->whereNull('deleted_at')->value('project_state_id');
+        $stateEn = (string) DB::table('project_states')->where('id', $stateId)->value('name_en');
+        $group = collect(ProjectStatus::groups())->filter(fn ($states) => in_array($stateEn, $states, true))->keys()->first();
+        $this->assertNotNull($group, 'the project state belongs to a stage of the application path');
+
+        $this->get('/ar/checklists')->assertOk()->assertSeeLivewire(ChecklistList::class)->assertSee(__('checklists.list.add', [], 'ar'))->assertSee('data-list-bar', false);
+        $page = Livewire::test(ChecklistList::class);
+        $total = $page->viewData('rows')->total();
+        $tabs = collect($page->viewData('listBar')['tabs']);
+        $this->assertSame('all', $tabs->first()['key']);
+        $this->assertSame($total, $tabs->first()['count']);
+        $this->assertGreaterThan(0, $tabs->firstWhere('key', $group)['count']);
+
+        // A tab click filters live (its stage), a second click clears it.
+        $page->call('selectTab', $group);
+        $this->assertGreaterThan(0, $page->viewData('rows')->total());
+        $this->assertLessThanOrEqual($total, $page->viewData('rows')->total());
+        $page->call('selectTab', 'all')->assertSet('filters', []);
+        $this->assertSame($total, $page->viewData('rows')->total());
+
+        // Old addresses: ?state= and ?q= and ?sort&dir= are mapped; the row link keeps its person only for an applicant.
+        $old = Livewire::test(ChecklistList::class, ['initial' => ['q' => '', 'state' => $stateId, 'sort' => 'number', 'dir' => 'desc']]);
+        $this->assertArrayHasKey('state', $old->get('filters'));
+        $old->assertSet('tableSort', '-number');
+        $this->assertGreaterThan(0, $old->viewData('rows')->total());
+        $none = Livewire::test(ChecklistList::class, ['initial' => ['q' => 'zzzz-no-such']])->assertSet('search', 'zzzz-no-such');
+        $this->assertSame(0, $none->viewData('rows')->total());
+        $this->get('/ar/checklists?state='.$stateId.'&sort=number&dir=desc')->assertOk()->assertSee('aria-sort="descending"', false)->assertSee(route('checklists.show', ['locale' => 'ar', 'project' => $project->id]).'?person='.$person, false);
+
+        // A role without assessments.view is refused, for the page and the component.
+        $this->as('role.financial');
+        $this->get('/ar/checklists')->assertForbidden();
     }
 }

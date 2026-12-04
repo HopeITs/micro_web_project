@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 final class PaymentScheduleService
 {
     /** due: unpaid due by the end of this month (the default); overdue; month: unpaid due from today to the month end; paid_month; unpaid; paid. */
-    public const VIEWS = ['due', 'overdue', 'month', 'paid_month', 'unpaid', 'paid'];
+    public const VIEWS = ['due', 'overdue', 'month', 'paid_month', 'unpaid', 'paid', 'all'];
 
     public function __construct(private AccountAccess $access, private AccountAuditTrail $audit) {}
 
@@ -123,7 +123,10 @@ final class PaymentScheduleService
     /** Whether the search box or smart filters narrow the list (then the default "due" view shows every instalment). */
     public static function narrowed(array $filters): bool
     {
-        return ($filters['search'] ?? '') !== '' || (($filters['spec'] ?? null) instanceof QuerySpec && $filters['spec']->filters !== []);
+        // The group and currency filters never relax the view (they were separate selects before they joined the filter bar).
+        $narrowing = ($filters['spec'] ?? null) instanceof QuerySpec ? array_filter($filters['spec']->filters, fn ($f) => ! in_array($f['field'], ['group', 'currency'], true)) : [];
+
+        return ($filters['search'] ?? '') !== '' || $narrowing !== [];
     }
 
     /** @return list<int> the cities of the account's finance access, narrowed by the chosen ones */
@@ -141,11 +144,11 @@ final class PaymentScheduleService
     }
 
     /** The instalments of the cities with the view, year and month applied (no select, no order). */
-    private function listBuilder(array $cityIds, array $filters): EloquentBuilder
+    private function listBuilder(array $cityIds, array $filters, bool $relax = true): EloquentBuilder
     {
         $view = in_array($filters['view'] ?? 'due', self::VIEWS, true) ? ($filters['view'] ?? 'due') : 'due';
         $query = $this->base($cityIds, $filters);
-        if ($view === 'due' && self::narrowed($filters)) {
+        if ($relax && $view === 'due' && self::narrowed($filters)) {
             $view = 'all';
         }
         $dateColumn = $this->dateColumn($filters);
@@ -172,6 +175,21 @@ final class PaymentScheduleService
     public function exportList(WebAccount $account, array $filters): array
     {
         return [$this->listBuilder($this->cityIdsFor($account, $filters), $filters), $this->dateColumn($filters)];
+    }
+
+    /**
+     * The tab counts of the page: instalments of each view under the chosen year, month, search and filters (the view itself left out).
+     *
+     * @return array<string, int> view => count, for all, due, overdue, month and paid_month
+     */
+    public function viewCounts(array $cityIds, array $filters): array
+    {
+        $out = [];
+        foreach (['all', 'due', 'overdue', 'month', 'paid_month'] as $view) {
+            $out[$view] = $this->listBuilder($cityIds, ['view' => $view] + $filters, relax: false)->count();
+        }
+
+        return $out;
     }
 
     /** @return array{0: Builder, 1: string} */

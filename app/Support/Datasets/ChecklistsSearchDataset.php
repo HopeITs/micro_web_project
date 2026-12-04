@@ -4,6 +4,7 @@ namespace App\Support\Datasets;
 
 use App\Models\Checklist;
 use App\Services\Assessments\NeedAssessment;
+use App\Services\ProjectNumberAllocator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -43,7 +44,7 @@ final class ChecklistsSearchDataset extends SearchTypeDataset
             cell: fn (object $row) => ['text' => (string) $value((int) $row->row_ck_project, (int) $row->row_ck_person)]);
 
         return [
-            ...$this->projectFields('checklist', ['number']),
+            $this->numberField(),
             new Field('beneficiary', 'search.columns.beneficiary', 'text', 'b.first_name', sortable: false, sensitive: true,
                 searchColumns: ['b.first_name', 'b.father_name', 'b.last_name'], with: ['row_b_last' => 'b.last_name'],
                 cell: fn (object $row) => ['text' => trim($row->col_beneficiary.' '.$row->row_b_last)]),
@@ -72,6 +73,18 @@ final class ChecklistsSearchDataset extends SearchTypeDataset
             $worked('total_marks', fn ($project, $person) => app(NeedAssessment::class)->compute($project, $person)['total'] ?? ''),
             ...$this->projectFields('checklist', ['city', 'donor']),
         ];
+    }
+
+    /** The project number opens the checklist of this person (the `person` address only for an applicant of the project, as the checklist list always did). */
+    private function numberField(): Field
+    {
+        return new Field('number', 'search.columns.number', 'number', 'pr.project_number',
+            with: ['row_city_code' => 'ci.code', 'row_project_id' => 'pr.id', 'row_person_id' => 'checklists.person_id', 'row_applicant_id' => 'wa.id'],
+            cell: fn (object $row) => [
+                'text' => ProjectNumberAllocator::display((string) $row->row_city_code, (int) $row->col_number),
+                'href' => route('checklists.show', ['locale' => app()->getLocale(), 'project' => $row->row_project_id, 'person' => $row->row_applicant_id ? $row->row_person_id : null]),
+                'ltr' => false, 'class' => 'hc-pnum',
+            ]);
     }
 
     /** The opinions of one place (k key people, t team, c committee) as the Search page writes them, one per line. */

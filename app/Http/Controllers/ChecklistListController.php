@@ -17,6 +17,6 @@ final class ChecklistListController
             'state' => ['nullable', 'integer', 'min:1'], 'sort' => ['nullable', 'string', 'max:20'], 'dir' => ['nullable', 'in:asc,desc']]);
         $list->opened($request->user());
 
-        return view('checklists.index', $list->page($request->user(), $filters) + ['filters' => $filters]);
+        return view('checklists.index', ['initial' => $filters]);
     }
 }

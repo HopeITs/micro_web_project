@@ -226,4 +226,37 @@ class PaymentColumnsScenarioTest extends TestCase
         $this->assertDatabaseHas('account_audit_events', ['actor_account_id' => $legal->id, 'event_type' => 'access.denied', 'outcome' => 'denied']);
         $this->assertSame(0, DB::table('account_audit_events')->where('actor_account_id', $legal->id)->where('event_type', 'installments.exported')->count());
     }
+
+    /** X7 T8c: the views are tabs with counts on the shared list bar; a tab click filters live; old group/currency/view addresses are mapped. */
+    public function test_views_are_tabs_with_counts_and_old_addresses_are_mapped(): void
+    {
+        $this->fixture();
+        $page = Livewire::test(PaymentSchedule::class)->set('currency', 'USD');
+        // The old currency select became a drawer filter; the property is emptied and the filter set.
+        $page->assertSet('currency', '');
+        $this->assertSame(['USD'], $page->get('filters')['currency']['values']);
+        $tabs = collect($page->viewData('listBar')['tabs'])->keyBy('key');
+        $this->assertSame(['all', 'due', 'overdue', 'month', 'paid_month'], $tabs->keys()->all());
+        $this->assertTrue($tabs['due']['active'], 'the page opens on the due tab');
+        // The USD fixture: two unpaid late instalments, one later one and one paid long ago (dates around the month end vary, so the others are checked against the list).
+        $this->assertSame(4, $tabs['all']['count']);
+        $this->assertSame(2, $tabs['overdue']['count']);
+        $this->assertGreaterThanOrEqual(2, $tabs['due']['count']);
+        $this->assertSame($tabs['due']['count'], $page->viewData('rows')->total());
+
+        // A tab click filters live and the counts of the others stay.
+        foreach (['overdue', 'month', 'paid_month', 'all'] as $key) {
+            $page->call('selectTab', $key)->assertSet('tab', $key);
+            $this->assertSame($tabs[$key]['count'], $page->viewData('rows')->total(), $key);
+        }
+        $page->call('selectTab', 'bogus')->assertSet('tab', 'due');
+
+        // Old addresses: ?view=unpaid keeps its own tab, ?group= becomes a filter and does not relax the due view.
+        $old = Livewire::withQueryParams(['view' => 'unpaid', 'currency' => 'USD', 'group' => (string) DB::table('donor_groups')->value('id')])->test(PaymentSchedule::class);
+        $old->assertSet('tab', 'unpaid')->assertSet('currency', '')->assertSet('group', '');
+        $this->assertSame(['USD'], $old->get('filters')['currency']['values']);
+        $this->assertArrayHasKey('group', $old->get('filters'));
+        $this->assertContains('unpaid', array_column($old->viewData('listBar')['tabs'], 'key'));
+        $old->assertSee(__('finance.payments.tiles.overdue'));
+    }
 }

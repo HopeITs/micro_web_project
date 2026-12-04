@@ -296,7 +296,7 @@ class FinanceScenarioTest extends TestCase
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'finance.list')->exists());
         $page = Livewire::test(PaymentSchedule::class)->set('currency', 'USD');
         $this->assertSame(4, $listed($page), 'The default view lists the unpaid instalments due by the month end, overdue included.');
-        $this->assertSame(4, $page->viewData('tiles')['overdue']);
+        $this->assertSame(4, collect($page->viewData('listBar')['tabs'])->firstWhere('key', 'overdue')['count']);
         $this->assertSame('1000', $page->viewData('totals')->firstWhere('currency', 'USD')->total);
         $this->assertSame(1, $page->viewData('totals')->count(), 'Totals stay per currency.');
 
@@ -305,7 +305,7 @@ class FinanceScenarioTest extends TestCase
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.0.is_paid', true)->set('rows.0.received_on', now()->toDateString())->call('savePayments')->assertHasNoErrors();
         $paid = Livewire::test(PaymentSchedule::class)->set('currency', 'USD')->call('show', 'paid_month');
         $this->assertSame(1, $listed($paid));
-        $this->assertSame(1, $paid->viewData('tiles')['paid_month']);
+        $this->assertSame(1, collect($paid->viewData('listBar')['tabs'])->firstWhere('key', 'paid_month')['count']);
         $this->assertSame(3, $listed(Livewire::test(PaymentSchedule::class)->set('currency', 'USD')));
         $this->assertSame(0, $listed(Livewire::test(PaymentSchedule::class)->set('currency', 'SYP')->call('show', 'paid_month')));
 

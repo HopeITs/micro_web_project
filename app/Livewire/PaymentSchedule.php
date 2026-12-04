@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\HasDatasetColumns;
+use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\PaymentScheduleService;
@@ -14,10 +15,11 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** The payment schedule page (M4.9, owner decision 4): count tiles that filter the list, the filters, totals per currency. */
+/** The payment schedule page (M4.9, owner decision 4). X7 T8c: drawn with the one-row list bar, the views as tabs with counts, totals per currency. */
 class PaymentSchedule extends Component
 {
     use HasDatasetColumns;
+    use HasListBar;
     use HasSmartFilters {
         savableViewFilters as smartSavableViewFilters;
         loadViewFilters as smartLoadViewFilters;
@@ -36,7 +38,7 @@ class PaymentSchedule extends Component
 
     protected function smartFilterHidden(): array
     {
-        return ['city', 'group', 'currency']; // city chips and the selects of the page
+        return ['city']; // the city menu of the page (group and currency are filters of the drawer; their old addresses are mapped)
     }
 
     protected function savedViewShareCapability(): string
@@ -47,7 +49,7 @@ class PaymentSchedule extends Component
     /** The city chips are saved as a `city` filter (ids only); the search box and the tab are not saved. */
     protected function filtersCameFromUrl(): bool
     {
-        return $this->filters !== [] || $this->cities !== [];
+        return $this->filters !== [] || $this->cities !== [] || $this->group !== '' || $this->currency !== '';
     }
 
     protected function savableViewFilters(): array
@@ -133,6 +135,30 @@ class PaymentSchedule extends Component
     {
         // The page visit is audited once (and refused without finance in any city); later round trips only filter.
         app(PaymentScheduleService::class)->opened(auth()->user());
+        // Old addresses (?group=, ?currency=) become filters of the drawer.
+        $this->updatedGroup($this->group);
+        $this->updatedCurrency($this->currency);
+    }
+
+    /** The group and the currency are filters of the drawer now; a value set the old way (address, link) moves there. */
+    public function updatedGroup(string $value): void
+    {
+        $this->moveToFilter('group', filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false ? null : $value);
+        $this->group = '';
+    }
+
+    public function updatedCurrency(string $value): void
+    {
+        $this->moveToFilter('currency', in_array($value, FinanceService::CURRENCIES, true) ? $value : null);
+        $this->currency = '';
+    }
+
+    private function moveToFilter(string $key, ?string $value): void
+    {
+        $field = $this->dataset()->field($key);
+        if ($value !== null && $field !== null) {
+            $this->put($field, 'in', [$value]);
+        }
     }
 
     public function updated(string $property): void
@@ -146,6 +172,51 @@ class PaymentSchedule extends Component
         $this->resetPage();
     }
 
+    public function selectTab(string $key): void
+    {
+        $this->show($key);
+    }
+
+    /** @var array<string, int>|null the counts of the tabs, made once per render */
+    private ?array $viewCounts = null;
+
+    private int $rowsTotal = 0;
+
+    private function viewCounts(): array
+    {
+        $schedule = app(PaymentScheduleService::class);
+        $filters = $this->scheduleFilters();
+
+        return $this->viewCounts ??= $schedule->viewCounts($schedule->cityIdsFor(auth()->user(), $filters), $filters);
+    }
+
+    /** The views as tabs ("all" is added by the bar); the two unpaid/paid views of old links show a tab only while chosen. */
+    protected function listTabs(): array
+    {
+        $counts = $this->viewCounts();
+        $tabs = [];
+        foreach (['due' => 'finance.payments.views.due', 'overdue' => 'finance.payments.tiles.overdue', 'month' => 'finance.payments.tiles.month', 'paid_month' => 'finance.payments.tiles.paid_month'] as $key => $label) {
+            $tabs[] = ['key' => $key, 'label' => __($label), 'count' => $counts[$key], 'active' => $this->tab === $key, 'tone' => ['overdue' => 'danger', 'month' => 'warn', 'paid_month' => 'ok'][$key] ?? null];
+        }
+        if (in_array($this->tab, ['unpaid', 'paid'], true)) {
+            $tabs[] = ['key' => $this->tab, 'label' => __('finance.payments.views.'.$this->tab), 'count' => $this->rowsTotal, 'active' => true, 'tone' => null];
+        }
+
+        return $tabs;
+    }
+
+    protected function listTabsTotal(): int
+    {
+        return $this->viewCounts()['all'];
+    }
+
+    protected function listBarCities(): array
+    {
+        $en = app()->isLocale('en');
+
+        return app(PaymentScheduleService::class)->cities(auth()->user())->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
+    }
+
     public function toggleCity(int $city): void
     {
         $chosen = array_map('intval', $this->cities);
@@ -155,7 +226,7 @@ class PaymentSchedule extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['tab', 'cities', 'year', 'month', 'group', 'currency', 'search']);
+        $this->reset(['tab', 'cities', 'year', 'month', 'group', 'currency', 'search', 'askNote']);
         $this->clearSmartFilters();
         $this->resetPage();
     }
@@ -185,8 +256,11 @@ class PaymentSchedule extends Component
             $query->orderBy($overview['dateColumn']);
         }
 
+        $rows = $this->tableQuery($query)->toBase()->paginate($this->perPage());
+
         return view('livewire.payment-schedule', [
-            'rows' => $this->tableQuery($query)->toBase()->paginate($this->perPage()),
+            'rows' => $rows,
+            'listBar' => $this->listBar($this->rowsTotal = $rows->total()),
             'totals' => $overview['totals'], 'tiles' => $overview['tiles'], 'cityOptions' => $overview['cityOptions'], 'groups' => $overview['groups'],
             'filters' => array_filter($filters, fn ($v) => $v !== null && $v !== []),
             'relaxed' => $filters['view'] === 'due' && PaymentScheduleService::narrowed($smart),

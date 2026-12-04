@@ -124,20 +124,55 @@ final class KoboAutofill
     /** @return array<string, list<string>> per source, the file's value (empty when the file holds none) */
     private function known(object $project): array
     {
-        $clean = fn (mixed ...$values) => array_values(array_unique(array_filter(array_map(fn ($v) => trim((string) $v), $values), fn ($v) => $v !== '')));
-        $donor = ($project->donor_id ?? null) === null ? null : DB::table('donors')->where('id', $project->donor_id)->first(['name_en', 'name_ar', 'abbreviation']);
-        $career = ($project->career_id ?? null) === null ? null : DB::table('careers')->where('id', $project->career_id)->value('name_ar');
-        $street = ($project->street_id ?? null) === null ? null : DB::table('streets')->where('id', $project->street_id)->value('name_ar');
-        $car = DB::table('project_vehicles')->where('project_id', $project->id)->whereNull('deleted_at')->orderByDesc('id')->first(['plate_number', 'make', 'model', 'model_year']);
-        $plate = $car->plate_number ?? DB::table('visits')->where('project_id', $project->id)->whereNull('deleted_at')->whereNotNull('vehicle_number')->orderByDesc('id')->value('vehicle_number');
+        return $this->knownFor([$project])[(int) $project->id];
+    }
 
-        return [
-            'donor' => $clean($donor->name_en ?? '', $donor->name_ar ?? '', $donor->abbreviation ?? ''),
-            'career' => $clean($career ?: ($project->speciality ?? '')),
-            'area' => $clean($street),
-            'address' => $clean(trim((string) ($project->address_after_fund ?? '')) ?: ($project->place_address ?? '')),
-            'plate' => $clean($plate),
-            'car_type' => $clean(implode(' ', $clean($car->make ?? '', $car->model ?? '', $car->model_year ?? ''))),
-        ];
+    /**
+     * {@see known()} for many projects at once (X10 offline pack): a fixed number of queries whatever the number of projects.
+     *
+     * @param  iterable<object>  $projects  rows of `projects` (id, donor_id, career_id, street_id, speciality, address_after_fund, place_address)
+     * @return array<int, array<string, list<string>>> by project id
+     */
+    public function knownFor(iterable $projects): array
+    {
+        $list = [];
+        foreach ($projects as $project) {
+            $list[(int) $project->id] = $project;
+        }
+        if ($list === []) {
+            return [];
+        }
+        $ids = array_keys($list);
+        $pick = fn (string $column) => array_values(array_unique(array_filter(array_map(fn ($p) => $p->{$column} ?? null, $list), fn ($v) => $v !== null)));
+        $donors = DB::table('donors')->whereIn('id', $pick('donor_id') ?: [0])->get(['id', 'name_en', 'name_ar', 'abbreviation'])->keyBy('id');
+        $careers = DB::table('careers')->whereIn('id', $pick('career_id') ?: [0])->pluck('name_ar', 'id');
+        $streets = DB::table('streets')->whereIn('id', $pick('street_id') ?: [0])->pluck('name_ar', 'id');
+        $cars = [];
+        foreach (DB::table('project_vehicles')->whereIn('project_id', $ids)->whereNull('deleted_at')->orderByDesc('id')->get(['project_id', 'plate_number', 'make', 'model', 'model_year']) as $car) {
+            $cars[(int) $car->project_id] ??= $car;
+        }
+        $plates = [];
+        foreach (DB::table('visits')->whereIn('project_id', $ids)->whereNull('deleted_at')->whereNotNull('vehicle_number')->orderByDesc('id')->get(['project_id', 'vehicle_number']) as $visit) {
+            $plates[(int) $visit->project_id] ??= $visit->vehicle_number;
+        }
+        $clean = fn (mixed ...$values) => array_values(array_unique(array_filter(array_map(fn ($v) => trim((string) $v), $values), fn ($v) => $v !== '')));
+        $out = [];
+        foreach ($list as $id => $project) {
+            $donor = ($project->donor_id ?? null) === null ? null : $donors->get($project->donor_id);
+            $career = ($project->career_id ?? null) === null ? null : $careers->get($project->career_id);
+            $street = ($project->street_id ?? null) === null ? null : $streets->get($project->street_id);
+            $car = $cars[$id] ?? null;
+            $plate = $car->plate_number ?? ($plates[$id] ?? null);
+            $out[$id] = [
+                'donor' => $clean($donor->name_en ?? '', $donor->name_ar ?? '', $donor->abbreviation ?? ''),
+                'career' => $clean($career ?: ($project->speciality ?? '')),
+                'area' => $clean($street),
+                'address' => $clean(trim((string) ($project->address_after_fund ?? '')) ?: ($project->place_address ?? '')),
+                'plate' => $clean($plate),
+                'car_type' => $clean(implode(' ', $clean($car->make ?? '', $car->model ?? '', $car->model_year ?? ''))),
+            ];
+        }
+
+        return $out;
     }
 }

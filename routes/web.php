@@ -26,6 +26,7 @@ use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\MeetingPaperController;
 use App\Http\Controllers\MeetingsExportController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OfflineVisitController;
 use App\Http\Controllers\PaperDataController;
 use App\Http\Controllers\PaperLibraryController;
 use App\Http\Controllers\PaperPrintController;
@@ -68,6 +69,8 @@ Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'auth.logi
 Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::class)->group(function () {
     // F1 installable app: one public manifest per language (no account data in it).
     Route::get('/manifest.webmanifest', ManifestController::class)->name('pwa.manifest');
+    // X10 T2 offline visits: the session check is outside `auth` so a signed-out phone gets a JSON 401, never a redirect (the controller checks the account).
+    Route::get('/offline/session', [OfflineVisitController::class, 'session'])->name('offline.session');
 
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthController::class, 'show'])->name('auth.login');
@@ -176,6 +179,12 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/kobo/visits/{submission}', [KoboController::class, 'show'])->whereNumber('submission')->name('kobo.visit.show');
             Route::get('/kobo/visits/{submission}/print', [KoboController::class, 'paper'])->whereNumber('submission')->name('kobo.visit.print');
             Route::get('/kobo/export', [KoboController::class, 'export'])->middleware('throttle:10,1')->name('kobo.export');
+            // X10 offline Kobo visits (OfflinePack rechecks applications.view + visits.view and visits.manage / me_visits.manage per city; the session check is above, outside `auth`).
+            Route::get('/offline/pack/{city}', [OfflineVisitController::class, 'pack'])->whereNumber('city')->middleware('throttle:6,1')->name('offline.pack');
+            Route::get('/offline/forms', [OfflineVisitController::class, 'forms'])->name('offline.forms');
+            // X10 T6: the offline page holds no data, only interface strings (the service worker keeps a copy of it).
+            Route::view('/offline/visits', 'offline.visits')->name('offline.visits');
+            // X10 T3: POST /offline/visits (throttle:60,1) is added here.
 
             // M4.12 visits (VisitService / MonitoringVisitService / VisitScheduleService / VisitResultsService / VisitorStatisticsService recheck the capabilities per city).
             Route::get('/applications/{project}/visits', [VisitController::class, 'hub'])->whereNumber('project')->name('visits.hub');

@@ -7,7 +7,7 @@
 <x-layouts.hc :title="$title">
     <div class="hc-page-head">
         <div><p class="hc-eyebrow">{{ $number }}</p><h1>{{ $title }}</h1><p>{{ $intro }}</p></div>
-        <x-hc.button variant="ghost" :href="route('projects.show', ['locale' => app()->getLocale(), 'project' => $projectId])">{{ __('papers.back') }}</x-hc.button>
+        <x-hc.back bare :to="route('projects.show', ['locale' => app()->getLocale(), 'project' => $projectId])" :label="__('papers.back')"/>
     </div>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
     @unless($canSave)<x-hc.alert type="info" style="margin-block-end:16px">{{ $readOnly }}</x-hc.alert>@endunless

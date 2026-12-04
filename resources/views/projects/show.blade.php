@@ -7,7 +7,7 @@
 @php($number = \App\Services\ProjectNumberAllocator::display($project->city->code, (int) $project->project_number))
 <x-layouts.hc :title="$number">
     <div class="hc-pj" x-data="projectTabs(@js($page['tabs']))">
-        <p><a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ route('projects.index', ['locale' => app()->getLocale()]) }}"><x-hc.icon name="arrow" :size="16" class="hc-back-icon"/>{{ __('hc.back') }}</a></p>
+        <x-hc.back :to="route('projects.index', ['locale' => app()->getLocale()])" :label="__('hc.back')"/>
 
         @include('projects.partials.header')
 

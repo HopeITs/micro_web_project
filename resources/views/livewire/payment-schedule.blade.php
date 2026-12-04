@@ -10,23 +10,6 @@
         {{-- X7 T8c: the one-row list bar (views as tabs with counts, search and ask, cities, filters drawer, columns and export). --}}
         <x-hc.list-bar :bar="$listBar" :picker="$columnPicker" :export="true"/>
 
-        {{-- The year and the month are not dataset filters (they cut the date of the view), so they stay as one compact row. --}}
-        <div class="hc-toolbar" style="align-items:flex-end">
-            <div class="hc-field">
-                <label class="hc-label" for="pay-year">{{ __('finance.payments.year') }}</label>
-                <select id="pay-year" class="hc-select" wire:model.live="year">
-                    <option value="">{{ __('finance.payments.all') }}</option>
-                    @for($y = now()->year + 2; $y >= 2018; $y--)<option value="{{ $y }}">{{ $y }}</option>@endfor
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="pay-month">{{ __('finance.payments.month') }}</label>
-                <select id="pay-month" class="hc-select" wire:model.live="month">
-                    <option value="">{{ __('finance.payments.all') }}</option>
-                    @for($m = 1; $m <= 12; $m++)<option value="{{ $m }}">{{ $m }}</option>@endfor
-                </select>
-            </div>
-        </div>
         @if($relaxed)<p class="hc-hint" style="margin:0;padding:0 20px 8px">{{ __('hc.pay_view_relaxed') }}</p>@endif
 
         @if($totals->isNotEmpty())

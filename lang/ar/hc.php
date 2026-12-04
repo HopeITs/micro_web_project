@@ -105,6 +105,17 @@ return [
     'density' => ['label' => 'تصغير ارتفاع صفوف الجداول', 'comfortable' => 'مريحة', 'compact' => 'مضغوطة'],
     'nav_quick_add' => 'إضافة على مشروع', 'nav_add_loan' => 'إضافة قرض وتمويل', 'cmd_quick_add' => 'إضافة على مشروع', 'cmd_add_loan' => 'إضافة قرض وتمويل',
     'add_act' => ['loan' => 'القرض والتمويل', 'executive' => 'الملف القانوني والتنفيذي', 'deeds' => 'سندات الرهن', 'special_case' => 'حالة خاصة', 'checklist' => 'Checklist', 'purchasing' => 'المشتريات', 'visit' => 'الزيارات', 'attachments' => 'المرفقات'],
+    // X7 T9c: الزر المشترك «رجوع» (App\Support\BackLink): وجهته حين يعيد إلى الصفحة التي جاء منها المستخدم.
+    'back_prev' => 'رجوع', 'back_project' => 'العودة إلى المشروع',
+    'back_to' => [
+        'home' => 'العودة إلى الصفحة الرئيسية', 'projects_index' => 'العودة إلى المشاريع', 'projects_show' => 'العودة إلى المشروع', 'special-cases_index' => 'العودة إلى الحالات الخاصة',
+        'special-cases_project' => 'العودة إلى الحالات الخاصة للمشروع', 'checklists_index' => 'العودة إلى قوائم التدقيق', 'finance_loans' => 'العودة إلى القروض والتمويل',
+        'finance_payments' => 'العودة إلى الدفعات', 'tasks_board' => 'العودة إلى لوحة المهام', 'people_index' => 'العودة إلى الأشخاص', 'people_show' => 'العودة إلى الشخص',
+        'families_index' => 'العودة إلى العائلات', 'families_show' => 'العودة إلى العائلة', 'meetings_index' => 'العودة إلى الاجتماعات', 'meetings_show' => 'العودة إلى الاجتماع',
+        'kobo_index' => 'العودة إلى الزيارات', 'visits_hub' => 'العودة إلى الزيارات', 'visits_schedule' => 'العودة إلى جدول الزيارات', 'visits_results' => 'العودة إلى نتائج الزيارات',
+        'visits_statistics' => 'العودة إلى إحصائيات الزيارات', 'explore_index' => 'العودة إلى البحث', 'reports_summary' => 'العودة إلى الملخص', 'data_downloads' => 'العودة إلى البيانات',
+        'lookups_index' => 'العودة إلى القوائم', 'admin_accounts_index' => 'العودة إلى الحسابات', 'quick-add' => 'العودة إلى الإضافة',
+    ],
     'qa' => [
         'title' => 'إضافة على مشروع', 'intro' => 'ابحث عن المشروع ثم اختر ما تريد إضافته عليه.',
         'finance_title' => 'إضافة قرض وتمويل', 'finance_intro' => 'ابحث عن المشروع برقمه أو باسم المستفيد، ثم أدخل قرضه وتمويله.',

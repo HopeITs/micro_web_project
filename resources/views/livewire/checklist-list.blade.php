@@ -1,7 +1,7 @@
 <div>
     <x-hc.card :flush="true">
         {{-- X7 T8c: the one-row list bar of the data page (tabs by the application path, search and ask, cities, filters, columns). --}}
-        <x-hc.list-bar :bar="$listBar" :picker="$columnPicker" :export="false"/>
+        <x-hc.list-bar :bar="$listBar" :picker="$columnPicker" :export="true"/>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($rows->isEmpty())

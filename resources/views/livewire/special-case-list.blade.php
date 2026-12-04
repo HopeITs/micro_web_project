@@ -6,13 +6,7 @@
 <div>
     <x-hc.card :flush="true">
         {{-- X7 T8b: the shared one-row list bar (tabs by case type, search and ask, cities, filters). --}}
-        <x-hc.list-bar :bar="$listBar">
-            <x-slot:actions>
-                @if($canExport && ! $invalid)
-                    <x-hc.export-buttons to="special-cases.export" :query="$query" :private="$private"/>
-                @endif
-            </x-slot:actions>
-        </x-hc.list-bar>
+        <x-hc.list-bar :bar="$listBar"/>
         @error('from')<x-hc.alert type="danger" style="margin:0 20px 8px">{{ $message }}</x-hc.alert>@enderror
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">

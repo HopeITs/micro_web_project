@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\ProfessionMeetingForm;
 use App\Livewire\ProfessionMeetingList;
+use App\Livewire\ProfessionMeetingReport;
 use App\Models\WebAccount;
 use App\Services\Field\ProfessionMeetingService;
 use App\Services\ProjectNumberAllocator;
@@ -195,6 +196,53 @@ class ProfessionMeetingScenarioTest extends TestCase
         $page->assertSee('مشارك أول');
         $this->get('/en/profession-meetings/report?year='.now()->year)->assertOk()->assertSee('Statistics and interests');
         $this->get('/ar/profession-meetings?state=draft')->assertOk();
+    }
+
+    public function test_the_report_filters_are_live_multi_choice_and_old_links_still_open(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $other = (int) DB::table('careers')->where('id', '<>', $project->career_id)->orderBy('id')->value('id');
+        $otherCity = (int) DB::table('cities')->where('id', '<>', $project->city_id)->orderBy('id')->value('id');
+        foreach ([2, 5] as $attending) {
+            $state = $this->complete($project, $attending);
+            Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveFinal')->assertHasNoErrors();
+        }
+        $ids = DB::table('profession_meetings')->orderBy('id')->pluck('id')->all();
+        $this->assertCount(2, $ids);
+        // Meeting 1: this career, 2023, the project's city; meeting 2: the other career, 2024, another city.
+        DB::table('profession_meetings')->where('id', $ids[0])->update(['meeting_date' => '2023-05-01']);
+        DB::table('profession_meetings')->where('id', $ids[1])->update(['meeting_date' => '2024-05-01', 'city_id' => $otherCity]);
+        DB::table('profession_meeting_careers')->where('profession_meeting_id', $ids[0])->update(['career_id' => (int) $project->career_id]);
+        DB::table('profession_meeting_careers')->where('profession_meeting_id', $ids[1])->update(['career_id' => $other]);
+
+        $this->as('role.administrator');
+        $service = app(ProfessionMeetingService::class);
+        $sum = fn (array $f) => array_map(fn ($k) => (int) $service->report(auth()->user(), $f)['totals']->{$k}, ['meetings', 'invited', 'attending', 'absent']);
+        $one = $sum(['years' => [2023]]);
+        $two = $sum(['years' => [2024]]);
+        $this->assertSame([1, 1], [$one[0], $two[0]]);
+        $this->assertSame(array_map(fn ($a, $b) => $a + $b, $one, $two), $sum(['years' => [2023, 2024]]));
+        $this->assertSame(array_map(fn ($a, $b) => $a + $b, $one, $two), $sum(['careers' => [(int) $project->career_id, $other]]));
+        $this->assertSame($one, $sum(['careers' => [(int) $project->career_id]]));
+        $this->assertSame($two, $sum(['cities' => [$otherCity]]));
+        $this->assertSame($sum([]), $sum(['cities' => [$otherCity, (int) $project->city_id]]));
+
+        // Live filters on the page; the old single-choice link maps to the equivalent choices.
+        Livewire::test(ProfessionMeetingReport::class)->assertSet('years', [])
+            ->call('toggle', 'years', 2023)->assertSet('years', [2023])->call('toggle', 'years', 2024)->assertSet('years', [2023, 2024])
+            ->call('toggle', 'careers', $other)->assertSet('careers', [$other])->call('toggle', 'years', 2023)->assertSet('years', [2024])
+            ->call('clearFilters')->assertSet('years', [])->assertSet('careers', []);
+        Livewire::withQueryParams(['year' => 2023, 'career' => (int) $project->career_id, 'cities' => [(int) $project->city_id]])->test(ProfessionMeetingReport::class)
+            ->assertSet('years', [2023])->assertSet('careers', [(int) $project->career_id])->assertSet('cities', [(int) $project->city_id]);
+        $this->get('/ar/profession-meetings/report?year=2023&career='.$project->career_id)->assertOk()->assertSee(__('field.meeting.back', [], 'ar'))->assertSee(route('meetings.index', ['locale' => 'ar']), false);
+        $this->get('/ar/profession-meetings/report/export?years[]=2023&years[]=2024')->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        foreach (['role.financial', 'role.guest'] as $username) {
+            $this->as($username);
+            $this->get('/ar/profession-meetings/report?years[]=2023')->assertForbidden();
+            $this->get('/ar/profession-meetings/report/export')->assertForbidden();
+        }
     }
 
     public function test_the_list_filters_by_state_year_and_every_career_of_a_meeting(): void

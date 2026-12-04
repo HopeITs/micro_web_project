@@ -54,15 +54,15 @@ class ChecklistList extends Component
         return 'assessments.view';
     }
 
-    /** The checklist page has no export route; the bar's export buttons are not drawn. */
+    /** X7 T9a: every checklist the list matches (search, tab, cities, filters), with the shown columns, from the single-use token. */
     protected function exportRoute(): string
     {
-        return 'checklists.index';
+        return 'checklists.export';
     }
 
-    public function canExportTable(): bool
+    protected function exportStateProperties(): array
     {
-        return false;
+        return ['search', 'cities', 'filters', 'textFilters', 'tableSort'];
     }
 
     /**

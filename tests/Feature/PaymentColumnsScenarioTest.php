@@ -157,7 +157,7 @@ class PaymentColumnsScenarioTest extends TestCase
     {
         [$a, $b] = $this->fixture();
         $page = $this->page()->call('setColumns', ['number', 'amount', 'status', 'beneficiary'])->call('sortBy', 'amount')->call('sortBy', 'amount');
-        $page->assertSeeHtml("exportTable('xlsx')")->assertSeeHtml("exportTable('csv')");
+        $page->assertSeeHtml("exportTable('xlsx')")->assertDontSeeHtml("exportTable('csv')");
         $total = $page->viewData('rows')->total();
         $this->assertSame(3, $total);
         $totals = $page->viewData('totals')->firstWhere('currency', 'USD');

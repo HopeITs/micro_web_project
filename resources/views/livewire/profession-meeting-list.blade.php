@@ -7,7 +7,7 @@
 <div>
     <x-hc.card :flush="true">
         {{-- X7 T8b: the shared one-row list bar (tabs by draft / final, search and ask, cities, filters). --}}
-        <x-hc.list-bar :bar="$listBar"/>
+        <x-hc.list-bar :bar="$listBar" :export="true"/>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($rows->total() === 0)

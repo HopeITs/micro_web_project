@@ -9,7 +9,7 @@
     $areas = fn (array $caps) => collect($caps)->groupBy(fn ($c) => explode('.', $c)[0]);
 @endphp
 <x-layouts.hc :title="$account->username">
-    <p style="margin-block-end:12px"><a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ route('admin.accounts.index', ['locale' => $locale]) }}"><x-hc.icon name="arrow" :size="16" class="hc-back-icon"/>{{ __('admin.back') }}</a></p>
+    <x-hc.back :to="route('admin.accounts.index', ['locale' => $locale])" :label="__('admin.back')"/>
     <div class="hc-page-head">
         <div>
             <p class="hc-eyebrow">{{ __('admin.account') }}</p>

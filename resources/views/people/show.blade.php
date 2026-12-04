@@ -44,7 +44,7 @@
     ];
 @endphp
 <x-layouts.hc :title="$name">
-    <p style="margin-block-end:12px"><a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ route('people.index', ['locale' => $locale]) }}"><x-hc.icon name="arrow" :size="16" class="hc-back-icon"/>{{ __('people.back') }}</a></p>
+    <x-hc.back :to="route('people.index', ['locale' => $locale])" :label="__('people.back')"/>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
 
     <header class="hc-card person-head">

@@ -100,6 +100,7 @@ trait HasListBar
             'chosen_cities' => property_exists($this, 'cities') ? array_map('strval', $this->cities) : [],
             'tabs' => $tabs,
             'total' => $total,
+            'can_export' => method_exists($this, 'canExportTable') && $this->canExportTable(),
         ];
     }
 

@@ -96,6 +96,10 @@ final class InstallmentsDataset extends Dataset
         $position = '(SELECT COUNT(*) FROM loan_installments li2 WHERE li2.loan_id = loan_installments.loan_id AND li2.deleted_at IS NULL'
             .' AND (li2.due_on < loan_installments.due_on OR (li2.due_on = loan_installments.due_on AND li2.id <= loan_installments.id)))';
 
+        // X7 T9a: the year and the month of the due date as multi-select filters (text, so the chosen values compare as written).
+        $dueYear = $mysql ? 'CAST(YEAR(loan_installments.due_on) AS CHAR)' : "strftime('%Y', loan_installments.due_on)";
+        $dueMonth = $mysql ? 'CAST(MONTH(loan_installments.due_on) AS CHAR)' : "CAST(CAST(strftime('%m', loan_installments.due_on) AS INTEGER) AS TEXT)";
+
         return [
             new Field('number', 'hc.number', 'number', 'p.project_number', groupable: false,
                 with: ['row_city_code' => 'c.code'],
@@ -126,6 +130,14 @@ final class InstallmentsDataset extends Dataset
             new Field('currency', 'finance.payments.currency', 'enum', 'l.currency', groupable: true,
                 options: fn () => array_combine(FinanceService::CURRENCIES, FinanceService::CURRENCIES)),
             new Field('due_on', 'finance.payments.columns.due', 'date', 'loan_installments.due_on', groupable: true),
+            new Field('due_year', 'finance.payments.year', 'enum', $dueYear, sortable: false, exportable: false,
+                options: function () {
+                    $years = range(now()->year + 2, 2018);
+
+                    return array_combine(array_map('strval', $years), array_map('strval', $years));
+                }),
+            new Field('due_month', 'finance.payments.month', 'enum', $dueMonth, sortable: false, exportable: false,
+                options: fn () => array_combine(array_map('strval', range(1, 12)), array_map('strval', range(1, 12)))),
             new Field('status', 'finance.payments.columns.status', 'enum', $status, sortable: false, groupable: true,
                 options: fn () => ['paid' => __('finance.installments.paid'), 'overdue' => __('finance.installments.overdue'), 'unpaid' => __('finance.installments.not_paid')],
                 cell: fn (object $row) => ['badge' => true, 'tone' => ['paid' => 'ok', 'overdue' => 'danger'][$row->col_status] ?? 'warn']),

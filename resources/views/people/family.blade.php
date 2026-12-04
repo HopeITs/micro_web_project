@@ -5,7 +5,7 @@
     $title = $named->count() === 1 ? __('families.family_of', ['name' => $named[0]['head_name']]) : __('families.book', ['number' => $family->family_number]);
 @endphp
 <x-layouts.hc :title="$title">
-    <p style="margin-block-end:12px"><a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ route('families.index', ['locale' => $locale]) }}"><x-hc.icon name="arrow" :size="16" class="hc-back-icon"/>{{ __('families.back') }}</a></p>
+    <x-hc.back :to="route('families.index', ['locale' => $locale])" :label="__('families.back')"/>
     <div class="hc-page-head">
         <div>
             <p class="hc-eyebrow">{{ $en ? $city->name_en : $city->name_ar }} · {{ __('families.family') }}</p>

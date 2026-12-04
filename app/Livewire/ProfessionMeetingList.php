@@ -4,13 +4,19 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
+use App\Models\WebAccount;
+use App\Services\AccountAccess;
 use App\Services\Field\ProfessionMeetingService;
+use App\Services\Reports\TableExport;
+use App\Support\CityContext;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\MeetingsSearchDataset;
 use App\Support\TableTools\TableSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -204,6 +210,63 @@ class ProfessionMeetingList extends Component
         $this->reset(['cities', 'search', 'askNote']);
         $this->clearSmartFilters();
         $this->resetPage();
+    }
+
+    // ---------------------------------------------------------------- export (X7 T9a)
+
+    /** The columns of the table, as MeetingsSearchDataset fields; the file holds every meeting the filters match, not only the page. */
+    private const EXPORT_COLUMNS = ['meeting_date', 'career', 'city', 'place', 'invited', 'attended', 'absent', 'record_state'];
+
+    /** The table's header keys and the dataset field each one sorts on in the file. */
+    private const EXPORT_SORT = ['date' => 'meeting_date', 'career' => 'career', 'city' => 'city', 'place' => 'place', 'invited' => 'invited',
+        'attendance' => 'attended', 'absent' => 'absent', 'state' => 'record_state'];
+
+    public function canExportTable(): bool
+    {
+        $account = auth()->user();
+        if (! $account instanceof WebAccount) {
+            return false;
+        }
+        $allowed = app(AccountAccess::class)->cities($account, $this->dataset()->exportCapability())->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return array_intersect($allowed, app(CityContext::class)->cityIds()) !== [];
+    }
+
+    /** Hands the list (search, cities, filters, sort) to the export route through a single-use token kept server-side for five minutes. */
+    public function exportTable(string $format): void
+    {
+        abort_unless(in_array($format, TableExport::FORMATS, true), 422);
+        $account = auth()->user();
+        abort_unless($account instanceof WebAccount && $this->canExportTable(), 403);
+        $state = [];
+        foreach (['search', 'cities', 'filters', 'textFilters', 'sort', 'dir'] as $property) {
+            $state[$property] = $this->{$property};
+        }
+        [$key, $dir] = TableSort::clean($this->sort, $this->dir, ProfessionMeetingService::SORT_KEYS);
+        $token = Str::random(40);
+        Cache::put('dataset-export:'.$token, ['account' => $account->id, 'component' => static::class, 'format' => $format, 'state' => $state,
+            'columns' => self::EXPORT_COLUMNS, 'sort' => $key === null ? [] : [['field' => self::EXPORT_SORT[$key], 'dir' => $dir]]], now()->addMinutes(5));
+        $this->redirect(route('meetings.export', ['locale' => app()->getLocale(), 'token' => $token]));
+    }
+
+    /** Export side: puts the list state from a token back on a fresh component. */
+    public function restoreExportState(array $state): void
+    {
+        foreach (['search', 'cities', 'filters', 'textFilters', 'sort', 'dir'] as $property) {
+            if (array_key_exists($property, $state)) {
+                $this->{$property} = $state[$property];
+            }
+        }
+    }
+
+    public function exportQuery(): Builder
+    {
+        return $this->filteredQuery();
+    }
+
+    public function exportDataset(): Dataset
+    {
+        return $this->dataset();
     }
 
     public function render(ProfessionMeetingService $meetings): View

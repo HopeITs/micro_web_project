@@ -100,6 +100,17 @@ return [
     'density' => ['label' => 'Compact table rows', 'comfortable' => 'Comfortable', 'compact' => 'Compact'],
     'nav_quick_add' => 'Add on a project', 'nav_add_loan' => 'Add loan and funding', 'cmd_quick_add' => 'Add on a project', 'cmd_add_loan' => 'Add loan and funding',
     'add_act' => ['loan' => 'Loan and funding', 'executive' => 'Legal and executive file', 'deeds' => 'Pledge deeds', 'special_case' => 'Special case', 'checklist' => 'Checklist', 'purchasing' => 'Purchasing', 'visit' => 'Visits', 'attachments' => 'Attachments'],
+    // X7 T9c: the shared back button (App\Support\BackLink): where it goes when it returns to the page the person came from.
+    'back_prev' => 'Back', 'back_project' => 'Back to the project',
+    'back_to' => [
+        'home' => 'Back to the home page', 'projects_index' => 'Back to projects', 'projects_show' => 'Back to the project', 'special-cases_index' => 'Back to special cases',
+        'special-cases_project' => 'Back to the special cases of the project', 'checklists_index' => 'Back to checklists', 'finance_loans' => 'Back to loans and funding',
+        'finance_payments' => 'Back to payments', 'tasks_board' => 'Back to the task board', 'people_index' => 'Back to people', 'people_show' => 'Back to the person',
+        'families_index' => 'Back to families', 'families_show' => 'Back to the family', 'meetings_index' => 'Back to meetings', 'meetings_show' => 'Back to the meeting',
+        'kobo_index' => 'Back to visits', 'visits_hub' => 'Back to the visits', 'visits_schedule' => 'Back to the visit schedule', 'visits_results' => 'Back to visit results',
+        'visits_statistics' => 'Back to visit statistics', 'explore_index' => 'Back to search', 'reports_summary' => 'Back to the summary', 'data_downloads' => 'Back to data',
+        'lookups_index' => 'Back to the lists', 'admin_accounts_index' => 'Back to accounts', 'quick-add' => 'Back to add',
+    ],
     'qa' => [
         'title' => 'Add on a project', 'intro' => 'Find the project, then choose what to add to it.',
         'finance_title' => 'Add loan and funding', 'finance_intro' => 'Find the project by its number or the beneficiary name, then enter its loan and funding.',

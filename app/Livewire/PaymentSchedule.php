@@ -49,7 +49,7 @@ class PaymentSchedule extends Component
     /** The city chips are saved as a `city` filter (ids only); the search box and the tab are not saved. */
     protected function filtersCameFromUrl(): bool
     {
-        return $this->filters !== [] || $this->cities !== [] || $this->group !== '' || $this->currency !== '';
+        return $this->filters !== [] || $this->cities !== [] || $this->group !== '' || $this->currency !== '' || $this->year !== '' || $this->month !== '';
     }
 
     protected function savableViewFilters(): array
@@ -138,6 +138,23 @@ class PaymentSchedule extends Component
         // Old addresses (?group=, ?currency=) become filters of the drawer.
         $this->updatedGroup($this->group);
         $this->updatedCurrency($this->currency);
+        // X7 T9a: the year and the month are multi-select filters of the drawer; a link with ?year= / ?month= moves there too.
+        $this->updatedYear($this->year);
+        $this->updatedMonth($this->month);
+    }
+
+    public function updatedYear(string $value): void
+    {
+        $year = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+        $this->moveToFilter('due_year', $year === false ? null : (string) $year);
+        $this->year = '';
+    }
+
+    public function updatedMonth(string $value): void
+    {
+        $month = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+        $this->moveToFilter('due_month', $month === false ? null : (string) $month);
+        $this->month = '';
     }
 
     /** The group and the currency are filters of the drawer now; a value set the old way (address, link) moves there. */

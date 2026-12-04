@@ -7,7 +7,7 @@
     $oldIds = array_map('intval', (array) old('identities'));
 @endphp
 <x-layouts.hc :title="__('admin.new')">
-    <p style="margin-block-end:12px"><a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ route('admin.accounts.index', ['locale' => $locale]) }}"><x-hc.icon name="arrow" :size="16" class="hc-back-icon"/>{{ __('admin.back') }}</a></p>
+    <x-hc.back :to="route('admin.accounts.index', ['locale' => $locale])" :label="__('admin.back')"/>
     <div class="hc-page-head"><div><p class="hc-eyebrow">{{ __('admin.title') }}</p><h1>{{ __('admin.new') }}</h1><p>{{ __('admin.new_choose') }}</p></div></div>
     @include('admin._nav')
 

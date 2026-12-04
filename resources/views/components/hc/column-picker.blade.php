@@ -2,9 +2,9 @@
     Column picker ("الأعمدة", smart-search plan 2026-11, phase 2) for a Livewire list using HasDatasetColumns:
     <x-hc.column-picker :picker="$this->columnPicker()"/>. Tick to show, drag (SortableJS, see resources/js/app.js
     `columnPicker`) or use the arrow buttons to reorder; every change sends the shown keys in order to setColumns().
-    Optional export buttons call exportTable('xlsx' | 'csv') when the account may export (picker.can_export).
+    Optional export buttons call exportTable('xlsx' | 'csv') when the account may export (picker.can_export); `excelOnly` (the shared list bar) keeps Excel alone.
 --}}
-@props(['picker', 'export' => true])
+@props(['picker', 'export' => true, 'excelOnly' => false])
 <div class="hc-table-tools">
     <div class="hc-filter-add hc-column-picker" x-data="columnPicker" @click.outside="open = false" @keydown.escape.stop="open = false">
         <button type="button" class="hc-chip" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="dialog" aria-controls="column-picker-panel">
@@ -43,7 +43,7 @@
     @if($export && $picker['can_export'])
         <div class="hc-export" role="group" aria-label="{{ __('hc.export') }}" title="{{ __('hc.export_hint') }}">
             <x-hc.button variant="secondary" size="sm" wire:click="exportTable('xlsx')">{{ __('hc.export_xlsx') }}</x-hc.button>
-            <x-hc.button variant="secondary" size="sm" wire:click="exportTable('csv')">{{ __('hc.export_csv') }}</x-hc.button>
+            @unless($excelOnly)<x-hc.button variant="secondary" size="sm" wire:click="exportTable('csv')">{{ __('hc.export_csv') }}</x-hc.button>@endunless
         </div>
     @endif
 </div>

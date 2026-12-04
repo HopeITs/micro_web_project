@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Livewire\Concerns\HasTableSort;
+use App\Services\AccountAccess;
 use App\Services\Field\SpecialCaseListService;
 use App\Services\Finance\Fields;
 use App\Support\Datasets\Dataset;
@@ -226,6 +227,27 @@ class SpecialCaseList extends Component
     private function listFilters(): array
     {
         return SpecialCaseListService::clean(['q' => $this->search, 'cities' => $this->cities, 'spec' => $this->querySpec()->filters] + $this->sortFilters());
+    }
+
+    /** X7 T9a: the bar's one Excel button; the file holds every case the search, tab, cities and filters match (always through the single-use token). */
+    public function exportTable(string $format): void
+    {
+        $this->exportList($format);
+    }
+
+    public function canExportTable(): bool
+    {
+        $account = auth()->user();
+        if ($account === null) {
+            return false;
+        }
+        $date = collect($this->listFilters()['spec'])->firstWhere('field', 'case_date');
+        $range = $date !== null && $date['op'] === 'between' && count($date['values']) === 2 ? $date['values'] : [null, null];
+        if ($range[0] && $range[1] && $range[0] > $range[1]) {
+            return false; // a start after the end shows nothing and is not exported
+        }
+
+        return collect(array_keys($this->listBarCities()))->contains(fn ($id) => app(AccountAccess::class)->check($account, (int) $id, 'reports.export'));
     }
 
     protected function exportFilters(): array

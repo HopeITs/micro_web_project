@@ -8,7 +8,7 @@
 <x-layouts.hc :title="$S('title')">
     <div class="hc-page-head">
         <div><p class="hc-eyebrow">{{ __('papers.title') }}</p><h1>{{ $S('title') }}</h1><p>{{ $S('intro') }}</p></div>
-        <x-hc.button variant="ghost" :href="route('papers.index', ['locale' => $locale])">{{ __('papers.back') }}</x-hc.button>
+        <x-hc.back bare :to="route('papers.index', ['locale' => $locale])" :label="__('papers.back')"/>
     </div>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
     @if($errors->any())<x-hc.alert type="danger" style="margin-block-end:16px">{{ $errors->first() }}</x-hc.alert>@endif

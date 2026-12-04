@@ -5,10 +5,10 @@
     (several lines pasted become commas), «اسأل», the city menu, «فلاتر» with the count of filters, the columns and the row density,
     the ask note, the applied filters as chips, "N results" + Clear, and the side panel holding <x-hc.filter-bar> (without its own ask box).
     Its Alpine state is its own; ids and wire:keys carry the bar's id, so two bars never collide.
-    Props: cityAction (default toggleCity), clearAction (default clearFilters), searchModel (default search), export (the picker's export buttons).
+    Props: cityAction (default toggleCity), clearAction (default clearFilters), searchModel (default search), export (the one Excel button: the picker's, or alone when the list has no picker; shown only when bar.can_export; default on).
     Slots: `columns` replaces the column picker; `actions` adds buttons at the end of the row.
 --}}
-@props(['bar', 'picker' => null, 'export' => false, 'cityAction' => 'toggleCity', 'clearAction' => 'clearFilters', 'searchModel' => 'search', 'columns' => null, 'actions' => null])
+@props(['bar', 'picker' => null, 'export' => true, 'cityAction' => 'toggleCity', 'clearAction' => 'clearFilters', 'searchModel' => 'search', 'columns' => null, 'actions' => null])
 @php
     $id = $bar['id'];
     $chips = $bar['chips'];
@@ -60,7 +60,12 @@
         @if($columns)
             {{ $columns }}
         @elseif($picker)
-            <x-hc.column-picker :picker="$picker" :export="$export"/>
+            <x-hc.column-picker :picker="$picker" :export="$export" :excel-only="true"/>
+        @elseif($export && ($bar['can_export'] ?? false))
+            {{-- X7 T9a: a list without a column picker still exports everything it matches, as one Excel button (exportTable('xlsx')). --}}
+            <div class="hc-export" role="group" aria-label="{{ __('hc.export') }}" title="{{ __('hc.export_hint') }}">
+                <x-hc.button variant="secondary" size="sm" wire:click="exportTable('xlsx')" data-export="xlsx">{{ __('hc.export_xlsx') }}</x-hc.button>
+            </div>
         @endif
         {{ $actions }}
     </div>

@@ -639,7 +639,7 @@ final class ProfessionMeetingService
     /**
      * Statistics and interests of the final meetings (drafts are listed but not counted) in the permitted cities: meetings, invited, attending
      * and absent totals; per profession the totals of every counted/chosen option; and the participants' interests (questions 19-22) with
-     * their people. Filters: cities, year, career.
+     * their people. Filters: cities, years, careers (several each).
      */
     public function report(WebAccount $account, array $filters): array
     {
@@ -653,9 +653,16 @@ final class ProfessionMeetingService
         $ids = $selected !== [] ? $selected : $all;
         $this->audit->record($account->id, 'profession_meetings.list', 'succeeded');
         $meetings = DB::table('profession_meetings as m')->whereIn('m.city_id', $ids)->whereNull('m.deleted_at')->where('m.record_state', 'final');
-        ! empty($filters['year']) && $meetings->whereBetween('m.meeting_date', [sprintf('%04d-01-01', $filters['year']), sprintf('%04d-12-31', $filters['year'])]);
-        ! empty($filters['career']) && $meetings->whereExists(fn ($q) => $q->selectRaw('1')->from('profession_meeting_careers as mc')->whereColumn('mc.profession_meeting_id', 'm.id')
-            ->whereNull('mc.deleted_at')->where('mc.career_id', (int) $filters['career']));
+        // Years and careers may be several (X7 T9b); the single `year` / `career` of old links count as one choice each.
+        $years = array_values(array_unique(array_filter(array_map('intval', [...(array) ($filters['years'] ?? []), ...(empty($filters['year']) ? [] : [$filters['year']])]))));
+        $careers = array_values(array_unique(array_filter(array_map('intval', [...(array) ($filters['careers'] ?? []), ...(empty($filters['career']) ? [] : [$filters['career']])]))));
+        $years !== [] && $meetings->where(function ($q) use ($years) {
+            foreach ($years as $y) {
+                $q->orWhereBetween('m.meeting_date', [sprintf('%04d-01-01', $y), sprintf('%04d-12-31', $y)]);
+            }
+        });
+        $careers !== [] && $meetings->whereExists(fn ($q) => $q->selectRaw('1')->from('profession_meeting_careers as mc')->whereColumn('mc.profession_meeting_id', 'm.id')
+            ->whereNull('mc.deleted_at')->whereIn('mc.career_id', $careers));
         $meetingIds = (clone $meetings)->pluck('m.id')->map(fn ($id) => (int) $id)->all();
         $in = $meetingIds ?: [0];
         $totals = (clone $meetings)->selectRaw('COUNT(*) as meetings, COALESCE(SUM(m.invited_count),0) as invited, COALESCE(SUM(m.attendance_count),0) as attending, COALESCE(SUM(m.absence_count),0) as absent')->first();

@@ -5,21 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\Field\ProfessionMeetingService;
+use App\Services\Reports\TableExport;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** M4.15 profession meetings: list, the form (Livewire `ProfessionMeetingForm`) and the statistics / interests report. The service rechecks every capability per city. */
 final class ProfessionMeetingController
 {
-    /** @return array<string, mixed> */
-    private function filters(Request $request): array
-    {
-        return $request->validate([
-            'cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'year' => ['nullable', 'integer', 'between:2000,'.(now()->year + 5)],
-            'career' => ['nullable', 'integer', 'min:1'], 'state' => ['nullable', 'in:draft,final'],
-        ]);
-    }
-
     public function index(Request $request, string $locale, ProfessionMeetingService $meetings): View
     {
         // Refused (and audited) without the view capability in any city; the filters, search and sorting live in the Livewire list.
@@ -41,10 +34,36 @@ final class ProfessionMeetingController
         return view('meetings.form', ['meetingId' => $meeting, 'city' => 0]);
     }
 
-    public function report(Request $request, string $locale, ProfessionMeetingService $meetings): View
+    /** The page is the Livewire `ProfessionMeetingReport` (live multi-choice filters); it reads the capability per city on every round trip. */
+    public function report(): View
     {
-        $filters = $this->filters($request);
+        return view('meetings.report');
+    }
 
-        return view('meetings.report', $meetings->report($request->user(), $filters) + ['filters' => $filters]);
+    /** One Excel sheet with every table of the report for the chosen years, careers and cities (ids only in the address). */
+    public function export(Request $request, string $locale, ProfessionMeetingService $meetings, TableExport $export): StreamedResponse
+    {
+        $filters = $request->validate([
+            'cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'years' => ['sometimes', 'array', 'max:40'], 'years.*' => ['integer', 'between:2000,'.(now()->year + 5)],
+            'careers' => ['sometimes', 'array', 'max:60'], 'careers.*' => ['integer', 'min:1'],
+        ]);
+        $report = $meetings->report($request->user(), $filters);
+        $rows = [];
+        foreach ($report['perCareer'] as $r) {
+            $rows[] = [__('field.meeting.per_career'), $r->label, $r->meetings, $r->attending, '', '', '', ''];
+        }
+        foreach ($report['interests'] as $i) {
+            foreach ($i->people as $p) {
+                $rows[] = [__('field.meeting.interests').': '.$i->number.'. '.$i->label, $p->name, '', '', (string) $p->speciality, (string) $p->project, $p->city, $p->date];
+            }
+        }
+        foreach ($report['questions'] as $q) {
+            foreach ($q->options as $o) {
+                $rows[] = [__('field.meeting.answers').': '.$q->number.'. '.$q->label, $o->label, $o->meetings, $q->counted ? $o->persons : '', '', '', '', ''];
+            }
+        }
+        $headings = [__('field.meeting.table'), __('field.meeting.item'), __('field.meeting.stat_meetings'), __('field.meeting.count_col'), __('field.meeting.speciality'), __('field.meeting.project'), __('staff.tasks.city'), __('field.meeting.date')];
+
+        return $export->stream('xlsx', 'profession-meetings-report', $headings, $rows, [2, 3], app()->isLocale('ar'));
     }
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ChecklistListController;
+use App\Http\Controllers\ChecklistsExportController;
 use App\Http\Controllers\DataDownloadController;
 use App\Http\Controllers\ExecutiveFileController;
 use App\Http\Controllers\FamiliesController;
@@ -16,15 +17,16 @@ use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KoboController;
 use App\Http\Controllers\LegalPaperController;
+use App\Http\Controllers\LoansExportController;
 use App\Http\Controllers\LookupController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\MeetingPaperController;
+use App\Http\Controllers\MeetingsExportController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaperDataController;
 use App\Http\Controllers\PaperLibraryController;
 use App\Http\Controllers\PaperPrintController;
 use App\Http\Controllers\PaperSettingsController;
-use App\Http\Controllers\LoansExportController;
 use App\Http\Controllers\PaymentExportController;
 use App\Http\Controllers\PeopleController;
 use App\Http\Controllers\PeopleExportController;
@@ -98,6 +100,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/applications/{project}/annex', [ApplicationController::class, 'annex'])->whereNumber('project')->name('applications.annex');
             // M4.7 checklist and assessment (ChecklistService rechecks assessments.view / assessments.manage); the general list is the sidebar page.
             Route::get('/checklists', [ChecklistListController::class, 'index'])->name('checklists.index');
+            // X7 T9a: the checklist list as shown (columns, tab, cities, filters, search, sort) from the list's single-use token; DatasetExport rechecks reports.export per city.
+            Route::get('/checklists/export/{token}', ChecklistsExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('checklists.export');
             Route::get('/applications/{project}/checklist', [ChecklistController::class, 'show'])->whereNumber('project')->name('checklists.show');
             Route::get('/applications/{project}/checklist/print', [ChecklistController::class, 'print'])->whereNumber('project')->name('checklists.print');
 
@@ -169,8 +173,11 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
 
             // M4.15 profession meetings (ProfessionMeetingService rechecks profession_meetings.view / manage / delete per city; reopening needs accounts.manage).
             Route::get('/profession-meetings', [ProfessionMeetingController::class, 'index'])->name('meetings.index');
+            // X7 T9a: the meetings list as shown, from the list's single-use token (DatasetExport rechecks reports.export per city).
+            Route::get('/profession-meetings/export/{token}', MeetingsExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('meetings.export');
             Route::get('/profession-meetings/new', [ProfessionMeetingController::class, 'create'])->name('meetings.create');
             Route::get('/profession-meetings/report', [ProfessionMeetingController::class, 'report'])->name('meetings.report');
+            Route::get('/profession-meetings/report/export', [ProfessionMeetingController::class, 'export'])->middleware('throttle:10,1')->name('meetings.report.export');
             Route::get('/profession-meetings/{meeting}', [ProfessionMeetingController::class, 'show'])->whereNumber('meeting')->name('meetings.show');
             // M4.18: printed minutes and survey of a final meeting (MeetingPaper rechecks profession_meetings.view in the city and audits papers.printed).
             Route::get('/profession-meetings/{meeting}/print/{kind}', [MeetingPaperController::class, 'show'])->whereNumber('meeting')->where('kind', 'minutes|survey')->name('meetings.print');

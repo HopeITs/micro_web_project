@@ -4,78 +4,9 @@
     $locale = app()->getLocale();
 @endphp
 <div>
-    @include('partials.filters-style')
     @if($notice !== '')<x-hc.alert type="success" style="margin-block-end:12px">{{ $notice }}</x-hc.alert>@endif
+    <x-hc.list-bar :bar="$listBar" search-model="q"/>
     <x-hc.card :flush="true">
-        <div class="hc-filters"><div class="hc-filters-grid" style="--cols:5">
-            <div class="hc-field">
-                <label class="hc-label" for="vs-year">{{ __('visits.schedule.year') }}</label>
-                <select id="vs-year" class="hc-select" wire:model.live="year">
-                    <option value="">{{ __('visits.schedule.all') }}</option>
-                    @for($y = now()->year + 2; $y >= 2018; $y--)<option value="{{ $y }}">{{ $y }}</option>@endfor
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vs-kind">{{ __('visits.schedule.kind') }}</label>
-                <select id="vs-kind" class="hc-select" wire:model.live="kind">
-                    <option value="">{{ __('visits.schedule.all') }}</option>
-                    <option value="V">{{ __('visits.schedule.vehicles') }}</option>
-                    <option value="O">{{ __('visits.schedule.others') }}</option>
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vs-visit">{{ __('visits.schedule.visit') }}</label>
-                <select id="vs-visit" class="hc-select" wire:model.live="visit">
-                    <option value="">{{ __('visits.schedule.all') }}</option>
-                    @foreach(\App\Services\Field\VisitScheduleService::VISITS as $v)<option value="{{ $v }}">{{ __('visits.schedule.visits.'.$v) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vs-street">{{ __('visits.schedule.street') }}</label>
-                <select id="vs-street" class="hc-select" wire:model.live="street">
-                    <option value="">{{ __('visits.schedule.all') }}</option>
-                    @foreach($streets as $s)<option value="{{ $s->id }}">{{ $name($s->name_ar, $s->name_en) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vs-type">{{ __('visits.schedule.type') }}</label>
-                <select id="vs-type" class="hc-select" wire:model.live="type">
-                    <option value="">{{ __('visits.schedule.all') }}</option>
-                    @foreach($types as $t)<option value="{{ $t->id }}">{{ $name($t->name_ar, $t->name_en) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field grow">
-                <label class="hc-label" for="vs-q">{{ __('visits.schedule.q') }}</label>
-                <input id="vs-q" class="hc-input" type="search" wire:model.live.debounce.400ms="q" placeholder="{{ __('visits.schedule.q_hint') }}" maxlength="100" autocomplete="off">
-            </div>
-            <div class="hc-field" style="align-self:center">
-                <label class="hc-check"><input type="checkbox" wire:model.live="hidden"> {{ __('visits.schedule.hidden') }}</label>
-            </div>
-        </div></div>
-        <div class="hc-toolbar" style="align-items:center;flex-wrap:wrap">
-            <span class="hc-label">{{ __('visits.schedule.months') }}</span>
-            <div class="hc-chips" role="group" aria-label="{{ __('visits.schedule.months') }}">
-                @for($m = 1; $m <= 12; $m++)
-                    <button type="button" class="hc-chip" wire:click="toggleMonth({{ $m }})" aria-pressed="{{ in_array($m, array_map('intval', $this->months), true) ? 'true' : 'false' }}">{{ $m }}</button>
-                @endfor
-            </div>
-        </div>
-        <div class="hc-toolbar" style="align-items:center;flex-wrap:wrap">
-            @if($cityOptions->count() > 1)
-                <span class="hc-label">{{ __('visits.schedule.cities') }}</span>
-                <div class="hc-chips" role="group" aria-label="{{ __('visits.schedule.cities') }}">
-                    @foreach($cityOptions as $c)
-                        <button type="button" class="hc-chip" wire:click="toggleCity({{ $c->id }})" aria-pressed="{{ in_array((int) $c->id, array_map('intval', $this->cities), true) ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }} <span class="muted ltr">{{ $c->code }}</span></button>
-                    @endforeach
-                </div>
-            @endif
-            <span class="muted" style="margin-inline-start:auto" aria-live="polite">{{ __('hc.results', ['count' => number_format($rows->total())]) }}</span>
-            @if($canExport)
-                <x-hc.export-buttons to="visits.schedule.export" :query="$filters" :private="$searching" :xlsx="__('visits.schedule.export_xlsx')" :csv="__('visits.schedule.export_csv')"/>
-            @endif
-            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('visits.schedule.clear') }}</x-hc.button>
-        </div>
-
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($rows->isEmpty())
                 <x-hc.empty :title="__('visits.schedule.none')" icon="calendar">{{ __('visits.schedule.none_hint') }}</x-hc.empty>

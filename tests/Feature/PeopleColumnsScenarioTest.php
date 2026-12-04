@@ -7,6 +7,7 @@ use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
+use App\Services\People\PeopleService;
 use App\Support\CityContext;
 use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\PeopleDataset;
@@ -179,7 +180,7 @@ class PeopleColumnsScenarioTest extends TestCase
         $dam = $this->cityId('DAM');
         $list = Livewire::test(PeopleIndex::class)->call('toggleCity', $dam)->call('toggleFilterValue', 'sex', 'female')
             ->call('setColumns', ['projects_count', 'name', 'city', 'national_number'])->call('sortBy', 'projects_count')->call('sortBy', 'projects_count');
-        $list->assertSeeHtml("exportTable('xlsx')")->assertSeeHtml("exportTable('csv')");
+        $list->assertSeeHtml("exportTable('xlsx')")->assertDontSeeHtml("exportTable('csv')");
         $expectedCount = $list->viewData('people')->total();
         $this->assertGreaterThan(0, $expectedCount);
         $this->assertSame(DB::table('people')->whereNull('deleted_at')->where('city_id', $dam)->where('sex', 'female')->count(), $expectedCount);
@@ -246,5 +247,73 @@ class PeopleColumnsScenarioTest extends TestCase
         $this->get(route('people.export', ['locale' => 'ar', 'token' => $token]))->assertForbidden();
         $this->assertDatabaseHas('account_audit_events', ['actor_account_id' => $reader->id, 'event_type' => 'access.denied', 'outcome' => 'denied']);
         $this->assertSame(0, DB::table('account_audit_events')->where('actor_account_id', $reader->id)->where('event_type', 'people.exported')->count());
+    }
+
+    // ---------------------------------------------------------------- X7 T10a: the shared list bar
+
+    public function test_the_list_bar_tabs_count_people_with_and_without_projects_and_the_total_is_unchanged(): void
+    {
+        $everyone = app(PeopleService::class)->listQuery($this->dataEntry, new PeopleDataset, [])->toBase()->count();
+        $list = Livewire::test(PeopleIndex::class);
+        $this->assertSame($everyone, $list->viewData('people')->total());
+        $list->assertSeeHtml('data-list-bar')->assertSeeHtml('data-ask="search"')->assertSeeHtml("exportTable('xlsx')")->assertDontSeeHtml("exportTable('csv')");
+        $tabs = collect($list->viewData('listBar')['tabs'])->keyBy('key');
+        $withProjects = DB::table('people')->whereNull('deleted_at')->whereIn('id', DB::table('project_applicants')->whereNull('deleted_at')->select('person_id'))->count();
+        $this->assertSame(['all', 'with', 'without'], $tabs->keys()->all());
+        $this->assertSame([$everyone, $withProjects, $everyone - $withProjects], [$tabs['all']['count'], $tabs['with']['count'], $tabs['without']['count']]);
+        $this->assertTrue($tabs['all']['active']);
+
+        $list->call('selectTab', 'with')->assertSet('filters.has_projects.values', ['with']);
+        $this->assertSame($withProjects, $list->viewData('people')->total());
+        $this->assertTrue(collect($list->viewData('listBar')['tabs'])->firstWhere('key', 'with')['active']);
+        // The tabs keep counting under the other filters (the tab's own filter is left out).
+        $list->call('toggleFilterValue', 'sex', 'female');
+        $female = DB::table('people')->whereNull('deleted_at')->where('sex', 'female');
+        $this->assertSame((clone $female)->whereIn('id', DB::table('project_applicants')->whereNull('deleted_at')->select('person_id'))->count(), collect($list->viewData('listBar')['tabs'])->firstWhere('key', 'with')['count']);
+        $this->assertSame((clone $female)->count(), collect($list->viewData('listBar')['tabs'])->firstWhere('key', 'all')['count']);
+        $list->call('removeFilter', 'sex')->call('selectTab', 'without');
+        $this->assertSame($everyone - $withProjects, $list->viewData('people')->total());
+        $list->call('selectTab', 'without')->assertSet('filters', []);
+        $this->assertSame($everyone, $list->viewData('people')->total());
+        $list->call('selectTab', 'with')->call('selectTab', 'all');
+        $this->assertSame($everyone, $list->viewData('people')->total());
+    }
+
+    public function test_old_people_links_still_work_and_the_tab_filter_goes_to_the_excel_file(): void
+    {
+        $dam = $this->cityId('DAM');
+        $old = Livewire::withQueryParams(['city' => [$dam]])->test(PeopleIndex::class);
+        $this->assertSame([$dam], $old->get('cities'));
+        $this->assertSame(DB::table('people')->whereNull('deleted_at')->where('city_id', $dam)->count(), $old->viewData('people')->total());
+
+        $list = Livewire::test(PeopleIndex::class)->call('toggleCity', $dam)->call('selectTab', 'with');
+        $expected = $list->viewData('people')->total();
+        $this->assertGreaterThan(0, $expected);
+        $list->call('exportTable', 'xlsx');
+        [, $rows] = $this->download($list, 'xlsx');
+        $this->assertCount($expected, $rows);
+    }
+
+    public function test_national_number_and_mobile_stay_with_people_manage_in_the_list_search_and_export(): void
+    {
+        $person = (int) DB::table('people')->whereNull('deleted_at')->orderBy('id')->value('id');
+        DB::table('people')->where('id', $person)->update(['national_number' => '09876543210', 'mobile' => '0955123456']);
+        foreach (['data-entry' => true, 'financial' => false] as $role => $sees) {
+            $account = WebAccount::where('username', 'role.'.$role)->firstOrFail();
+            $this->actingAs($account);
+            app()->forgetInstance(CityContext::class);
+            app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+            $found = Livewire::test(PeopleIndex::class)->set('search', '09876543210');
+            $this->assertSame($sees ? 1 : 0, $found->viewData('people')->total(), "{$role}: search by national number");
+            $this->assertSame($sees ? 1 : 0, Livewire::test(PeopleIndex::class)->set('search', '0955123456')->viewData('people')->total(), "{$role}: search by mobile");
+            $list = Livewire::test(PeopleIndex::class)->call('setColumns', ['name', 'national_number', 'mobile'])->call('selectTab', 'all');
+            $list->call('exportTable', 'xlsx');
+            [, $rows] = $this->download($list, 'xlsx');
+            $this->assertCount($list->viewData('people')->total(), $rows, "{$role}: every row is exported");
+            $file = json_encode($rows, JSON_UNESCAPED_UNICODE);
+            $this->assertSame($sees, str_contains($file, '09876543210') && str_contains($file, '0955123456'), "{$role}: the numbers in the file");
+            $shown = Livewire::test(PeopleIndex::class)->set('search', '09876543210')->call('setColumns', ['name', 'national_number', 'mobile']);
+            $this->assertSame($sees, str_contains(json_encode($shown->viewData('people')->items(), JSON_UNESCAPED_UNICODE), '0955123456'), "{$role}: the numbers in the list");
+        }
     }
 }

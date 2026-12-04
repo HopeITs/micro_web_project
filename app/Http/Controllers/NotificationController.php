@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\AccountAccess;
 use App\Services\Reports\TableExport;
 use App\Services\Staff\NotificationInboxService;
+use App\Support\TableTools\ExportSnapshot;
 use App\Support\TableTools\PrivateSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,22 +16,26 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class NotificationController
 {
+    /** The page frame (title, send button); the list is the Livewire `notification-list` (X7 T10b), which reads the old ?kind= / ?cities[]= / ?sort= links itself. */
     public function index(Request $request, string $locale, NotificationInboxService $inbox): View
     {
-        $filters = $request->validate(['cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'kind' => ['nullable', 'in:message,visit,clearance,payment,trophy,executive_file,state,purchases'],
+        // The old links (?kind=, ?cities[]=, ?sort=) are still checked here; the list component reads them itself.
+        $request->validate(['cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'kind' => ['nullable', 'in:message,visit,clearance,payment,trophy,executive_file,state,purchases'],
             'sort' => ['nullable', 'string', 'max:20'], 'dir' => ['nullable', 'in:asc,desc']]);
-        // The search text may be a name: it is kept in the session, never in the address.
-        $filters['q'] = PrivateSearch::get('notifications');
+        abort_if($inbox->cities($request->user())->isEmpty(), 403);
 
-        return view('staff.notifications', $inbox->inbox($request->user(), $filters) + ['filters' => $filters]);
+        return view('staff.notifications');
     }
 
-    /** Everything in the box, as an Excel workbook or CSV (the box's own authorization and city scope apply). */
+    /** Everything the list shows (every page), as an Excel workbook or CSV (the box's own authorization and city scope apply). */
     public function export(Request $request, string $locale, NotificationInboxService $inbox, TableExport $export): StreamedResponse
     {
+        // From the list: the filters (search included) arrive through a single-use token, so a name never travels in an address.
+        $held = ExportSnapshot::pull($request, 'notifications');
         $filters = $request->validate(['cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'kind' => ['nullable', 'in:message,visit,clearance,payment,trophy,executive_file,state,purchases'], 'format' => ['nullable', 'in:xlsx,csv'],
             'sort' => ['nullable', 'string', 'max:20'], 'dir' => ['nullable', 'in:asc,desc']]);
-        $rows = $inbox->exportRows($request->user(), ['q' => PrivateSearch::get('notifications')] + $filters);
+        $filters = $held === null ? ['q' => PrivateSearch::get('notifications')] + $filters : $held + ['format' => $filters['format'] ?? null];
+        $rows = $inbox->exportRows($request->user(), $filters);
 
         return $export->stream(TableExport::format($filters['format'] ?? null), 'notifications-'.now()->format('Ymd-His'), ['City', 'Date', 'Type', 'Project number', 'Title', 'Message', 'Sender'], $rows, [3], app()->isLocale('ar'));
     }

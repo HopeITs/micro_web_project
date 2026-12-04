@@ -68,8 +68,8 @@ class KoboScenarioTest extends TestCase
         $page = Livewire::test(KoboIndex::class)->assertViewHas('submissions', fn ($p) => $p->total() === $all);
 
         // Status and city filters.
-        $page->set('status', 'error')->assertViewHas('submissions', fn ($p) => $p->total() === DB::table('kobo_submissions')->where('sync_status', 'local_error')->count());
-        $page->set('status', '')->call('toggleCity', $this->city('HMS'))
+        $page->set('statuses', ['error'])->assertViewHas('submissions', fn ($p) => $p->total() === DB::table('kobo_submissions')->where('sync_status', 'local_error')->count());
+        $page->set('statuses', [])->call('toggleCity', $this->city('HMS'))
             ->assertViewHas('submissions', fn ($p) => $p->total() === DB::table('kobo_submissions')->where('city_id', $this->city('HMS'))->count() && collect($p->items())->every(fn ($s) => $s->city_code === 'HMS'));
 
         // Search by project number.
@@ -89,7 +89,55 @@ class KoboScenarioTest extends TestCase
 
         // The import error message is shown on its submission.
         $error = DB::table('kobo_submissions')->where('sync_status', 'local_error')->first();
-        Livewire::test(KoboIndex::class)->set('status', 'error')->call('show', $error->id)->assertSee($error->error_message);
+        Livewire::test(KoboIndex::class)->set('statuses', ['error'])->call('show', $error->id)->assertSee($error->error_message);
+    }
+
+    public function test_kobo_is_on_the_shared_list_bar_with_tabs_counts_multi_choice_filters_and_one_export(): void
+    {
+        $this->as('role.monitoring');
+        $this->get('/ar/kobo')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('id="k-q"', false);
+        $page = Livewire::test(KoboIndex::class);
+        $counts = $page->viewData('counts');
+        $tabs = collect($page->viewData('listBar')['tabs'])->keyBy('key');
+        $this->assertSame(['submissions', 'results', 'reviews', 'visitors'], $tabs->keys()->all());
+        $this->assertSame($counts['all'], $tabs['submissions']['count']);
+        $this->assertSame($counts['imported'], $tabs['results']['count']);
+        $this->assertSame($counts['conflicts'] + $counts['reviews'], $tabs['reviews']['count']);
+        $this->assertTrue($tabs['submissions']['active']);
+
+        // The tabs without search or filters hide them.
+        $page->call('selectTab', 'reviews')->assertSet('tab', 'reviews');
+        $this->assertFalse($page->viewData('listBar')['with_search']);
+        $this->assertFalse($page->viewData('listBar')['with_filters']);
+        $page->call('selectTab', 'submissions');
+        $this->assertTrue($page->viewData('listBar')['with_filters']);
+
+        // Statuses are multi-choice: two together show what each shows alone.
+        $alone = fn (string $status) => Livewire::test(KoboIndex::class)->set('statuses', [$status])->viewData('submissions')->total();
+        $page->call('openFilter', 'statuses')->call('toggleFilterValue', 'statuses', 'error')->call('toggleFilterValue', 'statuses', 'imported')->assertSet('statuses', ['error', 'imported']);
+        $this->assertSame($alone('error') + $alone('imported'), $page->viewData('submissions')->total());
+        $this->assertSame(['statuses'], array_column($page->viewData('listBar')['chips'], 'key'));
+        $page->call('toggleFilterValue', 'statuses', 'nonsense')->assertSet('statuses', ['error', 'imported']);
+        $page->call('removeFilter', 'statuses')->assertSet('statuses', []);
+        $forms = DB::table('kobo_submissions')->whereNull('deleted_at')->distinct()->pluck('form_uid');
+        if ($forms->count() > 1) {
+            $page->call('toggleFilterValue', 'forms', $forms[0])->call('toggleFilterValue', 'forms', $forms[1]);
+            $this->assertSame(DB::table('kobo_submissions')->whereNull('deleted_at')->whereIn('form_uid', [$forms[0], $forms[1]])->count(), $page->viewData('submissions')->total());
+        }
+
+        // The old addresses (?status=error&type=opening) open as the equivalent lists.
+        Livewire::withQueryParams(['status' => 'error', 'type' => 'opening'])->test(KoboIndex::class)->assertSet('statuses', ['error'])->assertSet('types', ['opening']);
+
+        // One Excel button, only where the list is the beneficiaries' answers; it holds every matching row.
+        $this->as('super.admin');
+        $page = Livewire::test(KoboIndex::class)->call('selectTab', 'results');
+        $this->assertFalse($page->viewData('listBar')['can_export']);
+        $page->set('mode', 'answers');
+        $this->assertTrue($page->viewData('listBar')['can_export']);
+        $page->call('exportTable', 'csv');
+        $lines = array_filter(explode('
+', str_replace('', '', (string) $this->get($page->effects['redirect'])->assertOk()->streamedContent())));
+        $this->assertCount(count($page->viewData('results')['rows']) + 1, $lines);
     }
 
     /** Found on the transferred data (M5): real submissions hold some choice answers inside a repeat group, as a list. */

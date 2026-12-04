@@ -230,7 +230,7 @@ final class OtherExportsTest extends TestCase
         $person = $this->intake['person'];
         $this->get('/en/applications/'.$this->project)->assertOk()->assertSee('/en/applications/'.$this->project.'/states/export?format=xlsx', false)->assertSee('Export the state history (Excel)');
         $this->get('/ar/people/'.$person)->assertOk()->assertSee('/ar/people/'.$person.'/family/export?format=xlsx', false);
-        $this->get('/en/notifications')->assertOk()->assertSee('/en/notifications/export?format=xlsx', false)->assertSee('Export these notices (Excel)');
+        $this->get('/en/notifications')->assertOk()->assertSeeHtml('data-export="xlsx"');
         $this->get('/en/admin/accounts')->assertOk()->assertSee('/en/admin/audit', false)->assertSee('/en/lookups', false);
     }
 }

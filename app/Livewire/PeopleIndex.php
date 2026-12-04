@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\HasDatasetColumns;
+use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Services\People\PeopleService;
 use App\Support\Datasets\Dataset;
@@ -16,12 +17,13 @@ use Livewire\WithPagination;
 /**
  * People of the permitted cities (M4.3): instant search by name, national number, mobile or family book number (several terms
  * separated by a comma or a new line), the smart filter bar (PeopleDataset fields, multi-select with counts, ranges, saved views)
- * and city chips. Search text may be a name or national number, so it stays out of the URL (UX plan F3); the URL keeps only
+ * and city chips. X7 T10a: drawn with the one-row list bar (<x-hc.list-bar>), tabs All / with projects / without projects. Search text may be a name or national number, so it stays out of the URL (UX plan F3); the URL keeps only
  * filter ids, codes, numbers and dates.
  */
 class PeopleIndex extends Component
 {
     use HasDatasetColumns;
+    use HasListBar;
     use HasSmartFilters {
         savableViewFilters as smartSavableViewFilters;
         loadViewFilters as smartLoadViewFilters;
@@ -90,8 +92,56 @@ class PeopleIndex extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'cities');
+        $this->reset('search', 'cities', 'askNote');
         $this->clearSmartFilters();
+    }
+
+    // ---------------------------------------------------------------- the list bar (X7 T10a)
+
+    protected function listTabsField(): ?string
+    {
+        return 'has_projects';
+    }
+
+    /** The tabs after "all": people with a project / people without one (the `has_projects` filter), counted under every other filter. */
+    protected function listTabs(): array
+    {
+        $field = $this->dataset()->field('has_projects');
+        $counts = $this->filteredQuery('has_projects')->toBase()->reorder()->selectRaw('('.$field->sql.') as k, COUNT(*) as n')->groupBy('k')->pluck('n', 'k');
+        $active = $this->activeProjectsTab();
+
+        return array_map(fn (string $key) => ['key' => $key, 'label' => __('people.'.$key.'_projects'), 'count' => (int) ($counts[$key] ?? 0), 'active' => $active === $key, 'tone' => null], ['with', 'without']);
+    }
+
+    private function activeProjectsTab(): ?string
+    {
+        $filter = $this->filters['has_projects'] ?? null;
+        $values = is_array($filter) && ($filter['op'] ?? null) === 'in' ? array_map('strval', (array) $filter['values']) : [];
+
+        return count($values) === 1 && in_array($values[0], ['with', 'without'], true) ? $values[0] : null;
+    }
+
+    public function selectTab(string $key): void
+    {
+        $field = $this->dataset()->field('has_projects');
+        if (! in_array($key, ['with', 'without'], true) || $field === null || $this->activeProjectsTab() === $key) {
+            $this->removeFilter('has_projects');
+
+            return;
+        }
+        $this->put($field, 'in', [$key]);
+    }
+
+    protected function listBarCities(): array
+    {
+        $en = app()->isLocale('en');
+
+        return app(PeopleService::class)->cities(auth()->user())->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
+    }
+
+    protected function listBarPlaceholder(): string
+    {
+        return __('people.search_placeholder');
     }
 
     /** The list query with the search, the city chips and the smart filters; no columns or order. */
@@ -118,13 +168,14 @@ class PeopleIndex extends Component
     {
         $account = auth()->user();
 
+        $rows = $this->tableQuery()->toBase()->paginate($this->perPage());
+
         return view('livewire.people-index', [
-            'people' => $this->tableQuery()->toBase()->paginate($this->perPage()),
+            'people' => $rows,
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),
-            'cityOptions' => $people->cities($account),
             'canCreate' => $people->cityIds($account, 'people.manage') !== [],
-            'filterBar' => $this->filterBar(),
+            'listBar' => $this->listBar($rows->total()),
         ]);
     }
 }

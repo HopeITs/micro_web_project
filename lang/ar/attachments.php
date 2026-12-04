@@ -22,6 +22,8 @@ return [
     'hint' => 'المسموح: :kinds، حتى :max ميغابايت للملف، و:files ملفات في المرة.',
     'name' => 'الملف',
     'owner' => 'يتبع',
+    'owner_project' => 'ملفات المشاريع', 'owner_person' => 'ملفات الأشخاص',
+    'export_headings' => ['city' => 'المدينة', 'file' => 'الملف', 'type' => 'النوع', 'category' => 'الفئة', 'owner_kind' => 'يتبع', 'owner' => 'المشروع أو الشخص', 'uploaded' => 'رُفع', 'by' => 'بواسطة', 'extension' => 'الامتداد'],
     'uploaded' => 'رُفع',
     'by' => 'بواسطة',
     'size' => 'الحجم',

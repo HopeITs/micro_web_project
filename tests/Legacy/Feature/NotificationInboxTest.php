@@ -272,7 +272,7 @@ final class NotificationInboxTest extends TestCase
         $id = StaffFixture::notice(1, $this->account->id, 'state', 'Call the beneficiary', $today, [], $this->project);
         $everyone = $this->colleague('someone.else');
         $this->actingAs($this->account);
-        $this->get('/en/notifications')->assertOk()->assertSee('Notifications')->assertSee('Call the beneficiary')->assertSee('(1)')->assertSee('Send a message');
+        $this->get('/en/notifications')->assertOk()->assertSee('Notifications')->assertSee('Call the beneficiary')->assertSeeHtml('data-tab="all"')->assertSee('Send a message');
         $this->get('/ar/notifications')->assertOk()->assertSee('dir="rtl"', false)->assertSee('الإشعارات');
         $this->get('/en/notifications?cities[]=x')->assertSessionHasErrors('cities.0');
         $this->post('/en/notifications/seen', [])->assertSessionHasErrors('ids');

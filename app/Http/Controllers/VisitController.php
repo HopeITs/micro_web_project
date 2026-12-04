@@ -80,6 +80,9 @@ final class VisitController
             'cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'year' => ['nullable', 'integer', 'between:2000,2100'],
             'months' => ['sometimes', 'array', 'max:12'], 'months.*' => ['integer', 'between:1,12'], 'kind' => ['nullable', Rule::in(['V', 'O'])],
             'visit' => ['nullable', Rule::in(VisitScheduleService::VISITS)], 'street' => ['nullable', 'integer', 'min:1'], 'type' => ['nullable', 'integer', 'min:1'],
+            'years' => ['sometimes', 'array', 'max:30'], 'years.*' => ['integer', 'between:2000,2100'], 'kinds' => ['sometimes', 'array', 'max:2'], 'kinds.*' => [Rule::in(['V', 'O'])],
+            'visits' => ['sometimes', 'array', 'max:12'], 'visits.*' => [Rule::in(VisitScheduleService::VISITS)], 'streets' => ['sometimes', 'array', 'max:200'], 'streets.*' => ['integer', 'min:1'],
+            'types' => ['sometimes', 'array', 'max:50'], 'types.*' => ['integer', 'min:1'],
             'hidden' => ['nullable', 'boolean'], 'q' => ['nullable', 'string', 'max:100'], 'format' => ['nullable', 'in:xlsx,csv'],
         ]);
         $filters = $held === null ? $filters : $held + ['format' => $filters['format'] ?? null];

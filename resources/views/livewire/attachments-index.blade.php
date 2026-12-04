@@ -1,36 +1,11 @@
 <div>
     @php($en = app()->getLocale() === 'en')
     @php($locale = app()->getLocale())
-    @include('partials.filters-style')
     <x-hc.card :flush="true">
-        <div class="hc-filters"><div class="hc-filters-grid" style="--cols:3">
-            <div class="hc-field grow">
-                <label class="hc-label" for="q">{{ __('hc.search') }}</label>
-                <div style="position:relative">
-                    <input id="q" class="hc-input" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('attachments.search_placeholder') }}" autocomplete="off" style="padding-inline-start:40px">
-                    <x-hc.icon name="search" :size="18" style="position:absolute;inset-inline-start:12px;inset-block-start:12px;color:var(--muted)"/>
-                </div>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="category">{{ __('attachments.category') }}</label>
-                <select id="category" class="hc-select" wire:model.live="category">
-                    <option value="">{{ __('hc.all') }}</option>
-                    @foreach($categoryOptions as $c)<option value="{{ $c }}">{{ __('attachments.categories.'.$c) }}</option>@endforeach
-                </select>
-            </div>
-        </div></div>
-        <div class="hc-toolbar" style="align-items:center">
-            <span class="hc-label">{{ __('hc.cities') }}</span>
-            <div class="hc-chips" role="group" aria-label="{{ __('hc.cities') }}">
-                @foreach($cityOptions as $c)
-                    <button type="button" class="hc-chip" wire:click="toggleCity({{ $c->id }})" aria-pressed="{{ in_array($c->id, $cities, true) ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }} <span class="muted ltr">{{ $c->code }}</span></button>
-                @endforeach
-            </div>
-            <span class="muted" style="margin-inline-start:auto" aria-live="polite">{{ __('hc.results', ['count' => number_format($rows->total())]) }}</span>
-            @if($search !== '' || $cities !== [] || $category !== '')
-                <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('hc.clear') }}</x-hc.button>
-            @endif
-        </div>
+        {{-- X7 T10b: the shared list bar: tabs = the categories this account may open (with counts), search, cities, multi-choice filters, one Excel export. --}}
+        <x-hc.list-bar :bar="$listBar" :export="true">
+            <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
+        </x-hc.list-bar>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($rows->isEmpty())

@@ -67,24 +67,31 @@ final class PaperLibrary
             abort(403);
         }
         $codes = $cities->pluck('code')->all();
-        $city = in_array($filters['city'] ?? null, $codes, true) ? $filters['city'] : null;
-        $variant = in_array($filters['variant'] ?? null, ['syrian', 'non_syrian', 'generic'], true) ? $filters['variant'] : null;
+        // X7 T10d: city, variant and group are one value (old addresses) or several (the multi-choice drawer and tabs).
+        $cityPick = array_values(array_intersect($codes, array_map('strval', (array) ($filters['city'] ?? []))));
+        $variants = array_values(array_intersect(['syrian', 'non_syrian', 'generic'], array_map('strval', (array) ($filters['variant'] ?? []))));
+        $groups = array_values(array_intersect(self::GROUPS, array_map('strval', (array) ($filters['group'] ?? []))));
         $q = mb_strtolower(trim((string) ($filters['q'] ?? '')));
 
         $byForm = [];
         foreach ($this->catalogue->files() as $entry) {
-            if (! in_array($entry['city'], $codes, true) || ($city !== null && $entry['city'] !== $city) || ($variant !== null && $entry['variant'] !== $variant)) {
+            if (! in_array($entry['city'], $codes, true) || ($cityPick !== [] && ! in_array($entry['city'], $cityPick, true)) || ($variants !== [] && ! in_array($entry['variant'], $variants, true))) {
                 continue;
             }
             $byForm[$entry['form']][] = $entry + ['installed' => $this->installed($entry)];
         }
         $papers = [];
+        $groupCounts = [];
         foreach ($this->catalogue->forms() as $id => $form) {
             if (! isset($byForm[$id])) {
                 continue;
             }
             $title = self::title($id);
             if ($q !== '' && ! str_contains(mb_strtolower($title.' '.$form['name_ar'].' '.$id), $q)) {
+                continue;
+            }
+            $groupCounts[$form['group']] = ($groupCounts[$form['group']] ?? 0) + 1;
+            if ($groups !== [] && ! in_array($form['group'], $groups, true)) {
                 continue;
             }
             $files = collect($byForm[$id])->sortBy(fn ($e) => [array_search($e['city'], $codes, true), $e['place'] ?? '', $e['variant'], $e['format']])->values()->all();
@@ -96,7 +103,7 @@ final class PaperLibrary
         $hidden = array_values(array_filter($this->catalogue->removed(), fn ($e) => in_array($e['city'], $manage, true)));
 
         return ['papers' => $papers, 'cities' => $cities, 'installed' => collect($this->catalogue->files())->contains(fn ($e) => $this->installed($e)),
-            'manage' => $manage, 'hidden' => $hidden, 'forms' => $this->catalogue->forms()];
+            'manage' => $manage, 'hidden' => $hidden, 'forms' => $this->catalogue->forms(), 'groupCounts' => $groupCounts];
     }
 
     /** Streams one blank paper after checking the city and recording the download. */

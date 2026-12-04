@@ -88,9 +88,9 @@ final class AuditLogService
      * @param  array{city?: ?int, from?: ?string, to?: ?string, kind?: ?string, area?: ?string, actor?: ?string, sort?: ?string, dir?: ?string}  $filters
      * @return array{rows: LengthAwarePaginator, cities: Collection}
      */
-    public function web(WebAccount $account, array $filters): array
+    public function web(WebAccount $account, array $filters, bool $record = true): array
     {
-        [$ids, $permitted] = $this->scope($account, $filters, 'logs.listed');
+        [$ids, $permitted] = $this->scope($account, $filters, $record ? 'logs.listed' : null);
         $query = $this->webQuery($ids, $filters);
         $this->webSort($query, $filters);
         $rows = $query->orderByDesc('e.id')->paginate(self::PER_PAGE)->withQueryString();
@@ -120,6 +120,24 @@ final class AuditLogService
     public static function webHeadings(): array
     {
         return array_map(fn ($k) => __('audit.col.'.$k), ['number', 'time', 'account', 'city', 'action', 'kind', 'record', 'changes', 'event', 'details']);
+    }
+
+    /**
+     * X7 T10d: how many events of each kind the other filters leave (the tabs); recorded nowhere (the listing itself is).
+     *
+     * @return array<string, int>
+     */
+    public function webKindCounts(WebAccount $account, array $filters): array
+    {
+        [$ids] = $this->scope($account, $filters, null);
+        $counts = [];
+        foreach (['change', 'view', 'security', 'denied'] as $kind) {
+            $query = $this->webQuery($ids, ['kind' => []] + $filters);
+            $this->kindFilter($query, $kind);
+            $counts[$kind] = (int) $query->count();
+        }
+
+        return $counts;
     }
 
     private function webSort(Builder $query, array $filters): bool
@@ -153,10 +171,13 @@ final class AuditLogService
         if (($filters['to'] ?? '') !== '') {
             $query->where('e.occurred_at', '<', CarbonImmutable::parse($filters['to'].' 00:00:00', self::TIMEZONE)->addDay()->utc()->format('Y-m-d H:i:s'));
         }
-        if (($filters['area'] ?? '') !== '' && isset(self::AREAS[$filters['area']])) {
-            $query->where(function (Builder $q) use ($filters) {
-                foreach (self::AREAS[$filters['area']] as $prefix) {
-                    $q->orWhere('e.event_type', 'like', $prefix.'.%');
+        $areas = array_values(array_filter(array_unique((array) ($filters['area'] ?? [])), fn ($a) => is_string($a) && isset(self::AREAS[$a])));
+        if ($areas !== []) {
+            $query->where(function (Builder $q) use ($areas) {
+                foreach ($areas as $area) {
+                    foreach (self::AREAS[$area] as $prefix) {
+                        $q->orWhere('e.event_type', 'like', $prefix.'.%');
+                    }
                 }
             });
         }
@@ -168,8 +189,20 @@ final class AuditLogService
         return $query;
     }
 
-    private function kindFilter(Builder $query, ?string $kind): void
+    /** @param  string|list<string>|null  $kinds  one kind or several (any of them) */
+    private function kindFilter(Builder $query, string|array|null $kinds): void
     {
+        $kinds = array_values(array_unique(array_filter((array) $kinds, fn ($k) => in_array($k, ['change', 'view', 'security', 'denied'], true))));
+        if (count($kinds) > 1) {
+            $query->where(function (Builder $any) use ($kinds) {
+                foreach ($kinds as $kind) {
+                    $any->orWhere(fn (Builder $one) => $this->kindFilter($one, $kind));
+                }
+            });
+
+            return;
+        }
+        $kind = $kinds[0] ?? null;
         $views = function (Builder $q) {
             foreach (self::VIEW_ACTIONS as $action) {
                 $q->orWhere('e.event_type', 'like', '%.'.$action);
@@ -318,9 +351,9 @@ final class AuditLogService
      * @param  array{city?: ?int, from?: ?string, to?: ?string, table?: ?string, user?: ?string, q?: ?string, sort?: ?string, dir?: ?string}  $filters
      * @return array{rows: LengthAwarePaginator, cities: Collection, tables: list<string>}
      */
-    public function desktop(WebAccount $account, array $filters): array
+    public function desktop(WebAccount $account, array $filters, bool $record = true): array
     {
-        [$ids, $permitted] = $this->scope($account, $filters, 'logs.listed');
+        [$ids, $permitted] = $this->scope($account, $filters, $record ? 'logs.listed' : null);
         $query = $this->desktopQuery($ids, $filters);
         TableSort::apply($query, [
             'time' => 'd.logged_at', 'user' => 'd.user_name', 'table' => 'd.on_table', 'city' => app()->isLocale('ar') ? 'c.name_ar' : 'c.name_en',
@@ -371,8 +404,13 @@ final class AuditLogService
         if (($filters['to'] ?? '') !== '') {
             $query->where('d.logged_at', '<', date('Y-m-d', strtotime($filters['to'].' +1 day')).' 00:00:00');
         }
-        if (($filters['table'] ?? '') !== '') {
-            $filters['table'] === '-' ? $query->whereNull('d.on_table') : $query->where('d.on_table', $filters['table']);
+        $tables = array_values(array_unique(array_filter(array_map('strval', (array) ($filters['table'] ?? [])), fn ($t) => $t !== '')));
+        if ($tables !== []) {
+            $names = array_values(array_diff($tables, ['-']));
+            $query->where(function (Builder $q) use ($tables, $names) {
+                $names !== [] && $q->whereIn('d.on_table', $names);
+                in_array('-', $tables, true) && $q->orWhereNull('d.on_table');
+            });
         }
         if (($filters['user'] ?? '') !== '') {
             $this->like($query, 'd.user_name', $filters['user']);
@@ -398,7 +436,7 @@ final class AuditLogService
     // ---------------------------------------------------------------- shared
 
     /** @return array{0: list<int>, 1: Collection} */
-    private function scope(WebAccount $account, array $filters, string $event): array
+    private function scope(WebAccount $account, array $filters, ?string $event): array
     {
         $permitted = $this->cities($account);
         if ($permitted->isEmpty()) {
@@ -406,9 +444,10 @@ final class AuditLogService
             abort(403);
         }
         $all = $permitted->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $city = (int) ($filters['city'] ?? 0);
-        $ids = in_array($city, $all, true) ? [$city] : $all;
-        $this->audit->record($account->id, $event, 'succeeded');
+        // X7 T10d: `city` is one id (old addresses) or several (the multi-choice menu); ids outside the permitted cities are ignored.
+        $wanted = array_map('intval', (array) ($filters['city'] ?? []));
+        $ids = array_values(array_intersect($all, $wanted)) ?: $all;
+        $event !== null && $this->audit->record($account->id, $event, 'succeeded');
 
         return [$ids, $permitted];
     }

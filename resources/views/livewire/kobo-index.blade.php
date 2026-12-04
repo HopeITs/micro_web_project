@@ -6,49 +6,9 @@
         $tone = fn (string $status) => ['imported' => 'ok', 'error' => 'danger', 'deleted' => 'warn', 'reviewed' => 'info'][$status] ?? null;
     @endphp
 
-    <div class="hc-chips" role="tablist" style="margin-block-end:16px">
-        @foreach(\App\Livewire\KoboIndex::TABS as $t)
-            <button type="button" role="tab" class="hc-chip" wire:click="setTab('{{ $t }}')" aria-selected="{{ $tab === $t ? 'true' : 'false' }}" aria-pressed="{{ $tab === $t ? 'true' : 'false' }}">
-                {{ __('kobo.tabs.'.$t) }}
-                @if($t === 'submissions')<span class="muted num">{{ number_format($counts['all']) }}</span>@endif
-                @if($t === 'reviews' && ($counts['conflicts'] + $counts['reviews']) > 0)<x-hc.badge tone="warn">{{ $counts['conflicts'] + $counts['reviews'] }}</x-hc.badge>@endif
-            </button>
-        @endforeach
-    </div>
+    <x-hc.list-bar :bar="$listBar"/>
 
     <x-hc.alert type="info" style="margin-block-end:16px">{{ __('kobo.read_only') }}</x-hc.alert>
-
-    {{-- Shared filters: cities always; the rest for submissions and results --}}
-    <x-hc.card :flush="true" style="margin-block-end:16px">
-        <div class="hc-toolbar" style="align-items:center">
-            <span class="hc-label">{{ __('hc.cities') }}</span>
-            <div class="hc-chips" role="group" aria-label="{{ __('hc.cities') }}">
-                @foreach($cityOptions as $c)
-                    <button type="button" class="hc-chip" wire:click="toggleCity({{ $c->id }})" aria-pressed="{{ in_array((int) $c->id, $cities, true) ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }} <span class="muted ltr">{{ $c->code }}</span></button>
-                @endforeach
-            </div>
-        </div>
-        @if(in_array($tab, ['submissions', 'results'], true))
-        <div class="hc-toolbar" style="align-items:end">
-            <x-hc.field :label="__('kobo.search')" for="k-q" class="grow"><input id="k-q" class="hc-input" type="search" wire:model.live.debounce.400ms="search" maxlength="100" placeholder="{{ $tab === 'results' ? __($mode === 'answers' ? 'tables.kobo_answers_placeholder' : 'tables.kobo_counts_placeholder') : __('kobo.search_placeholder') }}" autocomplete="off"></x-hc.field>
-            <x-hc.field :label="__('kobo.form')" for="k-form">
-                <select id="k-form" class="hc-select" wire:model.live="form"><option value="">{{ __('kobo.all_forms') }}</option>
-                    @foreach($forms->groupBy('city_code') as $code => $list)<optgroup label="{{ $code }}">@foreach($list as $f)<option value="{{ $f->form_uid }}">{{ $f->form_name }}</option>@endforeach</optgroup>@endforeach
-                </select>
-            </x-hc.field>
-            @if($tab === 'submissions')
-            <x-hc.field :label="__('kobo.type')" for="k-type"><select id="k-type" class="hc-select" wire:model.live="type"><option value="">{{ __('hc.all') }}</option>@foreach(['opening', 'monitoring', 'final'] as $t)<option value="{{ $t }}">{{ __('kobo.types.'.$t) }}</option>@endforeach</select></x-hc.field>
-            <x-hc.field :label="__('kobo.status')" for="k-status"><select id="k-status" class="hc-select" wire:model.live="status"><option value="">{{ __('hc.all') }}</option>@foreach(array_keys(\App\Services\Kobo\KoboReadService::STATUSES) as $s)<option value="{{ $s }}">{{ __('kobo.statuses.'.$s) }} ({{ $counts[$s] }})</option>@endforeach</select></x-hc.field>
-            @endif
-            <x-hc.field :label="__('kobo.from')" for="k-from"><input id="k-from" type="date" class="hc-input ltr" wire:model.live="from"></x-hc.field>
-            <x-hc.field :label="__('kobo.to')" for="k-to"><input id="k-to" type="date" class="hc-input ltr" wire:model.live="to"></x-hc.field>
-            @if($tab === 'results')
-                <div class="hc-choice" style="padding-block-end:6px"><label><input type="checkbox" wire:model.live="last">{{ __('kobo.last_only') }}</label></div>
-            @endif
-            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('hc.clear') }}</x-hc.button>
-        </div>
-        @endif
-    </x-hc.card>
 
     <div wire:loading.class="opacity-60">
     @if($tab === 'submissions')
@@ -103,15 +63,6 @@
         <div class="hc-chips" role="group" style="margin-block-end:12px">
             <button type="button" class="hc-chip" wire:click="$set('mode', 'counts')" aria-pressed="{{ $mode === 'counts' ? 'true' : 'false' }}">{{ __('kobo.mode_counts') }}</button>
             <button type="button" class="hc-chip" wire:click="$set('mode', 'answers')" aria-pressed="{{ $mode === 'answers' ? 'true' : 'false' }}">{{ __('kobo.mode_answers') }}</button>
-            @if($canExport && $mode === 'answers')
-                @php($term = trim($search))
-                @php($byNumber = \App\Services\ProjectNumberAllocator::parse($term) !== null)
-                @if($term !== '' && ! $byNumber)
-                    <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" style="margin-inline-start:auto" wire:click="exportList('xlsx')"><x-hc.icon name="file" :size="16"/>Excel</button>
-                @else
-                    <a class="hc-btn hc-btn-secondary hc-btn-sm" style="margin-inline-start:auto" href="{{ route('kobo.export', array_filter(['locale' => $locale, 'city' => $cities, 'form' => $form, 'from' => $from, 'to' => $to, 'last' => $last ? 1 : null, 'q' => $byNumber ? $term : null, 'sort' => $sortKey, 'dir' => $sortKey !== '' ? $sortDir : null])) }}"><x-hc.icon name="file" :size="16"/>Excel</a>
-                @endif
-            @endif
         </div>
         @if($mode === 'counts')
             <p class="muted" style="margin-block-end:8px">{{ __('kobo.confirmed', ['count' => number_format($results['submissions'])]) }}</p>

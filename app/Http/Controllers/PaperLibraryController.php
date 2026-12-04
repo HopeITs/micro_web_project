@@ -16,13 +16,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** M4.20: the official papers library (blank papers per city and version, for download). */
 final class PaperLibraryController
 {
+    /** The page hosts the live catalogue (App\Livewire\PaperLibraryList) above the upload form; PaperLibrary rechecks the cities on every round trip. */
     public function index(Request $request, string $locale, PaperLibrary $library): View
     {
-        $filters = $request->validate([
-            'city' => ['nullable', 'string', 'in:ALP,HMS,DAM,LAT,WAD'], 'variant' => ['nullable', 'in:syrian,non_syrian,generic'], 'q' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        return view('papers.index', $library->index($request->user(), $filters) + ['filters' => $filters]);
+        return view('papers.index', $library->index($request->user(), []));
     }
 
     /** @return array<string, mixed> */

@@ -67,4 +67,5 @@ return [
             'purpose' => 'Purpose of the partnership', 'financed_equipment' => 'Financed equipment (taken from the purchases when left empty)', 'work_text' => 'The second party\'s work', 'duration_months' => 'Duration (months)', 'starts_on' => 'Starts on',
             'ends_on' => 'Ends on', 'profit_period' => 'Profit distribution period', 'signed_on' => 'Signing date', 'notice_address' => 'Chosen address'],
     ],
+    'kind' => 'Kind',
 ];

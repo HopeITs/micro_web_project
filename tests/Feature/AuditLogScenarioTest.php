@@ -123,7 +123,9 @@ class AuditLogScenarioTest extends TestCase
         $this->get('/ar/admin/audit?kind=denied&from=2026-11-20&to=2026-11-20')->assertOk()->assertSee('role.guest');
         $this->get('/ar/admin/audit?kind=denied&to=2026-11-19')->assertOk()->assertDontSee('role.guest');
         $this->get('/ar/admin/audit?actor=financial')->assertOk()->assertSee('role.financial')->assertDontSee('role.data-entry');
-        $this->get('/ar/admin/audit?kind=everything')->assertSessionHasErrors('kind');
+        // X7 T10d: the live list ignores an unknown kind (shows everything); the export route still refuses it.
+        $this->get('/ar/admin/audit?kind=everything')->assertOk();
+        $this->get('/ar/admin/audit/export?kind=everything')->assertSessionHasErrors('kind.0');
     }
 
     public function test_desktop_history_is_searchable_newest_first(): void

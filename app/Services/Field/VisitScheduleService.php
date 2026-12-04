@@ -67,10 +67,12 @@ final class VisitScheduleService
     }
 
     /**
-     * @param  array{cities?: list<int>, year?: ?int, months?: list<int>, kind?: ?string, visit?: ?string, street?: ?int, type?: ?int, hidden?: bool, q?: ?string, sort?: ?string, dir?: ?string}  $filters
+     * @param  array{cities?: list<int>, years?: list<int>, months?: list<int>, kinds?: list<string>, visits?: list<string>, streets?: list<int>, types?: list<int>, hidden?: bool, q?: ?string, sort?: ?string, dir?: ?string}  $filters
+     *                                                                                                                                                                                                                                     (the single year / kind / visit / street / type of the old addresses still work)
      */
     public function schedule(WebAccount $account, array $filters): array
     {
+        $filters = self::clean($filters);
         $permitted = $this->permitted($account, false);
         $query = $this->query($permitted, $filters);
         $rows = $this->ordered($query, $filters)->paginate(self::PER_PAGE);
@@ -81,9 +83,57 @@ final class VisitScheduleService
             'rows' => $rows, 'cityOptions' => $permitted,
             'manageCities' => $permitted->filter(fn ($city) => $this->access->check($account, (int) $city->id, 'visits.manage'))->pluck('id')->map(fn ($id) => (int) $id)->all(),
             'canExport' => $permitted->contains(fn ($city) => $this->access->check($account, (int) $city->id, 'reports.export')),
-            'streets' => DB::table('streets')->whereIn('city_id', $ids)->orderBy('name_ar')->get(['id', 'city_id', 'name_ar', 'name_en']),
-            'types' => DB::table('project_types')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
+            ...$this->options($account, $filters),
+            // The rows under every filter but the visit, per visit group (the tabs of the list bar): Opening, monitoring (M1-M5, MFinal), Closing, Clearance.
+            'groupCounts' => $this->groupCounts($permitted, $filters),
         ];
+    }
+
+    /** The visit groups the tabs show and the visits each one holds. */
+    public const GROUPS = ['opening' => ['Opening'], 'monitoring' => ['M1', 'M2', 'M3', 'M4', 'M5', 'MFinal'], 'closing' => ['Closing'], 'clearance' => ['Clearance']];
+
+    /** @return array<string, int> rows per visit group ("all" first) with the filters but the visit filter */
+    private function groupCounts(Collection $permitted, array $filters): array
+    {
+        $without = ['visits' => []] + $filters;
+        $out = ['all' => (clone $this->query($permitted, $without))->count()];
+        foreach (self::GROUPS as $group => $visits) {
+            $out[$group] = (clone $this->query($permitted, ['visits' => $visits] + $filters))->count();
+        }
+
+        return $out;
+    }
+
+    /**
+     * The filters in their plural form: the old single `year`, `kind`, `visit`, `street` and `type` become one-item lists, every list is cleaned.
+     *
+     * @return array{cities: list<int>, years: list<int>, months: list<int>, kinds: list<string>, visits: list<string>, streets: list<int>, types: list<int>, hidden: bool, q: ?string, sort: mixed, dir: mixed}
+     */
+    public static function clean(array $filters): array
+    {
+        $many = function (string $plural, string $single) use ($filters): array {
+            $values = (array) ($filters[$plural] ?? []);
+            isset($filters[$single]) && $filters[$single] !== '' && $filters[$single] !== null && $values[] = $filters[$single];
+
+            return array_values(array_unique($values, SORT_REGULAR));
+        };
+        $ints = fn (array $v, int $min, int $max) => array_values(array_unique(array_filter(array_map('intval', array_filter($v, 'is_scalar')), fn ($i) => $i >= $min && $i <= $max)));
+
+        return [
+            'cities' => $ints((array) ($filters['cities'] ?? []), 1, PHP_INT_MAX), 'years' => $ints($many('years', 'year'), 2000, 2100), 'months' => $ints((array) ($filters['months'] ?? []), 1, 12),
+            'kinds' => array_values(array_intersect($many('kinds', 'kind'), ['V', 'O'])), 'visits' => array_values(array_intersect($many('visits', 'visit'), self::VISITS)),
+            'streets' => $ints($many('streets', 'street'), 1, PHP_INT_MAX), 'types' => $ints($many('types', 'type'), 1, PHP_INT_MAX),
+            'hidden' => (bool) ($filters['hidden'] ?? false), 'q' => $filters['q'] ?? null, 'sort' => $filters['sort'] ?? null, 'dir' => $filters['dir'] ?? null,
+        ];
+    }
+
+    /** @return array{streets: Collection, types: Collection} the choices of the street and type filters (the streets of the chosen cities) */
+    public function options(WebAccount $account, array $filters): array
+    {
+        $ids = $this->ids($this->cities($account), $filters);
+
+        return ['streets' => DB::table('streets')->whereIn('city_id', $ids)->orderBy('name_ar')->get(['id', 'city_id', 'name_ar', 'name_en']),
+            'types' => DB::table('project_types')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en'])];
     }
 
     private function ids(Collection $permitted, array $filters): array
@@ -107,27 +157,34 @@ final class VisitScheduleService
         if (empty($filters['hidden'])) {
             $query->where('n.seen', false);
         }
-        if (! empty($filters['year'])) {
-            $query->whereBetween('n.notice_date', [sprintf('%04d-01-01', $filters['year']), sprintf('%04d-12-31', $filters['year'])]);
+        if (! empty($filters['years'])) {
+            $query->where(function (Builder $any) use ($filters) {
+                foreach ($filters['years'] as $year) {
+                    $any->orWhereBetween('n.notice_date', [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)]);
+                }
+            });
         }
         if (! empty($filters['months'])) {
             $months = array_values(array_map('intval', $filters['months']));
             $expression = DB::connection()->getDriverName() === 'sqlite' ? "CAST(strftime('%m', n.notice_date) AS INTEGER)" : 'MONTH(n.notice_date)';
             $query->whereRaw($expression.' in ('.implode(',', array_fill(0, count($months), '?')).')', $months);
         }
-        if (in_array($filters['kind'] ?? '', ['V', 'O'], true)) {
-            $query->where('n.body', 'like', '%-'.$filters['kind'].'%');
+        if (! empty($filters['kinds'])) {
+            $query->where(function (Builder $any) use ($filters) {
+                foreach ($filters['kinds'] as $kind) {
+                    $any->orWhere('n.body', 'like', '%-'.$kind.'%');
+                }
+            });
         }
-        $visit = $filters['visit'] ?? null;
-        if (in_array($visit, self::VISITS, true)) {
-            $visit === 'Clearance' ? $query->where('n.kind', NoticeService::CLEARANCE) : $query->where('n.body', 'like', 'Visit '.$visit.'-%');
+        if (! empty($filters['visits'])) {
+            $query->where(function (Builder $any) use ($filters) {
+                foreach ($filters['visits'] as $visit) {
+                    $visit === 'Clearance' ? $any->orWhere('n.kind', NoticeService::CLEARANCE) : $any->orWhere('n.body', 'like', 'Visit '.$visit.'-%');
+                }
+            });
         }
-        if (! empty($filters['street'])) {
-            $query->where('p.street_id', (int) $filters['street']);
-        }
-        if (! empty($filters['type'])) {
-            $query->where('p.project_type_id', (int) $filters['type']);
-        }
+        ! empty($filters['streets']) && $query->whereIn('p.street_id', $filters['streets']);
+        ! empty($filters['types']) && $query->whereIn('p.project_type_id', $filters['types']);
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
             $number = ProjectNumberAllocator::parse($q);
@@ -224,6 +281,7 @@ final class VisitScheduleService
     /** Headings and rows of the Excel/CSV export (every row of the filters), audited before the first byte. */
     public function export(WebAccount $account, array $filters): array
     {
+        $filters = self::clean($filters);
         $permitted = $this->permitted($account, true);
         $query = $this->ordered($this->query($permitted, $filters), $filters);
         $this->audit->record($account->id, 'reports.exported', 'succeeded');

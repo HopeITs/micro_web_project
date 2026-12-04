@@ -6,19 +6,44 @@ namespace App\Http\Controllers;
 
 use App\Services\AccessRoles;
 use App\Services\AccountAccess;
+use App\Services\Reports\TableExport;
 use App\Services\Staff\AccountAdminService;
+use App\Support\TableTools\ExportSnapshot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class AccountAdminController
 {
+    /** The page hosts the live list (App\Livewire\AdminAccountsList); it checks `accounts.manage` on every round trip. */
     public function index(Request $request, string $locale, AccountAdminService $accounts): View
     {
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'city' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', 'in:active,disabled'], 'role' => ['nullable', 'string', 'in:'.implode(',', array_keys(AccessRoles::ROLES))],
-            'sort' => ['nullable', 'string', 'max:20'], 'dir' => ['nullable', 'in:asc,desc']]);
+        if ($accounts->cities($request->user())->isEmpty()) {
+            $accounts->index($request->user(), []); // refuses and records the denial
+        }
 
-        return view('admin.accounts', $accounts->index($request->user(), $filters) + ['filters' => $filters]);
+        return view('admin.accounts');
+    }
+
+    /** X7 T10d: Excel/CSV of the accounts the list matches, only the columns the list shows (the filters come from the list's single-use token or the old address). */
+    public function export(Request $request, string $locale, AccountAdminService $accounts, TableExport $export): StreamedResponse
+    {
+        $filters = ExportSnapshot::pull($request, 'admin-accounts');
+        if ($filters === null) {
+            foreach (['city', 'role', 'status'] as $key) {
+                $value = $request->query($key);
+                if ($value !== null && ! is_array($value)) {
+                    $request->merge([$key => $value === '' ? [] : [$value]]);
+                }
+            }
+            $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'city' => ['nullable', 'array', 'max:50'], 'city.*' => ['integer', 'min:1'],
+                'status' => ['nullable', 'array', 'max:2'], 'status.*' => ['in:active,disabled'], 'role' => ['nullable', 'array', 'max:20'], 'role.*' => ['in:'.implode(',', array_keys(AccessRoles::ROLES))],
+                'sort' => ['nullable', 'string', 'max:20'], 'dir' => ['nullable', 'in:asc,desc']]);
+        }
+        $rows = $accounts->exportRows($request->user(), $filters);
+
+        return $export->stream(TableExport::format(is_string($request->query('format')) ? $request->query('format') : null), 'accounts-'.now()->format('Ymd-His'), AccountAdminService::exportHeadings(), $rows, [3], app()->isLocale('ar'));
     }
 
     public function create(Request $request, string $locale, AccountAdminService $accounts): View

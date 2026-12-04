@@ -112,15 +112,15 @@
              @keydown.escape.stop="$wire.closeFilter()">
             <div class="hc-filter-editor-head">
                 <strong>{{ $editor['label'] }}</strong>
-                @if(isset($editor['options']))
+                @if(isset($editor['options']) && ($editor['ops'] ?? true) !== [])
                     <div class="hc-filter-ops" role="group" aria-label="{{ __('hc.filter_operator') }}">
-                        @foreach(['in', 'not_in', 'empty', 'not_empty'] as $op)
+                        @foreach($editor['ops'] ?? ['in', 'not_in', 'empty', 'not_empty'] as $op)
                             <button type="button" class="hc-chip @if($editor['op'] === $op) is-active @endif" aria-pressed="{{ $editor['op'] === $op ? 'true' : 'false' }}" wire:click="setFilterOp({{ $k }}, '{{ $op }}')">{{ __('hc.filter_op_'.$op) }}</button>
                         @endforeach
                     </div>
-                @elseif($ranged)
+                @elseif($ranged && ($editor['ops'] ?? true) !== [])
                     <div class="hc-filter-ops" role="group" aria-label="{{ __('hc.filter_operator') }}">
-                        @foreach(['empty', 'not_empty'] as $op)
+                        @foreach($editor['ops'] ?? ['empty', 'not_empty'] as $op)
                             <button type="button" class="hc-chip @if($editor['op'] === $op) is-active @endif" aria-pressed="{{ $editor['op'] === $op ? 'true' : 'false' }}" wire:click="setFilterOp({{ $k }}, '{{ $op }}')">{{ __('hc.filter_op_'.$op) }}</button>
                         @endforeach
                     </div>
@@ -138,7 +138,7 @@
                             <label class="hc-filter-option" wire:key="fopt-{{ $editor['key'] }}-{{ $option['value'] }}" data-label="{{ mb_strtolower($option['label']) }}" x-show="q === '' || $el.dataset.label.includes(q.toLowerCase())">
                                 <input type="checkbox" @checked($option['selected']) wire:click="toggleFilterValue({{ $k }}, {{ \Illuminate\Support\Js::from($option['value']) }})">
                                 <span>{{ $option['label'] }}</span>
-                                <span class="muted num">{{ number_format($option['count']) }}</span>
+                                @if($option['count'] !== null)<span class="muted num">{{ number_format($option['count']) }}</span>@endif
                             </label>
                         @empty
                             <p class="muted">{{ __('hc.filter_no_values') }}</p>
@@ -146,7 +146,7 @@
                     </div>
                 @endif
             @elseif($ranged)
-                @if($editor['type'] === 'date')
+                @if($editor['type'] === 'date' && $bar['presets'] !== [])
                     <div class="hc-chips" role="group" aria-label="{{ __('hc.filter_presets') }}">
                         @foreach($bar['presets'] as $preset => $label)
                             @php($on = $editor['op'] === 'between' && $editor['values'] === [$preset])

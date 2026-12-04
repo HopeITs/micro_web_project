@@ -13,6 +13,7 @@ use App\Http\Controllers\ChecklistsExportController;
 use App\Http\Controllers\DataDownloadController;
 use App\Http\Controllers\ExecutiveFileController;
 use App\Http\Controllers\FamiliesController;
+use App\Http\Controllers\FamiliesExportController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KoboController;
@@ -238,6 +239,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // M4.3 people and families (PeopleService rechecks people.view / people.manage per city on every action).
             // The families view: households by their beneficiary, and one family book with its households.
             Route::get('/families', [FamiliesController::class, 'index'])->name('families.index');
+            // X7 T10a: Excel of the families list as shown (single-use token; reports.export rechecked per city).
+            Route::get('/families/export/{token}', FamiliesExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('families.export');
             Route::get('/families/{family}', [FamiliesController::class, 'show'])->whereNumber('family')->name('families.show');
             Route::get('/people', [PeopleController::class, 'index'])->name('people.index');
             Route::get('/people/create', [PeopleController::class, 'create'])->name('people.create');
@@ -251,6 +254,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
 
             // M4.11 attachments (AttachmentService rechecks the owner, attachments.download and the category grant on every file).
             Route::get('/attachments', [AttachmentFileController::class, 'index'])->name('attachments.index');
+            Route::get('/attachments/export', [AttachmentFileController::class, 'export'])->middleware('throttle:10,1')->name('attachments.export');
             Route::get('/attachments/{attachment}', [AttachmentFileController::class, 'show'])->whereNumber('attachment')->name('attachments.file');
 
             // M4.2 lists (every action rechecks lookups.manage per city / in all cities in LookupAdminService).
@@ -260,6 +264,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
 
             // M4.1 accounts, roles and task responsibilities (every action rechecks accounts.manage per city in AccountAdminService).
             Route::get('/admin/accounts', [AccountAdminController::class, 'index'])->name('admin.accounts.index');
+            Route::get('/admin/accounts/export', [AccountAdminController::class, 'export'])->middleware('throttle:10,1')->name('admin.accounts.export');
             Route::get('/admin/accounts/new', [AccountAdminController::class, 'create'])->name('admin.accounts.new');
             Route::post('/admin/accounts', [AccountAdminController::class, 'store'])->block(10, 10)->name('admin.accounts.store');
             Route::post('/admin/accounts/plain', [AccountAdminController::class, 'storePlain'])->block(10, 10)->name('admin.accounts.store-plain');

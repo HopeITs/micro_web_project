@@ -9,6 +9,7 @@ use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountAuditTrail;
 use App\Services\AccountProvisioner;
+use App\Services\Attachments\AttachmentService;
 use App\Services\Lifecycle\LifecycleService;
 use App\Support\CityContext;
 use Database\Seeders\DatabaseSeeder;
@@ -342,5 +343,47 @@ class AttachmentScenarioTest extends TestCase
 
         $this->as('role.financial');
         Livewire::test(AttachmentsIndex::class)->assertDontSee('شهادة حلب.pdf')->assertDontSee('آجار اللاذقية.pdf');
+    }
+
+    /** X7 T10b: the list bar: tabs = the categories the account may open (with counts), multi-choice filters, one Excel export of names only. */
+    public function test_attachments_list_bar_tabs_filters_and_export_follow_the_grants(): void
+    {
+        $this->as('role.administrator');
+        $alp = $this->project('ALP');
+        $lat = $this->project('LAT');
+        $this->upload('project', $alp->id, $this->type('Certificates'), [$this->pdf('شهادة حلب.pdf')]);
+        $this->upload('project', $lat->id, $this->type('Rent'), [$this->pdf('آجار اللاذقية.pdf')]);
+        $legal = 'أوراق قانونية - Legal';
+
+        $list = Livewire::test(AttachmentsIndex::class);
+        $tabs = collect($list->viewData('listBar')['tabs'])->keyBy('key');
+        $this->assertSame(2, $tabs['all']['count']);
+        $this->assertSame(1, $tabs[$legal]['count']);
+        $this->assertSame(count(app(AttachmentService::class)->categoryOptions(auth()->user())) + 1, $tabs->count());
+        // A tab click narrows the list; a second click shows everything again.
+        $list->call('selectTab', $legal)->assertSee('آجار اللاذقية.pdf')->assertDontSee('شهادة حلب.pdf')->assertSet('category', $legal);
+        $list->call('selectTab', $legal)->assertSee('شهادة حلب.pdf')->assertSet('category', '');
+        // A multi-choice filter (attachment type) and a chip for it; a value that is not offered is ignored.
+        $list->call('togglePick', 'types', (string) $this->type('Rent'))->assertSee('آجار اللاذقية.pdf')->assertDontSee('شهادة حلب.pdf');
+        $this->assertCount(1, $list->viewData('listBar')['chips']);
+        $list->call('togglePick', 'types', '999999')->assertSee('آجار اللاذقية.pdf')->call('removeFilter', 'types')->assertSee('شهادة حلب.pdf');
+        $list->call('togglePick', 'owners', 'person')->assertDontSee('شهادة حلب.pdf')->call('clearFilters')->assertSee('شهادة حلب.pdf');
+
+        // The export holds exactly the rows the screen shows, as names and details only (never file contents), through a single-use token.
+        $list->set('search', 'حلب')->call('exportTable', 'xlsx');
+        $url = $list->effects['redirect'];
+        $this->assertStringNotContainsString('q=', $url);
+        $csv = $this->get($url.'&format=csv')->assertOk()->streamedContent();
+        $this->assertStringContainsString('شهادة حلب.pdf', $csv);
+        $this->assertStringNotContainsString('آجار اللاذقية.pdf', $csv);
+        $this->assertStringNotContainsString('%PDF', $csv);
+        $this->get($url)->assertNotFound();
+        $this->get('/ar/attachments/export')->assertNotFound();
+
+        // An account without the category grants of a city sees neither the tab nor the rows nor the export.
+        $this->as('role.financial');
+        $financial = Livewire::test(AttachmentsIndex::class);
+        $this->assertSame(0, $financial->viewData('listBar')['tabs'][0]['count']);
+        $financial->assertDontSee('شهادة حلب.pdf')->assertDontSee('آجار اللاذقية.pdf');
     }
 }

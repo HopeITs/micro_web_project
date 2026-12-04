@@ -22,6 +22,8 @@ return [
     'hint' => 'Allowed: :kinds, up to :max MB per file and :files files at a time.',
     'name' => 'File',
     'owner' => 'Belongs to',
+    'owner_project' => 'Project files', 'owner_person' => 'Person files',
+    'export_headings' => ['city' => 'City', 'file' => 'File', 'type' => 'Type', 'category' => 'Category', 'owner_kind' => 'Belongs to', 'owner' => 'Project or person', 'uploaded' => 'Uploaded', 'by' => 'By', 'extension' => 'Extension'],
     'uploaded' => 'Uploaded',
     'by' => 'By',
     'size' => 'Size',

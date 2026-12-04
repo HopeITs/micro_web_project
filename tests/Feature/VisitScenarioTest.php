@@ -10,6 +10,7 @@ use App\Livewire\VisitResults;
 use App\Livewire\VisitSchedule;
 use App\Models\WebAccount;
 use App\Services\Field\MonitoringVisitService;
+use App\Services\Field\VisitScheduleService;
 use App\Services\Field\VisitService;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\ProjectNumberAllocator;
@@ -351,13 +352,13 @@ class VisitScenarioTest extends TestCase
         $this->get('/ar/visits/schedule')->assertOk()->assertSeeLivewire(VisitSchedule::class);
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'visits.schedule')->exists());
         $mine = fn ($page) => $page->viewData('rows')->getCollection()->where('project_id', $project->id);
-        $page = Livewire::test(VisitSchedule::class)->set('visit', 'Opening')->set('q', (string) $project->project_number)->set('cities', [(int) $project->city_id]);
+        $page = Livewire::test(VisitSchedule::class)->set('visits', ['Opening'])->set('q', (string) $project->project_number)->set('cities', [(int) $project->city_id]);
         $this->assertSame(['Visit Opening-O'], $mine($page)->pluck('body')->values()->all());
         $this->assertNull($mine($page)->first()->status);
         $notice = $mine($page)->first();
 
         $this->opening($project)->assertHasNoErrors();
-        $page = Livewire::test(VisitSchedule::class)->set('visit', 'Opening')->set('hidden', true)->set('q', (string) $project->project_number);
+        $page = Livewire::test(VisitSchedule::class)->set('visits', ['Opening'])->set('hidden', true)->set('q', (string) $project->project_number);
         $this->assertSame('done', $mine($page)->first()->status, 'The visit status is Done once the opening exists.');
 
         $m1 = DB::table('web_notices')->where('project_id', $project->id)->where('body', 'Visit M1-O')->first();
@@ -413,6 +414,153 @@ class VisitScenarioTest extends TestCase
         $this->assertSame(2, $row->total);
         Livewire::test(VisitorStatistics::class)->set('from', '2026-05-01')->set('to', '2026-04-01')->assertHasErrors('from');
         $this->get('/ar/visits/statistics/export?format=csv&from=2026-01-01&to='.now()->toDateString())->assertOk();
+    }
+
+    /** @return list<list<string>> the rows of a CSV the list's export button handed over (the token redirect), header first */
+    private function exported($page, string $method = 'exportTable'): array
+    {
+        $page->call($method, 'csv');
+        $lines = array_map('str_getcsv', array_filter(explode("\n", str_replace("\r", '', (string) preg_replace('/^\xEF\xBB\xBF/', '', $this->get($page->effects['redirect'])->assertOk()->streamedContent())))));
+
+        return array_values($lines);
+    }
+
+    public function test_the_schedule_is_on_the_shared_list_bar_with_tabs_multi_choice_filters_and_one_export(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $city = (int) $project->city_id;
+        $this->get('/ar/visits/schedule')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('hc-filters-grid', false);
+        $page = Livewire::test(VisitSchedule::class)->set('cities', [$city]);
+        $bar = $page->viewData('listBar');
+        $tabs = collect($bar['tabs'])->keyBy('key');
+        $this->assertSame(['all', 'opening', 'monitoring', 'closing', 'clearance'], $tabs->keys()->all());
+        $this->assertSame($page->viewData('rows')->total(), $tabs['all']['count'], 'The "all" tab counts what the list shows when nothing else is chosen.');
+        $this->assertTrue($tabs['all']['active']);
+        $this->assertTrue($bar['can_export']);
+
+        // A tab sets the visit filter to its group; the same click again clears it; the rows equal the tab's count.
+        $page->call('selectTab', 'monitoring')->assertSet('visits', VisitScheduleService::GROUPS['monitoring']);
+        $this->assertSame($tabs['monitoring']['count'], $page->viewData('rows')->total());
+        $this->assertTrue(collect($page->viewData('listBar')['tabs'])->firstWhere('key', 'monitoring')['active']);
+        $this->assertSame($tabs['all']['count'], collect($page->viewData('listBar')['tabs'])->firstWhere('key', 'all')['count'], 'Counts ignore the visit filter itself.');
+        $page->call('selectTab', 'monitoring')->assertSet('visits', []);
+
+        // Months are multi-choice from the drawer: two months show exactly what each shows alone.
+        $service = app(VisitScheduleService::class);
+        $alone = fn (array $months) => $service->schedule(auth()->user(), ['cities' => [$city], 'months' => $months])['rows']->total();
+        $page->call('openFilter', 'months');
+        $this->assertCount(12, $page->viewData('listBar')['filter_bar']['editor']['options']);
+        $page->call('toggleFilterValue', 'months', '3')->call('toggleFilterValue', 'months', '8')->assertSet('months', ['3', '8']);
+        $this->assertSame($alone([3]) + $alone([8]), $page->viewData('rows')->total());
+        $this->assertCount(1, $page->viewData('listBar')['chips']);
+        $page->call('toggleFilterValue', 'months', '3')->assertSet('months', ['8'])->call('removeFilter', 'months')->assertSet('months', []);
+        $page->call('toggleFilterValue', 'months', '99')->assertSet('months', []);
+
+        // The old address (?visit=Opening) still opens as the equivalent list.
+        Livewire::withQueryParams(['visit' => 'Opening', 'year' => '2026'])->test(VisitSchedule::class)->assertSet('visits', ['Opening'])->assertSet('years', ['2026']);
+
+        // One Excel button: every row the filters match, not only the page, and no search text in the address.
+        $page->set('visits', ['Opening', 'M1'])->set('q', (string) $project->project_number);
+        $lines = $this->exported($page);
+        $this->assertCount($page->viewData('rows')->total() + 1, $lines);
+        $this->assertStringNotContainsString('q=', $page->effects['redirect']);
+        $this->as('role.guest');
+        $this->get('/ar/visits/schedule')->assertForbidden();
+    }
+
+    public function test_the_results_are_on_the_shared_list_bar_with_family_tabs_and_multi_choice_filters(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $city = (int) $project->city_id;
+        $this->opening($project)->assertHasNoErrors();
+        $this->meForm($project, $this->beneficiary($project))->call('save')->assertHasNoErrors();
+        $this->get('/ar/visits/results')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('hc-filters-grid', false);
+
+        $page = Livewire::test(VisitResults::class)->set('view', 'answers')->set('cities', [$city]);
+        $families = $page->viewData('families');
+        $this->assertSame(['M', 'opening', 'closing'], array_keys($families));
+        $this->assertSame($families['M'], $page->viewData('total'));
+        $this->assertSame(['M', 'opening', 'closing'], array_column($page->viewData('listBar')['tabs'], 'key'));
+        $this->assertGreaterThan(0, $families['opening']);
+
+        $page->call('selectTab', 'opening')->assertSet('visit', 'opening')->assertSet('numbers', []);
+        $this->assertSame($families['opening'], $page->viewData('total'));
+        $this->assertArrayNotHasKey('numbers', $this->fields($page), 'Visit numbers belong to the monitoring family.');
+        $page->call('selectTab', 'M');
+
+        // M&E visit numbers are multi-choice; the old M1 address means M with number 1; the file holds every matching row.
+        $page->call('toggleFilterValue', 'numbers', '1')->call('toggleFilterValue', 'numbers', '2')->assertSet('numbers', ['1', '2']);
+        $one = Livewire::test(VisitResults::class)->set('visit', 'M1')->set('cities', [$city])->set('view', 'answers');
+        $two = Livewire::test(VisitResults::class)->set('visit', 'M2')->set('cities', [$city])->set('view', 'answers');
+        $this->assertSame($one->viewData('total') + $two->viewData('total'), $page->viewData('total'));
+        $this->assertSame($page->viewData('total') + 1, count($this->exported($page)));
+
+        // The project kind picks the questionnaire, so it keeps exactly one value; the default (o) shows no chip.
+        $page->call('toggleFilterValue', 'kind', 'v')->assertSet('kind', 'v');
+        $this->assertContains('kind', array_column($page->viewData('listBar')['chips'], 'key'));
+        $page->call('toggleFilterValue', 'kind', 'o')->assertSet('kind', 'o');
+        $this->assertNotContains('kind', array_column($page->viewData('listBar')['chips'], 'key'));
+
+        // Catalogue filters are multi-choice and a change of category drops the sub-categories that no longer belong to it.
+        $subs = DB::table('project_subcategories')->orderBy('id')->limit(2)->get(['id', 'project_category_id']);
+        $page->call('toggleFilterValue', 'subcategories', (string) $subs[0]->id)->assertSet('subcategories', [(string) $subs[0]->id]);
+        $other = DB::table('project_categories')->where('id', '<>', $subs[0]->project_category_id)->value('id');
+        $page->call('toggleFilterValue', 'categories', (string) $other)->assertSet('subcategories', []);
+        $page->call('clearFilters')->assertSet('categories', [])->assertSet('visit', 'M')->assertSet('view', 'answers');
+
+        // The old addresses (?visit=M3&type=2) open as the equivalent lists.
+        Livewire::withQueryParams(['visit' => 'M3', 'type' => '2'])->test(VisitResults::class)->assertSet('visit', 'M')->assertSet('numbers', ['3'])->assertSet('types', ['2']);
+    }
+
+    /** @return array<string, array> the filters the open list offers */
+    private function fields($page): array
+    {
+        return collect($page->viewData('listBar')['filter_bar']['menu'])->keyBy('key')->all();
+    }
+
+    public function test_the_visitor_statistics_are_on_the_shared_list_bar_with_stage_tabs(): void
+    {
+        $project = $this->project();
+        $this->as('role.data-entry');
+        $this->opening($project)->assertHasNoErrors();
+        $this->meForm($project, $this->beneficiary($project))->call('save')->assertHasNoErrors();
+        $this->as('role.administrator');
+        $this->get('/ar/visits/statistics')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('hc-filters-grid', false);
+
+        $page = Livewire::test(VisitorStatistics::class)->set('from', '2026-01-01')->set('to', now()->toDateString())->set('cities', [(int) $project->city_id]);
+        $tabs = collect($page->viewData('listBar')['tabs'])->keyBy('key');
+        $this->assertSame(['all', 'opening', 'monitoring', 'closing'], $tabs->keys()->all());
+        $this->assertSame($page->viewData('totals')['total'], $tabs['all']['count']);
+        $this->assertFalse($page->viewData('listBar')['with_search'], 'The statistics have no search box.');
+
+        // A tab keeps only the visits of its stages; the tab counts do not move.
+        $page->call('selectTab', 'opening')->assertSet('stages', ['Opening']);
+        $row = $page->viewData('rows')->firstWhere('name', 'role.monitoring');
+        $this->assertSame(1, $row->stages['Opening']);
+        $this->assertSame(0, $row->stages['M1']);
+        $this->assertSame(1, $row->total);
+        $this->assertSame($page->viewData('totals')['total'], $tabs['opening']['count']);
+        $this->assertSame($tabs['monitoring']['count'], collect($page->viewData('listBar')['tabs'])->firstWhere('key', 'monitoring')['count']);
+        $page->call('toggleFilterValue', 'stages', 'M1')->assertSet('stages', ['Opening', 'M1']);
+        $this->assertSame(2, $page->viewData('rows')->firstWhere('name', 'role.monitoring')->total);
+
+        // Dates are a range filter that shows a chip only away from the default period; the old ?type= address still opens.
+        $this->assertContains('date', array_column($page->viewData('listBar')['chips'], 'key'), 'The test chose a period away from the default.');
+        $page->call('setFilterRange', 'date', '2026-05-01', '2026-05-31')->assertSet('from', '2026-05-01');
+        $this->assertContains('date', array_column($page->viewData('listBar')['chips'], 'key'));
+        $page->call('removeFilter', 'date');
+        $this->assertNotContains('date', array_column($page->viewData('listBar')['chips'], 'key'));
+        $this->assertSame(now()->subYear()->toDateString(), $page->get('from'));
+        Livewire::withQueryParams(['type' => '3'])->test(VisitorStatistics::class)->assertSet('types', ['3']);
+
+        // One Excel button hands the filters (stages included) to the export route, which counts the same visits.
+        $page->call('exportTable', 'csv');
+        $url = $page->effects['redirect'];
+        $this->assertStringContainsString('stages', $url);
+        $lines = array_filter(explode("\n", (string) $this->get($url)->assertOk()->streamedContent()));
+        $this->assertStringContainsString((string) $page->viewData('totals')['total'], (string) end($lines));
     }
 
     public function test_financial_legal_and_guest_are_refused_and_another_city_is_not_found(): void

@@ -28,7 +28,10 @@ final class VisitResultsService
 {
     public const PER_PAGE = 50;
 
+    /** The visit families (the tabs): all M&E visits, openings, closings. The old addresses' M1-M5 mean M with that number. */
     public const VISITS = ['M', 'M1', 'M2', 'M3', 'M4', 'M5', 'opening', 'closing'];
+
+    public const FAMILIES = ['M', 'opening', 'closing'];
 
     public const VIEWS = ['counts', 'answers'];
 
@@ -65,22 +68,36 @@ final class VisitResultsService
         return ['city', 'number', 'beneficiary', 'date', ...(str_starts_with($visit, 'M') ? ['visit_number', 'profit', 'result'] : [])];
     }
 
-    /** @return array<string, mixed> the filters, cleaned (view, visit, kind, from, to, type, category, subcategory, career, last, cities, q, sort, dir) */
+    /**
+     * @return array<string, mixed> the filters, cleaned (view, visit = the family M / opening / closing, numbers = the M&E visit numbers, kind, from, to,
+     *                              types, categories, subcategories, careers, last, cities, q, sort, dir); the old single type / category / subcategory / career and M1-M5 still work
+     */
     public static function clean(array $input): array
     {
-        $int = fn ($v) => ($i = filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) === false ? null : $i;
         $date = fn ($v) => is_string($v) && Fields::isDate($v) ? $v : null;
+        $ints = fn (array $v, int $min = 1, int $max = PHP_INT_MAX) => array_values(array_unique(array_filter(array_map('intval', array_filter($v, 'is_scalar')), fn ($i) => $i >= $min && $i <= $max)));
+        $many = function (string $plural, string $single) use ($input): array {
+            $values = (array) ($input[$plural] ?? []);
+            isset($input[$single]) && $input[$single] !== '' && $input[$single] !== null && $values[] = $input[$single];
+
+            return $values;
+        };
 
         $visit = in_array($input['visit'] ?? '', self::VISITS, true) ? $input['visit'] : 'M';
+        $numbers = $ints((array) ($input['numbers'] ?? []), 1, 5);
+        if (preg_match('/\AM([1-5])\z/', $visit, $m) === 1) {
+            $visit = 'M';
+            $numbers = $ints([...$numbers, (int) $m[1]], 1, 5);
+        }
         [$sort, $dir] = TableSort::clean($input['sort'] ?? null, $input['dir'] ?? null, self::sortKeys($visit));
 
         return [
             'q' => mb_substr(trim(is_string($input['q'] ?? null) ? $input['q'] : ''), 0, 100), 'sort' => $sort, 'dir' => $sort === null ? null : $dir,
             'view' => in_array($input['view'] ?? '', self::VIEWS, true) ? $input['view'] : 'counts',
-            'visit' => $visit,
+            'visit' => $visit, 'numbers' => $numbers,
             'kind' => in_array($input['kind'] ?? '', ['o', 'v'], true) ? $input['kind'] : 'o',
             'from' => $date($input['from'] ?? null), 'to' => $date($input['to'] ?? null),
-            'type' => $int($input['type'] ?? null), 'category' => $int($input['category'] ?? null), 'subcategory' => $int($input['subcategory'] ?? null), 'career' => $int($input['career'] ?? null),
+            'types' => $ints($many('types', 'type')), 'categories' => $ints($many('categories', 'category')), 'subcategories' => $ints($many('subcategories', 'subcategory')), 'careers' => $ints($many('careers', 'career')),
             'last' => in_array($input['last'] ?? false, [true, 1, '1', 'on', 'true'], true),
             'cities' => array_values(array_filter(array_map('intval', (array) ($input['cities'] ?? [])))),
         ];
@@ -108,13 +125,13 @@ final class VisitResultsService
             : DB::table('visits as m')->join('projects as p', 'p.id', '=', 'm.project_id')->whereNull('m.deleted_at')
                 ->whereIn('m.kind', $filters['visit'] === 'opening' ? [strtoupper($filters['kind']).'-op'] : [strtoupper($filters['kind']).'-cl', ...($filters['kind'] === 'o' ? [VisitKinds::REHAB] : [])]);
         $query->whereIn('m.city_id', $cities)->whereNull('p.deleted_at');
-        if ($me && preg_match('/\AM([1-5])\z/', $filters['visit'], $n) === 1) {
-            $query->where('m.visit_number', $n[1]);
+        if ($me && $filters['numbers'] !== []) {
+            $query->whereIn('m.visit_number', $filters['numbers']);
         }
         $filters['from'] && $query->where('m.visit_date', '>=', $filters['from']);
         $filters['to'] && $query->where('m.visit_date', '<=', $filters['to']);
-        foreach (['type' => 'project_type_id', 'category' => 'project_category_id', 'subcategory' => 'project_subcategory_id', 'career' => 'career_id'] as $key => $column) {
-            $filters[$key] && $query->where('p.'.$column, $filters[$key]);
+        foreach (['types' => 'project_type_id', 'categories' => 'project_category_id', 'subcategories' => 'project_subcategory_id', 'careers' => 'career_id'] as $key => $column) {
+            $filters[$key] !== [] && $query->whereIn('p.'.$column, $filters[$key]);
         }
         $this->search($query, (string) ($filters['q'] ?? ''), $me);
 
@@ -193,16 +210,28 @@ final class VisitResultsService
         return $query;
     }
 
+    /** @return array{types: Collection, categories: Collection, subcategories: Collection, careers: Collection} the choices of the catalogue filters (sub-categories of the chosen categories, careers of the chosen sub-categories) */
+    public function options(array $filters): array
+    {
+        $rows = fn (string $table) => DB::table($table)->orderBy('sort_order')->orderBy('id');
+
+        return [
+            'types' => $rows('project_types')->get(['id', 'name_ar', 'name_en']),
+            'categories' => $rows('project_categories')->get(['id', 'name_ar', 'name_en']),
+            'subcategories' => $rows('project_subcategories')->when($filters['categories'] !== [], fn ($q) => $q->whereIn('project_category_id', $filters['categories']))->get(['id', 'name_ar', 'name_en']),
+            'careers' => $filters['subcategories'] !== [] ? $rows('careers')->whereIn('project_subcategory_id', $filters['subcategories'])->get(['id', 'name_ar', 'name_en']) : collect(),
+        ];
+    }
+
     public function report(WebAccount $account, array $filters): array
     {
         $permitted = $this->permitted($account, false);
         $cities = $this->ids($permitted, $filters);
         $out = ['cityOptions' => $permitted, 'canExport' => $permitted->contains(fn ($c) => $this->access->check($account, (int) $c->id, 'reports.export')),
-            'types' => DB::table('project_types')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
-            'categories' => DB::table('project_categories')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
-            'subcategories' => DB::table('project_subcategories')->when($filters['category'], fn ($q) => $q->where('project_category_id', $filters['category']))->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
-            'careers' => $filters['subcategory'] ? DB::table('careers')->where('project_subcategory_id', $filters['subcategory'])->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']) : collect(),
-            'total' => (clone $this->filtered($cities, $filters))->count('m.id')];
+            ...$this->options($filters),
+            'total' => (clone $this->filtered($cities, $filters))->count('m.id'),
+            // The tabs: visits per family under every other filter (the visit numbers and "last only" belong to the M&E family).
+            'families' => collect(self::FAMILIES)->mapWithKeys(fn ($family) => [$family => (clone $this->filtered($cities, ['visit' => $family] + $filters))->count('m.id')])->all()];
         if ($filters['view'] === 'counts') {
             return $out + ['counts' => $this->counts($cities, $filters)];
         }

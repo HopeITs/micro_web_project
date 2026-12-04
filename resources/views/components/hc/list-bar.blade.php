@@ -6,9 +6,9 @@
     the ask note, the applied filters as chips, "N results" + Clear, and the side panel holding <x-hc.filter-bar> (without its own ask box).
     Its Alpine state is its own; ids and wire:keys carry the bar's id, so two bars never collide.
     Props: cityAction (default toggleCity), clearAction (default clearFilters), searchModel (default search), export (the one Excel button: the picker's, or alone when the list has no picker; shown only when bar.can_export; default on).
-    Slots: `columns` replaces the column picker; `actions` adds buttons at the end of the row.
+    tabsOnly draws the tabs alone. (T10c: bar.with_search / bar.with_filters = false hide the search box / the filters button and drawer for a tab that has none.) Slots: `columns` replaces the column picker; `actions` adds buttons at the end of the row. Slot `drawer` replaces the drawer's <x-hc.filter-bar> for lists without a registered dataset (X7 T10b, App\Livewire\Concerns\HasPlainListBar).
 --}}
-@props(['bar', 'picker' => null, 'export' => true, 'cityAction' => 'toggleCity', 'clearAction' => 'clearFilters', 'searchModel' => 'search', 'columns' => null, 'actions' => null])
+@props(['bar', 'picker' => null, 'export' => true, 'cityAction' => 'toggleCity', 'clearAction' => 'clearFilters', 'searchModel' => 'search', 'columns' => null, 'actions' => null, 'drawer' => null, 'tabsOnly' => false])
 @php
     $id = $bar['id'];
     $chips = $bar['chips'];
@@ -27,7 +27,9 @@
         </div>
     @endif
 
+    @if(! $tabsOnly)
     <div class="hc-data-bar">
+        @if($bar['with_search'] ?? true)
         <div class="hc-data-search">
             <label class="sr-only" for="{{ $id }}-q">{{ __('hc.search') }}</label>
             {{-- A column pasted from Excel arrives as lines and an input drops line breaks, so they become commas (OR). --}}
@@ -40,6 +42,7 @@
                 <x-hc.button variant="secondary" size="sm" icon="spark" wire:click="askSearch" title="{{ __('hc.list_bar.ask_hint') }}" data-ask="search">{{ __('hc.list_bar.ask') }}</x-hc.button>
             @endif
         </div>
+        @endif
         @if(count($cities) > 1)
             <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
                 <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="true" aria-controls="{{ $id }}-cities" data-open="cities">
@@ -54,9 +57,11 @@
                 </div>
             </div>
         @endif
+        @if($bar['with_filters'] ?? true)
         <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" x-on:click="filtersOpen = true" aria-haspopup="dialog" aria-controls="{{ $id }}-drawer" data-open="filters">
             <x-hc.icon name="filter" :size="16"/>{{ __('hc.list_bar.filters') }}@if($chips !== []) <b class="hc-count-dot">{{ count($chips) }}</b>@endif
         </button>
+        @endif
         @if($columns)
             {{ $columns }}
         @elseif($picker)
@@ -90,6 +95,7 @@
     @endif
 
     {{-- Every condition and the saved views, in one side panel (the shared filter bar, without its own ask box: the search box asks). --}}
+    @if($bar['with_filters'] ?? true)
     <div class="hc-drawer-root" x-show="filtersOpen" x-cloak x-on:keydown.escape.window="filtersOpen = false">
         <div class="hc-overlay" x-on:click="filtersOpen = false" aria-hidden="true"></div>
         <section id="{{ $id }}-drawer" class="hc-drawer" role="dialog" aria-modal="true" aria-label="{{ __('hc.list_bar.filters_title') }}" x-trap.noscroll="filtersOpen">
@@ -98,7 +104,7 @@
                 <button type="button" class="hc-icon-btn" x-on:click="filtersOpen = false" aria-label="{{ __('hc.list_bar.close') }}" title="{{ __('hc.list_bar.close') }}"><x-hc.icon name="x"/></button>
             </header>
             <div class="hc-drawer-body">
-                <x-hc.filter-bar :bar="$bar['filter_bar']"/>
+                @if($drawer){{ $drawer }}@else<x-hc.filter-bar :bar="$bar['filter_bar']"/>@endif
             </div>
             <footer>
                 <x-hc.button x-on:click="filtersOpen = false">{{ __('hc.list_bar.show_results', ['count' => number_format($bar['total'])]) }}</x-hc.button>
@@ -108,4 +114,6 @@
             </footer>
         </section>
     </div>
+    @endif
+    @endif
 </div>

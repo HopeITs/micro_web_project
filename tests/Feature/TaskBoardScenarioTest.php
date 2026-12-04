@@ -154,4 +154,52 @@ class TaskBoardScenarioTest extends TestCase
         $this->get('/ar/task-board')->assertForbidden();
         $this->get('/ar/task-board/export')->assertForbidden();
     }
+
+    /** X7 T10b: the three boards are tabs with counts; the state filter is multi-choice; the Excel file holds exactly the filtered rows. */
+    public function test_task_board_list_bar_tabs_filters_and_export(): void
+    {
+        $this->as('role.administrator');
+        $project = $this->project();
+        $page = Livewire::withQueryParams(['view' => 'grid'])->test(TaskBoard::class);
+        $tabs = collect($page->viewData('listBar')['tabs'])->keyBy('key');
+        $this->assertSame(['mine', 'f', 'a'], $tabs->keys()->all());
+        $this->assertSame($page->viewData('rows')->total(), $tabs['f']['count']);
+        $this->assertTrue($tabs['f']['active']);
+        $page->assertSeeHtml('data-tab="mine"')->assertSeeHtml('data-export="xlsx"');
+        // A tab click switches the board; "my tasks" shows the tabs alone, with no filter row.
+        $page->call('selectTab', 'a')->assertSet('kind', 'a')->assertSet('view', 'grid');
+        $page->call('selectTab', 'mine')->assertSet('view', '')->assertDontSeeHtml('data-open="filters"')->assertSeeHtml('data-tab="f"');
+        $page->call('selectTab', 'f')->assertSet('view', 'grid')->assertSet('kind', 'f');
+
+        // The old single-value links keep working, and the drawer filter takes several choices.
+        $financed = (int) DB::table('project_states')->where('name_en', 'Financed')->value('id');
+        $accepted = (int) DB::table('project_states')->where('name_en', 'Accepted')->value('id');
+        $total = $page->viewData('rows')->total();
+        $this->assertSame($total, Livewire::withQueryParams(['view' => 'grid', 'state' => ''])->test(TaskBoard::class)->viewData('rows')->total());
+        $page->call('togglePick', 'state', (string) $financed);
+        $one = $page->viewData('rows')->total();
+        $this->assertGreaterThan(0, $one);
+        $this->assertLessThanOrEqual($total, $one);
+        $page->call('togglePick', 'state', (string) $accepted);
+        $this->assertGreaterThanOrEqual($one, $page->viewData('rows')->total());
+        $this->assertCount(1, $page->viewData('listBar')['chips']);
+        $page->call('togglePick', 'state', '999999');
+        $this->assertSame([(string) $financed, (string) $accepted], $page->instance()->state);
+        // Both "done" and "open" of a task keep every project that has the task; one of them narrows.
+        $task = $this->task('القصة انكليزي');
+        $page->call('removeFilter', 'state')->call('togglePick', 'task-'.$task, '1');
+        $done = $page->viewData('rows')->total();
+        $page->call('togglePick', 'task-'.$task, '0');
+        $this->assertGreaterThanOrEqual($done, $page->viewData('rows')->total());
+        $page->call('removeFilter', 'task-'.$task);
+
+        // The file holds exactly the filtered rows (csv through the same token), and is refused for an account without the export capability.
+        $page->call('togglePick', 'state', (string) $financed)->call('exportList', 'csv');
+        $url = $page->effects['redirect'];
+        $body = $this->get($url)->assertOk()->streamedContent();
+        $this->assertSame($page->viewData('rows')->total() + 1, substr_count(trim($body), "\n") + 1);
+        $this->get($url)->assertNotFound();
+        $page->call('exportTable', 'xlsx')->assertRedirect();
+        $this->assertNotNull($project);
+    }
 }

@@ -2,19 +2,29 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ExportsPrivately;
+use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
+use App\Services\AccountAccess;
 use App\Services\Attachments\AttachmentService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** The attachments page (M4.11): every file the account may see across its cities, newest first or by a column header, with search and filters. */
+/**
+ * The attachments page (M4.11): every file the account may see across its cities, newest first or by a column header. X7 T10b: the
+ * shared list bar: tabs = the categories the account holds (with counts), search, cities, multi-choice filters, one Excel export of
+ * names and metadata (never contents). Visibility is AttachmentService's: the category grants are unchanged.
+ */
 class AttachmentsIndex extends Component
 {
+    use ExportsPrivately;
+    use HasPlainListBar;
     use HasTableSort;
     use WithPagination;
 
+    /** Kept out of the address: it may be a person's name. */
     public string $search = '';
 
     /** @var list<int> */
@@ -23,6 +33,14 @@ class AttachmentsIndex extends Component
 
     #[Url(except: '')]
     public string $category = '';
+
+    /** @var list<string> attachment type ids */
+    #[Url(as: 'type', except: [])]
+    public array $types = [];
+
+    /** @var list<string> project / person */
+    #[Url(as: 'owner', except: [])]
+    public array $owners = [];
 
     public function updated(string $property): void
     {
@@ -37,7 +55,14 @@ class AttachmentsIndex extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'cities', 'category');
+        $this->reset('search', 'cities', 'category', 'types', 'owners');
+        $this->resetPage();
+    }
+
+    /** A category tab (a second click on the open tab, or "all", shows every category). */
+    public function selectTab(string $key): void
+    {
+        $this->category = $key === 'all' || $this->category === $key || ! in_array($key, app(AttachmentService::class)->categoryOptions(auth()->user()), true) ? '' : $key;
         $this->resetPage();
     }
 
@@ -46,15 +71,77 @@ class AttachmentsIndex extends Component
         return AttachmentService::SORT_KEYS;
     }
 
+    protected function plainFilters(): array
+    {
+        $service = app(AttachmentService::class);
+
+        return [
+            'owners' => ['label' => __('attachments.owner'), 'options' => ['project' => __('attachments.owner_project'), 'person' => __('attachments.owner_person')]],
+            'types' => ['label' => __('attachments.type'), 'options' => $service->typeOptions(auth()->user())],
+        ];
+    }
+
+    protected function plainGet(string $key): array
+    {
+        return array_values(array_map('strval', $key === 'types' ? $this->types : $this->owners));
+    }
+
+    protected function plainSet(string $key, array $values): void
+    {
+        $key === 'types' ? $this->types = $values : $this->owners = $values;
+    }
+
+    /** @return array<string, mixed> the page's filters, as the service reads them */
+    private function filters(string $category = ''): array
+    {
+        return ['q' => $this->search, 'cities' => array_map('intval', $this->cities), 'category' => $category, 'types' => array_map('intval', $this->types), 'owners' => $this->owners];
+    }
+
+    protected function exportTarget(): array
+    {
+        return ['attachments', 'attachments.export'];
+    }
+
+    protected function exportFilters(): array
+    {
+        $categories = app(AttachmentService::class)->categoryOptions(auth()->user());
+
+        return $this->filters(in_array($this->category, $categories, true) ? $this->category : '') + $this->sortFilters();
+    }
+
+    public function canExportTable(): bool
+    {
+        $account = auth()->user();
+        $access = app(AccountAccess::class);
+
+        return $access->cities($account, 'reports.export')->isNotEmpty();
+    }
+
+    /** One Excel file with every file the tab, search, cities and filters match (names and details only). */
+    public function exportTable(string $format): void
+    {
+        abort_unless($this->canExportTable(), 403);
+        $this->exportList('xlsx');
+    }
+
     public function render(AttachmentService $service): View
     {
         $account = auth()->user();
         $categories = $service->categoryOptions($account);
         $category = in_array($this->category, $categories, true) ? $this->category : '';
+        $rows = $service->search($account, $this->filters($category) + $this->sortFilters());
+        $counts = $service->categoryCounts($account, $this->filters());
+        $tabs = [['key' => 'all', 'label' => __('hc.list_bar.all'), 'count' => $counts['total'], 'active' => $category === '', 'tone' => null]];
+        foreach ($categories as $c) {
+            $tabs[] = ['key' => $c, 'label' => __('attachments.categories.'.$c), 'count' => $counts['by_category'][$c] ?? 0, 'active' => $category === $c, 'tone' => null];
+        }
+        $cityOptions = $service->cityOptions($account);
+        $en = app()->isLocale('en');
 
         return view('livewire.attachments-index', [
-            'rows' => $service->search($account, ['q' => $this->search, 'cities' => array_map('intval', $this->cities), 'category' => $category] + $this->sortFilters()),
-            'cityOptions' => $service->cityOptions($account), 'categoryOptions' => $categories,
+            'rows' => $rows,
+            'listBar' => $this->plainBar($tabs, $rows->total(), $this->search, __('attachments.search_placeholder'),
+                $cityOptions->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' '.$c->code])->all(), $this->cities, $this->canExportTable()),
         ]);
     }
 }

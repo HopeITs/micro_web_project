@@ -4,42 +4,55 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasTableSort;
+use App\Livewire\Concerns\HasVisitListBar;
 use App\Services\Field\VisitScheduleService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** The visit schedule page (M4.12): filters, header sorting, the shared visit notices, hide / restore, note and reschedule. */
+/**
+ * The visit schedule page (M4.12): the shared visit notices, hide / restore, note and reschedule, on the shared list bar (X7 T10c): tabs by visit
+ * group with counts, search, cities, a drawer with multi-choice filters (years, months, vehicle / other, visits, streets, types, hidden) and one
+ * Excel button for every row the filters match. The old addresses (?year=, ?kind=, ?visit=, ?street=, ?type=) become the equivalent lists once.
+ */
 class VisitSchedule extends Component
 {
     use ExportsPrivately;
     use HasTableSort;
+    use HasVisitListBar;
     use WithPagination;
 
     /** @var list<int> */
     #[Url]
     public array $cities = [];
 
+    /** @var list<int|string> */
     #[Url]
-    public string $year = '';
+    public array $years = [];
 
-    /** @var list<int> */
+    /** @var list<int|string> */
     #[Url]
     public array $months = [];
 
+    /** @var list<string> V (vehicles) and / or O (others) */
     #[Url]
-    public string $kind = '';
+    public array $kinds = [];
 
+    /** @var list<string> */
     #[Url]
-    public string $visit = '';
+    public array $visits = [];
 
+    /** @var list<int|string> */
     #[Url]
-    public string $street = '';
+    public array $streets = [];
 
+    /** @var list<int|string> */
     #[Url]
-    public string $type = '';
+    public array $types = [];
 
     #[Url]
     public bool $hidden = false;
@@ -60,6 +73,17 @@ class VisitSchedule extends Component
 
     public string $notice = '';
 
+    /** Old addresses carried one value: ?year=2026&kind=V&visit=M1&street=3&type=2. */
+    public function mount(): void
+    {
+        $query = request()->query();
+        foreach (['year' => 'years', 'kind' => 'kinds', 'visit' => 'visits', 'street' => 'streets', 'type' => 'types'] as $old => $new) {
+            if (isset($query[$old]) && is_scalar($query[$old]) && $query[$old] !== '') {
+                $this->{$new} = array_values(array_unique([...array_map('strval', $this->{$new}), (string) $query[$old]]));
+            }
+        }
+    }
+
     public function updated(string $property): void
     {
         if (! in_array($property, ['noteText', 'newDate', 'reason', 'shiftLater'], true)) {
@@ -74,17 +98,97 @@ class VisitSchedule extends Component
         $this->resetPage();
     }
 
-    public function toggleMonth(int $month): void
+    public function clearFilters(): void
     {
-        $chosen = array_map('intval', $this->months);
-        $this->months = in_array($month, $chosen, true) ? array_values(array_diff($chosen, [$month])) : [...$chosen, $month];
+        $this->reset(['cities', 'years', 'months', 'kinds', 'visits', 'streets', 'types', 'hidden', 'q', 'editingFilter']);
         $this->resetPage();
     }
 
-    public function clearFilters(): void
+    // ---------------------------------------------------------------- the shared list bar
+
+    private ?array $optionCache = null;
+
+    /** @return array{streets: Collection, types: Collection} */
+    private function choices(): array
     {
-        $this->reset(['cities', 'year', 'months', 'kind', 'visit', 'street', 'type', 'hidden', 'q']);
+        return $this->optionCache ??= app(VisitScheduleService::class)->options(auth()->user(), $this->filters());
+    }
+
+    protected function plainFields(): array
+    {
+        $en = app()->isLocale('en');
+        $name = fn ($row) => $en && $row->name_en ? $row->name_en : $row->name_ar;
+        $years = [];
+        for ($y = now()->year + 2; $y >= 2018; $y--) {
+            $years[(string) $y] = (string) $y;
+        }
+        $months = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $months[(string) $m] = $m.' · '.Carbon::create(2000, $m, 1)->locale(app()->getLocale())->translatedFormat('F');
+        }
+        $visits = [];
+        foreach (VisitScheduleService::VISITS as $v) {
+            $visits[$v] = __('visits.schedule.visits.'.$v);
+        }
+        $choices = $this->choices();
+
+        return [
+            'years' => ['label' => __('visits.schedule.year'), 'type' => 'options', 'options' => $years],
+            'months' => ['label' => __('visits.schedule.months'), 'type' => 'options', 'options' => $months],
+            'kinds' => ['label' => __('visits.schedule.kind'), 'type' => 'options', 'options' => ['V' => __('visits.schedule.vehicles'), 'O' => __('visits.schedule.others')]],
+            'visits' => ['label' => __('visits.schedule.visit'), 'type' => 'options', 'options' => $visits],
+            'streets' => ['label' => __('visits.schedule.street'), 'type' => 'options', 'options' => $choices['streets']->mapWithKeys(fn ($s) => [(string) $s->id => $name($s)])->all()],
+            'types' => ['label' => __('visits.schedule.type'), 'type' => 'options', 'options' => $choices['types']->mapWithKeys(fn ($t) => [(string) $t->id => $name($t)])->all()],
+            'hidden' => ['label' => __('visits.schedule.hidden_filter'), 'type' => 'options', 'options' => ['1' => __('visits.schedule.hidden')]],
+        ];
+    }
+
+    protected function plainValues(string $key): array
+    {
+        return $key === 'hidden' ? ($this->hidden ? ['1'] : []) : array_map('strval', $this->{$key});
+    }
+
+    protected function setPlainValues(string $key, array $values): void
+    {
+        $values = array_values(array_unique(array_map('strval', $values)));
+        match ($key) {
+            'hidden' => $this->hidden = $values !== [],
+            'years', 'months', 'kinds', 'visits', 'streets', 'types' => $this->{$key} = $values,
+            default => null,
+        };
+    }
+
+    /** The tabs: the visit groups (opening, monitoring M1-M5 + final, closing, clearance), counted under every other filter. */
+    private function groupTabs(array $counts): array
+    {
+        $chosen = array_map('strval', $this->visits);
+        sort($chosen);
+        $tabs = [$this->plainTab('all', __('hc.list_bar.all'), $counts['all'], $chosen === [])];
+        foreach (VisitScheduleService::GROUPS as $group => $visits) {
+            $sorted = $visits;
+            sort($sorted);
+            $tabs[] = $this->plainTab($group, __('visits.schedule.groups.'.$group), $counts[$group], $chosen === $sorted);
+        }
+
+        return $tabs;
+    }
+
+    /** "all" clears the visit filter; a group sets it to the group's visits, a second click on the same group clears it. */
+    public function selectTab(string $key): void
+    {
+        $visits = VisitScheduleService::GROUPS[$key] ?? null;
+        $chosen = array_map('strval', $this->visits);
+        sort($chosen);
+        $sorted = $visits ?? [];
+        sort($sorted);
+        $this->visits = $visits === null || $chosen === $sorted ? [] : $visits;
         $this->resetPage();
+    }
+
+    /** One Excel file with every notice the filters match (search, cities, tab, filters), through a single-use token so a name never reaches an address. */
+    public function exportTable(string $format): void
+    {
+        $this->exportList($format);
     }
 
     protected function sortableKeys(): array
@@ -105,14 +209,10 @@ class VisitSchedule extends Component
     /** @return array<string, mixed> */
     public function filters(): array
     {
-        $int = fn (string $v, int $min, int $max) => ($i = filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]])) === false ? null : $i;
-
-        return $this->sortFilters() + [
-            'cities' => array_values(array_filter(array_map('intval', $this->cities))), 'year' => $int($this->year, 2000, 2100),
-            'months' => array_values(array_filter(array_map('intval', $this->months), fn ($m) => $m >= 1 && $m <= 12)),
-            'kind' => in_array($this->kind, ['V', 'O'], true) ? $this->kind : null, 'visit' => in_array($this->visit, VisitScheduleService::VISITS, true) ? $this->visit : null,
-            'street' => $int($this->street, 1, PHP_INT_MAX), 'type' => $int($this->type, 1, PHP_INT_MAX), 'hidden' => $this->hidden, 'q' => mb_substr(trim($this->q), 0, 100) ?: null,
-        ];
+        return $this->sortFilters() + VisitScheduleService::clean([
+            'cities' => $this->cities, 'years' => $this->years, 'months' => $this->months, 'kinds' => $this->kinds, 'visits' => $this->visits, 'streets' => $this->streets,
+            'types' => $this->types, 'hidden' => $this->hidden, 'q' => mb_substr(trim($this->q), 0, 100) ?: null,
+        ]);
     }
 
     public function edit(int $id, string $mode, string $note = ''): void
@@ -171,12 +271,11 @@ class VisitSchedule extends Component
 
     public function render(VisitScheduleService $schedule): View
     {
-        $filters = $this->filters();
+        $data = $schedule->schedule(auth()->user(), $this->filters());
 
-        // The export link carries the filters but never the search text (a name must not land in a URL or an access log); while a
-        // search is typed the export goes through a server-side token instead (ExportsPrivately), so the file matches the screen.
-        $link = array_filter(array_diff_key($filters, ['q' => true]), fn ($v) => $v !== null && $v !== [] && $v !== false);
-
-        return view('livewire.visit-schedule', $schedule->schedule(auth()->user(), $filters) + ['filters' => $link, 'searching' => $filters['q'] !== null]);
+        return view('livewire.visit-schedule', $data + ['listBar' => $this->plainBar([
+            'total' => $data['rows']->total(), 'search' => $this->q, 'placeholder' => __('visits.schedule.q_hint'), 'tabs' => $this->groupTabs($data['groupCounts']),
+            'cities' => $this->plainCityMenu($data['cityOptions']), 'can_export' => $data['canExport'],
+        ])]);
     }
 }

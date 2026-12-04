@@ -6,6 +6,7 @@ return [
     'tabs' => ['submissions' => 'Submissions', 'results' => 'Results', 'reviews' => 'Review', 'visitors' => 'Visitors'],
     'search' => 'Search', 'search_placeholder' => 'Project number, name, form or submitter', 'search_number' => 'Project number',
     'form' => 'Form', 'all_forms' => 'All forms', 'type' => 'Visit type', 'status' => 'Status', 'from' => 'From', 'to' => 'To',
+    'last_filter' => 'Latest visits',
     'last_only' => 'Latest visit per project only', 'date' => 'Date', 'stage' => 'Visit no.', 'visitors' => 'Visitors', 'visits' => 'Visits',
     'answers' => 'Answers', 'hide' => 'Hide', 'error' => 'Import error', 'submitted' => 'Submitted by :by at :at',
     'unknown_form' => 'This form is not in the question catalogue; answers are shown by field name.',

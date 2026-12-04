@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Hash;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
 
 /**
@@ -430,5 +431,124 @@ class FamilyScenarioTest extends TestCase
         $keys = fn (string $locale) => array_keys(Arr::dot(require lang_path($locale.'/families.php')));
         $this->assertSame($keys('ar'), $keys('en'));
         $this->assertSame(Households::RESIDENT, DB::table('person_states')->where('id', Households::residentStateId())->value('name_ar'));
+    }
+
+    // ---------------------------------------------------------------- X7 T10a: the shared list bar
+
+    /** Follows the families export redirect and returns [headings, rows] of the Excel file. */
+    private function downloadFamilies($list): array
+    {
+        $url = $list->effects['redirect'] ?? null;
+        $this->assertNotNull($url, 'the export redirects to its download');
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $this->get($url)->assertOk()->streamedContent());
+        $reader = new Reader;
+        $reader->open($path);
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = array_map(fn ($v) => (string) $v, $row->toArray());
+            }
+        }
+        $reader->close();
+        @unlink($path);
+        $this->get($url)->assertNotFound(); // single use
+
+        return [$rows[0], array_slice($rows, 1)];
+    }
+
+    public function test_the_families_list_bar_has_tabs_with_counts_and_multi_choice_drawer_filters(): void
+    {
+        $book = $this->sharedBook();
+        $this->damascusOnly();
+        $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001');
+        $bar = $list->viewData('listBar');
+        $list->assertSeeHtml('data-list-bar')->assertSeeHtml("exportTable('xlsx')")->assertDontSeeHtml('data-ask="search"');
+        $this->assertSame(['all', 'attention', 'shared', 'noworker'], array_column($bar['tabs'], 'key'));
+        $this->assertSame([2, 1, 2, 1], array_column($bar['tabs'], 'count'));
+        $this->assertSame(2, $list->viewData('households')->total());
+
+        $list->call('selectTab', 'noworker')->assertSet('quick', 'noworker');
+        $this->assertSame([$book['other']], array_column($list->viewData('households')->items(), 'head_id'));
+        $this->assertSame([2, 1, 2, 1], array_column($list->viewData('listBar')['tabs'], 'count'));
+        $list->call('selectTab', 'noworker')->assertSet('quick', '');
+        $list->call('selectTab', 'all')->assertSet('quick', '');
+        $this->assertSame(2, $list->viewData('households')->total());
+
+        // Sizes are a multi-choice drawer filter: 1 or 4-5 members together show both households; the tabs follow it.
+        $list->call('togglePick', 'size', '4-5');
+        $this->assertSame([$book['head']], array_column($list->viewData('households')->items(), 'head_id'));
+        $this->assertSame([1, 1, 1, 0], array_column($list->viewData('listBar')['tabs'], 'count'));
+        $list->call('togglePick', 'size', '1');
+        $this->assertSame(2, $list->viewData('households')->total());
+        $this->assertSame(['size'], array_column($list->viewData('listBar')['chips'], 'key'));
+        $list->call('togglePick', 'size', 'nonsense');
+        $list->call('removeFilter', 'size');
+        $this->assertSame([], $list->get('size'));
+        // Project pair is OR'ed, children is AND'ed.
+        $list->call('togglePick', 'extras', 'noprojects')->call('togglePick', 'extras', 'projects');
+        $this->assertSame(2, $list->viewData('households')->total());
+        $list->call('togglePick', 'extras', 'projects')->call('togglePick', 'extras', 'children');
+        $this->assertSame([$book['head']], array_column($list->viewData('households')->items(), 'head_id'));
+        $list->call('clearFilters');
+        $this->assertSame([], $list->get('extras'));
+    }
+
+    public function test_old_families_links_are_mapped_and_nothing_disappears_when_unfiltered(): void
+    {
+        $book = $this->sharedBook();
+        $account = $this->damascusOnly();
+        $all = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001');
+        $everyone = app(FamilyService::class)->totals(app(FamilyService::class)->cityIds($account), 'DAM-77001')['households'];
+        $this->assertSame([$everyone, $everyone], [$all->viewData('households')->total(), $all->viewData('listBar')['tabs'][0]['count']]);
+
+        $old = Livewire::withQueryParams(['quick' => 'children', 'size' => '4-5'])->test(FamiliesIndex::class)->set('search', 'DAM-77001');
+        $old->assertSet('quick', '')->assertSet('extras', ['children'])->assertSet('size', ['4-5']);
+        $this->assertSame([$book['head']], array_column($old->viewData('households')->items(), 'head_id'));
+        $tab = Livewire::withQueryParams(['quick' => 'attention'])->test(FamiliesIndex::class)->set('search', 'DAM-77001');
+        $this->assertSame([$book['head']], array_column($tab->viewData('households')->items(), 'head_id'));
+        $sorted = Livewire::withQueryParams(['sort' => 'members', 'dir' => 'desc'])->test(FamiliesIndex::class)->set('search', 'DAM-77001');
+        $this->assertSame([$book['head'], $book['other']], array_column($sorted->viewData('households')->items(), 'head_id'));
+    }
+
+    public function test_the_families_excel_holds_every_household_the_filters_match_and_the_mobile_only_for_people_manage(): void
+    {
+        $book = $this->sharedBook();
+        DB::table('people')->where('id', $book['head'])->update(['mobile' => '0955123456']);
+        $this->damascusOnly();
+        $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001')->set('perPage', 20);
+        $list->call('exportTable', 'xlsx');
+        [$head, $rows] = $this->downloadFamilies($list);
+        $this->assertSame([__('families.head'), __('hc.city'), __('people.fields.mobile'), __('people.family_number'), __('families.members'), __('families.residents'), __('families.working'), __('families.children')], $head);
+        $this->assertCount($list->viewData('households')->total(), $rows);
+        $this->assertContains('0955123456', array_column($rows, 2));
+        $this->assertSame('export:families/format:xlsx/rows:2/sensitive:mobile', DB::table('account_audit_events')->where('event_type', 'families.exported')->value('decision_locator'));
+
+        // A tab narrows the file the same way it narrows the list.
+        $list->call('selectTab', 'noworker')->call('exportTable', 'xlsx');
+        [, $rows] = $this->downloadFamilies($list);
+        $this->assertCount(1, $rows);
+        $this->assertSame('1', $rows[0][4]);
+
+        // Without people.manage (financial: people.view and reports.export) the mobile is neither found, shown nor written.
+        $financial = WebAccount::where('username', 'role.financial')->firstOrFail();
+        $this->actingAs($financial);
+        app()->forgetInstance(CityContext::class);
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+        $this->assertSame([], Livewire::test(FamiliesIndex::class)->set('search', '0955123456')->viewData('households')->items());
+        $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001');
+        $this->assertNull(collect($list->viewData('households')->items())->firstWhere('head_id', $book['head'])->mobile);
+        $list->call('exportTable', 'xlsx');
+        [$head, $rows] = $this->downloadFamilies($list);
+        $this->assertNotContains(__('people.fields.mobile'), $head);
+        $this->assertStringNotContainsString('0955123456', json_encode($rows));
+        $this->assertCount(2, $rows);
+
+        // Without reports.export (guest) there is no button and a forced call is refused.
+        $guest = WebAccount::where('username', 'role.guest')->firstOrFail();
+        $this->actingAs($guest);
+        app()->forgetInstance(CityContext::class);
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+        Livewire::test(FamiliesIndex::class)->assertDontSeeHtml("exportTable('xlsx')")->call('exportTable', 'xlsx')->assertForbidden();
     }
 }

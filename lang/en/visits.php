@@ -60,6 +60,7 @@ return [
     ],
     'schedule' => [
         'title' => 'Visit schedule', 'intro' => 'The shared visit and clearance notices of your cities. Those who manage visits hide or restore a notice, note it and reschedule it.',
+        'groups' => ['opening' => 'Opening', 'monitoring' => 'Monitoring (M1–MFinal)', 'closing' => 'Closing', 'clearance' => 'Clearance'], 'hidden_filter' => 'Hidden',
         'year' => 'Year', 'months' => 'Months', 'kind' => 'Project kind', 'vehicles' => 'Vehicles', 'others' => 'Other projects', 'visit' => 'Visit', 'street' => 'Project area', 'type' => 'Project type',
         'cities' => 'Cities', 'hidden' => 'Show hidden', 'q' => 'Search', 'q_hint' => 'Project number, name, note', 'all' => 'All', 'clear' => 'Clear', 'export_xlsx' => 'Excel', 'export_csv' => 'CSV',
         'visits' => ['Opening' => 'Opening', 'M1' => 'M1', 'M2' => 'M2', 'M3' => 'M3', 'M4' => 'M4', 'M5' => 'M5', 'MFinal' => 'MFinal', 'Closing' => 'Closing', 'Clearance' => 'Clearance'],
@@ -75,12 +76,14 @@ return [
         'title' => 'Visit results', 'intro' => 'How often each answer was given to each question, and the beneficiaries\' answers, over every visit including those written from Kobo.',
         'view' => 'View', 'views' => ['counts' => 'Answers per question', 'answers' => 'Beneficiaries\' answers'], 'visit' => 'Visit', 'visits' => ['M' => 'All M&E visits', 'M1' => 'M1', 'M2' => 'M2', 'M3' => 'M3', 'M4' => 'M4', 'M5' => 'M5', 'opening' => 'Openings', 'closing' => 'Closings'],
         'kind' => 'Kind', 'kinds' => ['o' => 'Other projects', 'v' => 'Vehicles'], 'from' => 'From', 'to' => 'To', 'type' => 'Project type', 'category' => 'Category', 'subcategory' => 'Sub-category', 'career' => 'Career',
+        'families' => ['M' => 'M&E monitoring', 'opening' => 'Opening', 'closing' => 'Closing'], 'numbers' => 'Monitoring visit number', 'date' => 'Visit date', 'last_filter' => 'Latest visits',
         'last' => 'Last visit per beneficiary', 'all' => 'All', 'total' => 'Visits: :count', 'none' => 'No matching visits.',
         'columns' => ['city' => 'City', 'number' => 'Project number', 'beneficiary' => 'Beneficiary', 'date' => 'Date', 'visit_number' => 'Visit number', 'profit' => 'Net profit', 'result' => 'Result', 'evaluation' => 'Evaluation',
             'question' => 'Question', 'answer' => 'Answer', 'count' => 'Count'],
     ],
     'statistics' => [
         'title' => 'Visitor statistics', 'intro' => 'How many visits each visitor took part in, by stage, Kobo visits included. Administrators only.',
+        'groups' => ['opening' => 'Opening', 'monitoring' => 'Monitoring (M1–M5)', 'closing' => 'Closing'], 'period' => 'Period', 'stage' => 'Stage',
         'from' => 'From', 'to' => 'To', 'type' => 'Project type', 'all' => 'All', 'visitor' => 'Visitor', 'total' => 'Total visits', 'totals' => 'Total', 'none' => 'No visits in this period.',
         'errors' => ['range' => 'The start date cannot be after the end date.'],
     ],

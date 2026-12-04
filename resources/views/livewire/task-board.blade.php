@@ -5,14 +5,12 @@
 @endphp
 <div>
     @include('partials.filters-style')
-    <div class="hc-chips" role="group" aria-label="{{ __('staff.tasks.title') }}" style="margin-block-end:12px">
-        <button type="button" class="hc-chip" wire:click="$set('view', '')" aria-pressed="{{ $mine ? 'true' : 'false' }}">{{ __('staff.tasks.mine') }}</button>
-        <button type="button" class="hc-chip" wire:click="$set('view', 'grid')" aria-pressed="{{ $mine ? 'false' : 'true' }}">{{ __('staff.tasks.grid') }}</button>
-    </div>
     @if($notice)<x-hc.alert type="success">{{ $notice }}</x-hc.alert>@endif
 
 @if($mine)
     <x-hc.card :flush="true">
+        {{-- X7 T10b: the three boards are the tabs of the shared list bar (counts under the current filters). --}}
+        <x-hc.list-bar :bar="$listBar" :tabs-only="true"/>
         <div class="hc-toolbar"><span class="muted" aria-live="polite">{{ __('staff.tasks.mine_total', ['count' => number_format($total)]) }}</span></div>
         @if($projects->isEmpty())
             <x-hc.empty :title="$responsible ? __('staff.tasks.mine_none') : __('staff.tasks.mine_unassigned')" icon="task">{{ $responsible ? __('staff.tasks.mine_none_hint') : __('staff.tasks.mine_unassigned_hint') }}</x-hc.empty>
@@ -37,38 +35,10 @@
     </x-hc.card>
 @else
     <x-hc.card :flush="true">
-        <div class="hc-filters"><div class="hc-filters-grid" style="--cols:4">
-            <div class="hc-field"><label class="hc-label" for="tb-kind">{{ __('staff.tasks.kind') }}</label>
-                <select id="tb-kind" class="hc-select" wire:model.live="kind"><option value="f">{{ __('staff.tasks.funded') }}</option><option value="a">{{ __('staff.tasks.applications') }}</option></select></div>
-            <div class="hc-field"><label class="hc-label" for="tb-state">{{ __('staff.tasks.state') }}</label>
-                <select id="tb-state" class="hc-select" wire:model.live="state"><option value="">{{ __('staff.tasks.any') }}</option>@foreach($options['states'] as $s)<option value="{{ $s->id }}">{{ $name($s) }}</option>@endforeach</select></div>
-            <div class="hc-field"><label class="hc-label" for="tb-donor">{{ __('staff.tasks.donor') }}</label>
-                <select id="tb-donor" class="hc-select" wire:model.live="donor"><option value="">{{ __('staff.tasks.any') }}</option>@foreach($options['donors'] as $d)<option value="{{ $d->id }}">{{ $d->abbreviation ?: $name($d) }}</option>@endforeach</select></div>
-            <div class="hc-field"><label class="hc-label" for="tb-type">{{ __('staff.tasks.type') }}</label>
-                <select id="tb-type" class="hc-select" wire:model.live="type"><option value="">{{ __('staff.tasks.any') }}</option>@foreach($options['types'] as $t)<option value="{{ $t->id }}">{{ $name($t) }}</option>@endforeach</select></div>
-            <div class="hc-field grow"><label class="hc-label" for="tb-q">{{ __('staff.tasks.search') }}</label>
-                <input id="tb-q" class="hc-input" type="search" wire:model.live.debounce.400ms="q" maxlength="100" autocomplete="off"></div>
-        </div>
-        <details style="margin-block-start:12px"><summary>{{ __('staff.tasks.task_filters') }}</summary>
-            <div class="hc-filters-grid" style="--cols:4;margin-block-start:8px">
-                @foreach($columns as $c)
-                    <div class="hc-field"><label class="hc-label" for="tb-t{{ $c->id }}">{{ $c->label }}</label>
-                        <select id="tb-t{{ $c->id }}" class="hc-select" wire:model.live="tasks.{{ $c->id }}"><option value="">{{ __('staff.tasks.any') }}</option><option value="1">{{ __('staff.tasks.done') }}</option><option value="0">{{ __('staff.tasks.open') }}</option></select></div>
-                @endforeach
-            </div>
-        </details></div>
-        <div class="hc-toolbar" style="align-items:center;flex-wrap:wrap">
-            @if($permitted->count() > 1)
-                <div class="hc-chips" role="group" aria-label="{{ __('staff.tasks.city') }}">
-                    @foreach($permitted as $c)<button type="button" class="hc-chip" wire:click="toggleCity({{ $c->id }})" aria-pressed="{{ in_array((int) $c->id, array_map('intval', $this->cities), true) ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }}</button>@endforeach
-                </div>
-            @endif
-            <span class="muted" style="margin-inline-start:auto" aria-live="polite">{{ __('staff.tasks.total', ['count' => number_format($rows->total())]) }}</span>
-            @if($canExport)
-                <x-hc.export-buttons to="tasks.board.export" :query="$query" :private="trim($this->q) !== ''"/>
-            @endif
-            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('projects.clear_filters') }}</x-hc.button>
-        </div>
+        {{-- X7 T10b: the shared list bar: tabs with counts, search, cities, filters drawer (multi-choice) and one Excel button for every matching project. --}}
+        <x-hc.list-bar :bar="$listBar" search-model="q" :export="true">
+            <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
+        </x-hc.list-bar>
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($rows->total() === 0)
                 <x-hc.empty :title="__('staff.tasks.empty')" icon="task"/>

@@ -227,18 +227,19 @@ final class FamilyService
         return array_map('intval', (array) $row);
     }
 
+    /** Extra drawer filters. The project pair is OR'ed (both chosen = any), children is AND'ed. */
+    public const EXTRAS = ['children', 'projects', 'noprojects'];
+
     /**
-     * One page of households with their members and projects.
+     * The searched households with the drawer filters (sizes, extras) and, unless `$withQuick` is false, the tab (quick) filter.
      *
      * @param  list<int>  $cities  from cityIds()
-     * @param  array{search?: string, quick?: string, size?: string, sort?: string, dir?: string}  $filters
-     * @param  ?array<string, int>  $totals  totals() of the same cities and search: spares counting the pages again
+     * @param  array{search?: string, quick?: string, size?: string|list<string>, extras?: list<string>}  $filters
      */
-    public function page(array $cities, array $filters, int $perPage, ?array $totals = null): LengthAwarePaginator
+    private function filtered(array $cities, array $filters, bool $withQuick = true): Builder
     {
-        $search = (string) ($filters['search'] ?? '');
-        $query = $this->listQuery($cities, $search);
-        match ($filters['quick'] ?? '') {
+        $query = $this->listQuery($cities, (string) ($filters['search'] ?? ''));
+        $withQuick && match ($filters['quick'] ?? '') {
             'attention' => $query->whereRaw(self::attentionSql()),
             'shared' => $query->whereNotNull('sh.holders')->where('h.head_id', '>', 0),
             'children' => $query->where('h.children', '>', 0),
@@ -247,11 +248,53 @@ final class FamilyService
             'noprojects' => $query->where('h.has_project', 0),
             default => null,
         };
-        if (isset(self::SIZES[$filters['size'] ?? ''])) {
-            [$least, $most] = self::SIZES[$filters['size']];
-            $query->where('h.members', '>=', $least);
-            $most === null || $query->where('h.members', '<=', $most);
+        $sizes = array_values(array_filter((array) ($filters['size'] ?? []), fn ($k) => isset(self::SIZES[$k])));
+        if ($sizes !== []) {
+            $query->where(function (Builder $any) use ($sizes) {
+                foreach ($sizes as $key) {
+                    [$least, $most] = self::SIZES[$key];
+                    $any->orWhere(function (Builder $one) use ($least, $most) {
+                        $one->where('h.members', '>=', $least);
+                        $most === null || $one->where('h.members', '<=', $most);
+                    });
+                }
+            });
         }
+        $extras = array_values(array_intersect((array) ($filters['extras'] ?? []), self::EXTRAS));
+        in_array('children', $extras, true) && $query->where('h.children', '>', 0);
+        // With and without projects together mean "any".
+        if (in_array('projects', $extras, true) xor in_array('noprojects', $extras, true)) {
+            $query->where('h.has_project', in_array('projects', $extras, true) ? 1 : 0);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Households per tab under the search, cities, sizes and extras (the tab's own filter left out).
+     *
+     * @param  list<int>  $cities
+     * @return array{households: int, attention: int, shared: int, noworker: int}
+     */
+    public function tabCounts(array $cities, array $filters): array
+    {
+        $row = $this->filtered($cities, $filters, false)->selectRaw('COUNT(*) as households,
+            SUM(CASE WHEN '.self::attentionSql().' THEN 1 ELSE 0 END) as attention,
+            SUM(CASE WHEN sh.holders IS NOT NULL AND h.head_id > 0 THEN 1 ELSE 0 END) as shared,
+            SUM(CASE WHEN h.working = 0 THEN 1 ELSE 0 END) as noworker')->first();
+
+        return array_map('intval', (array) $row);
+    }
+
+    /** The number of households the list shows under these filters (the export's row count). */
+    public function countHouseholds(array $cities, array $filters): int
+    {
+        return (int) $this->filtered($cities, $filters)->count();
+    }
+
+    /** The ordering of the list: the sort key (default the head's name) in its direction, then the household. */
+    private function ordered(Builder $query, array $filters): Builder
+    {
         $sort = isset(self::SORTS[$filters['sort'] ?? '']) ? $filters['sort'] : 'head';
         $dir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : self::SORTS[$sort];
         foreach (match ($sort) {
@@ -262,12 +305,53 @@ final class FamilyService
         } as $column) {
             $query->orderBy($column, $dir);
         }
-        $query->orderBy('h.family_id')->orderBy('h.head_id')->select([
+
+        return $query->orderBy('h.family_id')->orderBy('h.head_id');
+    }
+
+    private function listSelect(Builder $query): Builder
+    {
+        return $query->select([
             'h.family_id', 'h.city_id', 'h.family_number', 'h.head_id', 'h.members', 'h.residents', 'h.working', 'h.children', 'h.incomplete', 'h.heads',
             'hp.first_name', 'hp.father_name', 'hp.last_name', DB::raw(ContactAccess::sql('hp.mobile', 'hp.city_id').' as mobile'), 'hp.family_size', 'hp.household_size', 'sh.holders',
         ]);
+    }
+
+    /**
+     * X7 T10a: every household the list shows (not one page) as flat rows for the Excel file, in the list's order. The mobile is the head's,
+     * read through ContactAccess (only with people.manage in the household's city); no national number is exported.
+     *
+     * @param  list<int>  $cities  from cityIds()
+     * @return \Generator<int, list<scalar|null>>
+     */
+    public function exportRows(array $cities, array $filters): \Generator
+    {
+        $query = $this->listSelect($this->ordered($this->filtered($cities, $filters), $filters));
+        $cityNames = DB::table('cities')->get(['id', 'name_ar', 'name_en'])->keyBy('id');
+        $en = app()->isLocale('en');
+        foreach ($query->lazy(500) as $h) {
+            $city = $cityNames[$h->city_id] ?? null;
+            yield [
+                $h->head_id > 0 && $h->first_name !== null ? PeopleService::fullName($h) : '', $city === null ? '' : ($en ? $city->name_en : $city->name_ar),
+                (string) ($h->mobile ?? ''), (string) $h->family_number, (int) $h->members, (int) $h->residents, (int) $h->working, (int) $h->children,
+            ];
+        }
+    }
+
+    /**
+     * One page of households with their members and projects.
+     *
+     * @param  list<int>  $cities  from cityIds()
+     * @param  array{search?: string, quick?: string, size?: string|list<string>, extras?: list<string>, sort?: string, dir?: string}  $filters
+     * @param  ?array<string, int>  $totals  totals() of the same cities and search: spares counting the pages again
+     */
+    public function page(array $cities, array $filters, int $perPage, ?array $totals = null): LengthAwarePaginator
+    {
+        $search = (string) ($filters['search'] ?? '');
+        $query = $this->listSelect($this->ordered($this->filtered($cities, $filters), $filters));
+        $narrowed = array_filter((array) ($filters['size'] ?? [])) !== [] || array_filter((array) ($filters['extras'] ?? [])) !== [];
         $known = match (true) {
-            $totals === null || isset(self::SIZES[$filters['size'] ?? '']) => null,
+            $totals === null || $narrowed => null,
             ($filters['quick'] ?? '') === '' => $totals['households'],
             // Only these totals count households; `children` counts people.
             in_array($filters['quick'], ['attention', 'shared', 'noworker'], true) => $totals[$filters['quick']],

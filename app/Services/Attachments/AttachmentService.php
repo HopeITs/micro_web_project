@@ -8,9 +8,11 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Lifecycle\LifecycleService;
+use App\Services\People\PeopleService;
 use App\Services\Staff\ProjectNotices;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -147,6 +149,17 @@ final class AttachmentService
 
     public function search(WebAccount $account, array $filters, int $perPage = 25): LengthAwarePaginator
     {
+        return $this->searchQuery($account, $filters)->paginate($perPage)->through(fn ($r) => $this->describe($r));
+    }
+
+    /**
+     * The visible attachments as the page shows them (the category grants, the owner reads and the cities of the account) with the page's
+     * search and filters, in the page's order. X7 T10b: `types` (attachment type ids) and `owners` (project / person) narrow it further.
+     *
+     * @param  array{q?: string, cities?: list<int>, category?: string|list<string>, types?: list<int>, owners?: list<string>, sort?: ?string, dir?: ?string}  $filters
+     */
+    public function searchQuery(WebAccount $account, array $filters, bool $ordered = true): Builder
+    {
         $projects = $this->access->cities($account, 'projects.view')->pluck('id')->map(fn ($id) => (int) $id)->all();
         $people = $this->access->cities($account, 'people.view')->pluck('id')->map(fn ($id) => (int) $id)->all();
         $grants = [];
@@ -178,8 +191,13 @@ final class AttachmentService
                     });
                 }
             });
-        if (($filters['category'] ?? '') !== '') {
-            $query->where('t.category', $filters['category']);
+        $categories = array_values(array_filter((array) ($filters['category'] ?? []), fn ($c) => is_string($c) && $c !== ''));
+        $categories !== [] && $query->whereIn('t.category', $categories);
+        $types = array_values(array_filter(array_map('intval', (array) ($filters['types'] ?? [])), fn ($id) => $id > 0));
+        $types !== [] && $query->whereIn('a.attachment_type_id', $types);
+        $owners = array_intersect(['project', 'person'], (array) ($filters['owners'] ?? []));
+        if ($owners !== [] && count($owners) === 1) {
+            in_array('project', $owners, true) ? $query->whereNotNull('a.project_id') : $query->whereNull('a.project_id');
         }
         $term = trim((string) ($filters['q'] ?? ''));
         if (preg_match('/\A[A-Za-z]{0,3}-?\s*(\d{1,10})\z/', $term, $m) === 1) {
@@ -188,12 +206,68 @@ final class AttachmentService
             // Every word must appear in the file name, the project name or the person's name (Arabic letters folded).
             TableSearch::apply($query, ['a.original_name', 'p.name', 'h.first_name', 'h.father_name', 'h.last_name'], $term);
         }
+        if (! $ordered) {
+            return $query;
+        }
         TableSort::apply($query, [
             'name' => 'a.original_name', 'type' => app()->isLocale('en') ? "COALESCE(NULLIF(t.name_en, ''), t.name_ar)" : 't.name_ar',
             'owner' => ['c.code', 'p.project_number', 'h.first_name', 'h.last_name'], 'city' => app()->isLocale('en') ? 'c.name_en' : 'c.name_ar', 'uploaded' => 'a.uploaded_at',
         ], $filters['sort'] ?? null, $filters['dir'] ?? null);
 
-        return $query->orderByDesc('a.uploaded_at')->orderByDesc('a.id')->paginate($perPage)->through(fn ($r) => $this->describe($r));
+        return $query->orderByDesc('a.uploaded_at')->orderByDesc('a.id');
+    }
+
+    /**
+     * How many attachments each category holds under the other filters (the category tabs); the count of every file the account may see
+     * is the sum plus the files without a category. Only categories the account may open are returned.
+     *
+     * @return array{total: int, by_category: array<string, int>}
+     */
+    public function categoryCounts(WebAccount $account, array $filters): array
+    {
+        $query = $this->searchQuery($account, ['category' => []] + $filters, false);
+        $by = $query->clone()->reorder()->select('t.category')->selectRaw('COUNT(*) as n')->groupBy('t.category')->pluck('n', 'category')->map(fn ($n) => (int) $n)->all();
+
+        return ['total' => (int) $query->clone()->reorder()->count(), 'by_category' => $by];
+    }
+
+    /** @return array<int, string> attachment type id => label, for the types of the categories the account holds in some city (never the personal photo) */
+    public function typeOptions(WebAccount $account): array
+    {
+        $categories = $this->categoryOptions($account);
+        $en = app()->isLocale('en');
+
+        return DB::table('attachment_types')->whereIn('category', $categories ?: ['-'])->where(fn ($q) => $q->whereNull('name_en')->orWhere('name_en', '!=', self::PHOTO))
+            ->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en'])->mapWithKeys(fn ($t) => [(int) $t->id => $en && $t->name_en ? (string) $t->name_en : (string) $t->name_ar])->all();
+    }
+
+    /**
+     * Every file the page's filters match, as names and metadata only (never contents), for the Excel export. An export needs its own
+     * grant (`reports.export`) in each city, on top of the page's; a city without it is left out, and none left is a refusal.
+     *
+     * @return \Generator<int, list<string|int|null>>
+     */
+    public function exportRows(WebAccount $account, array $filters): \Generator
+    {
+        $allowed = $this->access->cities($account, 'reports.export')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $asked = array_map('intval', $filters['cities'] ?? []);
+        $cities = $asked === [] ? $allowed : array_values(array_intersect($asked, $allowed));
+        if ($cities === []) {
+            $this->audit->record($account->id, 'access.denied', 'denied');
+            abort(403);
+        }
+        $this->audit->record($account->id, 'reports.exported', 'succeeded');
+        $query = $this->searchQuery($account, ['cities' => $cities] + $filters);
+        $en = app()->isLocale('en');
+
+        return (function () use ($query, $en) {
+            foreach ($query->lazy(500) as $r) {
+                $owner = $r->project_id ? $r->city_code.'-'.$r->project_number.($r->project_name ? ' '.$r->project_name : '') : PeopleService::fullName($r);
+                $type = $r->type_ar === null ? '' : ($en && $r->type_en ? $r->type_en : $r->type_ar);
+                yield [$en ? $r->city_en : $r->city_ar, (string) ($r->original_name ?: '#'.$r->id), $type, $r->category, $r->project_id ? 'project' : 'person', $owner,
+                    $r->uploaded_at ? substr((string) $r->uploaded_at, 0, 10) : '', $r->uploader, $r->extension];
+            }
+        })();
     }
 
     /** Categories the account holds in at least one city, for the page filter. */

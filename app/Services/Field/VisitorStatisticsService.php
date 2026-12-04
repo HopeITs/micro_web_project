@@ -53,7 +53,10 @@ final class VisitorStatisticsService
         return ['from' => now()->subYear()->toDateString(), 'to' => now()->toDateString()];
     }
 
-    /** @return array{from: string, to: string, type: ?int, cities: list<int>} */
+    /** The stage groups the tabs show: openings, M&E visits M1-M5, closings. */
+    public const GROUPS = ['opening' => ['Opening'], 'monitoring' => ['M1', 'M2', 'M3', 'M4', 'M5'], 'closing' => ['Closing']];
+
+    /** @return array{from: string, to: string, types: list<int>, stages: list<string>, cities: list<int>} the old single `type` still works */
     public static function clean(array $input): array
     {
         $defaults = self::defaults();
@@ -62,18 +65,31 @@ final class VisitorStatisticsService
         if ($from > $to) {
             throw ValidationException::withMessages(['from' => __('visits.statistics.errors.range')]);
         }
-        $type = filter_var($input['type'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $types = (array) ($input['types'] ?? []);
+        isset($input['type']) && $input['type'] !== '' && $types[] = $input['type'];
 
-        return ['from' => $from, 'to' => $to, 'type' => $type === false ? null : $type, 'cities' => array_values(array_filter(array_map('intval', (array) ($input['cities'] ?? []))))];
+        return ['from' => $from, 'to' => $to, 'types' => array_values(array_unique(array_filter(array_map('intval', array_filter($types, 'is_scalar'))))),
+            'stages' => array_values(array_intersect(self::STAGES, array_map('strval', (array) ($input['stages'] ?? [])))),
+            'cities' => array_values(array_filter(array_map('intval', (array) ($input['cities'] ?? []))))];
     }
 
-    /** @return array{rows: Collection, totals: array<string, int>, cityOptions: Collection, types: Collection, canExport: bool} */
+    /** @return array{rows: Collection, totals: array<string, int>, stageTotals: array<string, int>, cityOptions: Collection, types: Collection, canExport: bool} stageTotals: the visits per stage under every filter but the stages (the tabs) */
     public function report(WebAccount $account, array $filters, bool $export = false): array
     {
         $permitted = $this->permitted($account, $export);
         $all = $permitted->pluck('id')->map(fn ($id) => (int) $id)->all();
         $cities = array_values(array_intersect($filters['cities'], $all)) ?: $all;
         [$events, $assignments] = $this->events($cities, $filters);
+        $stageTotals = array_fill_keys(self::STAGES, 0);
+        foreach ($events as $stage) {
+            isset($stageTotals[$stage]) && $stageTotals[$stage]++;
+        }
+        $stageTotals['total'] = count($events);
+        if ($filters['stages'] ?? []) {
+            // Only the visits of the chosen stages count, for the visitors and for the totals.
+            $events = array_filter($events, fn ($stage) => in_array($stage, $filters['stages'], true));
+            $assignments = array_filter(array_map(fn (array $visits) => array_intersect_key($visits, $events), $assignments));
+        }
         $names = DB::table('web_accounts')->whereIn('id', array_keys($assignments) ?: [0])->pluck('username', 'id');
         $rows = collect($assignments)->map(function (array $visits, int $account) use ($events, $names) {
             $row = ['name' => (string) ($names[$account] ?? '#'.$account), 'stages' => array_fill_keys(self::STAGES, 0), 'total' => count($visits)];
@@ -89,7 +105,7 @@ final class VisitorStatisticsService
         }
         $totals['total'] = count($events);
 
-        return ['rows' => $rows, 'totals' => $totals, 'cityOptions' => $permitted, 'types' => DB::table('project_types')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
+        return ['rows' => $rows, 'totals' => $totals, 'stageTotals' => $stageTotals, 'cityOptions' => $permitted, 'types' => DB::table('project_types')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
             'canExport' => $this->cities($account, true)->isNotEmpty()];
     }
 
@@ -103,7 +119,7 @@ final class VisitorStatisticsService
                 $assign[$account][$event] = true;
             }
         };
-        $typed = fn ($query, string $column) => $filters['type'] ? $query->whereIn($column, DB::table('projects')->where('project_type_id', $filters['type'])->select('id')) : $query;
+        $typed = fn ($query, string $column) => ($filters['types'] ?? []) !== [] ? $query->whereIn($column, DB::table('projects')->whereIn('project_type_id', $filters['types'])->select('id')) : $query;
 
         $visits = $typed(DB::table('visits')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereBetween('visit_date', [$filters['from'], $filters['to']]), 'project_id')->get(['id', 'kind']);
         foreach ($visits as $v) {

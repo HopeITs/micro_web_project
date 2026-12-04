@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\AttachmentsIndex;
 use App\Livewire\KoboIndex;
 use App\Livewire\LookupEditor;
+use App\Livewire\NotificationList;
 use App\Livewire\ProfessionMeetingForm;
 use App\Livewire\ProfessionMeetingList;
 use App\Livewire\SpecialCaseList;
@@ -175,10 +176,10 @@ class TableToolsScenarioTest extends TestCase
         $page->call('sortBy', 'p.id; drop table projects')->assertSet('sortKey', '');
         Livewire::withQueryParams(['view' => 'grid', 'sort' => '1) or sleep(1', 'q' => 'سر'])->test(TaskBoard::class)->assertSet('q', '')->assertOk();
 
-        // Without a search the export is a plain link carrying the sort; with one it goes through a single-use token.
-        $page->call('sortBy', 'number')->assertSee('sort=number', false)->assertSee('/task-board/export?', false);
+        // X7 T10b: the export is one Excel button on the shared bar and always goes through a single-use token (the search never travels in a link).
+        $page->call('sortBy', 'number')->assertSeeHtml('data-export="xlsx"');
         $first = $page->viewData('rows')->first();
-        $page->set('q', $first->code.'-'.$first->project_number)->assertDontSee('/task-board/export?', false);
+        $page->set('q', $first->code.'-'.$first->project_number);
         $page->call('exportList', 'csv');
         $url = $page->effects['redirect'];
         $this->assertStringContainsString('snapshot=', $url);
@@ -300,41 +301,50 @@ class TableToolsScenarioTest extends TestCase
         $found = $page->viewData('results')['rows'];
         $this->assertNotEmpty($found);
         $this->assertLessThan($all, count($found));
-        $page->assertSee('wire:click="exportList(\'xlsx\')"', false)->call('exportList', 'csv');
+        $page->assertSee('wire:click="exportTable(\'xlsx\')"', false)->call('exportTable', 'csv');
         $url = $page->effects['redirect'];
         $this->assertStringNotContainsString('q=', $url);
         $this->assertCount(count($found) + 1, $this->csv($this->get($url)->assertOk()->streamedContent()));
-        // A project number may travel in the link, and the file follows it.
-        $page->set('search', $row['context']['number'])->assertSee('q='.$row['context']['number'], false);
+        // The one Excel button always goes through the token; an old direct link with a project number still works and the file follows it.
+        $page->set('search', $row['context']['number'])->call('exportTable', 'csv');
+        $this->assertCount(count($page->viewData('results')['rows']) + 1, $this->csv($this->get($page->effects['redirect'])->assertOk()->streamedContent()));
         $lines = $this->csv($this->get('/ar/kobo/export?format=csv&q='.$row['context']['number'])->assertOk()->streamedContent());
         $this->assertCount(count($page->viewData('results')['rows']) + 1, $lines);
         // Typed text in the address is ignored: only numbers are read from it.
         $this->assertCount($all + 1, $this->csv($this->get('/ar/kobo/export?format=csv&q=zzz')->assertOk()->streamedContent()));
     }
 
-    public function test_notification_search_is_posted_kept_in_the_session_and_followed_by_the_export(): void
+    public function test_notification_list_searches_live_keeps_the_search_private_and_exports_what_is_shown(): void
     {
         $me = $this->as('role.administrator');
         $city = $this->city('DAM');
-        foreach ([['أمّ جورج', '2026-01-05'], ['سعيد', '2026-02-05'], ['بسّام', '2026-03-05']] as [$title, $date]) {
-            $this->notice(['city_id' => $city, 'account_id' => $me->id, 'kind' => 'message', 'notice_date' => $date, 'title' => $title, 'body' => 'نص '.$date]);
+        foreach ([['أمّ جورج', '2026-01-05', 'message'], ['سعيد', '2026-02-05', 'message'], ['بسّام', '2026-03-05', 'visit']] as [$title, $date, $kind]) {
+            $this->notice(['city_id' => $city, 'account_id' => $me->id, 'kind' => $kind, 'notice_date' => $date, 'title' => $title, 'body' => 'نص '.$date]);
         }
         $this->get('/ar/notifications?sort=date&dir=asc')->assertOk()->assertSeeInOrder(['أمّ جورج', 'سعيد', 'بسّام'])->assertSee('aria-sort="ascending"', false);
         $this->get('/ar/notifications?sort=date&dir=desc')->assertOk()->assertSeeInOrder(['بسّام', 'سعيد', 'أمّ جورج']);
+        // The old kind link still works.
+        $this->get('/ar/notifications?kind=visit')->assertOk()->assertSee('بسّام')->assertDontSee('أمّ جورج');
 
-        $this->post('/ar/table-search/notifications', ['q' => 'ام جورج', 'back' => 'kind=message&page=3&q=leak'])->assertRedirect(route('notifications.index', ['locale' => 'ar', 'kind' => 'message']));
-        $this->get('/ar/notifications?kind=message')->assertOk()->assertSee('أمّ جورج')->assertDontSee('سعيد')->assertDontSee('بسّام');
-        $csv = $this->get('/ar/notifications/export?format=csv')->assertOk()->streamedContent();
+        $list = Livewire::test(NotificationList::class)->assertSee('أمّ جورج')->assertSee('بسّام');
+        // Tabs with counts: all (3), message (2), visit (1); a click narrows the list, a second click on the open tab shows all again.
+        $list->assertSeeHtml('data-tab="message"')->assertSeeHtml('data-tab="visit"');
+        $list->call('selectTab', 'message')->assertSee('أمّ جورج')->assertSee('سعيد')->assertDontSee('بسّام');
+        $list->call('selectTab', 'message')->assertSee('بسّام');
+        $list->call('selectTab', 'visit')->assertDontSee('سعيد')->assertSee('بسّام');
+        // The search is live and never in the address.
+        $list->call('selectTab', 'all')->set('search', 'ام جورج')->assertSee('أمّ جورج')->assertDontSee('سعيد')->assertDontSee('بسّام');
+        $list->call('exportTable', 'xlsx');
+        $url = $list->effects['redirect'];
+        $this->assertStringNotContainsString('q=', $url);
+        $this->assertStringNotContainsString('%D8', $url);
+        $csv = $this->get($url.'&format=csv')->assertOk()->streamedContent();
         $this->assertStringContainsString('أمّ جورج', $csv);
         $this->assertStringNotContainsString('سعيد', $csv);
-        // Another account does not inherit the search.
+        // The token is single-use.
+        $this->get($url)->assertNotFound();
         $this->as('super.admin');
-        $this->get('/ar/notifications')->assertOk()->assertDontSee('value="ام جورج"', false);
-        $this->actingAs($me);
-        $this->post('/ar/table-search/notifications', ['q' => 'ام جورج', 'clear' => '1'])->assertRedirect();
-        $this->get('/ar/notifications')->assertOk()->assertSee('سعيد')->assertSee('أمّ جورج');
         $this->post('/ar/table-search/unknown', ['q' => 'x'])->assertNotFound();
-        $this->post('/ar/table-search/notifications', ['q' => str_repeat('x', 101)])->assertSessionHasErrors('q');
     }
 
     public function test_meetings_search_and_sort(): void
@@ -385,12 +395,12 @@ class TableToolsScenarioTest extends TestCase
         $names = fn (string $dir) => app(AccountAdminService::class)->index(auth()->user(), ['sort' => 'username', 'dir' => $dir])['rows']->getCollection()->pluck('username')->map(fn ($n) => strtolower($n))->all();
         $this->assertOrdered($names('asc'), 'asc');
         $this->assertOrdered($names('desc'), 'desc');
-        $this->get('/ar/admin/accounts?sort=username&dir=desc&q=role')->assertOk()->assertSee('name="sort" value="username"', false)->assertSee('role.monitoring');
+        $this->get('/ar/admin/accounts?sort=username&dir=desc&q=role')->assertOk()->assertSee('aria-sort="descending"', false)->assertSee('role.monitoring'); // X7 T10d: the live list keeps the sort in its own state
         $this->get('/ar/admin/accounts?sort=password_hash')->assertOk()->assertDontSee('aria-sort="ascending"', false);
-        $this->get('/ar/admin/accounts?dir=up')->assertSessionHasErrors('dir');
+        $this->get('/ar/admin/accounts?dir=up')->assertOk(); // X7 T10d: a nonsense direction is ignored by the live list
 
         app(AccountAuditTrail::class)->record(auth()->id(), 'people.view', 'succeeded', $this->city('DAM'));
-        $this->get('/ar/admin/audit?sort=action&dir=asc')->assertOk()->assertSee('aria-sort="ascending"', false)->assertSee('sort=action', false);
+        $this->get('/ar/admin/audit?sort=action&dir=asc')->assertOk()->assertSee('aria-sort="ascending"', false);
         $this->get('/ar/admin/audit/export?format=csv&sort=account&dir=desc')->assertOk();
         foreach ([['Rami', '2026-11-18 10:00:00', 'first-row'], ['Gabi', '2026-11-19 10:00:00', 'second-row']] as $i => [$user, $at, $text]) {
             DB::table('desktop_activity_log')->insert(['city_id' => $this->city('DAM'), 'legacy_id' => 900000 + $i, 'log_type' => $text, 'on_table' => 'Person', 'user_name' => $user, 'logged_at' => $at, 'seen' => false]);

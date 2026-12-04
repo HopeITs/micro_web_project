@@ -75,9 +75,8 @@ final class KoboResultsService
             ->leftJoin('people as pe', 'pe.id', '=', 'mr.person_id')
             ->leftJoin('project_subcategories as sc', 'sc.id', '=', 'p.project_subcategory_id')->leftJoin('careers as cr', 'cr.id', '=', 'p.career_id')
             ->whereNull('s.deleted_at')->where('s.is_deleted_in_kobo', false)->whereIn('s.sync_status', KoboReadService::STATUSES['imported'])->whereIn('s.city_id', $chosen);
-        if (($filters['form'] ?? '') !== '') {
-            $query->where('s.form_uid', $filters['form']);
-        }
+        $forms = KoboReadService::many($filters, 'forms', 'form');
+        $forms !== [] && $query->whereIn('s.form_uid', $forms);
         $date = DB::raw('COALESCE(mr.visit_date, v.visit_date, DATE(s.submitted_at))');
         ! empty($filters['from']) && $query->where($date, '>=', $filters['from']);
         ! empty($filters['to']) && $query->where($date, '<=', $filters['to']);

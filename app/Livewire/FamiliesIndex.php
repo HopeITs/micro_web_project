@@ -2,9 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\HasPlainListBar;
+use App\Models\WebAccount;
+use App\Services\AccountAccess;
 use App\Services\People\FamilyService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -13,9 +18,12 @@ use Livewire\WithPagination;
  * The families list: one row per household (beneficiary) of the permitted cities with live counts, searched on the server by any
  * member's name, national number or mobile and by the book number, filtered, sorted and paginated. The search text may be a name or a
  * national number, so it stays out of the URL (as on the people list); the URL keeps only city ids and filter codes.
+ * X7 T10a: drawn with the shared list bar (<x-hc.list-bar>); no registered dataset has one row per household, so the list keeps its own query
+ * and describes its multi-choice filters (HasPlainListBar). Tabs: all / need attention / shared book / nobody working, with counts.
  */
 class FamiliesIndex extends Component
 {
+    use HasPlainListBar;
     use WithPagination;
 
     /** Never kept in the URL: it may be a national number or a name. */
@@ -25,11 +33,17 @@ class FamiliesIndex extends Component
     #[Url(as: 'city', except: [])]
     public array $cities = [];
 
+    /** The tab: '' (all), attention, shared or noworker. An old link may still carry children / projects / noprojects: mount() moves them to `extras`. */
     #[Url(except: '')]
     public string $quick = '';
 
-    #[Url(except: '')]
-    public string $size = '';
+    /** Household sizes (keys of FamilyService::SIZES); an old link carried one key as a string. */
+    #[Url(except: [])]
+    public array|string $size = [];
+
+    /** Extra drawer filters (FamilyService::EXTRAS). */
+    #[Url(except: [])]
+    public array $extras = [];
 
     #[Url(except: 'head')]
     public string $sort = 'head';
@@ -38,6 +52,20 @@ class FamiliesIndex extends Component
     public string $dir = '';
 
     public int $perPage = 20;
+
+    public function mount(): void
+    {
+        $this->size = array_values(array_filter((array) $this->size, fn ($k) => isset(FamilyService::SIZES[$k])));
+        $this->extras = array_values(array_intersect(array_map('strval', $this->extras), FamilyService::EXTRAS));
+        if (in_array($this->quick, FamilyService::EXTRAS, true)) {
+            $this->extras = array_values(array_unique([...$this->extras, $this->quick]));
+            $this->quick = '';
+        } elseif (! in_array($this->quick, self::TABS, true)) {
+            $this->quick = '';
+        }
+    }
+
+    private const TABS = ['attention', 'shared', 'noworker'];
 
     public function updated(string $property): void
     {
@@ -52,11 +80,20 @@ class FamiliesIndex extends Component
         $this->resetPage();
     }
 
-    /** A quick filter is a switch: pressing the active one shows everything again. */
+    /** A quick filter is a switch: pressing the active one shows everything again. A project / children choice is a drawer filter. */
     public function setQuick(string $quick): void
     {
-        $this->quick = $quick !== $this->quick && in_array($quick, FamilyService::QUICK, true) ? $quick : '';
+        if (in_array($quick, FamilyService::EXTRAS, true)) {
+            $this->extras = in_array($quick, $this->extras, true) ? array_values(array_diff($this->extras, [$quick])) : [...$this->extras, $quick];
+        } else {
+            $this->quick = $quick !== $this->quick && in_array($quick, self::TABS, true) ? $quick : '';
+        }
         $this->resetPage();
+    }
+
+    public function selectTab(string $key): void
+    {
+        $this->setQuick($key === 'all' ? '' : $key);
     }
 
     public function sortBy(string $key): void
@@ -72,22 +109,89 @@ class FamiliesIndex extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'cities', 'quick', 'size');
+        $this->reset('search', 'cities', 'quick', 'size', 'extras');
         $this->resetPage();
+    }
+
+    // ---------------------------------------------------------------- the drawer filters (HasPlainListBar)
+
+    protected function plainFilters(): array
+    {
+        return [
+            'size' => ['label' => __('families.size'), 'options' => array_combine(array_keys(FamilyService::SIZES), array_map(fn ($k) => __('families.sizes.'.$k), array_keys(FamilyService::SIZES)))],
+            'extras' => ['label' => __('families.quick'), 'options' => array_combine(FamilyService::EXTRAS, array_map(fn ($k) => __('families.quicks.'.$k), FamilyService::EXTRAS))],
+        ];
+    }
+
+    protected function plainGet(string $key): array
+    {
+        return array_map('strval', $key === 'size' ? (array) $this->size : $this->extras);
+    }
+
+    protected function plainSet(string $key, array $values): void
+    {
+        $key === 'size' ? $this->size = $values : $this->extras = $values;
+    }
+
+    // ---------------------------------------------------------------- export (one Excel button: every household the filters match)
+
+    /** The cities of the list's scope where the account may export (reports.export, as the other lists). */
+    private function exportCities(array $ids): array
+    {
+        $account = auth()->user();
+        if (! $account instanceof WebAccount) {
+            return [];
+        }
+        $allowed = app(AccountAccess::class)->cities($account, 'reports.export')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return array_values(array_intersect($ids, $allowed));
+    }
+
+    public function canExportTable(): bool
+    {
+        $account = auth()->user();
+
+        return $account instanceof WebAccount && $this->exportCities(app(FamilyService::class)->cityIds($account)) !== [];
+    }
+
+    /** Hands the list state (search, cities, tab, filters, sort) to the export route through a single-use token kept server-side for five minutes. */
+    public function exportTable(string $format): void
+    {
+        $account = auth()->user();
+        abort_unless($format === 'xlsx' && $account instanceof WebAccount && $this->canExportTable(), 403);
+        $token = Str::random(40);
+        Cache::put('families-export:'.$token, ['account' => $account->id, 'state' => [
+            'search' => $this->search, 'cities' => $this->cities, 'quick' => $this->quick, 'size' => (array) $this->size, 'extras' => $this->extras, 'sort' => $this->sort, 'dir' => $this->dir,
+        ]], now()->addMinutes(5));
+        $this->redirect(route('families.export', ['locale' => app()->getLocale(), 'token' => $token]));
+    }
+
+    private function filters(): array
+    {
+        return ['search' => $this->search, 'quick' => $this->quick, 'size' => (array) $this->size, 'extras' => $this->extras, 'sort' => $this->sort, 'dir' => $this->dir];
     }
 
     public function render(FamilyService $families): View
     {
         $account = auth()->user();
         $ids = $families->cityIds($account, $this->cities);
-        $filters = ['search' => $this->search, 'quick' => $this->quick, 'size' => $this->size, 'sort' => $this->sort, 'dir' => $this->dir];
+        $filters = $this->filters();
 
         $totals = $families->totals($ids, $this->search);
+        $households = $families->page($ids, $filters, $this->perPage, $totals);
+        $counts = $families->tabCounts($ids, $filters);
+        $en = app()->isLocale('en');
+        $cityOptions = DB::table('cities')->whereIn('id', $families->cityIds($account))->orderBy('id')->get(['id', 'code', 'name_ar', 'name_en']);
+        $tab = fn (string $key, int $count, ?string $tone) => ['key' => $key, 'label' => $key === 'all' ? __('hc.list_bar.all') : __('families.tiles.'.$key), 'count' => $count,
+            'active' => ($key === 'all' ? '' : $key) === $this->quick, 'tone' => $tone];
+        $tabs = [$tab('all', $counts['households'], null), $tab('attention', $counts['attention'], 'warn'), $tab('shared', $counts['shared'], 'info'), $tab('noworker', $counts['noworker'], null)];
+        $bar = $this->plainBar($tabs, $households->total(), $this->search, __('families.search_placeholder'),
+            $cityOptions->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all(), $this->cities, $this->canExportTable());
 
         return view('livewire.families-index', [
-            'households' => $families->page($ids, $filters, $this->perPage, $totals),
+            'households' => $households,
             'totals' => $totals,
-            'cityOptions' => DB::table('cities')->whereIn('id', $families->cityIds($account))->orderBy('id')->get(['id', 'code', 'name_ar', 'name_en']),
+            'listBar' => $bar,
             'direction' => $this->dir ?: (FamilyService::SORTS[$this->sort] ?? 'asc'),
         ]);
     }

@@ -66,7 +66,7 @@ final class TaskBoardService
     }
 
     /**
-     * @param  array{kind?: ?string, cities?: list<int>, q?: ?string, state?: ?int, donor?: ?int, type?: ?int, tasks?: array<int, string>, sort?: ?string, dir?: ?string}  $filters
+     * @param  array{kind?: ?string, cities?: list<int>, q?: ?string, state?: int|list<int>|null, donor?: int|list<int>|null, type?: int|list<int>|null, tasks?: array<int, string|list<string>>, sort?: ?string, dir?: ?string}  $filters
      */
     public function board(WebAccount $account, array $filters): array
     {
@@ -81,7 +81,7 @@ final class TaskBoardService
     }
 
     /** @return array{0: Builder, 1: list<int>, 2: Collection, 3: string, 4: Collection} query, shown cities, task columns, board kind, permitted cities */
-    private function boardQuery(WebAccount $account, array $filters, string $event, bool $export = false): array
+    private function boardQuery(WebAccount $account, array $filters, ?string $event, bool $export = false): array
     {
         $permitted = $this->cities($account);
         if ($export) {
@@ -96,22 +96,26 @@ final class TaskBoardService
         $selected = array_values(array_intersect(array_map('intval', $filters['cities'] ?? []), $permitted->pluck('id')->map(fn ($id) => (int) $id)->all()));
         $ids = $selected !== [] ? $selected : $permitted->pluck('id')->map(fn ($id) => (int) $id)->all();
         $columns = $this->columns($kind);
-        $this->audit->record($account->id, $event, 'succeeded');
+        $event === null || $this->audit->record($account->id, $event, 'succeeded');
 
         $query = DB::table('projects as p')->join('cities as ci', 'ci.id', '=', 'p.city_id')->whereIn('p.city_id', $ids)->whereNull('p.deleted_at');
         $query->whereExists(function (Builder $s) use ($kind, $filters) {
             $s->selectRaw('1')->from('project_state_history as h')->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at');
             $kind === 'f' && $s->whereIn('h.project_state_id', $this->fundedStates() ?: [0]);
-            ! empty($filters['state']) && $s->where('h.project_state_id', (int) $filters['state']);
+            $states = self::ids($filters['state'] ?? null);
+            $states !== [] && $s->whereIn('h.project_state_id', $states);
         });
-        ! empty($filters['donor']) && $query->where('p.donor_id', (int) $filters['donor']);
-        ! empty($filters['type']) && $query->where('p.project_type_id', (int) $filters['type']);
+        // X7 T10b: state, donor and type take several values (one or a list); a scalar from an old link still works.
+        ($donors = self::ids($filters['donor'] ?? null)) !== [] && $query->whereIn('p.donor_id', $donors);
+        ($types = self::ids($filters['type'] ?? null)) !== [] && $query->whereIn('p.project_type_id', $types);
         foreach ($filters['tasks'] ?? [] as $task => $flag) {
-            if (! $columns->contains('id', (int) $task) || ! in_array((string) $flag, ['0', '1'], true)) {
+            // One flag ("1" done, "0" open) or both (the project has the task, in either state).
+            $flags = array_values(array_unique(array_filter(array_map('strval', (array) $flag), fn ($f) => in_array($f, ['0', '1'], true))));
+            if (! $columns->contains('id', (int) $task) || $flags === []) {
                 continue;
             }
             $query->whereExists(fn (Builder $t) => $t->selectRaw('1')->from('project_tasks as t')->whereColumn('t.project_id', 'p.id')->whereNull('t.deleted_at')
-                ->where('t.task_definition_id', (int) $task)->where('t.state', (string) $flag === '1' ? 1 : 0));
+                ->where('t.task_definition_id', (int) $task)->whereIn('t.state', array_map('intval', $flags)));
         }
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
@@ -138,6 +142,20 @@ final class TaskBoardService
         }
 
         return [$query->select(['p.id', 'p.city_id', 'p.project_number', 'p.name', 'p.donor_id', 'p.project_type_id', 'ci.code', 'ci.name_en as city_en', 'ci.name_ar as city_ar']), $ids, $columns, $kind, $permitted];
+    }
+
+    /** @return list<int> positive ids from one value or a list */
+    public static function ids(mixed $value): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', array_filter((array) $value, fn ($v) => is_scalar($v))), fn ($id) => $id > 0)));
+    }
+
+    /** How many projects a board lists under the filters (the tab counts); not an audited reading. */
+    public function count(WebAccount $account, array $filters): int
+    {
+        [$query] = $this->boardQuery($account, $filters, null);
+
+        return (int) $query->count();
     }
 
     /** @return list<string> the keys the grid may be sorted by: the fixed columns and one per task of the board */
@@ -171,7 +189,7 @@ final class TaskBoardService
     }
 
     /** Filter lists of the board: the states it lists, the donors and the project types. */
-    private function options(string $kind): array
+    public function options(string $kind): array
     {
         $states = DB::table('project_states');
         $kind === 'f' && $states->whereIn('id', $this->fundedStates() ?: [0]);
@@ -290,14 +308,14 @@ final class TaskBoardService
      *
      * @return array{cities: Collection, projects: Collection, total: int, responsible: bool}
      */
-    public function mine(WebAccount $account): array
+    public function mine(WebAccount $account, bool $audit = true): array
     {
         $permitted = $this->cities($account);
         if ($permitted->isEmpty()) {
             $this->audit->record($account->id, 'access.denied', 'denied');
             abort(403);
         }
-        $this->audit->record($account->id, 'tasks.mine', 'succeeded');
+        $audit && $this->audit->record($account->id, 'tasks.mine', 'succeeded');
         $en = app()->isLocale('en');
         $ids = $permitted->pluck('id')->map(fn ($id) => (int) $id)->all();
         $assigned = DB::table('account_city_tasks')->where('account_id', $account->id)->whereIn('city_id', $ids)->whereNull('revoked_at')->get(['city_id', 'task_definition_id']);

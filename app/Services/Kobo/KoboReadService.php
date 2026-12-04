@@ -89,22 +89,34 @@ final class KoboReadService
         'c.code as city_code', 'f.visit_type', 'f.visit_category', 'p.id as project_id', 'p.project_number', 'pe.first_name', 'pe.father_name', 'pe.last_name',
         'mr.visit_number', 'mr.me_visit_id', 'mr.visit_date as me_date', 'v.visit_date as opening_date', 'v.kind as visit_kind'];
 
+    /** A multi-choice filter as a list: the plural key, plus the single value the old addresses carried. @return list<string> */
+    public static function many(array $filters, string $plural, string $single): array
+    {
+        $values = array_filter((array) ($filters[$plural] ?? []), 'is_scalar');
+        isset($filters[$single]) && is_scalar($filters[$single]) && $filters[$single] !== '' && $values[] = $filters[$single];
+
+        return array_values(array_unique(array_map('strval', $values)));
+    }
+
     /**
-     * @param  array{cities?: list<int>, status?: string, type?: string, form?: string, from?: ?string, to?: ?string, q?: string, sort?: ?string, dir?: ?string}  $filters
+     * @param  array{cities?: list<int>, statuses?: list<string>, types?: list<string>, forms?: list<string>, from?: ?string, to?: ?string, q?: string, sort?: ?string, dir?: ?string}  $filters
+     *                                                                                                                                                                                            (the single status / type / form of the old addresses still work)
      */
     public function submissions(WebAccount $account, array $filters): LengthAwarePaginator
     {
         $query = $this->base($this->permitted($account, $filters['cities'] ?? []));
-        if (isset(self::STATUSES[$filters['status'] ?? ''])) {
-            $statuses = self::STATUSES[$filters['status']];
-            $query->where(fn ($q) => $q->whereIn('s.sync_status', $statuses)->when($filters['status'] === 'deleted', fn ($d) => $d->orWhere('s.is_deleted_in_kobo', true)));
+        $groups = array_values(array_intersect(array_keys(self::STATUSES), self::many($filters, 'statuses', 'status')));
+        if ($groups !== []) {
+            $query->where(function ($any) use ($groups) {
+                foreach ($groups as $group) {
+                    $any->orWhere(fn ($q) => $q->whereIn('s.sync_status', self::STATUSES[$group])->when($group === 'deleted', fn ($d) => $d->orWhere('s.is_deleted_in_kobo', true)));
+                }
+            });
         }
-        if (in_array($filters['type'] ?? '', ['opening', 'monitoring', 'final'], true)) {
-            $query->where('f.visit_type', $filters['type']);
-        }
-        if (($filters['form'] ?? '') !== '') {
-            $query->where('s.form_uid', $filters['form']);
-        }
+        $types = array_values(array_intersect(['opening', 'monitoring', 'final'], self::many($filters, 'types', 'type')));
+        $types !== [] && $query->whereIn('f.visit_type', $types);
+        $forms = self::many($filters, 'forms', 'form');
+        $forms !== [] && $query->whereIn('s.form_uid', $forms);
         $date = DB::raw('COALESCE(mr.visit_date, v.visit_date, DATE(s.submitted_at))');
         if (! empty($filters['from'])) {
             $query->where($date, '>=', $filters['from']);
@@ -217,6 +229,7 @@ final class KoboReadService
         }
         $out['conflicts'] = DB::table('kobo_sync_conflicts')->whereNull('deleted_at')->whereIn('city_id', $this->permitted($account, $cities))->whereNotIn('state', ['resolved'])->count();
         $out['reviews'] = DB::table('kobo_person_reviews')->whereNull('deleted_at')->whereIn('city_id', $this->permitted($account, $cities))->whereNotIn('state', ['confirmed'])->count();
+        $out['visitors'] = DB::table('kobo_user_mappings')->whereNull('deleted_at')->whereIn('city_id', $this->permitted($account, $cities))->count();
 
         return $out;
     }

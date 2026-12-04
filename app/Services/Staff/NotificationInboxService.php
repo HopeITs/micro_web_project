@@ -32,6 +32,8 @@ final class NotificationInboxService
     public const AHEAD_DAYS = 3;
 
     /** The sortable columns of the box. */
+    public const KINDS = ['message', 'visit', 'clearance', 'payment', 'trophy', 'executive_file', 'state', 'purchases'];
+
     public const SORT_KEYS = ['project', 'kind', 'title', 'date', 'sender'];
 
     public function __construct(private AccessRoles $roles, private AccountAccess $access, private AccountAuditTrail $audit, private NoticeService $notices) {}
@@ -57,7 +59,7 @@ final class NotificationInboxService
     }
 
     /**
-     * @param  array{cities?: list<int>, kind?: ?string, q?: ?string, sort?: ?string, dir?: ?string}  $filters
+     * @param  array{cities?: list<int>, kind?: string|list<string>|null, senders?: list<int>, q?: ?string, sort?: ?string, dir?: ?string}  $filters
      * @return array{rows: LengthAwarePaginator, cities: Collection}
      */
     public function inbox(WebAccount $account, array $filters): array
@@ -86,7 +88,7 @@ final class NotificationInboxService
      *
      * @return array{0: Collection, 1: list<int>}
      */
-    private function scope(WebAccount $account, array $filters, string $event): array
+    private function scope(WebAccount $account, array $filters, ?string $event): array
     {
         $permitted = $this->cities($account);
         if ($permitted->isEmpty()) {
@@ -95,7 +97,7 @@ final class NotificationInboxService
         }
         $selected = array_values(array_intersect($filters['cities'] ?? [], $permitted->pluck('id')->all()));
         $ids = array_map('intval', $selected !== [] ? $selected : $permitted->pluck('id')->all());
-        $this->audit->record($account->id, $event, 'succeeded');
+        $event === null || $this->audit->record($account->id, $event, 'succeeded');
 
         return [$permitted, $ids];
     }
@@ -267,7 +269,35 @@ final class NotificationInboxService
     /** Narrows the box to one kind of notice (message, visit, payment, ...) when the filter asks for it. */
     private function withKind(Builder $query, array $filters): Builder
     {
-        return ! empty($filters['kind']) ? $query->where('n.kind', (string) $filters['kind']) : $query;
+        $kinds = array_values(array_intersect(self::KINDS, array_map('strval', (array) ($filters['kind'] ?? []))));
+        $query = $kinds !== [] ? $query->whereIn('n.kind', $kinds) : $query;
+        $senders = array_values(array_filter(array_map('intval', (array) ($filters['senders'] ?? [])), fn ($id) => $id > 0));
+
+        return $senders !== [] ? $query->whereIn('n.sender_account_id', $senders) : $query;
+    }
+
+    /**
+     * How many notices of the box each kind holds under the search, cities and sender filter (the kind tabs; not an audited reading).
+     *
+     * @return array{total: int, by_kind: array<string, int>}
+     */
+    public function kindCounts(WebAccount $account, array $filters): array
+    {
+        [, $ids] = $this->scope($account, $filters, null);
+        $query = $this->withKind($this->query($account, $ids), ['kind' => []] + $filters);
+        $this->search($query, (string) ($filters['q'] ?? ''));
+        $by = $query->clone()->reorder()->select('n.kind')->selectRaw('COUNT(*) as n')->groupBy('n.kind')->pluck('n', 'kind')->map(fn ($n) => (int) $n)->all();
+
+        return ['total' => array_sum($by), 'by_kind' => $by];
+    }
+
+    /** @return array<int, string> id => user name of the accounts that sent the notices of the box (for the sender filter) */
+    public function senders(WebAccount $account, array $cityIds = []): array
+    {
+        $ids = $cityIds !== [] ? $cityIds : $this->cities($account)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $senders = $this->query($account, $ids)->whereNotNull('n.sender_account_id')->reorder()->distinct()->pluck('n.sender_account_id')->map(fn ($id) => (int) $id)->all();
+
+        return DB::table('web_accounts')->whereIn('id', $senders ?: [0])->orderBy('username')->pluck('username', 'id')->map(fn ($u) => (string) $u)->all();
     }
 
     /** The unseen notices of the account's box in the cities, with each city's date horizon. */

@@ -4,86 +4,14 @@
     $locale = app()->getLocale();
 @endphp
 <div>
-    @include('partials.filters-style')
+    <x-hc.list-bar :bar="$listBar" search-model="q"/>
+    {{-- The display (counts per question, or the beneficiaries' answers) is not a filter: the same visits, shown two ways. --}}
+    <div class="hc-chips" role="group" aria-label="{{ __('visits.results.view') }}" style="margin-block-end:12px">
+        @foreach(\App\Services\Field\VisitResultsService::VIEWS as $v)
+            <button type="button" class="hc-chip" wire:click="$set('view', '{{ $v }}')" aria-pressed="{{ $filters['view'] === $v ? 'true' : 'false' }}">{{ __('visits.results.views.'.$v) }}</button>
+        @endforeach
+    </div>
     <x-hc.card :flush="true">
-        <div class="hc-filters"><div class="hc-filters-grid" style="--cols:5">
-            <div class="hc-field">
-                <label class="hc-label" for="vr-view">{{ __('visits.results.view') }}</label>
-                <select id="vr-view" class="hc-select" wire:model.live="view">
-                    @foreach(\App\Services\Field\VisitResultsService::VIEWS as $v)<option value="{{ $v }}">{{ __('visits.results.views.'.$v) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-visit">{{ __('visits.results.visit') }}</label>
-                <select id="vr-visit" class="hc-select" wire:model.live="visit">
-                    @foreach(\App\Services\Field\VisitResultsService::VISITS as $v)<option value="{{ $v }}">{{ __('visits.results.visits.'.$v) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-kind">{{ __('visits.results.kind') }}</label>
-                <select id="vr-kind" class="hc-select" wire:model.live="kind">
-                    @foreach(['o', 'v'] as $k)<option value="{{ $k }}">{{ __('visits.results.kinds.'.$k) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-from">{{ __('visits.results.from') }}</label>
-                <input id="vr-from" class="hc-input num ltr" type="date" wire:model.live="from">
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-to">{{ __('visits.results.to') }}</label>
-                <input id="vr-to" class="hc-input num ltr" type="date" wire:model.live="to">
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-type">{{ __('visits.results.type') }}</label>
-                <select id="vr-type" class="hc-select" wire:model.live="type">
-                    <option value="">{{ __('visits.results.all') }}</option>
-                    @foreach($types as $t)<option value="{{ $t->id }}">{{ $name($t) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-cat">{{ __('visits.results.category') }}</label>
-                <select id="vr-cat" class="hc-select" wire:model.live="category">
-                    <option value="">{{ __('visits.results.all') }}</option>
-                    @foreach($categories as $t)<option value="{{ $t->id }}">{{ $name($t) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-sub">{{ __('visits.results.subcategory') }}</label>
-                <select id="vr-sub" class="hc-select" wire:model.live="subcategory">
-                    <option value="">{{ __('visits.results.all') }}</option>
-                    @foreach($subcategories as $t)<option value="{{ $t->id }}">{{ $name($t) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field">
-                <label class="hc-label" for="vr-career">{{ __('visits.results.career') }}</label>
-                <select id="vr-career" class="hc-select" wire:model.live="career" @disabled($careers->isEmpty())>
-                    <option value="">{{ __('visits.results.all') }}</option>
-                    @foreach($careers as $t)<option value="{{ $t->id }}">{{ $name($t) }}</option>@endforeach
-                </select>
-            </div>
-            <div class="hc-field" style="align-self:center">
-                <label class="hc-check"><input type="checkbox" wire:model.live="last" @disabled(! str_starts_with($visit, 'M'))> {{ __('visits.results.last') }}</label>
-            </div>
-            <div class="hc-field grow">
-                <label class="hc-label" for="vr-q">{{ __('tables.search') }}</label>
-                <input id="vr-q" class="hc-input" type="search" wire:model.live.debounce.400ms="q" maxlength="100" placeholder="{{ __('tables.results_placeholder') }}" autocomplete="off">
-            </div>
-        </div></div>
-        <div class="hc-toolbar" style="align-items:center;flex-wrap:wrap">
-            @if($cityOptions->count() > 1)
-                <div class="hc-chips" role="group" aria-label="{{ __('visits.schedule.cities') }}">
-                    @foreach($cityOptions as $c)
-                        <button type="button" class="hc-chip" wire:click="toggleCity({{ $c->id }})" aria-pressed="{{ in_array((int) $c->id, array_map('intval', $this->cities), true) ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }} <span class="muted ltr">{{ $c->code }}</span></button>
-                    @endforeach
-                </div>
-            @endif
-            <span class="muted" style="margin-inline-start:auto" aria-live="polite">{{ __('visits.results.total', ['count' => number_format($total)]) }}</span>
-            @if($canExport)
-                <x-hc.export-buttons to="visits.results.export" :query="$query" :private="$filters['q'] !== ''"/>
-            @endif
-            <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('visits.schedule.clear') }}</x-hc.button>
-        </div>
-
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($total === 0)
                 <x-hc.empty :title="__('visits.results.none')" icon="chart">{{ __('visits.schedule.none_hint') }}</x-hc.empty>

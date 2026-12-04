@@ -102,36 +102,13 @@ final class AccountAdminService
      * @param  array{q?: ?string, city?: ?int, status?: ?string, role?: ?string, sort?: ?string, dir?: ?string}  $filters
      * @return array{rows: LengthAwarePaginator, cities: Collection}
      */
-    public function index(WebAccount $admin, array $filters): array
+    public function index(WebAccount $admin, array $filters, bool $record = true): array
     {
         $managed = $this->managed($admin);
         $cities = $this->cities($admin);
-        $this->audit->record($admin->id, 'accounts.list', 'succeeded');
-        $query = $this->visible($managed);
-        $search = trim((string) ($filters['q'] ?? ''));
-        if ($search !== '') {
-            TableSearch::apply($query, ['a.username', 'a.email'], $search);
-        }
-        if (in_array($filters['status'] ?? '', ['active', 'disabled'], true)) {
-            $filters['status'] === 'disabled' ? $query->whereNotNull('a.disabled_at') : $query->whereNull('a.disabled_at');
-        }
-        $city = ! empty($filters['city']) && in_array((int) $filters['city'], $managed, true) ? (int) $filters['city'] : null;
-        if ($city !== null) {
-            $query->where(function (Builder $c) use ($city) {
-                $c->whereExists(fn (Builder $q) => $q->selectRaw('1')->from('account_city_capabilities as g2')->whereColumn('g2.account_id', 'a.id')->whereNull('g2.revoked_at')->where('g2.city_id', $city))
-                    ->orWhereExists(fn (Builder $q) => $q->selectRaw('1')->from('account_legacy_links as l2')->whereColumn('l2.account_id', 'a.id')->where('l2.city_id', $city));
-            });
-        }
-        $role = (string) ($filters['role'] ?? '');
-        if (isset(AccessRoles::ROLES[$role])) {
-            $query->whereExists(fn (Builder $q) => $q->selectRaw('1')->from('account_city_roles as r2')->whereColumn('r2.account_id', 'a.id')->whereNull('r2.revoked_at')
-                ->where('r2.role', $role)->whereIn('r2.city_id', $city !== null ? [$city] : $managed));
-        }
-        TableSort::apply($query, [
-            'username' => 'a.username', 'email' => "NULLIF(a.email, '')",
-            'identities' => DB::table('account_legacy_links as sl')->whereColumn('sl.account_id', 'a.id')->whereIn('sl.city_id', $managed)->whereNull('sl.revoked_at')->selectRaw('COUNT(*)'),
-            'status' => 'CASE WHEN a.disabled_at IS NULL THEN 0 ELSE 1 END', 'created' => 'a.created_at',
-        ], $filters['sort'] ?? null, $filters['dir'] ?? null);
+        $record && $this->audit->record($admin->id, 'accounts.list', 'succeeded');
+        $query = $this->filtered($managed, $filters);
+        $this->sortQuery($query, $managed, $filters);
         $rows = $query->orderBy('a.username')->orderBy('a.id')->paginate(self::PER_PAGE, ['a.id', 'a.username', 'a.email', 'a.disabled_at', 'a.created_at', 'a.credential_legacy_user_id'])->withQueryString();
         $ids = $rows->getCollection()->pluck('id')->all();
         $roles = collect();
@@ -155,6 +132,92 @@ final class AccountAdminService
         }));
 
         return ['rows' => $rows, 'cities' => $cities];
+    }
+
+    /**
+     * X7 T10d: the filters of the list. `city`, `role` and `status` are one value (old addresses) or several (the multi-choice drawer);
+     * cities outside the administrator's own are ignored. `$without` leaves one filter out (the tab counts).
+     *
+     * @param  list<int>  $managed
+     */
+    private function filtered(array $managed, array $filters, ?string $without = null): Builder
+    {
+        $query = $this->visible($managed);
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            TableSearch::apply($query, ['a.username', 'a.email'], $search);
+        }
+        $statuses = array_values(array_intersect(['active', 'disabled'], array_map('strval', (array) ($filters['status'] ?? []))));
+        if ($without !== 'status' && count($statuses) === 1) {
+            $statuses[0] === 'disabled' ? $query->whereNotNull('a.disabled_at') : $query->whereNull('a.disabled_at');
+        }
+        $cities = array_values(array_intersect($managed, array_map('intval', (array) ($filters['city'] ?? []))));
+        if ($cities !== []) {
+            $query->where(function (Builder $c) use ($cities) {
+                $c->whereExists(fn (Builder $q) => $q->selectRaw('1')->from('account_city_capabilities as g2')->whereColumn('g2.account_id', 'a.id')->whereNull('g2.revoked_at')->whereIn('g2.city_id', $cities))
+                    ->orWhereExists(fn (Builder $q) => $q->selectRaw('1')->from('account_legacy_links as l2')->whereColumn('l2.account_id', 'a.id')->whereIn('l2.city_id', $cities));
+            });
+        }
+        $roles = array_values(array_filter(array_map('strval', (array) ($filters['role'] ?? [])), fn ($r) => isset(AccessRoles::ROLES[$r])));
+        if ($roles !== []) {
+            $query->whereExists(fn (Builder $q) => $q->selectRaw('1')->from('account_city_roles as r2')->whereColumn('r2.account_id', 'a.id')->whereNull('r2.revoked_at')
+                ->whereIn('r2.role', $roles)->whereIn('r2.city_id', $cities !== [] ? $cities : $managed));
+        }
+
+        return $query;
+    }
+
+    /**
+     * X7 T10d: the tab counts (enabled / disabled) under the search and every filter but the status; records nothing (the listing does).
+     *
+     * @return array{active: int, disabled: int}
+     */
+    public function statusCounts(WebAccount $admin, array $filters): array
+    {
+        $managed = $this->managed($admin);
+        $row = $this->filtered($managed, $filters, 'status')->selectRaw('SUM(CASE WHEN a.disabled_at IS NULL THEN 1 ELSE 0 END) as active_n, SUM(CASE WHEN a.disabled_at IS NULL THEN 0 ELSE 1 END) as disabled_n')->first();
+
+        return ['active' => (int) ($row->active_n ?? 0), 'disabled' => (int) ($row->disabled_n ?? 0)];
+    }
+
+    /**
+     * X7 T10d: every account the list matches, only what the list shows (user name, e-mail, roles by city, identities, status, created); no password,
+     * hash, token or national number is read. Recorded as `reports.exported`.
+     *
+     * @return iterable<int, list<string|int|null>>
+     */
+    public function exportRows(WebAccount $admin, array $filters): iterable
+    {
+        $managed = $this->managed($admin);
+        $this->audit->record($admin->id, 'reports.exported', 'succeeded');
+        $query = $this->filtered($managed, $filters);
+        $this->sortQuery($query, $managed, $filters);
+        $cities = $this->cities($admin)->keyBy('id');
+        $ar = app()->isLocale('ar');
+
+        return (function () use ($query, $managed, $cities, $ar) {
+            foreach ($query->orderBy('a.username')->orderBy('a.id')->select(['a.id', 'a.username', 'a.email', 'a.disabled_at', 'a.created_at'])->lazy(500) as $row) {
+                $roles = DB::table('account_city_roles')->where('account_id', $row->id)->whereIn('city_id', $managed)->whereNull('revoked_at')->orderBy('city_id')->orderBy('role')->get(['city_id', 'role']);
+                $text = $roles->map(fn ($r) => __('admin.bundles.'.$r->role).' ('.($cities->get((int) $r->city_id) ? ($ar ? $cities->get((int) $r->city_id)->name_ar : $cities->get((int) $r->city_id)->name_en) : '').')')->implode('; ');
+                $links = DB::table('account_legacy_links')->where('account_id', $row->id)->whereIn('city_id', $managed)->whereNull('revoked_at')->count();
+                yield [(string) $row->username, (string) $row->email, $text, $links, $row->disabled_at ? __('admin.disabled') : __('admin.active'), substr((string) $row->created_at, 0, 10)];
+            }
+        })();
+    }
+
+    public static function exportHeadings(): array
+    {
+        return [__('admin.username'), __('admin.email'), __('admin.roles_col'), __('admin.identities'), __('admin.status'), __('admin.created')];
+    }
+
+    /** @param  list<int>  $managed */
+    private function sortQuery(Builder $query, array $managed, array $filters): void
+    {
+        TableSort::apply($query, [
+            'username' => 'a.username', 'email' => "NULLIF(a.email, '')",
+            'identities' => DB::table('account_legacy_links as sl')->whereColumn('sl.account_id', 'a.id')->whereIn('sl.city_id', $managed)->whereNull('sl.revoked_at')->selectRaw('COUNT(*)'),
+            'status' => 'CASE WHEN a.disabled_at IS NULL THEN 0 ELSE 1 END', 'created' => 'a.created_at',
+        ], $filters['sort'] ?? null, $filters['dir'] ?? null);
     }
 
     /** The account with what the administrator may change: per-city roles and capabilities, e-mail, reviewed identities and candidates to link. */

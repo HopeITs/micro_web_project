@@ -6,6 +6,7 @@ use App\Livewire\AttachmentsIndex;
 use App\Livewire\KoboIndex;
 use App\Livewire\LookupEditor;
 use App\Livewire\ProfessionMeetingForm;
+use App\Livewire\ProfessionMeetingList;
 use App\Livewire\SpecialCaseList;
 use App\Livewire\TaskBoard;
 use App\Livewire\VisitResults;
@@ -23,6 +24,7 @@ use App\Services\Staff\AccountAdminService;
 use App\Services\Staff\AuditLogService;
 use App\Services\Staff\NotificationInboxService;
 use App\Services\Staff\TaskBoardService;
+use App\Support\Datasets\MeetingsSearchDataset;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Database\Seeders\DatabaseSeeder;
@@ -145,7 +147,7 @@ class TableToolsScenarioTest extends TestCase
             }
             $run('kobo', KoboReadService::SORT_KEYS, fn ($f) => app(KoboReadService::class)->submissions($account, $f)->total());
             $run('checklists', ChecklistListService::SORT_KEYS, fn ($f) => app(ChecklistListService::class)->page($account, $f)['rows']->total());
-            $run('meetings', ProfessionMeetingService::SORT_KEYS, fn ($f) => app(ProfessionMeetingService::class)->index($account, $f)['rows']->total());
+            $run('meetings', ProfessionMeetingService::SORT_KEYS, fn ($f) => app(ProfessionMeetingService::class)->list((new MeetingsSearchDataset)->query(), $f['sort'] ?? null, $f['dir'] ?? null)->total());
             $run('attachments', AttachmentService::SORT_KEYS, fn ($f) => app(AttachmentService::class)->search($account, $f)->total());
             $run('accounts', AccountAdminService::SORT_KEYS, fn ($f) => app(AccountAdminService::class)->index($account, $f)['rows']->total());
             $run('notifications', NotificationInboxService::SORT_KEYS, fn ($f) => app(NotificationInboxService::class)->inbox($account, $f)['rows']->total());
@@ -204,7 +206,7 @@ class TableToolsScenarioTest extends TestCase
         $this->assertSame($oldest, $dates($page)[0], 'The sort covers the whole list, not the page.');
         $this->assertOrdered($dates($page), 'asc');
 
-        $page->set('q', 'اعتراض')->assertDontSee('/special-cases/export?', false)->call('exportList', 'csv');
+        $page->set('search', 'اعتراض')->assertDontSee('/special-cases/export?', false)->call('exportList', 'csv');
         $url = $page->effects['redirect'];
         $this->assertStringNotContainsString('q=', $url);
         $lines = $this->csv($this->get($url)->assertOk()->streamedContent());
@@ -342,10 +344,10 @@ class TableToolsScenarioTest extends TestCase
         $this->assertNotNull($meeting);
         DB::table('profession_meetings')->where('id', $meeting->id)->update(['place' => 'قاعة الأمل', 'meeting_date' => '2020-01-02']);
         $this->get('/ar/profession-meetings?sort=date&dir=asc')->assertOk()->assertSeeInOrder(['2020-01-02'])->assertSee('data-smart="off"', false);
-        $this->post('/ar/table-search/meetings', ['q' => 'قاعه الامل'])->assertRedirect();
-        $total = fn (string $q) => app(ProfessionMeetingService::class)->index(auth()->user(), ['q' => $q])['rows']->total();
+        $list = fn (string $q) => Livewire::test(ProfessionMeetingList::class)->set('search', $q);
+        $total = fn (string $q) => $list($q)->viewData('rows')->total();
         $this->assertSame(1, $total('قاعه الامل'));
-        $this->get('/ar/profession-meetings')->assertOk()->assertSee('قاعة الأمل');
+        $list('قاعه الامل')->assertSee('قاعة الأمل');
         $career = DB::table('careers')->where('id', $meeting->career_id)->value('name_ar');
         if ($career !== null) {
             $this->assertGreaterThan(0, $total($career));

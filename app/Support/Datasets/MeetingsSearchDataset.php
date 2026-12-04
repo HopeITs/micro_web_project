@@ -66,8 +66,30 @@ final class MeetingsSearchDataset extends SearchTypeDataset
             $count('absent', 'absence_count'),
             new Field('extra_careers', 'search.columns.extra_careers', 'number',
                 '(SELECT COUNT(*) FROM profession_meeting_careers mc WHERE mc.profession_meeting_id = profession_meetings.id AND mc.deleted_at IS NULL)', aggregatable: true),
+            new Field('record_state', 'field.meeting.state', 'enum', 'profession_meetings.record_state', groupable: true,
+                options: fn () => ['draft' => __('field.meeting.state_draft'), 'final' => __('field.meeting.state_final')]),
             new Field('city', 'search.columns.city', 'lookup', 'profession_meetings.city_id', groupable: true, options: self::names('cities')),
         ];
+    }
+
+    /**
+     * The meetings list's career filter (X7 T7b): a meeting matches a profession when it is the meeting's own or one of its extra careers,
+     * as the Search page does. Applied by the list in place of the plain `career` filter, which only sees the own career.
+     *
+     * @param  list<mixed>  $values
+     */
+    public static function applyCareerFilter(Builder $query, string $op, array $values): void
+    {
+        $listed = fn ($q) => $q->selectRaw('1')->from('profession_meeting_careers as xc')->whereColumn('xc.profession_meeting_id', 'profession_meetings.id')->whereNull('xc.deleted_at');
+        $any = fn ($q) => $q->whereNotNull('profession_meetings.career_id')->orWhereExists($listed);
+        $matches = fn ($q) => $q->whereIn('profession_meetings.career_id', $values)->orWhereExists(fn ($e) => $listed($e)->whereIn('xc.career_id', $values));
+        match ($op) {
+            'in' => $query->where($matches),
+            'not_in' => $query->whereNot($matches),
+            'empty' => $query->whereNot($any),
+            'not_empty' => $query->where($any),
+            default => null,
+        };
     }
 
     public function defaultColumns(): array

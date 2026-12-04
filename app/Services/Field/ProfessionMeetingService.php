@@ -12,6 +12,7 @@ use App\Services\ProjectNumberAllocator;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -80,47 +81,61 @@ final class ProfessionMeetingService
 
     // ---------------------------------------------------------------- list
 
-    /** @return array{rows: LengthAwarePaginator, cities: Collection, creatable: Collection, careers: Collection, years: Collection} */
-    public function index(WebAccount $account, array $filters): array
+    /**
+     * Who may open the list: refused (and audited) without `profession_meetings.view` in any city. `$record` writes the visit once, when
+     * the page opens (the Livewire list rechecks on every round trip without recording again).
+     *
+     * @return array{cities: Collection, creatable: Collection}
+     */
+    public function listAccess(WebAccount $account, bool $record = true): array
     {
         $permitted = $this->cities($account);
         if ($permitted->isEmpty()) {
             $this->audit->record($account->id, 'access.denied', 'denied');
             abort(403);
         }
-        $all = $permitted->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $selected = array_values(array_intersect(array_map('intval', $filters['cities'] ?? []), $all));
-        $ids = $selected !== [] ? $selected : $all;
-        $this->audit->record($account->id, 'profession_meetings.list', 'succeeded');
+        $record && $this->audit->record($account->id, 'profession_meetings.list', 'succeeded');
 
-        $query = DB::table('profession_meetings as m')->join('cities as ci', 'ci.id', '=', 'm.city_id')->whereIn('m.city_id', $ids)->whereNull('m.deleted_at');
-        ! empty($filters['year']) && $query->whereBetween('m.meeting_date', [sprintf('%04d-01-01', $filters['year']), sprintf('%04d-12-31', $filters['year'])]);
-        ! empty($filters['state']) && $query->where('m.record_state', $filters['state']);
-        ! empty($filters['career']) && $query->whereExists(fn ($q) => $q->selectRaw('1')->from('profession_meeting_careers as mc')->whereColumn('mc.profession_meeting_id', 'm.id')
-            ->whereNull('mc.deleted_at')->where('mc.career_id', (int) $filters['career']));
-        ! empty($filters['q']) && TableSearch::apply($query, ['m.place'], (string) $filters['q'], function (Builder $any, string $word) {
-            // Any profession of the meeting: its list, or the single one of an older record.
+        return ['cities' => $permitted, 'creatable' => $this->cities($account, 'profession_meetings.manage')];
+    }
+
+    /** The search box: every word in the place or in the name of any profession of the meeting (its list, or the single one of an older record). */
+    public static function applySearch(Builder $query, string $term): void
+    {
+        TableSearch::apply($query, ['profession_meetings.place'], $term, function (Builder $any, string $word) {
             $any->orWhereExists(fn (Builder $e) => $e->selectRaw('1')->from('careers as qc')
-                ->where(fn (Builder $mine) => $mine->whereColumn('qc.id', 'm.career_id')->orWhereIn('qc.id', fn (Builder $list) => $list->select('qmc.career_id')->from('profession_meeting_careers as qmc')
-                    ->whereColumn('qmc.profession_meeting_id', 'm.id')->whereNull('qmc.deleted_at')))
+                ->where(fn (Builder $mine) => $mine->whereColumn('qc.id', 'profession_meetings.career_id')->orWhereIn('qc.id', fn (Builder $list) => $list->select('qmc.career_id')->from('profession_meeting_careers as qmc')
+                    ->whereColumn('qmc.profession_meeting_id', 'profession_meetings.id')->whereNull('qmc.deleted_at')))
                 ->where(function (Builder $names) use ($word) {
                     TableSearch::orLike($names, 'qc.name_ar', $word);
                     TableSearch::orLike($names, 'qc.name_en', $word);
                 }));
         });
+    }
+
+    /**
+     * One page of the list from the filtered dataset query (MeetingsSearchDataset: `profession_meetings` and `ci` aliases): sorted, with the
+     * professions of each meeting and its city name in the current language.
+     */
+    public function list(EloquentBuilder $filtered, mixed $sort, mixed $dir, int $perPage = self::PER_PAGE): LengthAwarePaginator
+    {
+        $query = $filtered->toBase();
         // The career as the list shows it first: the meeting's first listed profession, else the single one of an older record.
         $career = app()->isLocale('en') ? "COALESCE(NULLIF(sc.name_en, ''), sc.name_ar)" : 'sc.name_ar';
-        $listed = DB::table('profession_meeting_careers as smc')->join('careers as sc', 'sc.id', '=', 'smc.career_id')->whereColumn('smc.profession_meeting_id', 'm.id')
+        $listed = DB::table('profession_meeting_careers as smc')->join('careers as sc', 'sc.id', '=', 'smc.career_id')->whereColumn('smc.profession_meeting_id', 'profession_meetings.id')
             ->whereNull('smc.deleted_at')->orderBy('smc.id')->selectRaw($career)->limit(1);
-        $single = DB::table('careers as sc')->whereColumn('sc.id', 'm.career_id')->selectRaw($career);
+        $single = DB::table('careers as sc')->whereColumn('sc.id', 'profession_meetings.career_id')->selectRaw($career);
         TableSort::apply($query, [
-            'date' => 'm.meeting_date',
+            'date' => 'profession_meetings.meeting_date',
             'career' => 'COALESCE(('.$listed->toSql().'), ('.$single->toSql().'))',
-            'city' => app()->isLocale('en') ? 'ci.name_en' : 'ci.name_ar', 'place' => "NULLIF(m.place, '')", 'invited' => 'm.invited_count', 'attendance' => 'm.attendance_count',
-            'absent' => 'm.absence_count', 'state' => 'm.record_state',
-        ], $filters['sort'] ?? null, $filters['dir'] ?? null);
-        $rows = $query->orderByDesc('m.meeting_date')->orderByDesc('m.id')->select(['m.id', 'm.city_id', 'm.career_id', 'm.meeting_date', 'm.place', 'm.invited_count', 'm.attendance_count', 'm.absence_count', 'm.record_state', 'ci.name_ar as city_ar', 'ci.name_en as city_en'])
-            ->paginate(self::PER_PAGE);
+            'city' => app()->isLocale('en') ? 'ci.name_en' : 'ci.name_ar', 'place' => "NULLIF(profession_meetings.place, '')", 'invited' => 'profession_meetings.invited_count',
+            'attendance' => 'profession_meetings.attendance_count', 'absent' => 'profession_meetings.absence_count', 'state' => 'profession_meetings.record_state',
+        ], $sort, $dir);
+        $rows = $query->orderByDesc('profession_meetings.meeting_date')->orderByDesc('profession_meetings.id')
+            ->select(['profession_meetings.id', 'profession_meetings.city_id', 'profession_meetings.career_id', 'profession_meetings.meeting_date', 'profession_meetings.place',
+                'profession_meetings.invited_count', 'profession_meetings.attendance_count', 'profession_meetings.absence_count', 'profession_meetings.record_state',
+                'ci.name_ar as city_ar', 'ci.name_en as city_en'])
+            ->paginate($perPage);
         $careers = DB::table('profession_meeting_careers as mc')->join('careers as c', 'c.id', '=', 'mc.career_id')->whereIn('mc.profession_meeting_id', $rows->getCollection()->pluck('id')->all() ?: [0])
             ->whereNull('mc.deleted_at')->orderBy('mc.id')->get(['mc.profession_meeting_id', 'c.name_ar', 'c.name_en'])->groupBy('profession_meeting_id');
         $fallback = DB::table('careers')->whereIn('id', $rows->getCollection()->pluck('career_id')->filter()->all() ?: [0])->get(['id', 'name_ar', 'name_en'])->keyBy('id');
@@ -132,11 +147,7 @@ final class ProfessionMeetingService
             return $row;
         }));
 
-        return [
-            'rows' => $rows, 'cities' => $permitted, 'creatable' => $this->cities($account, 'profession_meetings.manage'),
-            'careers' => DB::table('careers')->where('is_active', 1)->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
-            'years' => $this->years($all),
-        ];
+        return $rows;
     }
 
     /** Years that have meetings in the cities, newest first (portable: no SQL date function). */

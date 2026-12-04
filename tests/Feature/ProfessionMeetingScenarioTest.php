@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\ProfessionMeetingForm;
+use App\Livewire\ProfessionMeetingList;
 use App\Models\WebAccount;
 use App\Services\Field\ProfessionMeetingService;
 use App\Services\ProjectNumberAllocator;
@@ -194,6 +195,41 @@ class ProfessionMeetingScenarioTest extends TestCase
         $page->assertSee('مشارك أول');
         $this->get('/en/profession-meetings/report?year='.now()->year)->assertOk()->assertSee('Statistics and interests');
         $this->get('/ar/profession-meetings?state=draft')->assertOk();
+    }
+
+    public function test_the_list_filters_by_state_year_and_every_career_of_a_meeting(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $service = app(ProfessionMeetingService::class);
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        $final = DB::table('profession_meetings')->where('record_state', 'final')->first();
+        $other = (int) DB::table('careers')->where('id', '<>', $project->career_id)->value('id');
+        $this->assertGreaterThan(0, $other);
+        // An extra profession of the final meeting (not its own career).
+        DB::table('profession_meeting_careers')->insert(['profession_meeting_id' => $final->id, 'city_id' => $final->city_id, 'career_id' => $other, 'created_at' => now(), 'updated_at' => now()]);
+
+        $list = fn () => Livewire::test(ProfessionMeetingList::class);
+        $this->assertSame(2, $list()->viewData('rows')->total());
+        $this->assertSame(1, $list()->set('filters', ['record_state' => ['op' => 'in', 'values' => ['draft']]])->viewData('rows')->total());
+        $this->assertSame(1, $list()->set('filters', ['record_state' => ['op' => 'in', 'values' => ['final']]])->viewData('rows')->total());
+        $this->assertSame(1, $list()->set('filters', ['career' => ['op' => 'in', 'values' => [(string) $other]]])->viewData('rows')->total());
+        $this->assertSame(1, $list()->set('filters', ['career' => ['op' => 'not_in', 'values' => [(string) $other]]])->viewData('rows')->total());
+        $year = now()->year;
+        $this->assertSame(2, $list()->set('filters', ['meeting_date' => ['op' => 'between', 'values' => [$year.'-01-01', $year.'-12-31']]])->viewData('rows')->total());
+        $this->assertSame(0, $list()->set('filters', ['meeting_date' => ['op' => 'between', 'values' => ['2001-01-01', '2001-12-31']]])->viewData('rows')->total());
+
+        // The old addresses still work (state, year, career) and the page shows the shared bar and the count.
+        $this->get('/ar/profession-meetings?state=draft')->assertOk()->assertSeeLivewire(ProfessionMeetingList::class)->assertSee('hc-filter-bar', false);
+        $this->assertSame(1, Livewire::withQueryParams(['state' => 'draft'])->test(ProfessionMeetingList::class)->viewData('rows')->total());
+        $this->assertSame(1, Livewire::withQueryParams(['career' => $other, 'year' => $year])->test(ProfessionMeetingList::class)->viewData('rows')->total());
+        $list()->set('search', 'لا يوجد هنا')->assertSee(__('field.meeting.empty', [], 'ar'));
+
+        // Without the capability the list is refused, also when the component is driven directly.
+        $this->as('role.financial');
+        $this->get('/ar/profession-meetings')->assertForbidden();
+        Livewire::test(ProfessionMeetingList::class)->assertForbidden();
     }
 
     public function test_stale_pages_deletes_and_attachments(): void

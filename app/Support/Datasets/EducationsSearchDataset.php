@@ -31,7 +31,7 @@ final class EducationsSearchDataset extends SearchTypeDataset
             ->leftJoin('education_specialties as es', 'es.id', '=', DB::raw('COALESCE(family_members.education_specialty_id, ed.education_specialty_id)'))
             ->leftJoin('education_types as et', 'et.id', '=', 'es.education_type_id');
 
-        return $this->withProject($query, 'a.project_id');
+        return $this->withProject($query, self::applicationProject());
     }
 
     protected function define(): array

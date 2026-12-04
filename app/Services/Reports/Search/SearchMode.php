@@ -7,6 +7,8 @@ namespace App\Services\Reports\Search;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\ProjectNumberAllocator;
+use App\Support\Datasets\SearchTypeDataset;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -216,27 +218,38 @@ abstract class SearchMode
     /** Every project of the permitted cities with a state in force: p, ci, cs (state history in force), st (its state). */
     protected function projectBase(array $cityIds): Builder
     {
-        $current = DB::table('project_state_history')->where('is_current', true)->whereNull('deleted_at')->groupBy('project_id')
-            ->select('project_id', DB::raw('MAX(id) as history_id'));
-
-        return DB::table('projects as p')->join('cities as ci', 'ci.id', '=', 'p.city_id')
-            ->joinSub($current, 'cur', 'cur.project_id', '=', 'p.id')
-            ->join('project_state_history as cs', 'cs.id', '=', 'cur.history_id')
-            ->join('project_states as st', 'st.id', '=', 'cs.project_state_id')
+        return $this->currentState(DB::table('projects as p')->join('cities as ci', 'ci.id', '=', 'p.city_id'))
             ->whereIn('p.city_id', $cityIds === [] ? [0] : $cityIds)->whereNull('p.deleted_at');
     }
 
-    /** Joins projects (with city and state in force) to a query that starts elsewhere; `$on` is the column holding the project id. */
-    protected function joinProject(Builder $query, string $on, array $cityIds): Builder
+    /**
+     * Joins projects (with city and state in force) to a query that starts elsewhere; `$on` is the column holding the project id (an
+     * application's project: applicationProject()).
+     */
+    protected function joinProject(Builder $query, string|Expression $on, array $cityIds): Builder
     {
-        $current = DB::table('project_state_history')->where('is_current', true)->whereNull('deleted_at')->groupBy('project_id')
-            ->select('project_id', DB::raw('MAX(id) as history_id'));
-
-        return $query->join('projects as p', 'p.id', '=', $on)->join('cities as ci', 'ci.id', '=', 'p.city_id')
-            ->joinSub($current, 'cur', 'cur.project_id', '=', 'p.id')
-            ->join('project_state_history as cs', 'cs.id', '=', 'cur.history_id')
-            ->join('project_states as st', 'st.id', '=', 'cs.project_state_id')
+        return $this->currentState($query->join('projects as p', 'p.id', '=', $on)->join('cities as ci', 'ci.id', '=', 'p.city_id'))
             ->whereIn('p.city_id', $cityIds === [] ? [0] : $cityIds)->whereNull('p.deleted_at');
+    }
+
+    /**
+     * cs (the state in force: the project's current, live state row with the highest id) and st (its state), as an indexed lookup per
+     * project rather than a derived table, which MySQL 5.7 materialises whole on every query (X8.5d; same rows).
+     */
+    private function currentState(Builder $query): Builder
+    {
+        return $query->join('project_state_history as cs', fn ($j) => $j->on('cs.project_id', '=', 'p.id')->where('cs.is_current', true)->whereNull('cs.deleted_at')
+            ->whereRaw(SearchTypeDataset::noLaterCurrentStateSql()))
+            ->join('project_states as st', 'st.id', '=', 'cs.project_state_id');
+    }
+
+    /**
+     * The project of a row reached through a person's application `a`, as `p.id = a.project_id + 0`: the same rows, but the database starts
+     * from the type's own rows and reaches the application by the person, never from the projects across every row (X8.5d, MySQL 5.7).
+     */
+    protected static function applicationProject(string $alias = 'a'): Expression
+    {
+        return DB::raw("{$alias}.project_id + 0");
     }
 
     /** @return list<string> */

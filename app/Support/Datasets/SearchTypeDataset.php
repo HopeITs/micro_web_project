@@ -9,8 +9,10 @@ use App\Services\Reports\Search\SearchMode;
 use App\Services\Reports\Search\SearchModes;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 
 /**
  * X4 W2b part 2: one of the desktop's 22 search types ("Search by", SearchModes) as a workspace source, so its rows can be filtered on
@@ -40,7 +42,7 @@ abstract class SearchTypeDataset extends Dataset
     {
         $key = 'data.source_label.'.$this->key();
 
-        return \Illuminate\Support\Facades\Lang::has($key) ? (string) __($key) : (string) __('search.modes.'.$this->mode());
+        return Lang::has($key) ? (string) __($key) : (string) __('search.modes.'.$this->mode());
     }
 
     public function searchMode(): SearchMode
@@ -86,11 +88,16 @@ abstract class SearchTypeDataset extends Dataset
         return self::householdOfPersonSql('bp.id');
     }
 
-    /** Joins the project with its city, its state in force and its beneficiary; `$on` holds the project id (null: the base is projects). */
-    protected function withProject(Builder $query, ?string $on): Builder
+    /**
+     * Joins the project with its city, its state in force and its beneficiary; `$on` holds the project id (null: the base is projects).
+     *
+     * X8.5d: the state in force is an indexed lookup per project (project_state_history.project_id), not an inner-joined derived table:
+     * MySQL 5.7 misjudges the size of such a table and may start the whole join from it, crossing it with every row of the source (minutes
+     * on real data). Same rows: cs is the project's current, live state row with the highest id. The beneficiary stays a derived table: it
+     * is left-joined, so it can never lead the join.
+     */
+    protected function withProject(Builder $query, string|Expression|null $on): Builder
     {
-        $current = DB::table('project_state_history')->where('is_current', true)->whereNull('deleted_at')->groupBy('project_id')
-            ->select('project_id', DB::raw('MAX(id) as history_id'));
         $role = ProjectReportFilters::BENEFICIARY_ROLE;
         $applicant = DB::table('project_applicants as pa')->join('people as pp', 'pp.id', '=', 'pa.person_id')->whereNull('pa.deleted_at')->whereNull('pp.deleted_at')
             ->select('pa.project_id')->selectRaw("COALESCE(MIN(CASE WHEN pa.role = '{$role}' THEN pa.id END), MIN(pa.id)) as applicant_id")->groupBy('pa.project_id');
@@ -100,12 +107,30 @@ abstract class SearchTypeDataset extends Dataset
         }
 
         return $query->join('cities as ci', 'ci.id', '=', "{$pj}.city_id")
-            ->joinSub($current, 'cur', 'cur.project_id', '=', "{$pj}.id")
-            ->join('project_state_history as cs', 'cs.id', '=', 'cur.history_id')
+            ->join('project_state_history as cs', fn ($j) => $j->on('cs.project_id', '=', "{$pj}.id")->where('cs.is_current', true)->whereNull('cs.deleted_at')
+                ->whereRaw(self::noLaterCurrentStateSql()))
             ->join('project_states as st', 'st.id', '=', 'cs.project_state_id')
             ->leftJoinSub($applicant, 'bap', 'bap.project_id', '=', "{$pj}.id")
             ->leftJoin('project_applicants as ba', 'ba.id', '=', 'bap.applicant_id')
             ->leftJoin('people as bp', 'bp.id', '=', 'ba.person_id');
+    }
+
+    /** SQL: no later current, live state row of the project of `cs` (so cs is the one in force, as MAX(id) of those rows). */
+    public static function noLaterCurrentStateSql(string $alias = 'cs'): string
+    {
+        return "NOT EXISTS (SELECT 1 FROM project_state_history csl WHERE csl.project_id = {$alias}.project_id AND csl.is_current = 1"
+            ." AND csl.deleted_at IS NULL AND csl.id > {$alias}.id)";
+    }
+
+    /**
+     * X8.5d: the project of a row reached through a person's application (`a`), joined as `{pj}.id = a.project_id + 0`: the same rows, but the
+     * database cannot walk from the projects to the applications by project, so it starts from the source's own rows and reaches the
+     * application by the person (project_applicants.person_id) — MySQL 5.7 otherwise may start from the projects and cross the
+     * applications with every detail row (minutes on real data).
+     */
+    protected static function applicationProject(string $alias = 'a'): Expression
+    {
+        return DB::raw("{$alias}.project_id + 0");
     }
 
     /** Every applicant of the row's project, the beneficiary first, as the Search page lists them (shown and exported; not filtered or grouped). */

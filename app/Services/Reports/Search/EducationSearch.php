@@ -47,7 +47,7 @@ final class EducationSearch extends SearchMode
             ->leftJoin('education_levels as el', 'el.id', '=', DB::raw('COALESCE(fm.education_level_id, ed.education_level_id)'))
             ->leftJoin('education_specialties as es', 'es.id', '=', DB::raw('COALESCE(fm.education_specialty_id, ed.education_specialty_id)'))
             ->leftJoin('education_types as et', 'et.id', '=', 'es.education_type_id');
-        $this->joinProject($q, 'a.project_id', $cityIds);
+        $this->joinProject($q, self::applicationProject(), $cityIds);
         $q->addSelect([...$this->baseColumns(), 'fm.id as member_id', 'pe.id as person_id', 'pe.first_name', 'pe.last_name', 'rl.name_ar as relation_ar', 'rl.name_en as relation_en',
             'el.name_ar as level_ar', 'el.name_en as level_en', 'et.name_ar as degree_ar', 'et.name_en as degree_en', 'es.name_ar as spec_ar', 'es.name_en as spec_en']);
 

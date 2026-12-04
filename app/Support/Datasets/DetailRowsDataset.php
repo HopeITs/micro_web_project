@@ -58,7 +58,7 @@ final class DetailRowsDataset extends SearchTypeDataset
                 ->leftJoin('family_members as fm', fn ($j) => $j->on('fm.person_id', '=', 'pe.id')->whereNull('fm.deleted_at'))
                 ->leftJoin('relations as rl', 'rl.id', '=', 'fm.relation_id')
                 ->join('project_applicants as a', fn ($j) => $j->on('a.person_id', '=', DB::raw('COALESCE(fm.provider_person_id, pe.id)'))->whereNull('a.deleted_at'));
-            $this->withProject($query, 'a.project_id');
+            $this->withProject($query, self::applicationProject());
         } else {
             $this->withProject($query, "{$t}.project_id");
         }

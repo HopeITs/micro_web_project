@@ -96,7 +96,7 @@ final class DetailSearch extends SearchMode
                 ->leftJoin('family_members as fm', fn ($j) => $j->on('fm.person_id', '=', 'pe.id')->whereNull('fm.deleted_at'))
                 ->leftJoin('relations as rl', 'rl.id', '=', 'fm.relation_id')
                 ->join('project_applicants as a', fn ($j) => $j->on('a.person_id', '=', DB::raw('COALESCE(fm.provider_person_id, pe.id)'))->whereNull('a.deleted_at'));
-            $this->joinProject($q, 'a.project_id', $cityIds);
+            $this->joinProject($q, self::applicationProject(), $cityIds);
             $q->addSelect(['pe.id as person_id', 'pe.first_name', 'pe.last_name', 'rl.name_ar as relation_ar', 'rl.name_en as relation_en']);
         } else {
             $this->joinProject($q, 'd.project_id', $cityIds);

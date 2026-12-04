@@ -74,7 +74,7 @@ input.rpb-ttl:hover, input.rpb-ttl:focus, input.rpb-sub:hover, input.rpb-sub:foc
 .rpb-line { display: flex; align-items: center; gap: 6px; margin-block-start: 12px; }
 .rpb-line > input { flex: 1; margin-inline: 0; }
 .rpb-contents { margin: 10px 0; padding-inline-start: 22px; }
-.rpb-contents a { color: var(--ink); }
+.rpb-contents a { color: var(--ink); display: inline-block; padding-block: 6px; }
 .rpb-under { margin-block-start: 6px; }
 
 /* Writing block: looks like the paper, with a small toolbar */
@@ -161,3 +161,6 @@ input.rpb-ttl:hover, input.rpb-ttl:focus, input.rpb-sub:hover, input.rpb-sub:foc
     .rp-band { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media print { .rpb-nav, .rpb-top, .rpb-scope, .rpb-add, .rpb-tb, .rpb-block-tools, .rpb-newpage { display: none !important; } }
+
+/* The figures are drawn as on paper (dark ink): they keep a paper background in the dark theme too. */
+.rpb-figure .rd-table { background: #fff; }

@@ -69,7 +69,9 @@ class BackLink
             return null;
         }
         try {
-            $route = Route::getRoutes()->match(Request::create($path, 'GET'));
+            // The probe request carries this site's own host: with trusted hosts on (bootstrap/app.php), a bare path means host "localhost",
+            // which is refused online, and every referer was then dropped (found online, 4 Dec 2026).
+            $route = Route::getRoutes()->match(Request::create($request->getSchemeAndHttpHost().$path, 'GET'));
         } catch (\Throwable) {
             return null;
         }
@@ -84,7 +86,7 @@ class BackLink
     private static function labelFor(string $url): string
     {
         try {
-            $name = Route::getRoutes()->match(Request::create(parse_url($url, PHP_URL_PATH) ?: '/', 'GET'))->getName();
+            $name = Route::getRoutes()->match(Request::create(request()->getSchemeAndHttpHost().(parse_url($url, PHP_URL_PATH) ?: '/'), 'GET'))->getName();
         } catch (\Throwable) {
             $name = null;
         }

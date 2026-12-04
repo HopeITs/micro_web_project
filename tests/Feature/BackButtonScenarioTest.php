@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\WebAccount;
+use App\Support\BackLink;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -56,6 +58,23 @@ class BackButtonScenarioTest extends TestCase
         $this->withHeaders(['Referer' => self::H.'/ar/special-cases?x=1'])->get('/en/applications/'.$id.'/special-cases')->assertSee('Back to special cases');
         $this->flushHeaders();
         $this->get('/ar/applications/'.$id.'/special-cases')->assertSee(__('special_cases.back', [], 'ar'));
+    }
+
+    public function test_the_referrer_is_kept_when_only_the_site_host_is_trusted(): void
+    {
+        // Online the trusted hosts hold the site's host alone; a probe request on "localhost" was refused and the referer dropped.
+        \Symfony\Component\HttpFoundation\Request::setTrustedHosts(['^mp\.example\.org$']);
+        try {
+            $request = Request::create('https://mp.example.org/ar/applications/1/finance', 'GET', [], [], [], ['HTTP_REFERER' => 'https://mp.example.org/ar/loans']);
+            $request->setLaravelSession(app('session.store'));
+            app()->instance('request', $request);
+            app()->setLocale('ar');
+            $back = BackLink::resolve($request, 'https://mp.example.org/ar/projects/1', 'x');
+            $this->assertSame('/ar/loans', $back['url']);
+            $this->assertNotSame('x', $back['label']);
+        } finally {
+            \Symfony\Component\HttpFoundation\Request::setTrustedHosts([]);
+        }
     }
 
     public function test_an_external_or_other_host_referrer_is_ignored(): void

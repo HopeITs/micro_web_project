@@ -4,25 +4,29 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
+use App\Models\Report;
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Ask\AskService;
-use App\Services\Reports\ReportDrill;
 use App\Services\Reports\FullExtract;
+use App\Services\Reports\ReachCounter;
+use App\Services\Reports\ReportDrill;
 use App\Services\Reports\ReportExport;
 use App\Services\Reports\ReportQuery;
 use App\Services\Reports\ReportResult;
 use App\Services\Reports\Saved\ReportDefinition;
+use App\Services\Reports\Saved\ReportStore;
+use App\Services\Reports\Search\SearchModes;
 use App\Services\Reports\TableExport;
+use App\Services\Reports\WorkspaceListExport;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
-use App\Support\Datasets\SearchTypeDataset;
-use App\Services\Reports\WorkspaceListExport;
 use App\Support\Datasets\ExplorePresets;
 use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use App\Support\Datasets\SearchTerms;
+use App\Support\Datasets\SearchTypeDataset;
 use App\Support\ProjectStatus;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -1058,7 +1062,7 @@ class ExplorePage extends Component
     /** @return array<string, array<string, string>> search page group => [source key => label], in the Search page's order */
     private function searchSources(): array
     {
-        $out = array_fill_keys(\App\Services\Reports\Search\SearchModes::GROUPS, []);
+        $out = array_fill_keys(SearchModes::GROUPS, []);
         foreach ($this->readable() as $key => $dataset) {
             // A source a main one covers is listed only while it is open (an old address or saved view), so the switch can show it.
             $shown = DatasetRegistry::listed($key) || $key === $this->source;
@@ -1073,70 +1077,193 @@ class ExplorePage extends Component
     /** The session key of a summary waiting to be added to a report document: token => {item, notes}. */
     public const DOCUMENT_KEY = 'reports.incoming';
 
+    /** The session key of the report the builder sent the person from ("a result from the data page"): {id}. */
+    public const TARGET_KEY = 'reports.target';
+
+    /** How many of the person's own reports the "Add to a report" menu lists. */
+    public const MENU_REPORTS = 8;
+
     /**
-     * "Add to a document": this summary as one table or chart item of a report definition (data definition only: source, field keys,
-     * lookup ids), checked by ReportDefinition, handed to the Reports page through the session. As for a question there, the cities
-     * are the report's own parameters and the search words and text filters are not carried (the page says so).
+     * X8.5c: the "Add to a report" menu of both pages: null for an account that may not open the report documents, else the report
+     * the builder sent the person from (still the person's own), and the person's own reports, newest first.
+     *
+     * @return array{target: ?array{id: int, name: string}, reports: list<array{id: int, name: string}>, more: bool}|null
      */
+    private function reportMenu(): ?array
+    {
+        $account = $this->account();
+        if (! app(ReportStore::class)->allowed($account)) {
+            return null;
+        }
+        $own = Report::query()->where('account_id', $account->id)->orderByDesc('updated_at')->orderByDesc('id')
+            ->limit(self::MENU_REPORTS + 1)->get(['id', 'name']);
+        $targetId = session(self::TARGET_KEY.'.id');
+        $target = is_int($targetId) ? Report::query()->where('account_id', $account->id)->find($targetId, ['id', 'name']) : null;
+
+        return [
+            'target' => $target === null ? null : ['id' => (int) $target->id, 'name' => (string) $target->name],
+            'reports' => $own->take(self::MENU_REPORTS)->map(fn ($r) => ['id' => (int) $r->id, 'name' => (string) $r->name])->all(),
+            'more' => $own->count() > self::MENU_REPORTS,
+        ];
+    }
+
+    /** Kept for the first version of the button: a new report. */
     public function addToDocument(): void
     {
-        abort_unless($this->isSummary(), 404);
+        $this->addToReport(null);
+    }
+
+    /**
+     * "Add to a report" (X8.5c): this result as one page of a new report (no id) or at the end of one of the person's OWN reports,
+     * checked again here and when the Reports page takes it. Data definition only (source, field keys, lookup ids, counts): the
+     * search words and name / national number / mobile filters are never carried, and the answer is checked by ReportDefinition.
+     * The data page adds the count of its rows with the same filters grouped by a default dimension; the summary adds itself.
+     */
+    public function addToReport(int|string|null $id = null): void
+    {
+        $account = $this->account();
+        abort_unless(app(ReportStore::class)->allowed($account), 403);
+        $target = null;
+        if ($id !== null && $id !== '') {
+            abort_unless(is_int($id) || preg_match('/\A\d{1,9}\z/', $id) === 1, 404);
+            $target = Report::query()->where('account_id', $account->id)->find((int) $id, ['id']);
+            abort_if($target === null, 403);
+        }
         $this->enforce(false);
         $dataset = $this->dataset();
         $notes = [];
         $filters = [];
+        $carried = [];
         foreach ($this->querySpec()->filters as $filter) {
             $field = $dataset->field($filter['field']);
             if ($field === null || $field->key === 'city' || $field->type === 'text' || $field->sensitive || $field->contact) {
-                $notes[] = $field?->key === 'city' ? __('reports_page.question_city') : __('reports_page.question_dropped');
+                if ($field?->key === 'city') {
+                    // The summary leaves the cities to the report; the data page's cities start a new report.
+                    if ($this->isSummary() || $target !== null) {
+                        $notes[] = __('reports_page.question_city');
+                    }
+                    if (! $this->isSummary()) {
+                        $carried[] = 'city';
+                    }
+                } else {
+                    $notes[] = __('reports_page.question_dropped');
+                }
 
                 continue;
             }
             $filters[] = $filter;
+            $carried[] = $field->key;
         }
         if (trim($this->search) !== '') {
             $notes[] = __('reports_page.question_dropped');
         }
         $label = fn (string $key) => $dataset->field($key)?->label() ?? $key;
-        $measureLabel = $this->measure === 'count' ? __('reports_page.count_of', ['source' => $dataset->label()])
-            : __('report_builder.measure_'.$this->measure).($this->measureField !== '' ? ' · '.$label($this->measureField) : '');
-        $data = array_filter([
+        $cities = [];
+        [$rows, $rowGrain, $columns, $columnGrain, $measure, $measureField] = [$this->rows, $this->rowGrain, $this->columns, $this->columnGrain, $this->measure, $this->measureField];
+        if (! $this->isSummary()) {
+            // A city filter is the report's own parameter: a new report takes it; an existing one keeps its cities (said in the note).
+            $city = $this->sanitizeFilters($this->filters, false)['city'] ?? null;
+            $cities = $city !== null && $city['op'] === 'in' ? array_values(array_map('intval', $city['values'])) : [];
+            $dimension = $this->defaultDimension($dataset);
+            if ($dimension === null) {
+                $this->error = __('data.summary_not_addable');
+
+                return;
+            }
+            [$rows, $rowGrain, $columns, $columnGrain, $measure, $measureField] = [$dimension, '', '', '', 'count', ''];
+        }
+        $measureLabel = $measure === 'count' ? __('reports_page.count_of', ['source' => $dataset->label()])
+            : __('report_builder.measure_'.$measure).($measureField !== '' ? ' · '.$label($measureField) : '');
+        $data = fn (array $with): array => array_filter([
             'source' => $this->source,
-            'rows' => array_filter(['field' => $this->rows, 'grain' => $this->rowGrain ?: null]),
-            'columns' => $this->columns === '' ? null : array_filter(['field' => $this->columns, 'grain' => $this->columnGrain ?: null]),
-            'measures' => [array_filter(['type' => $this->measure, 'field' => $this->measureField ?: null,
+            'rows' => array_filter(['field' => $rows, 'grain' => $rowGrain ?: null]),
+            'columns' => $columns === '' ? null : array_filter(['field' => $columns, 'grain' => $columnGrain ?: null]),
+            'measures' => [array_filter(['type' => $measure, 'field' => $measureField ?: null,
                 'label' => mb_substr($measureLabel, 0, ReportDefinition::MAX_LABEL)])],
-            'filters' => $filters === [] ? null : $filters,
+            'filters' => $with === [] ? null : $with,
         ], fn ($v) => $v !== null);
-        $title = mb_substr(__('reports_page.question_title', ['measure' => $measureLabel, 'rows' => $label($this->rows)])
-            .($this->columns !== '' ? ' · '.$label($this->columns) : ''), 0, ReportDefinition::MAX_TITLE);
-        $kind = $this->show === 'chart' ? (in_array($this->chart, ['pie', 'doughnut'], true) ? 'pie' : 'bar') : 'table';
-        $item = $kind === 'table' ? ['type' => 'table', 'title' => $title, 'data' => $data] : ['type' => 'chart', 'chart' => $kind, 'title' => $title, 'data' => $data];
+        $title = mb_substr(__('reports_page.question_title', ['measure' => $measureLabel, 'rows' => $label($rows)])
+            .($columns !== '' ? ' · '.$label($columns) : ''), 0, ReportDefinition::MAX_TITLE);
+        $kind = $this->isSummary() && $this->show === 'chart' ? (in_array($this->chart, ['pie', 'doughnut'], true) ? 'pie' : 'bar') : 'table';
+        $make = fn (array $with): array => $kind === 'table'
+            ? ['type' => 'table', 'title' => $title, 'data' => $data($with)]
+            : ['type' => 'chart', 'chart' => $kind, 'title' => $title, 'data' => $data($with)];
         $definition = app(ReportDefinition::class);
-        $valid = function (array $item) use ($definition): bool {
+        $valid = function (array $page) use ($definition): bool {
             try {
-                $definition->validate([['type' => 'page', 'title' => 'q', 'items' => [$item]]]);
+                $definition->validate([$page]);
 
                 return true;
             } catch (ValidationException) {
                 return false;
             }
         };
-        if (! $valid($item)) {
-            unset($item['data']['filters']);
-            if ($filters === [] || ! $valid($item)) {
-                $this->error = __('data.summary_not_addable');
-
-                return;
+        $words = function (array $keys): array {
+            $out = [];
+            foreach ($this->filterBar()['chips'] as $chip) {
+                in_array($chip['key'], $keys, true) && $out[] = $chip['label'].': '.$chip['summary'];
             }
-            $notes[] = __('reports_page.question_dropped');
+
+            return $out;
+        };
+        $page = function (array $with, array $keys) use ($make, $words, $dataset): array {
+            $said = $words($keys);
+            $pageTitle = mb_substr($dataset->label().($said === [] ? '' : ' · '.implode(' · ', $said)), 0, ReportDefinition::MAX_TITLE);
+            $from = mb_substr(__('reports_page.came_from_data').' · '.$dataset->label().($said === [] ? '' : ' · '.implode(' · ', $said)), 0, ReportDefinition::MAX_TEXT);
+
+            return ['title' => $pageTitle, 'from' => $from, 'item' => $make($with)];
+        };
+        $built = $page($filters, $carried);
+        $try = fn (array $b) => $valid(['type' => 'page', 'title' => $b['title'], 'items' => [$b['item'], ['type' => 'note', 'text' => $b['from']]]]);
+        if (! $try($built)) {
+            // The words did not pass (a number that looks like a contact one): the title is the source's name, the note is left out.
+            $built['title'] = $dataset->label();
+            $built['from'] = '';
+            if (! $valid(['type' => 'page', 'title' => $built['title'], 'items' => [$built['item']]])) {
+                if ($filters === []) {
+                    $this->error = __('data.summary_not_addable');
+
+                    return;
+                }
+                $built = $page([], []);
+                $notes[] = __('reports_page.question_dropped');
+                if (! $valid(['type' => 'page', 'title' => 'q', 'items' => [$built['item']]])) {
+                    $this->error = __('data.summary_not_addable');
+
+                    return;
+                }
+            }
+        }
+        $payload = ['item' => $built['item'], 'notes' => array_values(array_unique($notes)), 'report' => $target?->id];
+        if (! $this->isSummary()) {
+            $payload += ['page_title' => $built['title'], 'from' => $built['from'], 'cities' => $cities];
         }
         $token = Str::random(16);
         $kept = session(self::DOCUMENT_KEY, []);
         $kept = is_array($kept) ? $kept : [];
-        $kept[$token] = ['item' => $item, 'notes' => array_values(array_unique($notes))];
+        $kept[$token] = $payload;
         session([self::DOCUMENT_KEY => array_slice($kept, -self::HANDOFF_KEEP, null, true)]);
-        $this->redirect(route('reports.documents', ['locale' => app()->getLocale(), 'add' => $token]));
+        session()->forget(self::TARGET_KEY);
+        $this->redirect(route('reports.documents', ['locale' => app()->getLocale(), 'add' => $token, ...($target === null ? [] : ['r' => $target->id])]));
+    }
+
+    /** The field a count from the data page is grouped by: the city when the person has several, else the status, else the first one. */
+    private function defaultDimension(Dataset $dataset): ?string
+    {
+        $groupable = $dataset->groupable();
+        $several = count($this->cities()) > 1;
+        foreach ([...($several ? ['city'] : []), 'state', 'status'] as $key) {
+            if (isset($groupable[$key]) && $groupable[$key]->type !== 'date') {
+                return $key;
+            }
+        }
+        foreach ($groupable as $key => $field) {
+            if ($field->type !== 'date') {
+                return $key;
+            }
+        }
+
+        return array_key_first($groupable);
     }
 
     public function render(): View
@@ -1158,7 +1285,7 @@ class ExplorePage extends Component
         return view($this->isSummary() ? 'livewire.report-summary' : 'livewire.explore-page', [
             'downloads' => $this->isSummary() ? null : $this->downloads($rows?->total()),
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
-            'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(\App\Services\Reports\ReachCounter::class)->count($this->filteredQuery()) : null,
+            'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(ReachCounter::class)->count($this->filteredQuery()) : null,
             'calc' => $this->calculation($spec, $result, $filterBar['chips']),
             'datasets' => array_map(fn (Dataset $d) => $d->label(), array_filter($this->readable(), fn (Dataset $d) => $d->group() === '')),
             // X4 W2b part 2: the search types, grouped as on the Search page.
@@ -1188,6 +1315,7 @@ class ExplorePage extends Component
             // The "all" tab: the same conditions without the state.
             'stageTotal' => $this->source === 'projects' && ! $this->isSummary() ? (int) $this->filteredQuery('state')->toBase()->reorder()->count() : 0,
             'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
+            'reportMenu' => $this->reportMenu(),
             'canAsk' => app(AskService::class)->allowed($account, $this->source),
             'cityChips' => $this->cityChips(),
             'chosenCities' => ($this->filters['city']['op'] ?? null) === 'in' ? array_map('strval', $this->filters['city']['values']) : [],

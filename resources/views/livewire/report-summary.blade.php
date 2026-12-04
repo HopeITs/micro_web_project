@@ -17,7 +17,7 @@
         </p>
 
         <div class="hc-data-actions">
-            <x-hc.button variant="secondary" size="sm" icon="file" wire:click="addToDocument" data-add-document title="{{ __('data.add_to_document_hint') }}"><span class="hc-act-text">{{ __('data.add_to_document') }}</span></x-hc.button>
+            @include('explore.partials.add-to-report')
             @if($canExport)
                 <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
                     <button type="button" class="hc-btn hc-btn-primary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu" data-download="summary" title="{{ __('data.download_summary') }}">

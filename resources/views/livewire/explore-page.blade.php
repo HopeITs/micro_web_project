@@ -34,6 +34,7 @@
         <div class="hc-data-actions">
             {{-- X6.4: counting, grouping and charts live under Reports; this one button opens the summary with exactly these results. --}}
             <x-hc.button variant="secondary" size="sm" icon="chart" wire:click="toSummary" data-handoff="summary" title="{{ __('data.to_report_hint') }}"><span class="hc-act-text">{{ __('data.to_report') }}</span></x-hc.button>
+            @include('explore.partials.add-to-report')
             @if($canDownload)
                 <x-hc.button size="sm" icon="download" x-on:click="downloadOpen = true" aria-haspopup="dialog" data-open="download" title="{{ __('data.download_button') }}"><span class="hc-act-text">{{ __('data.download_button') }}</span></x-hc.button>
             @endif

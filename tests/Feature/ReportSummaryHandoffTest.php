@@ -71,7 +71,7 @@ class ReportSummaryHandoffTest extends TestCase
 
             $this->get(route('reports.summary', ['locale' => $locale]))->assertOk()->assertSeeLivewire(ReportSummary::class)
                 ->assertSee(__('data.axes_title'))->assertSee(__('explore.questions'))->assertSee('id="ex-rows"', false)
-                ->assertSee(__('data.edit_filters'))->assertSee(__('data.add_to_document'))->assertSee('data-download="summary"', false);
+                ->assertSee(__('data.edit_filters'))->assertSee(__('data.add_to_report'))->assertSee('data-add-report', false)->assertSee('data-download="summary"', false);
         }
     }
 

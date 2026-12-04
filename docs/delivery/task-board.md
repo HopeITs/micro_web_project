@@ -10,10 +10,12 @@ Plan: [x9-project-strength](../planning/x9-project-strength/plan.md).
 | X9.2 Scoring engine and parity test | — | built 4 Dec (`346fa76`): 282 parity cases against the source engine at `f73c917`, same marks and same Arabic texts. Final comparison with the source after the owner declares the rules final (expected 7 Dec) |
 | X9.3 Assessment form on the project page | X9.1, X9.2 | built 4 Dec (`f836e0d`), 7 scenario tests. Checked in the browser on the local synthetic database with the data-entry test account: header read from the project file, live score 78.0 matching a hand calculation, save, 375 px wide without side scroll. **Not yet online** (needs the front-end build) |
 | X9.4 A4 report and appendix | X9.3 | built 4 Dec (`f836e0d`); report and English appendix opened locally. Printing on paper and the read-only role not yet checked in the browser. **Not yet online** |
-| X9.5 List, Excel, data page source | X9.3 | todo |
+| X9.5 List, Excel, data page source | X9.3 | list built 4 Dec (`b7758ce`), 6 scenario tests; opened locally (tabs with counts, search, ask, cities, filters, Excel button). **Open:** not a source of the data page yet (score and status are computed, not stored, so the dataset pattern does not fit as it is); no column picker, row height or header filters, as on the executive files list. Excel download not yet opened by hand. **Not yet online** |
 | X9.6 Move of the Strength assessments | X9.3, the database from the owner (expected 7 Dec) | todo |
 | X9.7 Tests, deployment, check online | X9.3–X9.6 | todo |
 | X9.8 Old Strength site stopped | owner acceptance | todo |
+
+Full local suite on `b7758ce`, 4 Dec: 1214 tests, no failures.
 
 ## X4 W3: every other screen — resumed 2 December 2026
 

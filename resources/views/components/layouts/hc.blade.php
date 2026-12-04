@@ -60,7 +60,7 @@
                 <div class="who"><strong class="ltr">{{ $account->username }}</strong>{{ __('hc.signed_in') }}</div>
                 @if(Route::has('account.password'))<a href="{{ route('account.password', ['locale' => $locale]) }}"><x-hc.icon name="settings" :size="18"/>{{ __('account.change_title') }}</a>@endif
                 <x-hc.install-app x-on:click="open = false"/>
-                <form method="POST" action="{{ route('auth.logout', ['locale' => $locale]) }}">@csrf<button type="submit"><x-hc.icon name="logout" :size="18"/>{{ __('hc.logout') }}</button></form>
+                <form method="POST" action="{{ route('auth.logout', ['locale' => $locale]) }}" data-offline-wipe data-account="{{ (int) $account->getAuthIdentifier() }}" data-confirm="{{ __('offline.page.signout_confirm') }}">@csrf<button type="submit"><x-hc.icon name="logout" :size="18"/>{{ __('hc.logout') }}</button></form>
             </div>
         </div>
         @endif

@@ -45,5 +45,8 @@ return [
         'pack_missing_for_visit' => 'The project or form of this visit is not in the downloaded data. Update the data while connected.',
         'install_title' => 'Add the site to the Home Screen', 'install_warning' => 'Until the site is added to the Home Screen, Safari may delete unsent visits after about 7 days without use.',
         'install_android' => 'Install the app so this page opens without internet.', 'install' => 'Install the app',
+        // X10 T8
+        'signout_confirm' => ':n visits are waiting to be sent and stay on this device. Sign out?',
+        'continue_offline' => 'Continue offline', 'link' => 'Visits offline',
     ],
 ];

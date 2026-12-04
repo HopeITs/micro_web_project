@@ -13,7 +13,7 @@
 <div class="hc-grid">
     <div id="kobo-draft" wire:ignore hidden class="hc-alert hc-alert-info" role="status" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
         <span data-draft-text></span>
-        <span style="display:flex;gap:8px"><button type="button" class="hc-btn hc-btn-primary hc-btn-sm" data-draft-act="primary"></button><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" data-draft-act="discard">{{ __('kobo.draft.discard') }}</button></span>
+        <span style="display:flex;gap:8px"><button type="button" class="hc-btn hc-btn-primary hc-btn-sm" data-draft-act="primary"></button><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" data-draft-act="offline" hidden>{{ __('offline.page.continue_offline') }}</button><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" data-draft-act="discard">{{ __('kobo.draft.discard') }}</button></span>
     </div>
     @if($notice !== '')<x-hc.alert type="success">{{ $notice }}</x-hc.alert>@endif
     @foreach(['version', 'visit', 'form', 'person', 'visitors', 'date', 'r'] as $key)
@@ -142,7 +142,13 @@
 @script
 <script>
     // M4.14b device draft: the answers are kept on this device while the form is edited and after a lost connection, and sent only after a click.
-    const key = @js('kobo-draft:'.$projectId.':'.($submissionId ?? 'new'));
+    // X10 T8: the key carries the account, so a draft is never offered to (or wiped for) another account on a shared device.
+    const account = @js((int) auth()->id());
+    const projectId = @js((int) $projectId);
+    const isNew = @js($submissionId === null);
+    const key = @js('kobo-draft:'.(int) auth()->id().':'.$projectId.':'.($submissionId ?? 'new'));
+    try { localStorage.removeItem(@js('kobo-draft:'.$projectId.':'.($submissionId ?? 'new'))); } catch (e) {}
+    const offlineUrl = @js(route('offline.visits', ['locale' => app()->getLocale()]));
     const text = @js(['found' => __('kobo.draft.found'), 'lost' => __('kobo.draft.lost'), 'restore' => __('kobo.draft.restore'), 'send' => __('kobo.draft.send')]);
     const props = ['formUid', 'person', 'date', 'a', 'r', 'visitors'];
     const banner = document.getElementById('kobo-draft');
@@ -163,7 +169,20 @@
         primary.onclick = act;
         banner.hidden = false;
     };
-    const hide = () => { banner.hidden = true; mode = null; };
+    const offlineBtn = banner.querySelector('[data-draft-act=offline]');
+    const hide = () => { banner.hidden = true; mode = null; offlineBtn.hidden = true; };
+    // "Continue offline": a new visit only, when the downloaded pack of this account holds this project and the chosen form.
+    offlineBtn.onclick = async () => {
+        offlineBtn.disabled = true;
+        const snap = snapshot();
+        const row = window.mpOffline ? await window.mpOffline.continueOffline(account, projectId, snap) : null;
+        if (row) { store.clear(); window.location.assign(offlineUrl); } else { offlineBtn.hidden = true; offlineBtn.disabled = false; }
+    };
+    const offerOffline = async () => {
+        if (!isNew || !window.mpOffline) { return; }
+        const snap = snapshot();
+        if (await window.mpOffline.canContinue(account, projectId, snap.formUid) && mode === 'lost') { offlineBtn.hidden = false; }
+    };
     banner.querySelector('[data-draft-act=discard]').onclick = () => { store.clear(); baseline = JSON.stringify(snapshot()); hide(); };
     const keep = () => {
         const now = JSON.stringify(snapshot());
@@ -179,7 +198,7 @@
             await $wire.$refresh();
         });
     } else if (saved) { store.clear(); }
-    const lost = () => { keep(); store.get() && show('lost', text.lost, text.send, () => { hide(); $wire.save(); }); };
+    const lost = () => { keep(); if (store.get()) { show('lost', text.lost, text.send, () => { hide(); $wire.save(); }); offerOffline(); } };
     window.addEventListener('offline', lost);
     window.addEventListener('online', () => { if (mode === 'lost') { banner.hidden = false; } });
     if (!window.__koboDraftHook) {

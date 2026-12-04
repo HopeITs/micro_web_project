@@ -19,6 +19,7 @@ use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ReportSpec;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,9 @@ class ReportsPage extends Component
 
     public const FIGURE_CACHE = 'reports_page:figure:';
 
+    /** The longest a figure of the screen may compute (the database stops the statement); files have no such limit. */
+    public const FIGURE_SECONDS = 20;
+
     #[Locked]
     public ?int $reportId = null;
 
@@ -89,6 +93,10 @@ class ReportsPage extends Component
     /** The report a start button stored in this window, while nothing in it has been changed: going back deletes it again. */
     #[Locked]
     public ?int $fresh = null;
+
+    /** @var array<string, string> figures (by their cache hash) that took too long or were refused here, with the reason shown */
+    #[Locked]
+    public array $failedFigures = [];
 
     public string $name = '';
 
@@ -362,6 +370,7 @@ class ReportsPage extends Component
         $this->conflict = false;
         $this->error = null;
         $this->rev++;
+        $this->failedFigures = [];
         $this->message = match (true) {
             $opened->outOfScope => __('reports_page.out_of_scope'),
             $opened->citiesDropped > 0 => __('reports_page.cities_dropped', ['count' => $opened->citiesDropped]),
@@ -1459,7 +1468,7 @@ class ReportsPage extends Component
             $html = (string) preg_replace('/\*\*(.+?)\*\*/su', '<b>$1</b>', e($text));
 
             return (string) preg_replace_callback('/\{\{n:([a-z][a-z0-9_]{0,31})\}\}/', fn ($m) => '<span class="rpb-num"'.($editable ? ' contenteditable="false"' : '')
-                .' data-key="'.$m[1].'">'.e((string) ($values[$m[1]] ?? '#'.$m[1])).'</span>', $html);
+                .' data-key="'.$m[1].'">'.e((string) ($values[$m[1]] ?? '…')).'</span>', $html);
         };
         $html = '';
         $list = false;
@@ -1482,7 +1491,7 @@ class ReportsPage extends Component
     public static function noteHtml(string $text, array $values): string
     {
         return (string) preg_replace_callback('/\{\{n:([a-z][a-z0-9_]{0,31})\}\}/', fn ($m) => '<span class="rpb-num" data-key="'.$m[1].'">'
-            .e((string) ($values[$m[1]] ?? '#'.$m[1])).'</span>', e($text));
+            .e((string) ($values[$m[1]] ?? '…')).'</span>', e($text));
     }
 
     /** The choices of the editors: only sources the account reads, fields a report may use and relations whose records it may read. */
@@ -1533,13 +1542,12 @@ class ReportsPage extends Component
     }
 
     /**
-     * The figures of the open report, computed once for the viewer: each table, chart or cards item as the report's own HTML, and the
-     * value of each live number. Every item is computed on a page of its own (and each live number as a note), so the HTML of one
-     * item is found by its page.
+     * The figures of the open report: each table, chart or cards item, and each group of live numbers of a text or note, is one
+     * probe (a page of its own; each live number as a note), so its HTML or values are found by their page.
      *
-     * @return array{css: string, items: array<string, string>, numbers: array<string, array<string, string>>}
+     * @return list<array{0: array<string, mixed>, 1: string, 2: string, 3: list<string>}> [probe page, item|numbers, "p.j", number keys]
      */
-    private function figures(WebAccount $account, string $locale): array
+    private function probes(): array
     {
         $probes = [];
         foreach ($this->pages as $p => $page) {
@@ -1558,56 +1566,193 @@ class ReportsPage extends Component
                 }
             }
         }
-        $out = ['css' => '', 'items' => [], 'numbers' => []];
+
+        return $probes;
+    }
+
+    private static function figureHash(string $base, array $probe): string
+    {
+        return md5($base.json_encode([$probe[0], $probe[1], $probe[3]]));
+    }
+
+    /**
+     * The figures of the open report as far as they are already computed (nothing is computed here, so the screen never waits for
+     * a figure): the rest is "pending" (loaded one by one by the browser through loadFigure()) or "failed" (with its reason).
+     *
+     * X8.5b: a computed figure is kept for a few minutes under its own definition, the report's cities and years as they apply to
+     * this account, the account's grants and the language, so text, titles, order and new blocks cost no data query, and one account
+     * never gets another's figures (the account id and its grants are part of the key; a change of grants is a new key).
+     *
+     * @return array{css: string, items: array<string, string>, numbers: array<string, array<string, string>>,
+     *     pending: array<string, list<array{hash: string, kind: string}>>, failed: array<string, list<array{hash: string, kind: string, message: string}>>}
+     */
+    private function figures(WebAccount $account, string $locale): array
+    {
+        $out = ['css' => '', 'items' => [], 'numbers' => [], 'pending' => [], 'failed' => []];
+        $probes = $this->probes();
         if ($probes === []) {
             return $out;
         }
-        // X8.5b: a computed figure is kept for a few minutes under its own definition, the report's cities and years as they apply to
-        // this account, the account's grants and the language, so text, titles, order and new blocks cost no data query, and one
-        // account never gets another's figures (the account id and its grants are part of the key; a change of grants is a new key).
         $base = $this->figureBase($account, $locale);
-        $cssKey = self::FIGURE_CACHE.'css:'.$locale;
-        $out['css'] = (string) Cache::get($cssKey, '');
-        $missing = [];
-        foreach ($probes as $i => [$probe, $kind, $key, $keys]) {
-            $cacheKey = self::FIGURE_CACHE.md5($base.json_encode([$probe, $kind, $keys]));
-            $hit = Cache::get($cacheKey);
-            if ($hit === null) {
-                $missing[$i] = $cacheKey;
-
-                continue;
-            }
-            $kind === 'item' ? $out['items'][$key] = (string) $hit : $out['numbers'][$key] = [...($out['numbers'][$key] ?? []), ...(array) $hit];
-        }
-        foreach (array_chunk($missing, ReportDefinition::MAX_PAGES, true) as $chunkKeys) {
-            $chunk = array_map(fn ($i) => $probes[$i], array_keys($chunkKeys));
-            $document = app(ReportOutput::class)->preview($account, $this->params(), array_column($chunk, 0), $locale, $this->name);
-            $html = app(HtmlReport::class)->fragment($document);
-            if (preg_match('~<style>(.*?)</style>~s', $html, $style) === 1) {
-                $out['css'] = $style[1];
-                Cache::put($cssKey, $style[1], now()->addMinutes(self::FIGURE_MINUTES));
-            }
-            preg_match_all('~<div class="rd-elements">(.*?)</div><footer class="rd-footer">~s', $html, $found);
-            foreach (array_values($chunkKeys) as $k => $cacheKey) {
-                [, $kind, $key, $keys] = $chunk[$k];
-                if ($kind === 'item') {
-                    $value = $found[1][$k] ?? '';
-                    $out['items'][$key] = $value;
-                } else {
-                    $value = [];
-                    $page = $document->pages[$k] ?? null;
-                    foreach ($page instanceof ContentPage ? $page->elements : [] as $e => $element) {
-                        if ($element instanceof Note && isset($keys[$e])) {
-                            $value[$keys[$e]] = $element->text;
-                        }
-                    }
-                    $out['numbers'][$key] = [...($out['numbers'][$key] ?? []), ...$value];
-                }
-                Cache::put($cacheKey, $value, now()->addMinutes(self::FIGURE_MINUTES));
+        $out['css'] = (string) Cache::get(self::FIGURE_CACHE.'css:'.$locale, '');
+        foreach ($probes as $probe) {
+            [, $kind, $key] = $probe;
+            $hash = self::figureHash($base, $probe);
+            $hit = Cache::get(self::FIGURE_CACHE.$hash);
+            if ($hit !== null) {
+                $kind === 'item' ? $out['items'][$key] = (string) $hit : $out['numbers'][$key] = [...($out['numbers'][$key] ?? []), ...(array) $hit];
+            } elseif (isset($this->failedFigures[$hash])) {
+                $out['failed'][$key][] = ['hash' => $hash, 'kind' => $kind, 'message' => $this->failedFigures[$hash]];
+            } else {
+                $out['pending'][$key][] = ['hash' => $hash, 'kind' => $kind];
             }
         }
 
         return $out;
+    }
+
+    /**
+     * One pending figure, computed now (asked by the browser, one at a time, in page order) under a time limit of FIGURE_SECONDS,
+     * and kept in the cache. Returns its HTML (a table, chart or cards) or its values (live numbers); the page is not drawn again,
+     * so the writing blocks keep their text, focus and caret. A figure that takes too long or is refused is shown with its reason
+     * and a "try again" button, and is not asked for again by itself.
+     *
+     * @return array{hash: string, status: string, kind?: string, value?: string|array<string, string>, css?: string}
+     */
+    public function loadFigure(string $hash): array
+    {
+        if (! $this->mustRender && ! $this->dirty) {
+            $this->skipRender();
+        }
+        $gone = ['hash' => $hash, 'status' => 'gone'];
+        if (preg_match('/\A[a-f0-9]{32}\z/', $hash) !== 1 || $this->reportId === null || ! $this->hasScope() || isset($this->failedFigures[$hash])) {
+            return $gone;
+        }
+        $account = $this->account();
+        $locale = app()->getLocale();
+        $base = $this->figureBase($account, $locale);
+        $probe = collect($this->probes())->first(fn ($probe) => self::figureHash($base, $probe) === $hash);
+        if ($probe === null) {
+            return $gone;
+        }
+        [$page, $kind, , $keys] = $probe;
+        $cssKey = self::FIGURE_CACHE.'css:'.$locale;
+        $value = Cache::get(self::FIGURE_CACHE.$hash);
+        if ($value === null) {
+            try {
+                [$value, $css] = $this->withTimeLimit(fn () => $this->computeFigure($account, $locale, $page, $kind, $keys));
+                if ($this->stopped) {
+                    // The computer turns a stopped statement into a "could not be computed" note: not a result to keep.
+                    return $this->figureFailed($hash, __('reports_page.figure_slow'));
+                }
+            } catch (QueryException $e) {
+                if (! self::timedOut($e)) {
+                    throw $e;
+                }
+
+                return $this->figureFailed($hash, __('reports_page.figure_slow'));
+            } catch (ValidationException $e) {
+                return $this->figureFailed($hash, (string) (collect($e->errors())->flatten()->first() ?? __('reports_page.preview_failed')));
+            }
+            Cache::put(self::FIGURE_CACHE.$hash, $value, now()->addMinutes(self::FIGURE_MINUTES));
+            if ($css !== '') {
+                Cache::put($cssKey, $css, now()->addMinutes(self::FIGURE_MINUTES));
+            }
+        }
+
+        return ['hash' => $hash, 'status' => 'done', 'kind' => $kind, 'value' => $value, 'css' => (string) Cache::get($cssKey, '')];
+    }
+
+    /** "Try again" on a figure that took too long or was refused: it is pending again (and the browser asks for it). */
+    public function retryFigure(string $hash): void
+    {
+        unset($this->failedFigures[$hash]);
+    }
+
+    /** @return array{hash: string, status: string} the figure is shown with its reason (the page is drawn again for it) */
+    private function figureFailed(string $hash, string $message): array
+    {
+        $this->failedFigures[$hash] = $message;
+        $this->mustRender = true;
+        \Livewire\store($this)->set('skipRender', false);
+
+        return ['hash' => $hash, 'status' => 'failed'];
+    }
+
+    /** @return array{0: string|array<string, string>, 1: string} the item's HTML or the numbers' values, and the report styles */
+    private function computeFigure(WebAccount $account, string $locale, array $page, string $kind, array $keys): array
+    {
+        $document = app(ReportOutput::class)->preview($account, $this->params(), [$page], $locale, $this->name);
+        $html = app(HtmlReport::class)->fragment($document);
+        $css = preg_match('~<style>(.*?)</style>~s', $html, $style) === 1 ? $style[1] : '';
+        if ($kind === 'item') {
+            return [preg_match('~<div class="rd-elements">(.*?)</div><footer class="rd-footer">~s', $html, $found) === 1 ? $found[1] : '', $css];
+        }
+        $values = [];
+        $content = $document->pages[0] ?? null;
+        foreach ($content instanceof ContentPage ? $content->elements : [] as $e => $element) {
+            if ($element instanceof Note && isset($keys[$e])) {
+                $values[$keys[$e]] = $element->text;
+            }
+        }
+
+        return [$values, $css];
+    }
+
+    /** The last figure run here hit the time limit (it ran for the whole limit, so the database stopped its statement). */
+    private bool $stopped = false;
+
+    /** The time limit of a figure of the screen, in seconds (config reports.figure_seconds, else FIGURE_SECONDS). */
+    private static function figureSeconds(): float
+    {
+        return max(0.5, (float) config('reports.figure_seconds', self::FIGURE_SECONDS));
+    }
+
+    /**
+     * Runs a figure with the statement time limit of the screen (MySQL 5.7.8+ MAX_EXECUTION_TIME for SELECTs, MariaDB
+     * max_statement_time; none on SQLite), and always puts the session's own limit back, so files and other work are not limited.
+     * ReportComputer turns a failed query into a "could not be computed" note instead of throwing, so a stop is recognised by the
+     * time the figure took: the whole limit.
+     */
+    private function withTimeLimit(callable $run): mixed
+    {
+        $seconds = self::figureSeconds();
+        $db = DB::connection();
+        $reset = null;
+        if (in_array($db->getDriverName(), ['mysql', 'mariadb'], true)) {
+            try {
+                $maria = $db->getDriverName() === 'mariadb' || str_contains((string) $db->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION), 'MariaDB');
+                if ($maria) {
+                    $old = (float) ($db->selectOne('select @@session.max_statement_time as v')->v ?? 0);
+                    $db->statement('SET SESSION max_statement_time = '.$seconds);
+                    $reset = 'SET SESSION max_statement_time = '.$old;
+                } else {
+                    $old = (int) ($db->selectOne('select @@session.max_execution_time as v')->v ?? 0);
+                    $db->statement('SET SESSION MAX_EXECUTION_TIME = '.(int) round($seconds * 1000));
+                    $reset = 'SET SESSION MAX_EXECUTION_TIME = '.$old;
+                }
+            } catch (QueryException) {
+                $reset = null; // a server without the setting: no limit
+            }
+        }
+        $start = microtime(true);
+        try {
+            return $run();
+        } finally {
+            $this->stopped = microtime(true) - $start >= $seconds * 0.95;
+            if ($reset !== null) {
+                $db->statement($reset);
+            }
+        }
+    }
+
+    /** The statement was stopped by the time limit (MySQL 3024, MariaDB 1969). */
+    private static function timedOut(QueryException $e): bool
+    {
+        $code = (int) ($e->errorInfo[1] ?? 0);
+        $text = strtolower($e->getMessage());
+
+        return in_array($code, [3024, 1969], true) || str_contains($text, 'maximum statement execution time') || str_contains($text, 'max_statement_time');
     }
 
     /**
@@ -1654,14 +1799,10 @@ class ReportsPage extends Component
             return view('livewire.reports-page', ['open' => false, 'rows' => $this->listRows($account), 'starts' => ['city_statistical', 'blank']]);
         }
 
-        $figures = ['css' => '', 'items' => [], 'numbers' => []];
+        $figures = ['css' => '', 'items' => [], 'numbers' => [], 'pending' => [], 'failed' => []];
         $previewError = null;
         if ($this->hasScope()) {
-            try {
-                $figures = $this->figures($account, $locale);
-            } catch (ValidationException $e) {
-                $previewError = collect($e->errors())->flatten()->first();
-            }
+            $figures = $this->figures($account, $locale); // only figures already computed; the rest follow through loadFigure()
         } else {
             $previewError = __('reports_page.out_of_scope');
         }

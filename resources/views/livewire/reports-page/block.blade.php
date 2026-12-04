@@ -20,6 +20,7 @@
                     aria-label="{{ __('reports_page.write_label', ['n' => $p + 1]) }}" data-ph="{{ __('reports_page.write_here') }}" x-ref="area"
                     x-on:blur="sync()" x-on:input="typed()" x-on:paste.prevent="paste($event)">{!! \App\Livewire\ReportsPage::blocksHtml($item, $values, true) !!}</div>
             </div>
+            @include('livewire.reports-page.figstate')
             @if($open && $editOptions && ($draft['mode'] ?? null) === 'numbers')
                 @include('livewire.reports-page.numbers')
             @elseif(! empty($item['numbers']))
@@ -27,7 +28,10 @@
             @endif
         </div>
     @else
-        <div class="rpb-txt is-ro">{!! \App\Livewire\ReportsPage::blocksHtml($item, $values, false) !!}</div>
+        <div id="rp-b-{{ $p }}-{{ $j }}">
+            <div class="rpb-txt is-ro">{!! \App\Livewire\ReportsPage::blocksHtml($item, $values, false) !!}</div>
+            @include('livewire.reports-page.figstate')
+        </div>
     @endif
 @elseif($type === 'section')
     @if($editable)
@@ -52,7 +56,10 @@
             <div class="rpb-under"><x-hc.button variant="ghost" size="sm" icon="edit" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_numbers') }}</x-hc.button></div>
         @endif
     @else
-        <p class="rpb-note">{!! \App\Livewire\ReportsPage::noteHtml((string) ($item['text'] ?? ''), $figures['numbers'][$p.'.'.$j] ?? []) !!}</p>
+        <div id="rp-b-{{ $p }}-{{ $j }}">
+            <p class="rpb-note">{!! \App\Livewire\ReportsPage::noteHtml((string) ($item['text'] ?? ''), $figures['numbers'][$p.'.'.$j] ?? []) !!}</p>
+            @include('livewire.reports-page.figstate')
+        </div>
     @endif
 @else
     {{-- table, chart, number cards --}}
@@ -83,6 +90,18 @@
                 @include('livewire.reports-page.numbers')
             @endif
         @endif
-        <div class="rd rpb-figure" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}">{!! $figures['items'][$p.'.'.$j] ?? '' !!}</div>
+        @php($wait = collect($figures['pending'][$p.'.'.$j] ?? [])->firstWhere('kind', 'item'))
+        @php($fail = collect($figures['failed'][$p.'.'.$j] ?? [])->firstWhere('kind', 'item'))
+        @if($fail)
+            <div class="rpb-figure rpb-fig-fail" role="status">
+                <p>{{ $fail['message'] }}</p>
+                <x-hc.button variant="secondary" size="sm" wire:click="retryFigure('{{ $fail['hash'] }}')">{{ __('reports_page.figure_retry') }}</x-hc.button>
+            </div>
+        @elseif($wait)
+            {{-- Loaded by the browser after the page (rpFigures, one figure at a time); the writing blocks are not drawn again. --}}
+            <div class="rd rpb-figure is-pending" data-fig="{{ $wait['hash'] }}" data-fig-kind="item" aria-live="polite" aria-busy="true" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}"><p class="rpb-calc">{{ __('reports_page.figure_calculating') }}</p></div>
+        @else
+            <div class="rd rpb-figure" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}">{!! $figures['items'][$p.'.'.$j] ?? '' !!}</div>
+        @endif
     </div>
 @endif

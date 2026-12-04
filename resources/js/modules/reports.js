@@ -67,7 +67,59 @@ export function readBlocks(root) {
     }).filter((b) => b.text.replace(/\*\*/g, '').trim() !== '');
 }
 
+// rpFigures: the figures of the open report that were not computed yet are loaded after the page, one at a time in page order,
+// each request starting when the previous one returned (loadFigure() is renderless: nothing on the page is drawn again, so the
+// writing blocks keep their text, focus and caret). A table or chart is put in its placeholder; live numbers fill their chips
+// ("…") by key inside their block. A figure that fails is drawn by the server with its reason and "try again".
+const pumps = new Set();
+document.addEventListener('livewire:init', () => {
+    window.Livewire.hook('commit', ({ succeed }) => succeed(() => setTimeout(() => pumps.forEach((p) => p.pump()), 30)));
+});
+
 document.addEventListener('alpine:init', () => {
+    window.Alpine.data('rpFigures', () => ({
+        busy: false,
+        init() {
+            pumps.add(this);
+            this.$nextTick(() => this.pump());
+        },
+        destroy() {
+            pumps.delete(this);
+        },
+        pump() {
+            if (this.busy) return;
+            const el = this.$root.querySelector('[data-fig]:not([data-fig-error])');
+            if (!el) return;
+            const hash = el.dataset.fig;
+            this.busy = true;
+            Promise.resolve(this.$wire.loadFigure(hash))
+                .then((r) => this.apply(hash, r), () => this.skip(hash))
+                .finally(() => { this.busy = false; this.pump(); });
+        },
+        // Not to be asked again until the page is drawn again (a failure is drawn by the server with its reason).
+        skip(hash) {
+            this.$root.querySelectorAll(`[data-fig="${hash}"]`).forEach((el) => el.setAttribute('data-fig-error', '1'));
+        },
+        apply(hash, r) {
+            if (!r || r.status !== 'done') { this.skip(hash); return; }
+            const css = document.getElementById('rp-fig-css');
+            if (css && r.css && css.textContent.trim() === '') css.textContent = r.css;
+            this.$root.querySelectorAll(`[data-fig="${hash}"]`).forEach((el) => {
+                if (r.kind === 'item') {
+                    el.innerHTML = r.value;
+                    el.classList.remove('is-pending');
+                    el.removeAttribute('aria-busy');
+                } else {
+                    const scope = document.getElementById(el.dataset.scope);
+                    Object.entries(r.value || {}).forEach(([key, value]) => {
+                        scope?.querySelectorAll(`.rpb-num[data-key="${key}"]`).forEach((chip) => { chip.textContent = value; });
+                    });
+                }
+                el.removeAttribute('data-fig');
+            });
+        },
+    }));
+
     window.Alpine.data('rpWriter', (page, index, rev) => ({
         last: '',
         range: null,

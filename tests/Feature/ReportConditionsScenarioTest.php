@@ -464,7 +464,10 @@ class ReportConditionsScenarioTest extends TestCase
         // X8.5b: written in the page (the text item takes the blocks shape), and shown there with its value.
         $page->call('setBlocks', $p, $j, [['kind' => 'p', 'text' => 'Without a loan: {{n:n3}}.']])->assertSet('error', null);
         $value = number_format($this->projects()->count() - $this->withLoan()->count());
-        // Only the text changed: the page is not drawn again until the next request.
+        // Only the text changed: the page is not drawn again until the next request; its numbers are computed after the page.
+        for ($i = 0; $i < 300 && preg_match('/data-fig="([a-f0-9]{32})"/', $page->html(), $m) === 1; $i++) {
+            $page->call('loadFigure', $m[1])->call('$refresh');
+        }
         $page->call('$refresh')->assertSee('data-key="n3">'.$value.'</span>', false);
         $text = collect($this->elements($this->preview([$page->get('pages')[$p]])))->first(fn ($e) => $e instanceof Text);
         $this->assertSame('Without a loan: '.$value.'.', $text->blocks[0]['text']);

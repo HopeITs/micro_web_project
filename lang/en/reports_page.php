@@ -35,6 +35,9 @@ return [
 
     'preview' => 'Preview',
     'preview_hint' => 'The numbers are computed for your own cities and permissions. Someone else sees their own.',
+    'figure_calculating' => 'Calculating…',
+    'figure_slow' => 'This table needs longer than usual. Try fewer cities or years, or download the report.',
+    'figure_retry' => 'Try again',
     'preview_failed' => 'The report cannot be shown:',
 
     'report' => 'Report',

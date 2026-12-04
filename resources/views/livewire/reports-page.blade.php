@@ -152,9 +152,8 @@
             <span class="hc-hint">{{ __('reports_page.covers_hint') }}</span>
         </div>
 
-        @if($figures['css'] !== '')
-            <style>{!! $figures['css'] !!}</style>
-        @endif
+        {{-- The report styles; filled by the browser with the first figure computed after the page when none was kept yet. --}}
+        <style id="rp-fig-css">{!! $figures['css'] !!}</style>
         <div class="rpb-build">
             <nav class="rpb-nav" aria-label="{{ __('reports_page.pages_nav') }}">
                 <ol>
@@ -163,7 +162,7 @@
                     @endforeach
                 </ol>
             </nav>
-            <div class="rpb-doc" wire:loading.class="hc-loading" wire:target="cities,yearFrom,yearTo">
+            <div class="rpb-doc" wire:loading.class="hc-loading" wire:target="cities,yearFrom,yearTo" x-data="rpFigures">
                 @if($previewError)
                     <x-hc.alert type="warning">{{ __('reports_page.preview_failed') }} {{ $previewError }}</x-hc.alert>
                 @endif

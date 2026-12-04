@@ -102,6 +102,13 @@ input.rpb-ttl:hover, input.rpb-ttl:focus, input.rpb-sub:hover, input.rpb-sub:foc
 .rpb-seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 700; }
 .rpb-figure { min-width: 0; overflow-x: auto; }
 .rpb-figure.rd { font-size: 10.5pt; }
+/* A figure computed after the page: a quiet placeholder of a figure's height, then the figure; a refused one with its reason. */
+.rpb-figure.is-pending { min-height: 160px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.rpb-calc { margin: 0; font-size: 14px; color: var(--muted); }
+.rpb-fig-fail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--ink); font-size: 14px; }
+.rpb-figure.rpb-fig-fail { min-height: 160px; justify-content: center; text-align: center; }
+.rpb-fig-fail p { margin: 0; flex: 1 1 220px; }
+.rpb-fig-fail.is-small { margin-top: 6px; font-size: 13px; }
 .rpb-edit { display: flex; flex-direction: column; gap: 10px; padding: 10px; margin-block-end: 12px; background: var(--surface-2); border-radius: var(--radius-sm); }
 .rpb-sentence { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .rpb-sentence .hc-select { width: auto; max-width: 100%; min-height: 40px; padding-block: 4px; flex: 0 1 auto; }

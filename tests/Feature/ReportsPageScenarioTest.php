@@ -17,7 +17,9 @@ use App\Support\DataHub;
 use App\Support\Navigation;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SyntheticSearchSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -135,6 +137,22 @@ class ReportsPageScenarioTest extends TestCase
         $this->assertSame(1, Report::query()->count());
     }
 
+    /** Figures computed after the page: every pending one is loaded as the browser does it (one request each), then the page is drawn. */
+    private function loadFigures($page): void
+    {
+        for ($i = 0; $i < 300 && preg_match('/data-fig="([a-f0-9]{32})"/', $page->html(), $m) === 1; $i++) {
+            $page->call('loadFigure', $m[1])->call('$refresh');
+        }
+        $this->assertStringNotContainsString('data-fig="', $page->html());
+    }
+
+    /** @return list<string> SQL of figure data (records read or counted); lookups, reports, grants and audit are not figures */
+    private function dataQueries(array $queries): array
+    {
+        // (A lookup check such as "count(distinct name_ar) from person_states" is not a figure.)
+        return array_values(array_filter($queries, fn ($sql) => preg_match('/\bfrom\s+["`]?(projects|people|beneficiaries|families|family_members)["`]?(\s|$)|group by/i', $sql) === 1));
+    }
+
     /** @return int the index of the first content page */
     private function contentPage(array $pages): int
     {
@@ -159,6 +177,7 @@ class ReportsPageScenarioTest extends TestCase
         $this->assertSame($report->id, $page->get('reportId'));
         $this->assertSame(__('report_templates.city_statistical.name'), $report->name);
         $this->assertSame(1, $this->audits($this->admin, 'reports.created'));
+        $this->loadFigures($page);
         $html = $page->html();
         $this->assertStringContainsString('<svg', $html);
         // No national number or mobile of any person is ever in the report.
@@ -633,7 +652,8 @@ class ReportsPageScenarioTest extends TestCase
         $item = $page->get('pages')[$p]['items'][0];
         $this->assertSame(['n1'], array_column($item['numbers'], 'key'));
         $this->assertSame('Projects in all: {{n:n1}}', $item['blocks'][0]['text']);
-        // Shown with its value, counted for the viewer.
+        // Shown with its value, counted for the viewer (computed after the page, as the browser asks for it).
+        $this->loadFigures($page);
         $page->assertSee('data-key="n1">'.number_format(DB::table('projects')->whereNull('deleted_at')->count()).'</span>', false);
         // Still in the text: it cannot be removed.
         $page->call('removeEntry', 0)->assertSet('draftError', __('reports_page.number_in_use', ['key' => '{{n:n1}}']));
@@ -833,8 +853,8 @@ class ReportsPageScenarioTest extends TestCase
         $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'city_statistical');
         $last = count($page->get('pages')) - 1;
         $this->assertSame('page', $page->get('pages')[$last - 1]['type']);
-        $before = $page->html();
-        $this->assertStringContainsString('<svg', $before);
+        $this->loadFigures($page);
+        $this->assertStringContainsString('<svg', $page->html());
 
         $queries = [];
         DB::listen(function ($query) use (&$queries) {
@@ -845,8 +865,91 @@ class ReportsPageScenarioTest extends TestCase
             ->call('addItem', 'text', $last)
             ->call('addItem', 'section', $last);
         // Figures read the records (projects, people ...) or count them; saving the definition only reads lookup names to check it.
-        $data = array_values(array_filter($queries, fn ($sql) => preg_match('/\b(count|sum|avg)\s*\(|group by|from\s+["`]?(projects|people|beneficiaries)["`]?\b/i', $sql) === 1));
-        $this->assertSame([], $data, 'A data query ran for a change that does not touch any figure.');
+        $this->assertSame([], $this->dataQueries($queries), 'A data query ran for a change that does not touch any figure.');
         $this->assertStringContainsString('<svg', $page->html());
+    }
+
+    public function test_the_page_opens_without_computing_and_each_follow_up_computes_one_figure(): void
+    {
+        app()->setLocale('ar');
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        // Started: stored and shown at once, every figure a quiet placeholder.
+        $started = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'city_statistical');
+        $this->assertSame([], $this->dataQueries($queries), 'Starting a report computed a figure.');
+        $started->assertSee(__('reports_page.figure_calculating'))->assertSee('aria-live="polite"', false);
+
+        // Opened by its link: the same.
+        $id = $started->get('reportId');
+        $queries = [];
+        $page = Livewire::actingAs($this->admin)->withQueryParams(['r' => (string) $id])->test(ReportsPage::class);
+        Livewire::withQueryParams([]);
+        $this->assertSame([], $this->dataQueries($queries), 'Opening a report computed a figure.');
+        preg_match_all('/data-fig="([a-f0-9]{32})"/', $page->html(), $found);
+        $hashes = array_values(array_unique($found[1]));
+        $this->assertGreaterThan(1, count($hashes));
+        preg_match_all('/wire:key="(w-[^"]+)"/', $page->html(), $writers);
+        $this->assertNotSame([], $writers[1]);
+        $rev = $page->get('rev');
+
+        // One follow-up: exactly one figure computed and kept, the others still waiting; nothing drawn again.
+        $queries = [];
+        $page->call('loadFigure', $hashes[0]);
+        $answer = $page->effects['returns'][0];
+        $this->assertSame(['hash' => $hashes[0], 'status' => 'done'], array_intersect_key($answer, ['hash' => 1, 'status' => 1]));
+        $this->assertNotSame([], $this->dataQueries($queries));
+        $this->assertSame([$hashes[0]], array_values(array_filter($hashes, fn ($h) => Cache::has(ReportsPage::FIGURE_CACHE.$h))));
+        // A figure arriving changes no writer: same rev, same keys.
+        $page->assertSet('rev', $rev)->call('$refresh');
+        preg_match_all('/wire:key="(w-[^"]+)"/', $page->html(), $after);
+        $this->assertSame($writers[1], $after[1]);
+        $this->assertStringNotContainsString('data-fig="'.$hashes[0].'"', $page->html());
+        // Already kept: shown at once the next time, without computing.
+        $queries = [];
+        Livewire::actingAs($this->admin)->withQueryParams(['r' => (string) $id])->test(ReportsPage::class)->assertDontSee('data-fig="'.$hashes[0].'"', false);
+        Livewire::withQueryParams([]);
+        $this->assertSame([], $this->dataQueries($queries));
+    }
+
+    public function test_a_figure_that_takes_too_long_shows_why_is_not_kept_and_can_be_tried_again(): void
+    {
+        app()->setLocale('ar');
+        $page = Livewire::actingAs($this->admin)->test(ReportsPage::class)->call('startTemplate', 'city_statistical');
+        preg_match('/data-fig="([a-f0-9]{32})" data-fig-kind="item"/', $page->html(), $m);
+        $hash = $m[1];
+        $rev = $page->get('rev');
+        // The database stops the statement at the time limit (as MySQL does with MAX_EXECUTION_TIME): here a limit of 1 s, a
+        // statement that runs for it and then fails with the driver's timeout (which the computer turns into a note).
+        config(['reports.figure_seconds' => 1]);
+        $slow = true;
+        $waited = false;
+        DB::connection()->beforeExecuting(function (string $sql) use (&$slow, &$waited) {
+            if ($slow && $this->dataQueries([$sql]) !== []) {
+                if (! $waited) {
+                    $waited = true;
+                    usleep(1_050_000);
+                }
+                $pdo = new \PDOException('SQLSTATE[HY000]: General error: 3024 Query execution was interrupted, maximum statement execution time exceeded');
+                $pdo->errorInfo = ['HY000', 3024, 'Query execution was interrupted, maximum statement execution time exceeded'];
+                throw new QueryException('mysql', $sql, [], $pdo);
+            }
+        });
+        $page->call('loadFigure', $hash);
+        $this->assertSame('failed', $page->effects['returns'][0]['status']);
+        $this->assertFalse(Cache::has(ReportsPage::FIGURE_CACHE.$hash));
+        $page->assertSee(__('reports_page.figure_slow'))->assertSee(__('reports_page.figure_retry'))
+            ->assertDontSee('data-fig="'.$hash.'"', false)->assertSet('rev', $rev);
+        // Not asked for again by itself.
+        $page->call('loadFigure', $hash);
+        $this->assertSame('gone', $page->effects['returns'][0]['status']);
+
+        // "Try again" once the data answers in time: it waits again, then comes and is kept.
+        $slow = false;
+        $page->call('retryFigure', $hash)->assertSee('data-fig="'.$hash.'"', false)->assertDontSee(__('reports_page.figure_slow'));
+        $page->call('loadFigure', $hash);
+        $this->assertSame('done', $page->effects['returns'][0]['status']);
+        $this->assertTrue(Cache::has(ReportsPage::FIGURE_CACHE.$hash));
     }
 }

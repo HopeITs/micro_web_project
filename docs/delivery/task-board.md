@@ -7,15 +7,15 @@ Plan: [x10-offline-visits](../planning/x10-offline-visits/plan.md).
 | Task | Depends on | State |
 |---|---|---|
 | X10.T0 Records of the decisions (AGENTS.md, p0-4 scope contract, UX borrowed features, task board) | — | done 4 Dec |
-| X10.T1 Rule vectors export and parity test (`tools/kobo/export-rule-vectors.php`, `tests/Fixtures/kobo-rule-vectors.json`, `KoboRuleVectorsTest`) | T0 | todo |
-| X10.T2 Server: offline pack, forms and session endpoints (`OfflinePack`, `OfflineVisitController`, routes, `KoboAutofill::knownFor`, `lang/*/offline.php`) | T0, T1 | todo |
-| X10.T3 Server: send one visit (`OfflineVisitSend`, send route, two edits in `KoboVisitService`) | T2 | todo |
-| X10.T4 Phone rules and autofill ports (`resources/js/offline/rules.js`, `autofill.js`, `tests/js/rules.test.mjs`) | T1 | todo |
-| X10.T5 Phone storage and queue (IndexedDB `mp-offline`: `db.js`, `queue.js`, `tests/js/db.test.mjs`) | T0, T1, T2 | todo |
-| X10.T6 Offline visits page and form (`visits.js`, `form.js`, page and layout, page route, Vite entry, `alpinejs`) | T2, T4, T5 | todo |
-| X10.T7 Service worker and install (`public/sw.js`, `public/offline.html`, `ManifestController.php`) | T6 | todo |
-| X10.T8 Existing online form: draft key, "Continue offline", wipe on sign-out (`resources/js/app.js`, `kobo-visit-form.blade.php`, `kobo/index.blade.php`) | T6 | todo |
-| X10.T9 Review of the whole diff, deployment, acceptance online (installed site, airplane mode, Android, tablet, Apple device) | T1–T8 | todo |
+| X10.T1 Rule vectors export and parity test (`tools/kobo/export-rule-vectors.php`, `tests/Fixtures/kobo-rule-vectors.json`, `KoboRuleVectorsTest`) | T0 | built 4 Dec (`87bde32`): 110 expressions and 294 whole-form cases over 46 forms; 3 tests |
+| X10.T2 Server: offline pack, forms and session endpoints (`OfflinePack`, `OfflineVisitController`, routes, `KoboAutofill::knownFor`, `lang/*/offline.php`) | T0, T1 | built 4 Dec (`aad1289`): 6 scenario tests; the pack holds no mobile, national number or amounts for any role |
+| X10.T3 Server: send one visit (`OfflineVisitSend`, send route, two edits in `KoboVisitService`) | T2 | built 4 Dec (`8e03430`): 8 scenario tests, all result codes; the CSRF refusal (419) is not covered by a test |
+| X10.T4 Phone rules and autofill ports (`resources/js/offline/rules.js`, `autofill.js`, `tests/js/rules.test.mjs`) | T1 | built 4 Dec (`25ee6c5`): every case of the PHP vectors passes in JavaScript. Value types (number, date, valid choice) are checked by the server only |
+| X10.T5 Phone storage and queue (IndexedDB `mp-offline`: `db.js`, `queue.js`, `tests/js/db.test.mjs`) | T0, T1, T2 | built 4 Dec (`80b428e`), node tests on a fake IndexedDB |
+| X10.T6 Offline visits page and form (`visits.js`, `form.js`, page and layout, page route, Vite entry, `alpinejs`) | T2, T4, T5 | built 4 Dec (`e5898b2`, fixes `910a192`, `20787bf`). **Checked in the browser locally** (synthetic database, administrator and monitoring test accounts, 375 px, tablet, 1280 px, Arabic and English): download of 81 projects in 5 cities, the page opens with the server stopped, an opening form filled with show-if fields, saved as draft then ready, Send without a server says no connection, Send with it is accepted and the visit page opens, a second opening is refused with the reason. **Not checked:** GPS, repeat rows by hand, a real phone or tablet, an Apple device. **Not yet online** |
+| X10.T7 Service worker and install (`public/sw.js`, `public/offline.html`, `ManifestController.php`) | T6 | built 4 Dec (`1513f98`, `f270691`): 6 tests; the page opened from the cache with the server stopped. **Not yet online** |
+| X10.T8 Existing online form: draft key, "Continue offline", wipe on sign-out (`resources/js/app.js`, `kobo-visit-form.blade.php`, `kobo/index.blade.php`) | T6 | built 4 Dec (`a974144`, `20787bf`). Checked locally: sign-out asks when visits wait, removes the pack and the stored account id and keeps the waiting visits; afterwards the cached page opened without a server shows no visit; another account does not see them; an ended session shows the sign-in link. Change from the plan: unsent device drafts of the online form stay at sign-out. **Not checked:** the Continue offline button, the move of an old-format draft. **Not yet online** |
+| X10.T9 Review of the whole diff, deployment, acceptance online (installed site, airplane mode, Android, tablet, Apple device) | T1–T8 | review of the whole change done 4 Dec: one blocker (waiting visits visible offline after sign-out) and 11 smaller findings, all fixed in `20787bf`. Deployment and acceptance online: todo |
 
 ## X9: project strength score (merge of the Strength tool) — approved 4 December 2026
 

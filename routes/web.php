@@ -184,7 +184,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/offline/forms', [OfflineVisitController::class, 'forms'])->name('offline.forms');
             // X10 T6: the offline page holds no data, only interface strings (the service worker keeps a copy of it).
             Route::view('/offline/visits', 'offline.visits')->name('offline.visits');
-            // X10 T3: POST /offline/visits (throttle:60,1) is added here.
+            // X10 T3: one visit filled offline (OfflineVisitSend: KoboVisitService::save rechecks everything; the phone's id makes a repeat harmless).
+            Route::post('/offline/visits', [OfflineVisitController::class, 'send'])->middleware('throttle:60,1')->name('offline.visits.send');
 
             // M4.12 visits (VisitService / MonitoringVisitService / VisitScheduleService / VisitResultsService / VisitorStatisticsService recheck the capabilities per city).
             Route::get('/applications/{project}/visits', [VisitController::class, 'hub'])->whereNumber('project')->name('visits.hub');

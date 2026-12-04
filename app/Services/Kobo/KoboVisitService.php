@@ -212,7 +212,7 @@ final class KoboVisitService
         ];
     }
 
-    private function version(int $projectId, ?object $submission): string
+    public function version(int $projectId, ?object $submission): string
     {
         $count = DB::table('kobo_submissions as s')->join('kobo_monitoring_records as r', 'r.kobo_submission_id', '=', 's.id')->where('r.project_id', $projectId)->whereNull('s.deleted_at')->count();
         $visits = DB::table('visits')->where('project_id', $projectId)->whereNull('deleted_at')->count();
@@ -285,7 +285,7 @@ final class KoboVisitService
             $json = json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             $before = $existing === null ? [] : $this->labelled($spec, json_decode((string) $existing->raw_json, true) ?: []);
             if ($existing === null) {
-                $submissionId = (int) DB::table('kobo_submissions')->insertGetId(['city_id' => $city, 'root_uuid' => (string) Str::uuid(), 'current_uuid' => null, 'kobo_submission_id' => null, 'form_uid' => $form->form_uid,
+                $submissionId = (int) DB::table('kobo_submissions')->insertGetId(['city_id' => $city, 'root_uuid' => (string) ($input['root_uuid'] ?? Str::uuid()), 'current_uuid' => null, 'kobo_submission_id' => null, 'form_uid' => $form->form_uid,
                     'form_version' => 'web', 'form_name' => $form->form_name, 'submitted_at' => $now, 'submitted_by' => $actor, 'kobo_status' => null, 'is_deleted_in_kobo' => false,
                     'sync_status' => 'local_inserted', 'local_table' => $opening ? 'visits' : 'me_visits', 'local_record_id' => null, 'raw_json' => $json, 'raw_json_hash' => hash('sha256', $json),
                     'created_at' => $now, 'updated_at' => $now]);

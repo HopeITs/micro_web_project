@@ -47,7 +47,7 @@ return [
         'attachments_uploaded' => 'رفع مرفق', 'attachments_deleted' => 'حذف مرفق', 'attachments_view' => 'فتح مرفق',
         'tasks_mine' => 'فتح مهامي', 'identity_read' => 'قراءة وثيقة هوية',
         'kobo_view' => 'فتح بيانات Kobo لمشروع', 'kobo_list' => 'فتح قائمة Kobo', 'kobo_exported' => 'تصدير بيانات Kobo', 'kobo_visit_saved' => 'حفظ زيارة Kobo', 'kobo_visit_deleted' => 'حذف زيارة Kobo',
-        'offline_pack_downloaded' => 'تنزيل المشاريع لزيارات دون اتصال',
+        'offline_pack_downloaded' => 'تنزيل المشاريع لزيارات دون اتصال', 'offline_visit_refused' => 'رفض زيارة مرحّلة دون اتصال',
         'papers_uploaded' => 'رفع ملف ورقة رسمية', 'papers_removed' => 'إزالة ملف ورقة رسمية', 'papers_settings_saved' => 'حفظ إعدادات الأوراق', 'papers_data_saved' => 'حفظ بيانات ورقة',
         'papers_signatory_saved' => 'حفظ اسم موقِّع', 'papers_signatory_removed' => 'حذف اسم موقِّع',
         'projects_exported' => 'تصدير قائمة المشاريع',

@@ -47,7 +47,7 @@ return [
         'attachments_uploaded' => 'Uploaded an attachment', 'attachments_deleted' => 'Deleted an attachment', 'attachments_view' => 'Opened an attachment',
         'tasks_mine' => 'Opened my tasks', 'identity_read' => 'Read an identity document',
         'kobo_view' => 'Opened the Kobo data of a project', 'kobo_list' => 'Opened the Kobo list', 'kobo_exported' => 'Exported Kobo data', 'kobo_visit_saved' => 'Saved a Kobo visit', 'kobo_visit_deleted' => 'Deleted a Kobo visit',
-        'offline_pack_downloaded' => 'Downloaded the projects for offline visits',
+        'offline_pack_downloaded' => 'Downloaded the projects for offline visits', 'offline_visit_refused' => 'An offline visit was refused',
         'papers_uploaded' => 'Uploaded an official paper file', 'papers_removed' => 'Removed an official paper file', 'papers_settings_saved' => 'Saved the paper settings', 'papers_data_saved' => 'Saved the data of a paper',
         'papers_signatory_saved' => 'Saved a signatory', 'papers_signatory_removed' => 'Removed a signatory',
         'projects_exported' => 'Exported the projects list',

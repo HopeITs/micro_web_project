@@ -10,6 +10,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\AccountEmails;
 use App\Services\AccountPasswords;
 use App\Services\Kobo\OfflinePack;
+use App\Services\Kobo\OfflineVisitSend;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -66,5 +67,16 @@ final class OfflineVisitController
         }
 
         return response(json_encode(['forms_version' => $version, 'forms' => $pack->forms($account) ?: new \stdClass], self::JSON), 200, ['Content-Type' => 'application/json'] + $headers);
+    }
+
+    /**
+     * X10 T3: one visit filled offline. Every outcome is a 200 JSON `{result, ...}` ({@see OfflineVisitSend}); signed out stays a 401 and a
+     * stale CSRF token a 419 (the middleware's own answers).
+     */
+    public function send(Request $request, OfflineVisitSend $send): JsonResponse
+    {
+        $body = $request->isJson() ? $request->json()->all() : $request->post();
+
+        return response()->json($send->send($request->user(), $body), 200, ['Cache-Control' => 'no-store, private'], self::JSON);
     }
 }

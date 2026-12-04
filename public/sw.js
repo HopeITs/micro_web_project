@@ -5,9 +5,17 @@
  * offline page. It never stores a page, a Livewire answer or any other response that can hold
  * people's data: those always go to the network. With no network, a page request gets the offline
  * page; nothing is saved or queued offline (online operation with draft recovery, AGENTS.md).
+ *
+ * X10 T7: the one exception is the offline visits page (/ar|en/offline/visits). It holds no people's data
+ * (the data is in the phone's own storage), so it is answered network first and kept in mp-offline-pages-v1
+ * to open with no connection. Never cached: the session, pack and forms answers of the offline area, or any POST.
  */
-const VERSION = 'mp-shell-v2';
+const VERSION = 'mp-shell-v3';
+// The offline visits page and its files are stored by resources/js/offline/visits.js under this name; kept across versions.
+const PAGE_CACHE = 'mp-offline-pages-v1';
+const NETWORK_TIMEOUT_MS = 4000;
 const SCOPE = new URL(self.registration.scope);
+const OFFLINE_PAGE_PATHS = ['ar/offline/visits', 'en/offline/visits'].map((path) => new URL(path, SCOPE).pathname);
 const OFFLINE_URL = new URL('offline.html', SCOPE).href;
 const PRECACHE = [OFFLINE_URL];
 const SHELL_PATHS = ['build/', 'assets/fonts/', 'assets/brand/', 'icons/'].map((path) => new URL(path, SCOPE).pathname);
@@ -19,7 +27,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((key) => key.startsWith('mp-shell-') && key !== VERSION).map((key) => caches.delete(key))))
+            .then((keys) => Promise.all(keys.filter((key) => key.startsWith('mp-shell-') && key !== VERSION && key !== PAGE_CACHE).map((key) => caches.delete(key))))
             .then(() => self.clients.claim()),
     );
 });
@@ -35,6 +43,30 @@ async function dropOlderBuilds(cache, url) {
     }
 }
 
+function isOfflineVisitsPage(url) {
+    return url.origin === SCOPE.origin && OFFLINE_PAGE_PATHS.includes(url.pathname.replace(/\/+$/, ''));
+}
+
+// Network first (4 s); only a plain 200 from this site, not redirected, is stored. Failure or timeout: the stored copy.
+async function offlineVisitsPage(event, url) {
+    const key = new Request(url.origin + url.pathname);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+    try {
+        const response = await fetch(event.request, { signal: controller.signal });
+        clearTimeout(timer);
+        if (response.status === 200 && response.type === 'basic' && !response.redirected) {
+            const pages = await caches.open(PAGE_CACHE);
+            await pages.put(key, response.clone());
+        }
+        return response;
+    } catch (_) {
+        clearTimeout(timer);
+        const stored = await (await caches.open(PAGE_CACHE)).match(key, { ignoreSearch: true });
+        return stored || caches.match(OFFLINE_URL);
+    }
+}
+
 function isShellFile(url) {
     return url.origin === SCOPE.origin && SHELL_PATHS.some((path) => url.pathname.startsWith(path));
 }
@@ -46,6 +78,10 @@ self.addEventListener('fetch', (event) => {
 
     // Pages: always the network; the offline page only when the network is unreachable.
     if (request.mode === 'navigate') {
+        if (isOfflineVisitsPage(url)) {
+            event.respondWith(offlineVisitsPage(event, url));
+            return;
+        }
         event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
         return;
     }
@@ -60,6 +96,11 @@ self.addEventListener('fetch', (event) => {
                     event.waitUntil(dropOlderBuilds(cache, url));
                 }
                 return response;
+            }).catch(async (error) => {
+                // No network: the copy kept for the offline visits page, if any.
+                const stored = await (await caches.open(PAGE_CACHE)).match(request, { ignoreSearch: true });
+                if (stored) return stored;
+                throw error;
             });
             if (cached) {
                 event.waitUntil(network.catch(() => undefined));

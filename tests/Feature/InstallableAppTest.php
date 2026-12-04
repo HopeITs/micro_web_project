@@ -21,7 +21,11 @@ class InstallableAppTest extends TestCase
         $arabic->assertJson(['lang' => 'ar', 'dir' => 'rtl', 'start_url' => '/ar?source=pwa', 'scope' => '/', 'display' => 'standalone', 'theme_color' => '#be1f24'])
             ->assertJsonPath('name', __('hc.pwa_name', [], 'ar'));
 
+        $this->assertSame('/ar/offline/visits', collect($arabic->json('shortcuts'))->pluck('url')->last());
+        $this->assertSame(__('offline.page.title', [], 'ar'), collect($arabic->json('shortcuts'))->pluck('name')->last());
+
         $this->get('/en/manifest.webmanifest')->assertOk()
+            ->assertJsonPath('shortcuts.2.url', '/en/offline/visits')
             ->assertJson(['lang' => 'en', 'dir' => 'ltr', 'start_url' => '/en?source=pwa', 'name' => 'Micro Projects · Hope Center']);
     }
 
@@ -74,11 +78,25 @@ class InstallableAppTest extends TestCase
         $this->assertStringContainsString("request.mode === 'navigate'", $worker);
         $this->assertStringContainsString("['build/', 'assets/fonts/', 'assets/brand/', 'icons/']", $worker);
         $this->assertStringContainsString("if (request.method !== 'GET') return;", $worker);
-        $this->assertSame(1, substr_count($worker, 'cache.put('), 'Only shell files may be written to the cache.');
+        $this->assertSame(1, substr_count($worker, 'cache.put('), 'Only shell files may be written to the shell cache.');
+
+        // X10 T7: the offline visits pages (both languages) are the only pages kept, under the cache the page itself fills.
+        $this->assertStringContainsString("'mp-offline-pages-v1'", $worker);
+        $this->assertStringContainsString("'ar/offline/visits', 'en/offline/visits'", $worker);
+        $this->assertSame(1, substr_count($worker, 'pages.put('), 'Only the offline visits page may be written to the page cache.');
+        $this->assertStringContainsString("response.status === 200 && response.type === 'basic' && !response.redirected", $worker);
+        $this->assertStringContainsString('key !== PAGE_CACHE', $worker);
+        $this->assertStringNotContainsString('/offline/pack', $worker);
+        $this->assertStringNotContainsString('/offline/session', $worker);
+        $this->assertStringNotContainsString('/offline/forms', $worker);
 
         $offline = file_get_contents(public_path('offline.html'));
         $this->assertStringContainsString('لا يوجد اتصال بالإنترنت', $offline);
         $this->assertStringContainsString('You are offline', $offline);
-        $this->assertDoesNotMatchRegularExpression('/(src|href)="(?!#)[^"]+"/', $offline, 'The offline page is served at any URL, so it must not use relative links.');
+        $this->assertStringContainsString('href="/ar/offline/visits"', $offline);
+        $this->assertStringContainsString('href="/en/offline/visits"', $offline);
+        $this->assertStringContainsString('الزيارات دون إنترنت', $offline);
+        $this->assertStringContainsString('Visits offline', $offline);
+        $this->assertDoesNotMatchRegularExpression('/(src|href)="(?![#\/])[^"]+"/', $offline, 'The offline page is served at any URL, so it must not use relative links.');
     }
 }

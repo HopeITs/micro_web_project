@@ -17,6 +17,9 @@
         h1 { font-size: 1.35rem; margin: 16px 0 4px; }
         p { margin: 0 0 4px; color: var(--muted); }
         .en { direction: ltr; margin-block-start: 20px; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+        .visits { display: block; margin-block-start: 20px; min-height: 44px; line-height: 44px; border: 1px solid var(--brand); border-radius: 8px; color: var(--brand); font-weight: 700; text-decoration: none; }
+        .visits + .visits { margin-block-start: 8px; }
+        .visits:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
         button { margin-block-start: 24px; min-height: 44px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
         button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     </style>
@@ -30,6 +33,8 @@
         <h1>You are offline</h1>
         <p>Micro Projects needs a connection to show or save data. Check the network, then try again.</p>
     </div>
+    <a class="visits" href="/ar/offline/visits">الزيارات دون إنترنت</a>
+    <a class="visits" href="/en/offline/visits" lang="en" dir="ltr">Visits offline</a>
     <button type="button" onclick="location.reload()">إعادة المحاولة · Try again</button>
 </main>
 </body>

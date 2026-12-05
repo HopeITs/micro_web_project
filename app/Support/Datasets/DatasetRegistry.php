@@ -37,6 +37,8 @@ final class DatasetRegistry
         'special-cases' => SpecialCasesSearchDataset::class,
         // X7 T12d: not a desktop search type (no SearchMode); listed after them, under "Visits and field".
         'kobo' => KoboSearchDataset::class,
+        // X9.5: the project strength assessments (not a desktop search type), under "Project files and details".
+        'strength' => StrengthSearchDataset::class,
     ];
 
     /**

@@ -186,6 +186,13 @@ return [
         ],
     ],
     // X9.5: the list of all strength assessments.
+    // X9.5: short column names of the answers on the data page (the questions themselves are under fields).
+    'columns' => [
+        'exchange_rate' => 'Exchange rate (per USD)', 'annual_rent' => 'Annual rent', 'setup_cost' => 'Setup costs', 'monthly_operating' => 'Monthly operating costs',
+        'monthly_salaries' => 'Monthly salaries', 'monthly_revenue' => 'Expected monthly revenue', 'debt_amount' => 'Debt amount',
+        'profession_type' => 'Profession type', 'experience' => 'Experience', 'market_demand' => 'Market and customers', 'place_status' => 'Premises',
+        'dedication' => 'Dedication', 'employment' => 'Staffing', 'marketing' => 'Marketing', 'license' => 'Licences', 'competition' => 'Competition', 'debt' => 'Borrowing',
+    ],
     'list' => [
         'title' => 'Strength scores', 'intro' => 'The strength assessments of the projects in the cities where you can see projects; open a project number to read or edit its assessment.',
         'search' => 'Project number, owner or question', 'none' => 'No strength assessment matches.', 'none_hint' => 'Change the search or the filters, or enter an assessment from a project page.',

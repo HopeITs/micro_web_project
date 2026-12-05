@@ -85,7 +85,7 @@ class SearchTypeParityTest extends TestCase
     /** @return list<SearchTypeDataset> */
     private function sources(WebAccount $admin): array
     {
-        return array_values(array_filter(DatasetRegistry::readableBy($admin), fn ($d) => $d instanceof SearchTypeDataset && $d->key() !== 'search_kobo'));
+        return array_values(array_filter(DatasetRegistry::readableBy($admin), fn ($d) => $d instanceof SearchTypeDataset && ! in_array($d->key(), ['search_kobo', 'search_strength'], true)));
     }
 
     public function test_every_search_type_source_has_the_search_page_rows_and_values(): void

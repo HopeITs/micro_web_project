@@ -37,6 +37,7 @@ final class Field
      * @param  (Closure(): array<string|int, string>)|null  $options  value => visible label, for enum/lookup/bool
      * @param  array<string, string>  $with  extra values a cell needs, alias => SQL on the base query (selected only when the column is shown)
      * @param  (Closure(object, Field): array<string, mixed>)|null  $cell  overrides parts of the default cell (see cell())
+     * @param  bool|null  $exportNumber  whether an xlsx writes the cell's export as a number (null: see exportsNumber())
      */
     public function __construct(
         public readonly string $key,
@@ -54,6 +55,7 @@ final class Field
         public readonly array $with = [],
         private readonly ?Closure $cell = null,
         public readonly bool $contact = false,
+        private readonly ?bool $exportNumber = null,
     ) {
         if (! in_array($type, self::TYPES, true)) {
             throw new InvalidArgumentException("Unknown field type [{$type}] for [{$key}].");
@@ -77,14 +79,14 @@ final class Field
     public function guarded(Closure $guard): self
     {
         return new self($this->key, $this->label, $this->type, $guard($this->sql), $this->filterable, $this->sortable, $this->groupable,
-            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, array_map($guard, $this->searchColumns), $this->with, $this->cell, $this->contact);
+            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, array_map($guard, $this->searchColumns), $this->with, $this->cell, $this->contact, $this->exportNumber);
     }
 
     /** X6.3: the same field read through other SQL (an age counted at another date). */
     public function withSql(string $sql): self
     {
         return new self($this->key, $this->label, $this->type, $sql, $this->filterable, $this->sortable, $this->groupable,
-            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, $this->searchColumns, $this->with, $this->cell, $this->contact);
+            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, $this->searchColumns, $this->with, $this->cell, $this->contact, $this->exportNumber);
     }
 
     /** @return list<string> */
@@ -138,10 +140,13 @@ final class Field
         return in_array($this->type, ['number', 'money', 'date'], true);
     }
 
-    /** An xlsx export writes the raw value as a number, unless a custom cell renders it (e.g. a project number "DAM-1001"). */
+    /**
+     * An xlsx export writes the raw value as a number, unless a custom cell renders it (e.g. a project number "DAM-1001"); a field
+     * worked out in PHP (X9.5 strength score) says so itself.
+     */
     public function exportsNumber(): bool
     {
-        return in_array($this->type, ['number', 'money'], true) && $this->cell === null;
+        return $this->exportNumber ?? in_array($this->type, ['number', 'money'], true) && $this->cell === null;
     }
 
     /**

@@ -153,9 +153,11 @@ return [
         'search_current_works' => 'Current work (from work records)', 'search_work_experiences' => 'Past work (from work records)',
         'search_relief_aids' => 'Relief aid received', 'search_aid_sources' => 'Who helped',
         'search_kobo' => 'Kobo forms',
+        'search_strength' => 'Project strength scores',
     ],
     'source_desc' => [
         'all' => 'Any mix of the sources in one file',
+        'search_strength' => 'One row per project strength assessment: total score, status, net monthly profit and every answer',
         'search_kobo' => 'One row per Kobo form submission: date, form, project, beneficiary, visit number, visitors and status',
         'projects' => 'One row per project', 'people' => 'One row per person', 'installments' => 'One row per instalment',
         'family_members' => 'One row per family member, with the head of the household',

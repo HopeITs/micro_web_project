@@ -76,7 +76,7 @@ class ExploreSourcesListTest extends TestCase
             $this->assertNotContains('search_family', $options);
             $this->assertContains('search_loans', $options, 'loans are per loan: installments do not cover them');
             $this->assertContains('installments', $options);
-            $this->assertCount(4 + 1 + 21, $options, 'four main sources, "All data" and 21 more details (the Kobo forms included)');
+            $this->assertCount(4 + 1 + 22, $options, 'four main sources, "All data" and 22 more details (the Kobo forms and the strength scores included)');
         }
         // every listed source has its line, in both languages
         foreach (['ar', 'en'] as $locale) {

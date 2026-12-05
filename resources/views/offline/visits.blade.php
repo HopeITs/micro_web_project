@@ -32,6 +32,9 @@
         </span>
     </div></section>
 
+    <template x-if="!ed && readyCount === 0 && draftCount > 0">
+        <div class="hc-alert hc-alert-warning" role="status"><x-hc.icon name="warning"/><div><p x-text="fmt(t.drafts_hint, { count: draftCount })"></p></div></div>
+    </template>
     <template x-if="note">
         <div :class="'hc-alert hc-alert-' + note.type" :role="note.type === 'danger' || note.type === 'warning' ? 'alert' : 'status'">
             <x-hc.icon name="info"/>
@@ -166,8 +169,9 @@
 
             <template x-if="edNote">
                 <div class="hc-alert hc-alert-warning" role="alert"><x-hc.icon name="warning"/>
-                    <div><p x-text="edNote.text"></p>
-                        <ul class="hc-ov-missing"><template x-for="(p, n) in edNote.list" :key="n"><li><strong x-show="p.label" x-text="p.label + ': '"></strong><span x-text="p.message"></span></li></template></ul>
+                    <div><p><span x-text="edNote.text"></span> <span class="num" x-show="edNote.list.length" x-text="'(' + edNote.list.length + ')'"></span></p>
+                        <p x-show="edNote.list.length" style="margin:4px 0 0">{{ __('offline.page.draft_how') }}</p>
+                        <ul class="hc-ov-missing"><template x-for="(p, n) in edNote.list" :key="n"><li><button type="button" class="hc-ov-jump" @click="jump(p)" :disabled="!p.id"><strong x-show="p.label" x-text="p.label + ': '"></strong><span x-text="p.message"></span></button></li></template></ul>
                     </div>
                 </div>
             </template>

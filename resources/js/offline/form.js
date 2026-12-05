@@ -223,7 +223,7 @@ export function createEditor({ def, project, cityData, visit = null, today, t })
             return this.server[fieldKey(f.path, g === null ? null : i)] ?? '';
         },
 
-        /** Everything that keeps the visit from being ready, in words: [{label, message}]. */
+        /** Everything that keeps the visit from being ready, in words: [{label, message, id}]; id = the page element to jump to. */
         problems() {
             const out = [];
             const byIndex = new Map(this.form.fields.map((f) => [String(f.index), f]));
@@ -231,12 +231,14 @@ export function createEditor({ def, project, cityData, visit = null, today, t })
                 const m = /(\d+)$/.exec(e.key);
                 const f = e.key === 'r' ? null : byIndex.get(m?.[1]);
                 const message = e.reason === 'repeat_max' ? t.repeat_max : e.reason === 'constraint' ? (e.message || t.constraint) : t.required;
-                out.push({ label: f ? String(f.label ?? f.path) : '', message });
+                const row = /^r\.(.+)\.(\d+)\.\d+$/.exec(e.key);
+                out.push({ label: f ? String(f.label ?? f.path) : '', message, id: f ? (row ? this.id(row[1], Number(row[2]), f) : this.id(null, null, f)) : null });
             }
+            const where = { date: 'ov-date', person: 'ov-person', visitors: 'ov-visitor-0', visitors_twice: 'ov-visitor-0' };
             for (const p of detailProblems(this, this.def, this.project, this.today)) {
-                out.push({ label: t['detail_' + p] ?? p, message: t['problem_' + p] ?? '' });
+                out.push({ label: t['detail_' + p] ?? p, message: t['problem_' + p] ?? '', id: where[p] ?? null });
             }
-            if (this.used !== null) out.push({ label: '', message: String(t.number_used ?? '').replace(':number', this.used) });
+            if (this.used !== null) out.push({ label: '', message: String(t.number_used ?? '').replace(':number', this.used), id: this.def.type === 'final' || this.def.fixed_stage !== null ? 'ov-person' : (() => { const s = this.form.fields.find((x) => x.role === 'stage'); return s ? this.id(null, null, s) : 'ov-person'; })() });
             return out;
         },
 

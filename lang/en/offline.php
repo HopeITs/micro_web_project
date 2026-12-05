@@ -54,6 +54,8 @@ return [
         'visit_locked' => 'This visit was already recorded and cannot be changed.',
         'visit_readded' => 'The visit was discarded in another window; your edits were saved as a new visit.',
         'save_failed' => 'The visit could not be saved on this device (storage full or blocked). Free some space and try again.',
+        'draft_how' => 'A draft is not sent until it is complete. Tap an item to go to it, then press "Save to the waiting list" again.',
+        'drafts_hint' => 'You have :count incomplete draft(s), so "Send" is off. Open each with "Edit" and fill what is missing to make it ready.',
         'cannot_resend' => 'This visit cannot be sent again. Discard it and enter a new one if needed.',
     ],
 ];

@@ -239,6 +239,14 @@ Alpine.data('offlineVisits', () => ({
     },
 
     closeForm() { this.ed = null; this.edNote = null; },
+    /** Go to the question a "still missing" line speaks of (choice questions have no single input: their title is the target). */
+    jump(p) {
+        const el = p?.id ? document.getElementById(p.id) ?? document.getElementById(`${p.id}-l`) : null;
+        if (!el) return;
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.focus?.({ preventScroll: true });
+    },
+    get draftCount() { return this.visits.filter((x) => x.status === 'draft').length; },
     scrollTop() { this.$nextTick(() => window.scrollTo({ top: 0, behavior: 'smooth' })); },
 
     /** Save into the waiting list: `ready` when nothing is missing, otherwise `draft` with the list of what is missing. */
@@ -282,6 +290,7 @@ Alpine.data('offlineVisits', () => ({
             this.visits = await queue.listVisits(this.account);
             if (problems.length) {
                 this.edNote = { type: 'warning', text: message ? `${message} ${this.t.saved_draft}` : this.t.saved_draft, list: problems };
+                this.$nextTick(() => this.jump(problems[0]));
             } else {
                 this.closeForm();
                 this.say('success', message ? `${message} ${this.t.saved_ready}` : this.t.saved_ready);

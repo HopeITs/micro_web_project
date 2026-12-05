@@ -36,7 +36,7 @@ Plan: [x9-project-strength](../planning/x9-project-strength/plan.md).
 | X9.11 Form, appendix on the shared components; total provisional until every answer is given | owner's review, 4 Dec | **verified online 4 Dec**: Arabic, dark theme, 1280 and 375 wide without side scroll. Tablet width and the light theme seen locally only |
 | X9.12 List on the shared list bar: columns, row height, header filters | list standard | **verified online 4 Dec**: tabs with counts, row, Excel request answered 200, English at 375. Left out with reason: no header filter under number and owner (the search box covers both); no range filter on score and profit (computed, not stored) |
 | X9.13 Delete, administrator only (`strength.delete`) | owner, 4 Dec | **verified online 4 Dec**: `staff:sync-export-roles` run with the owner's approval (57 `strength.delete` grants to administrators, 18 `visits.visitor` grants), delete from the form returns to the project page, print answers 404, the list is empty again |
-| X9.14 Update time in the list and the date on the report in local time (they showed UTC) | found online 4 Dec | fixed locally, tests pass; **not yet online** |
+| X9.14 Update time in the list and the date on the report in local time (they showed UTC) | found online 4 Dec | **deployed 5 Dec (`ecbcdda`)**, no migration and no build. Checked on the server on the stored test entry inside a rolled-back transaction (nothing written): stored 18:49 UTC is shown as 21:49; the list page opens signed in without errors; no new line in the server log. Not seen on the screen with a live row or on a printed report, since no assessment exists online yet |
 
 Full local suite on `b7758ce`, 4 Dec: 1214 tests, no failures.
 

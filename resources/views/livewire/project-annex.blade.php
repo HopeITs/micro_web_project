@@ -70,7 +70,7 @@
     </fieldset>
 
     <x-hc.action-bar>
-        <a class="hc-btn hc-btn-ghost" href="{{ route('projects.show', ['locale' => app()->getLocale(), 'project' => $projectId]) }}">{{ __('hc.back') }}</a>
+        <a class="hc-btn hc-btn-ghost" href="{{ $backUrl }}">{{ __('hc.back') }}</a>
         @if($kind === 'rehabilitation')<span class="muted">{{ __('annexes.total') }}: <strong class="num">{{ number_format($total) }}</strong></span>@endif
         <span class="spacer"></span>
         @if($editable)

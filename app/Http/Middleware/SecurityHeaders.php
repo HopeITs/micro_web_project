@@ -13,7 +13,9 @@ class SecurityHeaders
         $response = $next($request);
         if ($request->is('en/people', 'en/people/*', 'ar/people', 'ar/people/*', 'en/applications', 'en/applications/*', 'ar/applications', 'ar/applications/*')) {
             $response->headers->set('Cache-Control', 'no-store, private');
-            $response->headers->set('Referrer-Policy', 'no-referrer');
+            // X7 T9: same-origin, not no-referrer: the address of a person or application page still never leaves this site, but the
+            // site's own next page receives it, so its back button returns here instead of falling to the logical parent.
+            $response->headers->set('Referrer-Policy', 'same-origin');
         }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         // M4.20: the review page of a redrawn paper shows the printed paper and its original side by side, so the print pages of the

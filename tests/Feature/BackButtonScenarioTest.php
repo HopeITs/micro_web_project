@@ -117,4 +117,21 @@ class BackButtonScenarioTest extends TestCase
         $this->assertSame('/ar/projects/'.$id, $this->back('/ar/applications/'.$id.'/finance', null));
         $this->assertSame('/ar/projects/'.$id, $this->back('/ar/applications/'.$id.'/finance', 'http://127.0.0.1.evil.example/ar/loans'));
     }
+
+    public function test_the_back_button_under_the_checklist_form_follows_the_one_above_it(): void
+    {
+        $id = $this->project();
+        $html = $this->withHeaders(['Referer' => self::H.'/ar/checklists?sort=number'])->get('/ar/applications/'.$id.'/checklist')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<a class="hc-btn hc-btn-ghost" href="[^"]*/ar/checklists\?sort=number">#', $html);
+        $this->flushHeaders();
+        $html = $this->get('/ar/applications/'.$id.'/checklist')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<a class="hc-btn hc-btn-ghost" href="[^"]*/ar/projects/'.$id.'">#', $html);
+    }
+
+    public function test_person_and_application_pages_send_their_address_to_this_site_only(): void
+    {
+        $id = $this->project();
+        $this->get('/ar/applications/'.$id.'/checklist')->assertOk()->assertHeader('Referrer-Policy', 'same-origin')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get('/ar/projects/'.$id)->assertOk()->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
 }

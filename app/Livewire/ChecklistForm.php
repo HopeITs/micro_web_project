@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Services\Assessments\ChecklistService;
 use App\Services\Lookups\LookupAdminService;
+use App\Support\BackLink;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,9 +26,14 @@ class ChecklistForm extends Component
 
     public string $message = '';
 
+    /** X7 T9: the "back" button under the form goes where the one above it goes (the page the person came from, else the project). */
+    #[Locked]
+    public string $backUrl = '';
+
     public function mount(int $projectId, ?int $personId = null): void
     {
         $this->projectId = $projectId;
+        $this->backUrl = BackLink::resolve(request(), route('projects.show', ['locale' => app()->getLocale(), 'project' => $projectId]), __('hc.back_project'))['url'];
         $this->form = app(ChecklistService::class)->load(auth()->user(), $projectId, $personId);
         $this->personId = $this->form['person_id'];
     }

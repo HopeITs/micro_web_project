@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Services\Applications\ProjectAnnexService;
 use App\Services\People\PeopleService;
+use App\Support\BackLink;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -35,12 +36,17 @@ class ProjectAnnex extends Component
 
     public string $message = '';
 
+    /** X7 T9: the "back" button under the form goes where the one above it goes (the page the person came from, else the project). */
+    #[Locked]
+    public string $backUrl = '';
+
     public function mount(int $projectId): void
     {
         $service = app(ProjectAnnexService::class);
         $project = $service->project(auth()->user(), $projectId);
         $this->kind = $service->kind($project) ?? abort(404);
         $this->projectId = $projectId;
+        $this->backUrl = BackLink::resolve(request(), route('projects.show', ['locale' => app()->getLocale(), 'project' => $projectId]), __('hc.back_project'))['url'];
         $this->load();
     }
 

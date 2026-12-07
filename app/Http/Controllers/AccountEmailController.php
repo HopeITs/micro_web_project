@@ -19,7 +19,7 @@ final class AccountEmailController
             return redirect()->route('home', ['locale' => $locale]);
         }
 
-        return view('account.email', ['pending' => $emails->pending($request->session()), 'domain' => InstitutionEmail::domain(), 'minutes' => AccountEmails::CODE_MINUTES]);
+        return view('account.email', ['pending' => $emails->pending($request->session()), 'domain' => InstitutionEmail::domain(), 'minutes' => AccountEmails::CODE_MINUTES, 'suggested' => $emails->suggested($request->user())]);
     }
 
     public function send(Request $request, string $locale, AccountEmails $emails): RedirectResponse

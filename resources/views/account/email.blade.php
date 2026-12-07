@@ -8,7 +8,7 @@
                 <x-hc.field :label="__('account.email')" for="email" :required="true">
                     <div class="hc-input-icon">
                         <x-hc.icon name="mail" :size="18"/>
-                        <input class="hc-input ltr" id="email" name="email" type="email" maxlength="190" value="{{ old('email') }}" placeholder="{{ 'name@'.$domain }}" autocomplete="email" autocapitalize="none" spellcheck="false" required autofocus @error('email') aria-invalid="true" @enderror>
+                        <input class="hc-input ltr" id="email" name="email" type="email" maxlength="190" value="{{ old('email', $suggested ?? '') }}" placeholder="{{ 'name@'.$domain }}" autocomplete="email" autocapitalize="none" spellcheck="false" required autofocus @error('email') aria-invalid="true" @enderror>
                     </div>
                 </x-hc.field>
                 <div><x-hc.button type="submit" icon="mail">{{ __('account.email_send') }}</x-hc.button></div>

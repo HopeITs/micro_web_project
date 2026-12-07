@@ -7,6 +7,7 @@ use App\Security\LegacyPasswordVerifier;
 use App\Support\InstitutionEmail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -45,16 +46,19 @@ final class AuthenticateAccount
                     $modernPerformed = true;
                 }
             };
-            $deny = function () use ($completeWork) {
+            // The reason goes to the server log only (no name, e-mail or password), so a refused team sign-in can be explained.
+            $deny = function (string $reason) use ($completeWork, &$byEmail) {
                 $completeWork();
                 $this->audit->record(null, 'login.denied', 'denied');
+                Log::warning('login.denied', ['reason' => $reason, 'by' => ($byEmail ?? false) ? 'email' : 'name']);
 
                 return null;
             };
+            $byEmail = false;
             $login = trim($login);
             if ($login === '' || strlen($login) > 800 || mb_strlen($login) > 200 || strlen($password) > 4096
                 || preg_match('//u', $login) !== 1 || preg_match('//u', $password) !== 1) {
-                return $deny();
+                return $deny('invalid_input');
             }
             $byEmail = InstitutionEmail::looksLikeEmail($login);
             if ($byEmail) {
@@ -70,8 +74,11 @@ final class AuthenticateAccount
                     $account = $ids->count() === 1 ? WebAccount::whereKey($ids->first())->lockForUpdate()->first() : null;
                 }
             }
-            if ($account === null || $account->disabled_at !== null) {
-                return $deny();
+            if ($account === null) {
+                return $deny('unknown_login');
+            }
+            if ($account->disabled_at !== null) {
+                return $deny('account_disabled');
             }
             $hash = $account->password_hash;
             $legacyHashes = [];
@@ -83,7 +90,7 @@ final class AuthenticateAccount
                     ->orderByRaw('CASE WHEN u.id = ? THEN 0 ELSE 1 END', [(int) $account->credential_legacy_user_id])
                     ->orderBy('u.city_id')->orderBy('u.id')->sharedLock()->pluck('u.password_hash')->unique()->values()->all();
                 if ($legacyHashes === []) {
-                    return $deny();
+                    return $deny('no_desktop_password');
                 }
             }
             try {
@@ -104,10 +111,10 @@ final class AuthenticateAccount
                     }
                 }
             } catch (RuntimeException) {
-                return $deny();
+                return $deny('hash_error');
             }
             if (! $valid) {
-                return $deny();
+                return $deny($hash === null ? 'wrong_desktop_password' : 'wrong_web_password');
             }
             if ($account->password_hash === null || Hash::needsRehash($account->password_hash)) {
                 $account->password_hash = Hash::make($password);

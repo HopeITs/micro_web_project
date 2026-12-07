@@ -175,6 +175,35 @@ class LoginScenarioTest extends TestCase
         $this->post('/ar/login', ['login' => 'judy@hcsyria.org', 'password' => 'password'])->assertRedirect('/ar');
     }
 
+    public function test_the_email_form_is_prefilled_with_the_institution_email_the_desktop_program_holds(): void
+    {
+        $account = WebAccount::where('username', 'judy')->firstOrFail();
+        $city = (int) DB::table('cities')->orderBy('id')->value('id');
+        $time = now('UTC')->format('Y-m-d H:i:s.u');
+        $user = fn (int $legacy, ?string $email, ?string $disabled = null) => DB::table('legacy_staff_users')->insertGetId(['city_id' => $city, 'legacy_user_id' => 9000 + $legacy,
+            'username' => 'judy', 'email' => $email, 'password_hash' => null, 'disabled_at' => $disabled, 'created_at' => $time, 'updated_at' => $time]);
+        $link = fn (int $id) => DB::table('account_legacy_links')->insert(['account_id' => $account->id, 'city_id' => $city, 'legacy_staff_user_id' => $id,
+            'decision_locator' => 'test', 'reviewed_at' => $time, 'revoked_at' => null]);
+        $link($user(1, 'Judy.Desk@HCSYRIA.org', $time)); // out of service: never suggested
+        $link($user(2, 'judy@gmail.com'));                // another domain: never suggested
+
+        $this->post('/ar/login', ['login' => 'judy', 'password' => 'password'])->assertRedirect('/ar');
+        $this->get('/ar/account/email')->assertOk()->assertDontSee('judy.desk@hcsyria.org')->assertDontSee('judy@gmail.com');
+
+        $link($user(3, ' Judy.Desk@HCSYRIA.org '));
+        $this->get('/ar/account/email')->assertOk()->assertSee('value="judy.desk@hcsyria.org"', false);
+    }
+
+    public function test_a_refused_sign_in_logs_its_reason_without_the_name_or_password(): void
+    {
+        \Illuminate\Support\Facades\Log::spy();
+        $this->post('/ar/login', ['login' => 'nobody-here', 'password' => 'secret-typed'])->assertSessionHasErrors('login');
+        $this->post('/ar/login', ['login' => 'judy', 'password' => 'wrong-one'])->assertSessionHasErrors('login');
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->with('login.denied', ['reason' => 'unknown_login', 'by' => 'name'])->once();
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(fn ($m, $c) => $m === 'login.denied' && in_array($c['reason'], ['wrong_web_password', 'wrong_desktop_password'], true)
+            && ! str_contains(json_encode($c), 'judy') && ! str_contains(json_encode($c), 'wrong-one'))->once();
+    }
+
     public function test_the_email_code_stops_after_five_wrong_attempts(): void
     {
         $this->post('/ar/login', ['login' => 'judy', 'password' => 'password']);

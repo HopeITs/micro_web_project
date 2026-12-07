@@ -35,6 +35,26 @@ final class AccountEmails
         return InstitutionEmail::normalize((string) DB::table('web_accounts')->where('id', $account->id)->value('email')) === null;
     }
 
+    /**
+     * The institution e-mail the desktop program holds for this account (credential user first), to prefill the form so a
+     * first sign-in only needs the code. Null when none of its linked in-service desktop users has one, or it is already used.
+     */
+    public function suggested(WebAccount $account): ?string
+    {
+        $credential = (int) DB::table('web_accounts')->where('id', $account->id)->value('credential_legacy_user_id');
+        $candidates = DB::table('account_legacy_links as l')->join('legacy_staff_users as u', 'u.id', '=', 'l.legacy_staff_user_id')
+            ->where('l.account_id', $account->id)->whereNull('l.revoked_at')->whereNull('u.disabled_at')->whereNotNull('u.email')
+            ->orderByRaw('CASE WHEN u.id = ? THEN 0 ELSE 1 END', [$credential])->orderBy('u.city_id')->orderBy('u.id')->pluck('u.email');
+        foreach ($candidates as $candidate) {
+            $email = InstitutionEmail::normalize((string) $candidate);
+            if ($email !== null && ! DB::table('web_accounts')->where('email', $email)->where('id', '<>', $account->id)->exists()) {
+                return $email;
+            }
+        }
+
+        return null;
+    }
+
     /** The address waiting for its code in this session, or null. */
     public function pending(Session $session): ?string
     {

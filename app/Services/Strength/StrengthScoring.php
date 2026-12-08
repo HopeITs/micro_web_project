@@ -416,6 +416,15 @@ final class StrengthScoring
         return strtr((string) trans('strength.'.$message['key'], [], $locale), $pairs);
     }
 
+    /**
+     * The rendered text for a page: every amount (with its sign, percent sign and currency) wrapped in a left-to-right isolate, so an
+     * Arabic sentence never moves the minus sign of "-36,000,000 SYP" to the other end. {@see render} stays byte-equal to the source engine.
+     */
+    public static function display(array $message, ?string $locale = null): string
+    {
+        return (string) preg_replace('/(?:(?:\\$|[A-Z]{3}) )?[-+]?\d[\d,]*(?:\.\d+)?%?(?: (?:\\$|[A-Z]{3})(?![A-Za-z]))?/u', "\u{2066}\$0\u{2069}", self::render($message, $locale));
+    }
+
     /** JavaScript Number.prototype.toFixed: exact binary value, ties rounded up in magnitude. */
     public static function fixed(float $x, int $digits): string
     {

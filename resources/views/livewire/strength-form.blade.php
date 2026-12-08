@@ -87,7 +87,7 @@
                     @elseif($result['status'] === 'rejected')
                         <div class="st-risks" role="note">
                             <strong>{{ __('strength.report.risks') }}</strong>
-                            <ul>@foreach($result['reject_reasons'] as $r)<li>{{ $S::render($r) }}</li>@endforeach</ul>
+                            <ul>@foreach($result['reject_reasons'] as $r)<li>{{ $S::display($r) }}</li>@endforeach</ul>
                         </div>
                     @endif
                     <dl class="st-axes">

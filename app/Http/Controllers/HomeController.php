@@ -21,21 +21,25 @@ class HomeController
 
         $byState = $current()->groupBy('s.name_en')->pluck(DB::raw('COUNT(*)'), 's.name_en');
 
-        $reach = app(ReachCounter::class);
-        $perCity = City::whereIn('id', $cities)->orderBy('id')->get()->map(function (City $city) use ($reach) {
-            $inst = DB::table('loan_installments')->where('city_id', $city->id)->whereNull('deleted_at')->where('due_on', '<', now()->toDateString());
-            $due = (clone $inst)->sum('amount');
-            $paid = (clone $inst)->where('is_paid', true)->sum('amount');
-            $counts = $reach->count(Project::where('projects.city_id', $city->id));
+        // One grouped query per column for all cities (a query set per city took over a second on the host).
+        $projects = Project::query()->toBase()->groupBy('projects.city_id')->pluck(DB::raw('COUNT(*)'), 'projects.city_id');
+        $beneficiaries = Project::query()->toBase()->join('project_applicants as pa', 'pa.project_id', '=', 'projects.id')->whereNull('pa.deleted_at')
+            ->groupBy('projects.city_id')->selectRaw('projects.city_id, COUNT(DISTINCT pa.person_id) as n')->pluck('n', 'city_id');
+        $financedBy = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+            ->whereIn('h.city_id', $cities)->where('h.is_current', true)->whereIn('s.name_en', ['Financed', 'Finished'])
+            ->groupBy('h.city_id')->pluck(DB::raw('COUNT(*)'), 'h.city_id');
+        $money = DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->where('due_on', '<', now()->toDateString())
+            ->groupBy('city_id')->selectRaw('city_id, SUM(amount) as due, SUM(CASE WHEN is_paid = 1 THEN amount ELSE 0 END) as paid')->get()->keyBy('city_id');
+
+        $perCity = City::whereIn('id', $cities)->orderBy('id')->get()->map(function (City $city) use ($projects, $beneficiaries, $financedBy, $money) {
+            $due = (float) ($money->get($city->id)->due ?? 0);
 
             return [
                 'city' => $city,
-                'projects' => $counts['projects'],
-                'beneficiaries' => $counts['beneficiaries'],
-                'reached' => $counts['reached'],
-                'financed' => DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
-                    ->where('h.city_id', $city->id)->where('h.is_current', true)->whereIn('s.name_en', ['Financed', 'Finished'])->count(),
-                'collected' => $due > 0 ? (int) round($paid / $due * 100) : null,
+                'projects' => (int) ($projects[$city->id] ?? 0),
+                'beneficiaries' => (int) ($beneficiaries[$city->id] ?? 0),
+                'financed' => (int) ($financedBy[$city->id] ?? 0),
+                'collected' => $due > 0 ? (int) round($money->get($city->id)->paid / $due * 100) : null,
             ];
         });
 
@@ -49,7 +53,7 @@ class HomeController
         }
 
         return view('home', [
-            'reach' => $reach->count(Project::query()),
+            'reach' => app(ReachCounter::class)->count(Project::query()),
             'byPath' => $byPath,
             'stageStates' => $stageStates,
             'financed' => (int) ($byState['Financed'] ?? 0) + (int) ($byState['Finished'] ?? 0),

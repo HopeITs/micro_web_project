@@ -13,7 +13,7 @@ return [
         'new_application' => 'طلب جديد', 'add_person' => 'إضافة شخص', 'national_check' => 'التحقق من رقم وطني', 'record_visit' => 'تسجيل زيارة',
         'task_board' => 'لوحة المهام', 'send_message' => 'إرسال رسالة', 'reports' => 'التقارير', 'payments' => 'جدول الدفعات',
     ],
-    'show_all' => 'عرض الكل', 'open_first' => 'افتح الأقدم', 'nothing_in' => 'لا شيء الآن في:', 'more_details' => 'تفاصيل المدن وآخر الطلبات',
+    'show_all' => 'عرض الكل', 'open_first' => 'افتح الأقدم', 'today' => 'اليوم', 'nothing_in' => 'لا شيء الآن في:', 'more_details' => 'تفاصيل المدن وآخر الطلبات',
     'first' => ['installments' => 'أقدم استحقاق', 'executive' => 'أقرب انتهاء'],
     'item' => ['requested' => 'طلب بتاريخ :date', 'due' => 'يستحق في :date', 'visit' => 'زيارة بتاريخ :date', 'expires' => 'ينتهي في :date'],
     'views' => 'عروضي وتقاريري', 'loading' => 'جارٍ تحميل عروضك…', 'views_none' => 'لا عروض أو تقارير محفوظة بعد',

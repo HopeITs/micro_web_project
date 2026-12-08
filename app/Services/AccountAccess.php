@@ -41,20 +41,56 @@ final class AccountAccess
     /** Image category (as the desktop's `imagetype.Category` spells it) → the grant that opens it. */
     public const ATTACHMENT_CATEGORIES = ['ثبوتيات شخصية - Personal' => 'attachments.personal', 'أوراق قانونية - Legal' => 'attachments.legal', 'أوراق مالية - Financial' => 'attachments.financial'];
 
+    private const MEMO = 'account-access';
+
+    /**
+     * The grants of one account, read once per request. A page asks the same questions hundreds of times (menu, desk, lists), which
+     * cost seconds on the host. Forgotten by AppServiceProvider on any write to the accounts, grants or cities and at every start or
+     * rollback of a transaction, so a check made under a lock reads the database again.
+     *
+     * @return array{active: bool, cities: array<string, array<int, object>>}
+     */
+    private function grants(WebAccount $account): array
+    {
+        $attributes = request()->attributes;
+        $memo = $attributes->get(self::MEMO, []);
+        $key = (int) $account->getKey();
+        if (! isset($memo[$key])) {
+            $active = WebAccount::whereKey($account->getKey())->whereNull('disabled_at')->exists();
+            $cities = [];
+            if ($active) {
+                $rows = DB::table('cities as c')->join('account_city_capabilities as g', 'g.city_id', '=', 'c.id')
+                    ->where('g.account_id', $account->getKey())->whereNull('g.revoked_at')
+                    ->orderBy('c.id')->get(['g.capability', 'c.id', 'c.code', 'c.name_en', 'c.name_ar']);
+                foreach ($rows as $row) {
+                    $cities[$row->capability][(int) $row->id] = (object) ['id' => $row->id, 'code' => $row->code, 'name_en' => $row->name_en, 'name_ar' => $row->name_ar];
+                }
+            }
+            $memo[$key] = ['active' => $active, 'cities' => $cities];
+            $attributes->set(self::MEMO, $memo);
+        }
+
+        return $memo[$key];
+    }
+
+    /** Drops what this request remembered about grants. */
+    public static function forget(): void
+    {
+        request()->attributes->remove(self::MEMO);
+    }
+
     public function active(WebAccount $account): bool
     {
-        return WebAccount::whereKey($account->getKey())->whereNull('disabled_at')->exists();
+        return $this->grants($account)['active'];
     }
 
     public function cities(WebAccount $account, string $capability = 'projects.view'): Collection
     {
-        if (! in_array($capability, self::CAPABILITIES, true) || ! $this->active($account)) {
+        if (! in_array($capability, self::CAPABILITIES, true)) {
             return collect();
         }
 
-        return DB::table('cities as c')->join('account_city_capabilities as g', 'g.city_id', '=', 'c.id')
-            ->where('g.account_id', $account->getKey())->where('g.capability', $capability)->whereNull('g.revoked_at')
-            ->orderBy('c.id')->get(['c.id', 'c.code', 'c.name_en', 'c.name_ar']);
+        return collect(array_values($this->grants($account)['cities'][$capability] ?? []));
     }
 
     /** Cities where the account holds every one of the capabilities. */
@@ -71,8 +107,6 @@ final class AccountAccess
 
     public function check(WebAccount $account, int $city, string $capability = 'projects.view'): bool
     {
-        return in_array($capability, self::CAPABILITIES, true) && $this->active($account)
-            && DB::table('account_city_capabilities')->where('account_id', $account->getKey())
-                ->where('city_id', $city)->where('capability', $capability)->whereNull('revoked_at')->exists();
+        return in_array($capability, self::CAPABILITIES, true) && isset($this->grants($account)['cities'][$capability][$city]);
     }
 }

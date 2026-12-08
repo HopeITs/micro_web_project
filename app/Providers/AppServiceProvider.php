@@ -5,9 +5,14 @@ namespace App\Providers;
 use App\Http\Middleware\RequireCurrentAccount;
 use App\Http\Middleware\RestrictToPermittedCities;
 use App\Http\Middleware\SetLocale;
+use App\Services\AccountAccess;
 use App\Support\CityContext;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -31,6 +36,14 @@ class AppServiceProvider extends ServiceProvider
             RequireCurrentAccount::class,
             RestrictToPermittedCities::class,
         ]);
+
+        // AccountAccess remembers grants within a request: forget them as soon as they could differ.
+        Event::listen([TransactionBeginning::class, TransactionRolledBack::class], fn () => AccountAccess::forget());
+        Event::listen(QueryExecuted::class, function (QueryExecuted $query): void {
+            if (preg_match('/^\s*(insert|update|delete|replace|truncate)\b/i', $query->sql) && preg_match('/web_accounts|account_city_capabilities|cities/i', $query->sql)) {
+                AccountAccess::forget();
+            }
+        });
 
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(30)->by('login-ip:'.hash('sha256', (string) $request->ip())),

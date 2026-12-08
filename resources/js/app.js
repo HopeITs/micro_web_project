@@ -529,3 +529,29 @@ window.mpOffline = {
 document.addEventListener('submit', (event) => {
     event.target instanceof HTMLFormElement && event.target.querySelectorAll('[data-password] input[type="text"]').forEach((input) => { input.type = 'password'; });
 });
+
+// Progress line while the next page loads (motion.css). Shown only after a short wait so quick pages do not flash.
+// Links that hand over a file do not leave the page, so they are left out; the line also gives up by itself.
+{
+    let wait = 0;
+    let giveUp = 0;
+    const stop = () => { clearTimeout(wait); clearTimeout(giveUp); document.documentElement.classList.remove('is-navigating'); };
+    const start = () => {
+        stop();
+        wait = setTimeout(() => document.documentElement.classList.add('is-navigating'), 120);
+        giveUp = setTimeout(stop, 10000);
+    };
+    window.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest?.('a[href]');
+        if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+        const url = new URL(link.href, location.href);
+        if (url.origin !== location.origin || /\/(export|download|file)s?(\/|$)/.test(url.pathname)) return;
+        if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+        start();
+    });
+    window.addEventListener('submit', (event) => {
+        if (!event.defaultPrevented && event.target.method === 'post' && event.target.target !== '_blank') start();
+    });
+    window.addEventListener('pageshow', stop);
+}

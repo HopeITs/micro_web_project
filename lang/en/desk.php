@@ -13,7 +13,7 @@ return [
         'new_application' => 'New application', 'add_person' => 'Add a person', 'national_check' => 'Check a national number', 'record_visit' => 'Record a visit',
         'task_board' => 'Task board', 'send_message' => 'Send a message', 'reports' => 'Reports', 'payments' => 'Payment schedule',
     ],
-    'show_all' => 'Show all', 'open_first' => 'Open the oldest', 'nothing_in' => 'Nothing now in:', 'more_details' => 'City details and latest applications',
+    'show_all' => 'Show all', 'open_first' => 'Open the oldest', 'today' => 'Today', 'nothing_in' => 'Nothing now in:', 'more_details' => 'City details and latest applications',
     'first' => ['installments' => 'Oldest due date', 'executive' => 'First expiry'],
     'item' => ['requested' => 'Requested :date', 'due' => 'Due :date', 'visit' => 'Visit on :date', 'expires' => 'Expires :date'],
     'views' => 'My views and reports', 'loading' => 'Loading your views…', 'views_none' => 'No saved views or reports yet',

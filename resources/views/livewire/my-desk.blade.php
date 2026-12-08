@@ -3,9 +3,12 @@
 @php
     $locale = app()->getLocale();
     $when = fn (?string $date, string $key) => $date === null ? '' : __('desk.item.'.$key, ['date' => $date]);
+    // How long ago, or how soon: "3 weeks ago", "in 2 days".
+    $age = fn (?string $date) => $date === null ? '' : (\Illuminate\Support\Carbon::parse($date)->isToday() ? __('desk.today')
+        : \Illuminate\Support\Carbon::parse($date)->locale($locale)->diffForHumans(today(), \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW));
     $dateKey = ['decisions' => 'requested', 'no_loan' => 'requested', 'installments' => 'due', 'visits' => 'visit', 'executive' => 'expires'];
-    $note = function (array $item, string $key) use ($when, $dateKey) {
-        $parts = [$when($item['date'], $dateKey[$key])];
+    $note = function (array $item, string $key) use ($when, $dateKey, $age) {
+        $parts = [$age($item['date']), $when($item['date'], $dateKey[$key])];
         if ($item['amount'] !== null) {
             $parts[] = number_format($item['amount'], fmod($item['amount'], 1.0) === 0.0 ? 0 : 2).' '.$item['currency'];
         }
@@ -34,7 +37,7 @@
             <div>
                 <p><strong class="num">{{ number_format($alert['count']) }}</strong> <strong>{{ __('desk.tile.'.$alert['key']) }}</strong></p>
                 @if($first = $alert['first'])
-                    <p class="muted">{{ __('desk.first.'.$alert['key']) }}: <bdi class="ltr">{{ $first['date'] }}</bdi> · <x-hc.project-number :code="$first['code']" :number="$first['number']"/> · {{ $first['title'] }}</p>
+                    <p class="muted">{{ __('desk.first.'.$alert['key']) }}: <bdi class="ltr">{{ $first['date'] }}</bdi> ({{ $age($first['date']) }}) · <x-hc.project-number :code="$first['code']" :number="$first['number']"/> · {{ $first['title'] }}</p>
                 @endif
             </div>
             <div class="hc-home-alert-actions">

@@ -529,3 +529,4 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/offline.css';
 @import './modules/reports.css';
 @import './modules/strength.css';
+@import './modules/motion.css';

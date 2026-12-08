@@ -1,0 +1,30 @@
+/* Smooth moving between pages and an answer to every press (owner, 8 December 2026). Browsers without view transitions
+ * simply change page as before. Nothing moves for people who ask for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+
+    /* The frame stays still; only the page inside it changes. */
+    .hc-header { view-transition-name: hc-header; }
+    .hc-sidebar { view-transition-name: hc-sidebar; }
+    .hc-bottombar { view-transition-name: hc-bottombar; }
+    .hc-main { view-transition-name: hc-page; }
+    ::view-transition-old(hc-page) { animation: hc-page-out .12s ease-in both; }
+    ::view-transition-new(hc-page) { animation: hc-page-in .22s var(--ease) .06s both; }
+
+    .hc-nav-section.is-open > .hc-nav-items { animation: hc-page-in .18s var(--ease) both; }
+    .hc-nav-link svg { transition: transform .15s var(--ease); }
+    .hc-nav-link:hover svg { transform: scale(1.12); }
+    .hc-nav-link:active, .hc-bottombar a:active, .hc-bottombar button:active, .hc-icon-btn:active { transform: scale(.97); }
+}
+@keyframes hc-page-out { to { opacity: 0; } }
+@keyframes hc-page-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* A thin line under the header while the next page is on its way. */
+html.is-navigating::before {
+    content: ''; position: fixed; z-index: 1000; inset-block-start: 0; inset-inline-start: 0; height: 3px; width: 92%;
+    background: var(--brand); animation: hc-progress 8s cubic-bezier(.1, .7, .2, 1) both; pointer-events: none;
+}
+@keyframes hc-progress { from { width: 0; } }
+
+/* Livewire marks the control that started a request. */
+:is(button, a)[data-loading] { opacity: .65; cursor: progress; }

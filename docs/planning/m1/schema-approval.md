@@ -136,3 +136,11 @@
 - **Not stored:** owner name, trade, project number, neighbourhood and new/existing (read from the project file); the score, status, risks and recommendations (computed from the answers with the rules of `config/strength.php`).
 - **Approved SHA-256:** `9216ce142633d7d40cabb2a235c92875e104b62a511ceddd036bc032de40822d`, covering [unified-schema-v1.10.json](unified-schema-v1.10.json).
 - **What this allows:** the migration, model and code of X9 follow v1.10 without asking again. No other table, column or index change is approved.
+
+## Addendum v1.11 — "My desk" layout (X11)
+
+- **Approved by the user:** 8 December 2026 ("موافقة على جدول مكتبي، كمّل"), on the table `desk_layouts` presented in chat.
+- **What it adds:** one staff table, one row per account (unique `account_id`, FK to `web_accounts`): `layout` JSON, an ordered list of `{key, hidden}` where a key names a card, a saved view/report id or a followed project id, and the two timestamps. No `city_id` and no personal data; the list is checked against the account's permissions on every read.
+- **Difference from what was presented:** the presentation said the foreign key deletes in cascade; it restricts, as every foreign key of this schema does.
+- **Approved SHA-256:** `4c34355bf3a1cf23bc385c99d9e5271880ccedf87d5a31d6a028b33f5849bfc8`, covering [unified-schema-v1.11.json](unified-schema-v1.11.json).
+- **What this allows:** the migration, model and code of X11 follow v1.11 without asking again. No other table, column or index change is approved.

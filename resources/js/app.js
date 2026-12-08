@@ -555,3 +555,20 @@ document.addEventListener('submit', (event) => {
     });
     window.addEventListener('pageshow', stop);
 }
+
+// My desk (X11): while editing, cards are dragged by their handle and the new order goes to the component.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('deskSort', () => ({
+        sortable: null,
+        init() {
+            this.sortable = Sortable.create(this.$el, {
+                handle: '.hc-desk-handle', draggable: '.hc-desk-item', animation: 180,
+                onEnd: (event) => {
+                    if (event.oldIndex === event.newIndex) return;
+                    this.$wire.reorder([...this.$el.querySelectorAll(':scope > .hc-desk-item')].map((item) => item.dataset.key));
+                },
+            });
+        },
+        destroy() { this.sortable?.destroy(); },
+    }));
+});

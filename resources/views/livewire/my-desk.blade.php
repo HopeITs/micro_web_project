@@ -1,8 +1,17 @@
-{{-- My desk (X3, simplified in X6.2): three actions, one alert for the most pressing thing, what waits on the account with the items
-     themselves (kinds with nothing share one line), and its saved views and reports when it has any. The parts are placed by .hc-home. --}}
+{{-- My desk (X3, X6.2, X11): the actions and one alert for the most pressing thing, then the account's own arrangement of cards.
+     Editing shows on each card: drag handle, up, down, hide; hidden cards wait in the strip above. --}}
 @php
     $locale = app()->getLocale();
-    $when = fn (?string $date, string $key) => $date === null ? '' : __('desk.item.'.$key, ['date' => $date]);
+    $name = function (string $key) use ($saved, $followed) {
+        [$kind, $id] = array_pad(explode(':', $key, 2), 2, 0);
+
+        return match ($kind) {
+            'saved' => $saved[(int) $id]->name,
+            'project' => isset($followed[(int) $id]) ? $followed[(int) $id]->city->code.'-'.$followed[(int) $id]->project_number : __('hc.not_set'),
+            default => __('desk.card.'.$kind),
+        };
+    };
+    $when = fn (?string $date, string $key) => $date === null ? '' : __('desk.item.'.$key, ['date' => "\u{2066}{$date}\u{2069}"]); // isolated, or Arabic shows it reversed
     // How long ago, or how soon: "3 weeks ago", "in 2 days".
     $age = fn (?string $date) => $date === null ? '' : (\Illuminate\Support\Carbon::parse($date)->isToday() ? __('desk.today')
         : \Illuminate\Support\Carbon::parse($date)->locale($locale)->diffForHumans(today(), \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW));
@@ -16,12 +25,13 @@
         return implode(' · ', array_filter($parts));
     };
 @endphp
-<div class="hc-desk">
+<div class="hc-desk" wire:init="loadCards">
     <header class="hc-home-head">
         <div>
             <h1>{{ __('desk.title') }}</h1>
             <p class="muted">{{ __('hc.home_title', ['name' => auth()->user()->username]) }} · {{ now()->translatedFormat('l j F Y') }}</p>
         </div>
+        <div class="hc-home-tools">
         @if($actions !== [])
             <nav class="hc-home-actions" aria-label="{{ __('desk.actions') }}">
                 @foreach($actions as $action)
@@ -29,6 +39,8 @@
                 @endforeach
             </nav>
         @endif
+            <x-hc.button variant="ghost" icon="edit" wire:click="edit({{ $editing ? 'false' : 'true' }})" aria-pressed="{{ $editing ? 'true' : 'false' }}" data-desk-edit>{{ __($editing ? 'desk.done' : 'desk.edit') }}</x-hc.button>
+        </div>
     </header>
 
     @if($alert = $board['alert'])
@@ -47,57 +59,65 @@
         </section>
     @endif
 
-    <x-hc.card class="hc-home-waiting" :title="__('desk.waiting')" :flush="true">
-        @if($featured = $board['featured'])
-            <div class="hc-wait-head">
-                <h3>{{ __('desk.tile.'.$featured['key']) }} <span class="hc-count-dot">{{ number_format($featured['count']) }}</span></h3>
-                <a href="{{ $featured['href'] }}" data-desk-tile="{{ $featured['key'] }}">{{ __('desk.show_all') }}</a>
+    @if($editing)
+        <section class="hc-desk-editbar" aria-label="{{ __('desk.edit') }}">
+            <p class="muted">{{ __('desk.edit_hint') }}</p>
+            <div class="hc-desk-chips">
+                <span>{{ __('desk.presets') }}</span>
+                @foreach(array_keys(\App\Services\Desk\DeskArrangement::PRESETS) as $preset)
+                    <x-hc.button size="sm" variant="secondary" wire:click="preset('{{ $preset }}')" data-desk-preset="{{ $preset }}">{{ __('desk.preset.'.$preset) }}</x-hc.button>
+                @endforeach
+                <x-hc.button size="sm" variant="ghost" wire:click="resetLayout" data-desk-reset>{{ __('desk.reset') }}</x-hc.button>
             </div>
-            <ul class="hc-wait-items">
-                @foreach($featured['items'] as $item)
-                    <li wire:key="item-{{ $featured['key'] }}-{{ $item['id'] }}">
-                        <div>
-                            <p>{{ $item['title'] !== '' ? $item['title'] : __('hc.not_set') }}</p>
-                            <p class="muted"><x-hc.project-number :code="$item['code']" :number="$item['number']"/> · {{ $note($item, $featured['key']) }}</p>
-                        </div>
-                        <x-hc.button :href="$item['href']" size="sm" variant="secondary" data-desk-item="{{ $item['id'] }}">{{ __('desk.open') }}</x-hc.button>
-                    </li>
-                @endforeach
-            </ul>
-        @endif
-        @if($board['others'] !== [])
-            <ul class="hc-wait-others">
-                @foreach($board['others'] as $tile)
-                    <li wire:key="tile-{{ $tile['key'] }}"><a href="{{ $tile['href'] }}" data-desk-tile="{{ $tile['key'] }}"><x-hc.icon :name="$tile['icon']" :size="18"/><span>{{ __('desk.tile.'.$tile['key']) }}</span><strong class="num">{{ number_format($tile['count']) }}</strong></a></li>
-                @endforeach
-            </ul>
-        @endif
-        @if($board['featured'] === null && $board['others'] === [] && $board['alert'] === null)
-            <x-hc.empty :title="__('desk.waiting_none')" icon="check">{{ __('desk.waiting_none_hint') }}</x-hc.empty>
-        @endif
-        @if($board['zero'] !== [])
-            <p class="hc-wait-zero muted">{{ __('desk.nothing_in') }}
-                @foreach($board['zero'] as $key)<span data-desk-zero="{{ $key }}">{{ __('desk.tile.'.$key) }}</span>@if(! $loop->last){{ app()->isLocale('ar') ? '،' : ',' }} @endif @endforeach
-            </p>
-        @endif
-    </x-hc.card>
-
-    <div class="hc-home-views" wire:init="loadCards">
-        @if($cards === null)
-            <p class="muted" role="status">{{ __('desk.loading') }}</p>
-        @elseif($cards !== [])
-            <section aria-labelledby="desk-views">
-                <h2 id="desk-views">{{ __('desk.views') }}</h2>
-                <div class="hc-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">
-                    @foreach($cards as $card)
-                        @include('desk.card', ['card' => $card])
+            @if($hidden !== [])
+                <div class="hc-desk-chips">
+                    <span>{{ __('desk.hidden_cards') }}</span>
+                    @foreach($hidden as $key)
+                        <x-hc.button size="sm" variant="secondary" icon="plus" wire:key="add-{{ $key }}" wire:click="show('{{ $key }}')" data-desk-show="{{ $key }}">{{ $name($key) }}</x-hc.button>
                     @endforeach
                 </div>
-                @if($savedTotal > count($cards))
-                    <p class="muted" style="margin-block-start:8px">{{ __('desk.views_more', ['count' => $savedTotal - count($cards)]) }}
-                        <a href="{{ route('projects.index', ['locale' => $locale]) }}">{{ __('desk.views_all') }}</a> · <a href="{{ route('reports.documents', ['locale' => $locale]) }}">{{ __('desk.reports_all') }}</a></p>
+            @endif
+        </section>
+    @endif
+
+    <div @class(['hc-desk-grid', 'is-editing' => $editing]) x-data="deskSort">
+        @foreach($shown as $key)
+            @php([$kind, $id] = array_pad(explode(':', $key, 2), 2, 0))
+            <div class="hc-desk-item is-{{ $kind }}" wire:key="desk-{{ $key }}" data-key="{{ $key }}">
+                @if($editing)
+                    <div class="hc-desk-controls">
+                        <span class="hc-desk-handle" aria-hidden="true">⠿</span>
+                        <strong>{{ $name($key) }}</strong>
+                        <button type="button" wire:click="move('{{ $key }}', -1)" @disabled($loop->first) aria-label="{{ __('desk.move_up') }}: {{ $name($key) }}">↑</button>
+                        <button type="button" wire:click="move('{{ $key }}', 1)" @disabled($loop->last) aria-label="{{ __('desk.move_down') }}: {{ $name($key) }}">↓</button>
+                        <button type="button" wire:click="hide('{{ $key }}')" aria-label="{{ __('desk.hide') }}: {{ $name($key) }}" data-desk-hide="{{ $key }}"><x-hc.icon name="x" :size="16"/></button>
+                    </div>
                 @endif
-            </section>
-        @endif
+                @if($kind === 'waiting')
+                    @include('desk.waiting')
+                @elseif($kind === 'facts')
+                    @include('desk.facts')
+                @elseif($kind === 'cities')
+                    @include('desk.cities')
+                @elseif($kind === 'recent')
+                    @include('desk.recent')
+                @elseif($kind === 'project' && isset($followed[(int) $id]))
+                    @include('desk.project', ['project' => $followed[(int) $id]])
+                @elseif($kind === 'saved')
+                    @if(isset($cards[(int) $id]))
+                        @include('desk.card', ['card' => $cards[(int) $id]])
+                    @else
+                        <x-hc.card :title="$name($key)"><p class="muted" role="status">{{ __('desk.loading') }}</p></x-hc.card>
+                    @endif
+                @endif
+            </div>
+        @endforeach
     </div>
+    @if($shown === [])
+        <x-hc.empty :title="__('desk.all_hidden')" icon="eye-off">{{ __('desk.all_hidden_hint') }}</x-hc.empty>
+    @endif
+    @if($savedTotal > $saved->count())
+        <p class="muted">{{ __('desk.views_more', ['count' => $savedTotal - $saved->count()]) }}
+            <a href="{{ route('projects.index', ['locale' => $locale]) }}">{{ __('desk.views_all') }}</a> · <a href="{{ route('reports.documents', ['locale' => $locale]) }}">{{ __('desk.reports_all') }}</a></p>
+    @endif
 </div>

@@ -1,5 +1,15 @@
 # Delivery task board
 
+## X11: "My desk" the account arranges, speed and motion — 8 December 2026
+
+Design: [x11-my-desk](../planning/x11-my-desk/proposal.md).
+
+| Task | State |
+|---|---|
+| X11.1 Speed: grants read once per request, grouped city numbers, compression and caching rules, page-change motion | built and pushed (`7b7ff71`), full suite passed. Compression and cache headers not yet checked online |
+| X11.2 Schema addendum v1.11 `desk_layouts` | approved 8 Dec, migration and model generated |
+| X11.3 Arrange the desk (drag, up/down, hide, ready layouts, reset), follow a project | built; scenario tests and a browser check on a scratch SQLite copy (Arabic, English, phone). Dragging with a real mouse or finger not checked (the test browser cannot drive it; the order is saved when the sort event fires). Not deployed |
+
 ## X10: visit forms filled offline in the installed site — approved 4 December 2026
 
 Plan: [x10-offline-visits](../planning/x10-offline-visits/plan.md).

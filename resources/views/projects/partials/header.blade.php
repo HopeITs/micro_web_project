@@ -35,7 +35,6 @@
         @endif
     </div>
 
-    @if($page['write'] || $page['papers'] !== [])
     <div class="hc-pj-actions">
         @if($page['write'])
             <x-hc.button icon="edit" :href="route('applications.edit', ['locale' => app()->getLocale(), 'project' => $project->id])">{{ __('applications.edit') }}</x-hc.button>
@@ -43,6 +42,6 @@
         @if($page['papers'] !== [])
             <x-hc.button icon="printer" variant="secondary" href="#papers">{{ __('project_page.papers.button') }}</x-hc.button>
         @endif
+        <livewire:desk-pin :project-id="$project->id" :key="'pin-'.$project->id"/>
     </div>
-    @endif
 </header>

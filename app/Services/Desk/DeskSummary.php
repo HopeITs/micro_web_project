@@ -364,11 +364,12 @@ final class DeskSummary
      * One live card per saved item. Each is ['id', 'kind', 'name', 'default', 'href', 'count' (view), 'rows' (report: label, value, share 0-100), 'unit'];
      * a count or rows that cannot be worked out now (no access, a field that no longer exists) are null.
      *
+     * @param  list<int>|null  $only  work out these items only
      * @return list<array<string, mixed>>
      */
-    public function savedCards(WebAccount $account): array
+    public function savedCards(WebAccount $account, ?array $only = null): array
     {
-        return $this->savedItems($account)->map(function (SavedView $item) use ($account) {
+        return $this->savedItems($account)->when($only !== null, fn ($items) => $items->whereIn('id', $only)->values())->map(function (SavedView $item) use ($account) {
             $card = ['id' => $item->id, 'kind' => $item->kind, 'name' => $item->name, 'default' => (bool) $item->is_default, 'dataset' => $item->dataset,
                 'href' => $this->itemHref($item), 'count' => null, 'rows' => null, 'currency' => null];
             $dataset = DatasetRegistry::find($item->dataset);

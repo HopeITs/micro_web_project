@@ -3,34 +3,98 @@
 namespace App\Livewire;
 
 use App\Models\WebAccount;
+use App\Services\Desk\DeskArrangement;
+use App\Services\Desk\DeskFacts;
 use App\Services\Desk\DeskSummary;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
 /**
- * "My desk" (UX F4, X3; X6.2): the part of the home page that belongs to one account. Quick actions, the alert and what waits on the
- * account are drawn at once (a few aggregate queries and one short list); the saved views and reports load right after the first paint
- * (`wire:init`), so a slow report never holds the page.
+ * "My desk" (UX F4, X3; X6.2; X11): the home page of one account. The actions and the alert stay on top; below them the account's
+ * own arrangement of cards (DeskArrangement). Only shown cards are worked out. The saved views and reports load right after the
+ * first paint (`wire:init`), so a slow report never holds the page.
  */
 class MyDesk extends Component
 {
     public bool $cardsLoaded = false;
+
+    public bool $editing = false;
 
     public function loadCards(): void
     {
         $this->cardsLoaded = true;
     }
 
-    public function render(DeskSummary $desk): View
+    public function edit(bool $editing = true): void
     {
-        $account = auth()->user();
-        abort_unless($account instanceof WebAccount, 403);
+        $this->editing = $editing;
+    }
+
+    public function reorder(array $keys, DeskArrangement $arrangement): void
+    {
+        $arrangement->reorder($this->account(), $keys);
+    }
+
+    public function move(string $key, int $step, DeskArrangement $arrangement): void
+    {
+        $arrangement->move($this->account(), $key, $step);
+    }
+
+    public function hide(string $key, DeskArrangement $arrangement): void
+    {
+        $arrangement->setHidden($this->account(), $key, true);
+    }
+
+    public function show(string $key, DeskArrangement $arrangement): void
+    {
+        $arrangement->setHidden($this->account(), $key, false);
+    }
+
+    public function preset(string $name, DeskArrangement $arrangement): void
+    {
+        $arrangement->preset($this->account(), $name);
+    }
+
+    public function resetLayout(DeskArrangement $arrangement): void
+    {
+        $arrangement->reset($this->account());
+    }
+
+    public function render(DeskSummary $desk, DeskArrangement $arrangement, DeskFacts $facts): View
+    {
+        $account = $this->account();
+        $layout = $arrangement->layout($account);
+        $keys = fn (bool $hidden) => array_column(array_filter($layout, fn ($item) => $item['hidden'] === $hidden), 'key');
+        $shown = $keys(false);
+        $ids = fn (string $kind) => array_values(array_map(fn ($key) => (int) substr($key, strlen($kind) + 1), array_filter($shown, fn ($key) => str_starts_with($key, $kind.':'))));
+        $hidden = $keys(true);
+
+        // Names of the saved items and followed projects, for the cards still loading and the "add" strip.
+        $saved = $desk->savedItems($account)->keyBy('id');
+        $followed = $facts->followed(array_values(array_unique([...$ids('project'), ...array_map(
+            fn ($key) => (int) substr($key, 8), array_filter($hidden, fn ($key) => str_starts_with($key, 'project:')),
+        )])));
 
         return view('livewire.my-desk', [
             'board' => $desk->board($account),
             'actions' => array_slice($desk->quickActions($account), 0, DeskSummary::HOME_ACTIONS),
-            'cards' => $this->cardsLoaded ? $desk->savedCards($account) : null,
-            'savedTotal' => $this->cardsLoaded ? $desk->savedTotal($account) : 0,
+            'shown' => $shown,
+            'hidden' => $hidden,
+            'overview' => in_array('facts', $shown, true) ? $facts->overview() : null,
+            'cities' => in_array('cities', $shown, true) ? $facts->cities() : null,
+            'recent' => in_array('recent', $shown, true) ? $facts->recent() : null,
+            'followed' => $followed,
+            'saved' => $saved,
+            'cards' => $this->cardsLoaded && $ids('saved') !== [] ? array_column($desk->savedCards($account, $ids('saved')), null, 'id') : [],
+            'savedTotal' => $desk->savedTotal($account),
         ]);
+    }
+
+    private function account(): WebAccount
+    {
+        $account = auth()->user();
+        abort_unless($account instanceof WebAccount, 403);
+
+        return $account;
     }
 }

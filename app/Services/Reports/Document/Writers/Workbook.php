@@ -23,9 +23,7 @@ final class Workbook
             throw new RuntimeException('The workbook could not be created.');
         }
         try {
-            $options = new Options;
-            $options->DEFAULT_ROW_STYLE = (new Style)->setFontName(Brand::FONT)->setFontSize(11);
-            $writer = new Writer($options);
+            $writer = new Writer(new Options(FALLBACK_STYLE: self::style()));
             $writer->openToFile($path);
             $fill($writer);
             $writer->close();
@@ -34,6 +32,12 @@ final class Workbook
         } finally {
             @unlink($path);
         }
+    }
+
+    /** The base of every style: a cell with a style of its own does not take the fallback style's font. */
+    public static function style(): Style
+    {
+        return new Style(fontSize: 11, fontName: Brand::FONT);
     }
 
     /** A text cell is always written as text (never as a formula) and guarded against formula injection. */

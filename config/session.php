@@ -20,6 +20,8 @@ return [
 
     'driver' => env('SESSION_DRIVER', 'database'),
     'block_store' => env('SESSION_BLOCK_STORE', 'file'),
+    // Laravel 13 defaults to "json"; keeping the format of the sessions already open, so the upgrade signs nobody out.
+    'serialization' => 'php',
 
     /*
     |--------------------------------------------------------------------------

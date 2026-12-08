@@ -40,7 +40,7 @@ final class NativeChart
     {
         return Workbook::build(function (Writer $writer) use ($chart, $document) {
             $sheet = $writer->getCurrentSheet();
-            $sheet->setName(self::SHEET)->setSheetView((new SheetView)->setRightToLeft($document->isRtl()));
+            $sheet->setName(self::SHEET)->setSheetView(new SheetView(rightToLeft: $document->isRtl()));
             $sheet->setColumnWidth(30, 1);
             $header = [Workbook::text($chart->categoryLabel ?? $document->label('category'))];
             foreach ($chart->series as $series) {

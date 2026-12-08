@@ -134,13 +134,12 @@ final class ExcelWriter extends ReportWriter
     {
         $cells = [];
         foreach ($values as $column => $value) {
-            // openspout keeps one style object per cell, so each cell gets its own.
-            $style = new Style;
+            $style = Workbook::style();
             if ($total) {
-                $style->setFontBold()->setBackgroundColor($this->colour(Brand::TOTAL));
+                $style = $style->withFontBold(true)->withBackgroundColor($this->colour(Brand::TOTAL));
             }
             if ((is_int($value) || is_float($value)) && $formats[$column] !== NumberFormat::Auto) {
-                $style->setFormat($formats[$column]->code());
+                $style = $style->withFormat($formats[$column]->code());
             }
             $cells[] = Workbook::cell($value, $style);
         }
@@ -152,7 +151,7 @@ final class ExcelWriter extends ReportWriter
     private function prepare(Writer $writer, ReportDocument $document, string $name, int $freeze, array $widths): void
     {
         $sheet = $writer->getCurrentSheet();
-        $sheet->setName($name)->setSheetView((new SheetView)->setRightToLeft($document->isRtl())->setFreezeRow($freeze));
+        $sheet->setName($name)->setSheetView((new SheetView(rightToLeft: $document->isRtl()))->withFreezeRow($freeze));
         foreach ($widths as $i => $width) {
             $sheet->setColumnWidth($width, $i + 1);
         }
@@ -160,12 +159,12 @@ final class ExcelWriter extends ReportWriter
 
     private function titleStyle(): Style
     {
-        return (new Style)->setFontBold()->setFontSize(14)->setFontColor($this->colour(Brand::RED));
+        return Workbook::style()->withFontBold(true)->withFontSize(14)->withFontColor($this->colour(Brand::RED));
     }
 
     private function headerStyle(): Style
     {
-        return (new Style)->setFontBold()->setFontColor(Color::WHITE)->setBackgroundColor($this->colour(Brand::RED));
+        return Workbook::style()->withFontBold(true)->withFontColor(Color::WHITE)->withBackgroundColor($this->colour(Brand::RED));
     }
 
     private function colour(string $hex): string

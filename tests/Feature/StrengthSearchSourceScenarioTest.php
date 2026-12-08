@@ -214,8 +214,8 @@ class StrengthSearchSourceScenarioTest extends TestCase
         foreach ($scores as $score) {
             $this->assertTrue(is_int($score) || is_float($score), 'the score is a number in Excel');
         }
-        $this->assertEqualsCanonicalizing(array_map(fn ($e) => (float) $e['score'], $expected), array_map('floatval', $scores));
-        $this->assertEqualsCanonicalizing(array_map(fn ($e) => (float) $e['profit'], $expected), array_map(fn ($r) => (float) $r[$col['profit']], $rows));
+        $this->assertEqualsCanonicalizing(array_values(array_map(fn ($e) => (float) $e['score'], $expected)), array_map('floatval', $scores));
+        $this->assertEqualsCanonicalizing(array_values(array_map(fn ($e) => (float) $e['profit'], $expected)), array_map(fn ($r) => (float) $r[$col['profit']], $rows));
         $this->assertContains(__('strength.status.rejected'), array_column($rows, $col['status']));
         $this->assertContains('SYP', array_column($rows, $col['currency']));
         $this->assertStringNotContainsString(self::NATIONAL, json_encode($rows));

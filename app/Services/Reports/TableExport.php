@@ -46,9 +46,9 @@ final class TableExport
             }
             $writer = new Writer($options);
             $writer->openToFile('php://output');
-            $writer->getCurrentSheet()->setName('Export')->setSheetView((new SheetView)->setRightToLeft($rightToLeft)->setFreezeRow(2));
-            $bold = (new Style)->setFontBold();
-            $writer->addRow(new Row(array_map(fn ($heading) => $this->text($heading), array_values($headings)), $bold));
+            $writer->getCurrentSheet()->setName('Export')->setSheetView((new SheetView(rightToLeft: $rightToLeft))->withFreezeRow(2));
+            $bold = new Style(fontBold: true);
+            $writer->addRow(new Row(array_map(fn ($heading) => $this->text($heading, $bold), array_values($headings))));
             foreach ($rows as $values) {
                 $cells = [];
                 foreach (array_values($values) as $index => $value) {
@@ -58,7 +58,7 @@ final class TableExport
             }
             if ($definitions !== []) {
                 $sheet = $writer->addNewSheetAndMakeItCurrent();
-                $sheet->setName(mb_substr(__('data.definitions_sheet'), 0, 31))->setSheetView((new SheetView)->setRightToLeft($rightToLeft));
+                $sheet->setName(mb_substr(__('data.definitions_sheet'), 0, 31))->setSheetView(new SheetView(rightToLeft: $rightToLeft));
                 foreach ($definitions as [$term, $text]) {
                     $writer->addRow(new Row([$this->text($term, $bold), $this->text($text)]));
                 }

@@ -9,6 +9,7 @@ Design: [x11-my-desk](../planning/x11-my-desk/proposal.md).
 | X11.1 Speed: grants read once per request, grouped city numbers, compression and caching rules, page-change motion | built and pushed (`7b7ff71`), full suite passed. Compression and cache headers not yet checked online |
 | X11.2 Schema addendum v1.11 `desk_layouts` | approved 8 Dec, migration and model generated |
 | X11.3 Arrange the desk (drag, up/down, hide, ready layouts, reset), follow a project | built; scenario tests and a browser check on a scratch SQLite copy (Arabic, English, phone). Dragging with a real mouse or finger not checked (the test browser cannot drive it; the order is saved when the sort event fires). Not deployed |
+| X11.4 Upgrade: Laravel 13.45, Livewire 4.4.12, OpenSpout 5, PHPUnit 12, Tinker 3, Vite 8 | done 8 Dec locally: full suite passed (1257), JavaScript tests 188, no known advisories. Sessions keep the `php` format so nobody is signed out. Not deployed: on the server run `npm ci` before the build |
 
 ## X10: visit forms filled offline in the installed site — approved 4 December 2026
 

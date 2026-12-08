@@ -22,7 +22,13 @@
     .st-risk { border: 2px solid var(--red); padding: 1.5mm 3mm; margin: 2mm 0; break-inside: avoid; }
     .st-risk b { color: var(--red); }
     .st-list { margin: 1mm 0; padding-inline-start: 5mm; break-inside: avoid; }
-    .st-foot { display: flex; justify-content: space-between; gap: 6mm; font-size: 8pt; margin-top: 4mm; }
+    .st-foot { display: flex; justify-content: space-between; gap: 6mm; font-size: 8pt; margin-top: 3mm; }
+    /* X9.4 print check: the rows are a little lower than on the other papers and the signatures stay with the "prepared by" line,
+       so a full report fits one A4 sheet and the signatures never land alone on a second one. */
+    table.g.st-axes td { height: 5mm; padding-block: .3mm; }
+    .st-end { break-inside: avoid; }
+    .st-end .sigs { margin-top: 4mm; }
+    .st-end .sigs div { padding-bottom: 6mm; }
     .np a { color: var(--red); }
     @media print { .np { display: none; } }
 </style>
@@ -52,15 +58,15 @@
     </div>
 
     @if($risk)
-        <div class="st-risk"><b>{{ $L('risks') }}</b><ul class="st-list">@foreach($result['reject_reasons'] as $r)<li>{{ $S::render($r) }}</li>@endforeach</ul></div>
+        <div class="st-risk"><b>{{ $L('risks') }}</b><ul class="st-list">@foreach($result['reject_reasons'] as $r)<li>{{ $S::display($r) }}</li>@endforeach</ul></div>
     @endif
 
     <div class="bar">{{ $L('axes') }}</div>
-    <table class="g">
+    <table class="g st-axes">
         <thead><tr><th style="width:28%">{{ $L('axis') }}</th><th style="width:14%">{{ $L('mark') }}</th><th>{{ $L('reason') }}</th></tr></thead>
         <tbody>
         @foreach($result['axes'] as $axis)
-            <tr><td>{{ __('strength.axes.'.$axis['key']) }}</td><td>{{ $S::fixed((float) $axis['score'], 1) }} / {{ $S::fixed((float) $axis['max'], 1) }}</td><td class="reason">{{ $S::render($axis['reason']) }}</td></tr>
+            <tr><td>{{ __('strength.axes.'.$axis['key']) }}</td><td>{{ $S::fixed((float) $axis['score'], 1) }} / {{ $S::fixed((float) $axis['max'], 1) }}</td><td class="reason">{{ $S::display($axis['reason']) }}</td></tr>
         @endforeach
             <tr><td><b>{{ $L('total') }}</b></td><td><b>{{ $S::fixed((float) $result['total'], 1) }} / 100</b></td><td class="reason"><b>{{ $L('overall') }}: {{ __('strength.status.'.$result['status']) }}</b></td></tr>
         </tbody>
@@ -68,17 +74,19 @@
 
     @if($result['recommendations'] !== [])
         <div class="bar">{{ $L('recommendations') }}</div>
-        <ul class="st-list">@foreach($result['recommendations'] as $r)<li>{{ $S::render($r) }}</li>@endforeach</ul>
+        <ul class="st-list">@foreach($result['recommendations'] as $r)<li>{{ $S::display($r) }}</li>@endforeach</ul>
     @endif
 
     <div class="st-risk" style="border-width:1px;text-align:center"><span>{{ $L('similar') }}: </span><b>{{ trans_choice('strength.report.similar_count', $similar, ['count' => $similar]) }}</b></div>
 
+    <div class="st-end">
     <div class="st-foot">
         <span>{{ $L('prepared_by') }}: <b>{{ $createdBy !== '' ? $createdBy : '—' }}</b></span>
         @if($updatedBy !== '' && $updatedBy !== $createdBy)<span>{{ $L('updated_by') }}: <b>{{ $updatedBy }}</b></span>@endif
         <span>{{ $L('date') }}: <b>{{ $date }}</b></span>
     </div>
     <div class="sigs" style="--c:2"><div>{{ $L('manager') }}</div><div>{{ $L('signature') }}</div></div>
+    </div>
     <p class="np" style="text-align:center;margin-top:3mm"><a href="{{ route('strength.appendix', ['locale' => app()->getLocale(), 'project' => $project->id]) }}">{{ $L('appendix_link') }}</a></p>
 </x-paper.page>
 </x-paper.document>

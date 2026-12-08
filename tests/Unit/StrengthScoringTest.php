@@ -101,4 +101,15 @@ final class StrengthScoringTest extends TestCase
         $this->assertSame(2.0, $at(100));
         $this->assertSame(8.0, $at(600));
     }
+
+    /** X9.4: on a page every amount is an LTR isolate, so the minus sign stays with the number in Arabic; render() itself is unchanged. */
+    public function test_display_isolates_amounts_with_sign_and_currency(): void
+    {
+        $message = ['key' => 'reject.loss', 'params' => ['amount' => -36000000, 'cur' => 'SYP']];
+        $plain = StrengthScoring::render($message, 'ar');
+        $this->assertStringContainsString('-36,000,000 SYP', $plain);
+        $this->assertStringNotContainsString("\u{2066}", $plain);
+        $this->assertStringContainsString("\u{2066}-36,000,000 SYP\u{2069}", StrengthScoring::display($message, 'ar'));
+        $this->assertSame(str_replace(["\u{2066}", "\u{2069}"], '', StrengthScoring::display($message, 'en')), StrengthScoring::render($message, 'en'));
+    }
 }

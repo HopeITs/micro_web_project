@@ -94,7 +94,26 @@
     $risks = ['license', 'dedication', 'experience', 'loss', 'below_breakeven'];
 @endphp
 <x-layouts.hc :title="$A('title')">
-    <x-hc.back :to="route('strength.show', ['locale' => app()->getLocale(), 'project' => $project->id])" :label="__('hc.back_to.strength_show')"/>
+    {{-- X9.4 print check: on paper the appendix is an A4 sheet with the centre's letterhead, without the site's back button or notices,
+         every part open, and no rule box cut between two pages. --}}
+    <style>
+        .st-print-head { display: none; }
+        @media print {
+            @page { size: A4; margin: 8mm 12mm 12mm; }
+            .st-print-head { display: block; width: 100%; margin-block-end: 3mm; }
+            .hc-main > .hc-alert, .st-appendix-print .hc-back-row, .hc-section > summary .chev { display: none !important; }
+            .hc-section::details-content { content-visibility: visible; display: block; }
+            .st-appendix-print .hc-page-head { margin-block-end: 2mm; }
+            .st-appendix-print .hc-section { break-inside: auto; box-shadow: none; }
+            .st-appendix-print .hc-section > summary { break-after: avoid; }
+            .st-appendix-print .st-axis, .st-appendix-print .st-levels li, .st-appendix-print .st-list li { break-inside: avoid; }
+            /* The dark theme would print light text on white paper: paper always takes the light tokens. */
+            :root { --brand: #be1f24 !important; --brand-hover: #9c171b !important; --brand-soft: #fbe3e4 !important; --ink: #262628 !important; --ink-2: #4d4e52 !important; --muted: #6d6e71 !important; --line: #e4e4e7 !important; --line-strong: #cfcfd4 !important; --surface: #ffffff !important; --surface-2: #f7f7f8 !important; --canvas: #f2f2f4 !important; --ok: #1d7a43 !important; --ok-soft: #e5f4ea !important; --warn: #8f5b00 !important; --warn-soft: #fff3d6 !important; --info: #1f5aa6 !important; --info-soft: #e6effb !important; --danger: #b3261e !important; --danger-soft: #fde8e7 !important; color-scheme: light !important; }
+        }
+    </style>
+    <div class="st-appendix-print">
+    <img class="st-print-head" src="{{ asset('assets/brand/checklist-header.png') }}" alt="Hope Center">
+    <div class="hc-back-row"><x-hc.back :to="route('strength.show', ['locale' => app()->getLocale(), 'project' => $project->id])" :label="__('hc.back_to.strength_show')"/></div>
     @php($tones = ['excellent' => 'ok', 'good' => 'info', 'fair' => 'warn', 'weak' => 'warn', 'rejected' => 'danger'])
     {{-- X9.11: the page head of the site, then the four parts as its sections (their titles already carry "First", "Second"..., so no step number). --}}
     <div class="hc-page-head"><div><h1>{{ $A('title') }}</h1><p>{{ $A('intro') }}</p></div></div>
@@ -136,5 +155,6 @@
                 <li><x-hc.badge tone="danger">{{ __('strength.status.rejected') }}</x-hc.badge><span>{{ $A('level_risk') }}</span></li>
             </ul>
         </x-hc.section>
+    </div>
     </div>
 </x-layouts.hc>

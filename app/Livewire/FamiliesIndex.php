@@ -179,7 +179,7 @@ class FamiliesIndex extends Component
 
         $totals = $families->totals($ids, $this->search);
         $households = $families->page($ids, $filters, $this->perPage, $totals);
-        $counts = $families->tabCounts($ids, $filters);
+        $counts = $families->tabCounts($ids, $filters, $totals);
         $en = app()->isLocale('en');
         $cityOptions = DB::table('cities')->whereIn('id', $families->cityIds($account))->orderBy('id')->get(['id', 'code', 'name_ar', 'name_en']);
         $tab = fn (string $key, int $count, ?string $tone) => ['key' => $key, 'label' => $key === 'all' ? __('hc.list_bar.all') : __('families.tiles.'.$key), 'count' => $count,

@@ -103,9 +103,9 @@ final class FamilyService
 
     /**
      * One row per live family row of the cities, with its household key and the flags the list sums. With a search only the matching
-     * families are read, and `matched` marks the rows that matched.
+     * families are read, and `matched` marks the rows that matched. `has_project` is looked up only when a filter needs it.
      */
-    private function memberRows(array $cities, ?array $found = null): Builder
+    private function memberRows(array $cities, ?array $found = null, bool $withProjects = false): Builder
     {
         $key = Households::keySql('fm');
         $beneficiary = (int) (Households::beneficiaryRelationId() ?? 0);
@@ -121,6 +121,10 @@ final class FamilyService
         // Row ids are integers read from the database, so they are safe to inline (a long list stays out of the bindings).
         $matched = $found === null ? '1' : 'CASE WHEN fm.id IN ('.implode(',', $found['rows'] ?: [0]).') THEN 1 ELSE 0 END';
 
+        $hasProject = $withProjects
+            ? 'CASE WHEN EXISTS (SELECT 1 FROM project_applicants pa JOIN projects pr ON pr.id = pa.project_id WHERE pa.person_id = fm.person_id AND pa.deleted_at IS NULL AND pr.deleted_at IS NULL) THEN 1 ELSE 0 END'
+            : '0';
+
         return DB::table('family_members as fm')
             ->join('families as f', 'f.id', '=', 'fm.family_id')
             ->join('people as p', 'p.id', '=', 'fm.person_id')
@@ -134,27 +138,28 @@ final class FamilyService
                 CASE WHEN p.birth_date > ? THEN 1 ELSE 0 END as child,
                 CASE WHEN {$incomplete} THEN 1 ELSE 0 END as incomplete,
                 CASE WHEN fm.person_id = {$key} THEN 1 ELSE 0 END as is_head,
-                CASE WHEN EXISTS (SELECT 1 FROM project_applicants pa JOIN projects pr ON pr.id = pa.project_id WHERE pa.person_id = fm.person_id AND pa.deleted_at IS NULL AND pr.deleted_at IS NULL) THEN 1 ELSE 0 END as has_project",
+                {$hasProject} as has_project",
                 [self::childCutoff()]);
     }
 
     /** One row per household. */
-    private function grouped(array $cities, ?array $found = null): Builder
+    private function grouped(array $cities, ?array $found = null, bool $withProjects = false): Builder
     {
-        return DB::query()->fromSub($this->memberRows($cities, $found), 'r')
+        return DB::query()->fromSub($this->memberRows($cities, $found, $withProjects), 'r')
             ->groupBy('r.family_id', 'r.city_id', 'r.family_number', 'r.head_id')
             ->selectRaw('r.family_id, r.city_id, r.family_number, r.head_id, COUNT(*) as members, SUM(r.resident) as residents, SUM(r.working) as working,
                 SUM(r.child) as children, SUM(r.incomplete) as incomplete, SUM(r.is_head) as heads, MAX(r.has_project) as has_project, MAX(r.matched) as matched');
     }
 
     /** Book numbers held by more than one beneficiary in a city (the desktop's duplicate-number warning). */
-    private function sharedNumbers(array $cities, ?array $found = null): Builder
+    private function sharedNumbers(array $cities, ?array $found = null, ?array $numbers = null): Builder
     {
         $head = 'NULLIF('.Households::keySql('x').', 0)';
 
         return DB::table('family_members as x')->join('families as xf', 'xf.id', '=', 'x.family_id')->join('people as xp', 'xp.id', '=', 'x.person_id')
             ->whereNull('x.deleted_at')->whereNull('xf.deleted_at')->whereNull('xp.deleted_at')->whereIn('xf.city_id', $cities)
             ->when($found !== null, fn (Builder $q) => $q->whereIn('xf.family_number', DB::table('families')->select('family_number')->whereIntegerInRaw('id', $found['families'] ?: [0])))
+            ->when($numbers !== null, fn (Builder $q) => $q->whereIn('xf.family_number', $numbers))
             ->groupBy('xf.city_id', 'xf.family_number')->havingRaw("COUNT(DISTINCT {$head}) > 1")
             ->selectRaw("xf.city_id as shared_city, xf.family_number as shared_number, COUNT(DISTINCT {$head}) as holders");
     }
@@ -199,13 +204,13 @@ final class FamilyService
         });
     }
 
-    /** The households of the cities that match the search, with their head. */
-    private function listQuery(array $cities, string $search): Builder
+    /** The households of the cities that match the search, with their head. The shared-number join reads every row again. */
+    private function listQuery(array $cities, string $search, bool $withProjects = false, bool $withShared = true): Builder
     {
         $found = $this->matches($cities, $search);
-        $query = DB::query()->fromSub($this->grouped($cities, $found), 'h')
+        $query = DB::query()->fromSub($this->grouped($cities, $found, $withProjects), 'h')
             ->leftJoin('people as hp', fn ($j) => $j->on('hp.id', '=', 'h.head_id')->whereNull('hp.deleted_at'))
-            ->leftJoinSub($this->sharedNumbers($cities, $found), 'sh', fn ($j) => $j->on('sh.shared_city', '=', 'h.city_id')->on('sh.shared_number', '=', 'h.family_number'));
+            ->when($withShared, fn (Builder $q) => $q->leftJoinSub($this->sharedNumbers($cities, $found), 'sh', fn ($j) => $j->on('sh.shared_city', '=', 'h.city_id')->on('sh.shared_number', '=', 'h.family_number')));
 
         // A household is found when one of its own rows matched (not only one of another household on the same book).
         return $found === null ? $query : $query->where('h.matched', 1);
@@ -236,9 +241,12 @@ final class FamilyService
      * @param  list<int>  $cities  from cityIds()
      * @param  array{search?: string, quick?: string, size?: string|list<string>, extras?: list<string>}  $filters
      */
-    private function filtered(array $cities, array $filters, bool $withQuick = true): Builder
+    private function filtered(array $cities, array $filters, bool $withQuick = true, bool $withShared = true): Builder
     {
-        $query = $this->listQuery($cities, (string) ($filters['search'] ?? ''));
+        $quick = $withQuick ? (string) ($filters['quick'] ?? '') : '';
+        $extras = array_values(array_intersect((array) ($filters['extras'] ?? []), self::EXTRAS));
+        $withProjects = in_array($quick, ['projects', 'noprojects'], true) || array_intersect($extras, ['projects', 'noprojects']) !== [];
+        $query = $this->listQuery($cities, (string) ($filters['search'] ?? ''), $withProjects, $withShared || $quick === 'shared');
         $withQuick && match ($filters['quick'] ?? '') {
             'attention' => $query->whereRaw(self::attentionSql()),
             'shared' => $query->whereNotNull('sh.holders')->where('h.head_id', '>', 0),
@@ -260,7 +268,6 @@ final class FamilyService
                 }
             });
         }
-        $extras = array_values(array_intersect((array) ($filters['extras'] ?? []), self::EXTRAS));
         in_array('children', $extras, true) && $query->where('h.children', '>', 0);
         // With and without projects together mean "any".
         if (in_array('projects', $extras, true) xor in_array('noprojects', $extras, true)) {
@@ -274,16 +281,27 @@ final class FamilyService
      * Households per tab under the search, cities, sizes and extras (the tab's own filter left out).
      *
      * @param  list<int>  $cities
+     * @param  ?array<string, int>  $totals  totals() of the same cities and search: without a size or extra filter they are the tab counts
      * @return array{households: int, attention: int, shared: int, noworker: int}
      */
-    public function tabCounts(array $cities, array $filters): array
+    public function tabCounts(array $cities, array $filters, ?array $totals = null): array
     {
+        if ($totals !== null && ! self::narrowed($filters)) {
+            return array_intersect_key($totals, array_flip(['households', 'attention', 'shared', 'noworker']));
+        }
+
         $row = $this->filtered($cities, $filters, false)->selectRaw('COUNT(*) as households,
             SUM(CASE WHEN '.self::attentionSql().' THEN 1 ELSE 0 END) as attention,
             SUM(CASE WHEN sh.holders IS NOT NULL AND h.head_id > 0 THEN 1 ELSE 0 END) as shared,
             SUM(CASE WHEN h.working = 0 THEN 1 ELSE 0 END) as noworker')->first();
 
         return array_map('intval', (array) $row);
+    }
+
+    /** Whether a size or an extra drawer filter is set. */
+    private static function narrowed(array $filters): bool
+    {
+        return array_filter((array) ($filters['size'] ?? [])) !== [] || array_filter((array) ($filters['extras'] ?? [])) !== [];
     }
 
     /** The number of households the list shows under these filters (the export's row count). */
@@ -309,11 +327,11 @@ final class FamilyService
         return $query->orderBy('h.family_id')->orderBy('h.head_id');
     }
 
-    private function listSelect(Builder $query): Builder
+    private function listSelect(Builder $query, bool $withShared = true): Builder
     {
         return $query->select([
             'h.family_id', 'h.city_id', 'h.family_number', 'h.head_id', 'h.members', 'h.residents', 'h.working', 'h.children', 'h.incomplete', 'h.heads',
-            'hp.first_name', 'hp.father_name', 'hp.last_name', DB::raw(ContactAccess::sql('hp.mobile', 'hp.city_id').' as mobile'), 'hp.family_size', 'hp.household_size', 'sh.holders',
+            'hp.first_name', 'hp.father_name', 'hp.last_name', DB::raw(ContactAccess::sql('hp.mobile', 'hp.city_id').' as mobile'), 'hp.family_size', 'hp.household_size', ...($withShared ? ['sh.holders'] : []),
         ]);
     }
 
@@ -348,16 +366,22 @@ final class FamilyService
     public function page(array $cities, array $filters, int $perPage, ?array $totals = null): LengthAwarePaginator
     {
         $search = (string) ($filters['search'] ?? '');
-        $query = $this->listSelect($this->ordered($this->filtered($cities, $filters), $filters));
-        $narrowed = array_filter((array) ($filters['size'] ?? [])) !== [] || array_filter((array) ($filters['extras'] ?? [])) !== [];
+        // Only the "shared" tab filters on shared numbers; otherwise the page's own numbers are looked up afterwards.
+        $joined = ($filters['quick'] ?? '') === 'shared';
+        $query = $this->listSelect($this->ordered($this->filtered($cities, $filters, true, false), $filters), $joined);
         $known = match (true) {
-            $totals === null || $narrowed => null,
+            $totals === null || self::narrowed($filters) => null,
             ($filters['quick'] ?? '') === '' => $totals['households'],
             // Only these totals count households; `children` counts people.
             in_array($filters['quick'], ['attention', 'shared', 'noworker'], true) => $totals[$filters['quick']],
             default => null,
         };
         $page = $query->paginate(in_array($perPage, self::PER_PAGE, true) ? $perPage : self::PER_PAGE[0], ['*'], 'page', null, $known);
+        if (! $joined && $page->getCollection()->isNotEmpty()) {
+            $holders = $this->sharedNumbers($cities, null, $page->getCollection()->pluck('family_number')->unique()->values()->all())->get()
+                ->keyBy(fn ($row) => $row->shared_city.'|'.$row->shared_number);
+            $page->getCollection()->each(fn (object $h) => $h->holders = $holders->get($h->city_id.'|'.$h->family_number)?->holders);
+        }
         $this->decorate($page->getCollection(), $search);
 
         return $page;

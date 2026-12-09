@@ -12,6 +12,7 @@ Design: [x11-my-desk](../planning/x11-my-desk/proposal.md).
 | X11.4 Upgrade: Laravel 13.45, Livewire 4.4.12, OpenSpout 5, PHPUnit 12, Tinker 3, Vite 8 | done 8 Dec locally: full suite passed (1257), JavaScript tests 188, no known advisories. Sessions keep the `php` format so nobody is signed out. Not deployed: on the server run `npm ci` before the build |
 | X11.5 P6: query budget per main page (`PageQueryBudgetTest`) | done 8 Dec. Open repeats it shows: roles asked once per city on every page (35 times on notifications), the person page reads the same person 25 times |
 | X11.6 P1: families page | 8 Dec, local copy (45k member rows): about 1.7 s to 0.8 s warm; the tab counts reuse the totals, projects and shared numbers are looked up only when needed. Same results as before on 14 filter cases. The 0.5 s aim is not met: two full scans remain |
+| X11.7 Deployed online 9 Dec (`debfd6a`), database backup taken first, migration v1.11 applied | Verified online as the administrator account: desk (Arabic, English, phone), arranging mode opens, Excel of families valid and one-use, gzip and one-year cache on assets, no log file for the day. **About 10 minutes of 403 during the deploy** (file mode, see staging-cpanel.md). Online times, before to after (8 Dec to 9 Dec): home 2.4-2.9 s to 1.5 s, families 3.8 to 1.6, people 2.5 to 2.2, data 3.8 to 3.0, notifications 0.9 to 0.64, report documents 0.6 to 0.19. Not checked online: other roles, printing, dragging with a finger |
 
 ## X10: visit forms filled offline in the installed site — approved 4 December 2026
 

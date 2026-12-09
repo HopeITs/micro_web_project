@@ -91,6 +91,8 @@ exit
 ```
 Run `npm ci` first inside that shell when `package-lock.json` changed.
 
+**Do not run `umask 077` in the same terminal session as the update** (9 Dec 2026): `git pull` then writes `public/.htaccess` and the other files with mode 0600, Apache cannot read them and the whole site answers 403 "Server unable to read htaccess file" until `umask 022; chmod -R u+rwX,go+rX public` is run. Take private backups in a separate session or in a subshell `( umask 077; ... )`.
+
 **Delivery rule (26 Nov 2026):** every change is tested locally, pushed to GitHub, deployed here from `rebuild` and then verified on the live site (see `AGENTS.md`). One session deploys at a time.
 
 ## 6. Check

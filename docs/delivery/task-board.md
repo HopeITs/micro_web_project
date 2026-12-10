@@ -1,5 +1,7 @@
 # Delivery task board
 
+- 10 Dec local Laragon: use the PHP 8.5 PDO MySQL constant so its deprecation warning cannot corrupt Livewire JavaScript. Checked the HTTPS asset on `micro_web_project.test` with `node --check` and Laravel startup on PHP 8.4 and 8.5. Signed-in browser save and online verification pending.
+
 ## X11: "My desk" the account arranges, speed and motion — 8 December 2026
 
 Design: [x11-my-desk](../planning/x11-my-desk/proposal.md).

@@ -99,7 +99,7 @@ class LocalQueryParserTest extends TestCase
         $this->assertSame(['state' => ['in', [$this->state('Rejected')]]], $this->filters($this->parse('projects', 'المشاريع المرفوضة')));
         $r = $this->parse('projects', 'rejected or withdrawn projects');
         $this->assertEqualsCanonicalizing([$this->state('Rejected'), $this->state('Withdrew')], $this->filters($r)['state'][1]);
-        $r = $this->parse('projects', 'المشاريع في مرحلة المتابعة');
+        $r = $this->parse('projects', 'المشاريع في مرحلة ممول');
         $this->assertSame([$this->state('Financed')], $this->filters($r)['state'][1]);
         $this->assertSame([], $r->unknown);
     }

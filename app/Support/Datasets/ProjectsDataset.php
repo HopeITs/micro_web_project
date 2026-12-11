@@ -117,11 +117,11 @@ final class ProjectsDataset extends Dataset
                 options: fn () => ['male' => __('hc.sex_male'), 'female' => __('hc.sex_female')]),
             new Field('mobile', 'hc.beneficiary_mobile', 'text', 'p.mobile', sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
             new Field('loan_amount', 'hc.loan_amount', 'money', $loanAmount, aggregatable: true),
-            new Field('loan_usd', 'search.columns.loan_usd', 'number',
-                '(SELECT SUM('.ProjectReportFilters::usdSql('lx').') FROM loans lx WHERE lx.project_id = projects.id AND lx.deleted_at IS NULL)', aggregatable: true),
             // X4 W2: the project's beneficiaries (owner and partners). Summed over projects it counts a person once per project; the reach
             // strip counts each person once (ReachCounter).
             new Field('beneficiaries', 'hc.stat_beneficiaries', 'number', '(SELECT COUNT(*) FROM project_applicants bx WHERE bx.project_id = projects.id AND bx.deleted_at IS NULL)', aggregatable: true),
+            new Field('loan_usd', 'search.columns.loan_usd', 'number',
+                '(SELECT SUM('.ProjectReportFilters::usdSql('lx').') FROM loans lx WHERE lx.project_id = projects.id AND lx.deleted_at IS NULL AND NOT (lx.currency IN (\'SYP\', \'SP\') AND COALESCE(lx.exchange_rate, 0) <= 1))', aggregatable: true),
             new Field('overdue_installments', 'hc.overdue_installments', 'number', $overdue),
             ...$this->statisticsAxes($lookup),
             ...$this->applicationFields($lookup),

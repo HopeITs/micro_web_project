@@ -55,6 +55,7 @@ use App\Http\Middleware\RequireCurrentAccount;
 use App\Http\Middleware\RestrictToPermittedCities;
 use App\Http\Middleware\SetLocale;
 use App\Services\AccountAccess;
+use App\Services\Map\ProjectLocations;
 use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\FullExtract;
 use Illuminate\Http\Request;
@@ -118,7 +119,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // X9.3/X9.4 project strength score: StrengthService rechecks projects.view and, for saving, applications/assessments/visits.manage; saving is a Livewire call.
             // X9.5: the list of all strength assessments of the account's cities (projects.view); Excel from a single-use token (reports.export, rechecked).
             // The projects of the account's cities (projects.view) on a map, located from the public website's database.
-            Route::get('/map', fn (Request $request, string $locale) => view('map.index', ['points' => app(\App\Services\Map\ProjectLocations::class)->for($request->user())]))->name('map.index');
+            Route::get('/map', fn (Request $request, string $locale) => view('map.index', ['points' => app(ProjectLocations::class)->for($request->user())]))->name('map.index');
             Route::get('/strength', [StrengthListController::class, 'index'])->name('strength.index');
             Route::get('/strength/export/{token}', StrengthExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('strength.export');
             Route::get('/projects/{project}/strength', [StrengthController::class, 'show'])->whereNumber('project')->name('strength.show');

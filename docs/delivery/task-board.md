@@ -16,7 +16,7 @@ Plan for the website link: [x12-website-link](../planning/x12-website-link/plan.
 | X12.6 Explanatory texts on screens | listed for the owner; nothing removed until decided |
 | Waiting | military service item (ask Fadi); donor visits schedule (deferred); story and website statistics (decisions in the plan) |
 
-Not deployed yet; not verified online.
+Deployed 11 Dec (`ab396da`; database backup `~/private/mp-real-before-x12-20261211.sql.gz`; migration v1.12 applied; assets built). Signed-in online check still to do. The public website runs under another hosting account, so the map stays unavailable until that account gives a read-only database user.
 
 ## X11: "My desk" the account arranges, speed and motion — 8 December 2026
 

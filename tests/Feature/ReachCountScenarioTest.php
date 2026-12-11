@@ -104,11 +104,11 @@ class ReachCountScenarioTest extends TestCase
         $page = Livewire::test(ExplorePage::class);
         $this->assertSame($this->direct([$damascus]), $this->three($page->viewData('reach')));
 
-        $page->call('toggleStage', 'followup');
+        $page->call('toggleStage', 'financed');
         $followup = DB::table('projects as p')
             ->join('project_state_history as h', fn ($j) => $j->on('h.project_id', '=', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at'))
             ->join('project_states as s', 's.id', '=', 'h.project_state_id')
-            ->where('p.city_id', $damascus)->whereNull('p.deleted_at')->whereIn('s.name_en', ProjectStatus::groups()['followup'])->pluck('p.id')->all();
+            ->where('p.city_id', $damascus)->whereNull('p.deleted_at')->whereIn('s.name_en', ProjectStatus::groups()['financed'])->pluck('p.id')->all();
         $this->assertNotEmpty($followup);
         $this->assertSame($this->direct([], $followup), $this->three($page->viewData('reach')));
     }

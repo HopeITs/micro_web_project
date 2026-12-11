@@ -129,12 +129,12 @@ class QuickSearchScenarioTest extends TestCase
         $counts = collect($component->viewData('stageTiles'))->pluck('count', 'key')->all();
         $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), array_sum($counts));
 
-        $component->call('toggleStage', 'followup');
-        $this->assertSame(['followup'], collect($component->viewData('stageTiles'))->where('active', true)->pluck('key')->all());
-        $this->assertSame($counts['followup'], $component->viewData('rowsPage')->total());
+        $component->call('toggleStage', 'financed');
+        $this->assertSame(['financed'], collect($component->viewData('stageTiles'))->where('active', true)->pluck('key')->all());
+        $this->assertSame($counts['financed'], $component->viewData('rowsPage')->total());
         // The tiles keep counting every stage while one is chosen.
         $this->assertSame($counts, collect($component->viewData('stageTiles'))->pluck('count', 'key')->all());
-        $component->call('toggleStage', 'followup')->assertSet('filters', []);
+        $component->call('toggleStage', 'financed')->assertSet('filters', []);
         $component->call('toggleStage', 'nonsense')->assertSet('filters', []);
     }
 

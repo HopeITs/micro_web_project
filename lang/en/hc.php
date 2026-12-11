@@ -48,7 +48,7 @@ return [
     'pwa_name' => 'Micro Projects · Hope Center', 'pwa_description' => 'Micro Projects management at Hope Center.', 'pwa_install' => 'Install the app',
     'pwa_ios_title' => 'Install on iPhone or iPad', 'pwa_ios_step1' => 'In Safari, tap the Share button', 'pwa_ios_step2' => 'Choose “Add to Home Screen”.', 'pwa_ios_step3' => 'Tap “Add”: the Micro Projects icon appears with your apps.', 'pwa_ok' => 'Done',
     // U1/F2/F3 shared components
-    'path_title' => 'Application path', 'path_intake' => 'Intake', 'path_assessment' => 'Assessment', 'path_decision' => 'Decision', 'path_funding' => 'Funding', 'path_followup' => 'Follow-up', 'path_closing' => 'Closing',
+    'path_title' => 'Application path', 'path_intake' => 'Waiting', 'path_assessment' => 'Under Review', 'path_decision' => 'Decision', 'path_funding' => 'Accepted', 'path_followup' => 'Financed', 'path_closing' => 'Finished',
     'path_mini' => 'Stage :n of :total: :stage',
     'path_now' => 'Now', 'path_stopped' => 'Stopped', 'path_state_done' => 'done', 'path_state_now' => 'current stage', 'path_state_todo' => 'not started', 'path_state_stopped' => 'the application stopped here', 'path_state_paused' => 'paused', 'path_state_withdrawn' => 'the beneficiary withdrew here', 'path_state_complete' => 'path complete',
     'next_step' => 'Next step', 'waiting_on' => 'Waiting on: :who', 'quick_filters' => 'Quick filters',
@@ -61,7 +61,7 @@ return [
     'cmd_words' => ['visit' => 'visit visits monitoring', 'payment' => 'payment payments instalment repay finance loan', 'checklist' => 'study assessment', 'strength' => 'strength score index rating', 'edit' => 'edit application form', 'special_cases' => 'special case cases', 'executive' => 'executive file', 'purchasing' => 'purchase purchases invoice buy'],
     'cmd_this_project' => 'This project · :number',
     'cmd_new_application' => 'New application', 'cmd_new_person' => 'Add a person', 'cmd_national_check' => 'Check a national number', 'cmd_change_password' => 'Change password',
-    'path_group_intake' => 'Intake', 'path_group_assessment' => 'Assessment', 'path_group_decision' => 'Decision (delayed)', 'path_group_funding' => 'Funding', 'path_group_followup' => 'Follow-up', 'path_group_closing' => 'Closing', 'path_group_stopped' => 'Stopped',
+    'path_group_on_hold' => 'On Hold', 'path_group_waiting' => 'Waiting', 'path_group_under_review' => 'Under Review', 'path_group_delayed' => 'Delayed', 'path_group_rejected' => 'Rejected', 'path_group_accepted' => 'Accepted', 'path_group_financed' => 'Financed', 'path_group_canceled' => 'Canceled', 'path_group_finished' => 'Finished', 'path_group_closed' => 'Closed', 'path_group_withdrew' => 'Withdrew',
     // Smart filter bar (smart-search plan 2026-11, phase 1)
     'filters' => 'Filters', 'filter_add' => 'Filter', 'filter_remove' => 'Remove the :field filter', 'filter_done' => 'Done', 'filter_apply' => 'Apply', 'filter_operator' => 'Match',
     'filter_op_in' => 'Is', 'filter_op_not_in' => 'Is not', 'filter_op_empty' => 'Empty', 'filter_op_not_empty' => 'Not empty', 'filter_not' => 'not',

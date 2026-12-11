@@ -31,7 +31,7 @@ final class ProjectListAddress
             $filters = $this->narrow($filters, 'city', $cities);
         }
         // A tile of the application path stands for the states of that stage.
-        $states = is_string($query['path'] ?? null) ? (ProjectStatus::groups()[$query['path']] ?? []) : [];
+        $states = is_string($query['path'] ?? null) ? ProjectStatus::legacyPath($query['path']) : [];
         if ($states !== []) {
             $ids = $this->ids(DB::table('project_states')->whereIn('name_en', $states)->orderBy('id')->pluck('id')->all());
             if ($ids !== []) {

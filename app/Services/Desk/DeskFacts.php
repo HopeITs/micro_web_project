@@ -36,7 +36,7 @@ final class DeskFacts
         $stateIds = DB::table('project_states')->pluck('id', 'name_en');
         $byPath = [];
         $stageStates = [];
-        foreach (ProjectStatus::groups() as $group => $states) {
+        foreach (ProjectStatus::tiles() as $group => $states) {
             $byPath[$group] = (int) collect($states)->sum(fn ($state) => $byState[$state] ?? 0);
             $stageStates[$group] = collect($states)->map(fn ($state) => (string) ($stateIds[$state] ?? 0))->all();
         }

@@ -167,8 +167,8 @@ class HomePageScenarioTest extends TestCase
     public function test_the_home_numbers_open_the_data_page_on_the_stage(): void
     {
         $this->as('administrator');
-        $page = $this->get('/en')->assertOk()->assertSee('data-home-stage="intake"', false)->assertSee('data-reach="reached"', false);
-        preg_match('~href="([^"]+)" data-home-stage="followup"~', $page->getContent(), $link);
+        $page = $this->get('/en')->assertOk()->assertSee('data-home-stage="on_hold"', false)->assertSee('data-reach="reached"', false);
+        preg_match('~href="([^"]+)" data-home-stage="financed"~', $page->getContent(), $link);
         $this->assertNotEmpty($link);
         $this->followingRedirects()->get(html_entity_decode($link[1]))->assertOk()->assertSee('data-sources', false);
     }

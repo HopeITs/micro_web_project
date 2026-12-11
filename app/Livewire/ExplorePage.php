@@ -240,7 +240,7 @@ class ExplorePage extends Component
         $byState = \App\Support\CountCache::remember('states', $stateQuery, fn () => $stateQuery->pluck('n', 'name_en'));
         $active = $this->activeStage();
         $out = [];
-        foreach (ProjectStatus::groups() as $group => $states) {
+        foreach (ProjectStatus::tiles() as $group => $states) {
             $out[] = ['key' => $group, 'count' => (int) collect($states)->sum(fn ($state) => $byState[$state] ?? 0), 'active' => $active === $group];
         }
 

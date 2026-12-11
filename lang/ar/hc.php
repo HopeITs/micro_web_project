@@ -53,7 +53,7 @@ return [
     'pwa_name' => 'المشاريع الصغيرة · مركز الرجاء', 'pwa_description' => 'نظام إدارة المشاريع الصغيرة في مركز الرجاء.', 'pwa_install' => 'تثبيت التطبيق',
     'pwa_ios_title' => 'تثبيت التطبيق على الآيفون أو الآيباد', 'pwa_ios_step1' => 'في Safari اضغط زر المشاركة', 'pwa_ios_step2' => 'اختر «إضافة إلى الشاشة الرئيسية».', 'pwa_ios_step3' => 'اضغط «إضافة»، فتظهر أيقونة المشاريع الصغيرة بين تطبيقاتك.', 'pwa_ok' => 'تم',
     // U1/F2/F3 shared components
-    'path_title' => 'مسار الطلب', 'path_intake' => 'تسجيل', 'path_assessment' => 'تقييم', 'path_decision' => 'قرار', 'path_funding' => 'تمويل', 'path_followup' => 'متابعة', 'path_closing' => 'إغلاق',
+    'path_title' => 'مسار الطلب', 'path_intake' => 'بالانتظار', 'path_assessment' => 'قيد الدراسة', 'path_decision' => 'القرار', 'path_funding' => 'مقبول', 'path_followup' => 'ممول', 'path_closing' => 'منتهي',
     'path_mini' => 'المرحلة :n من :total: :stage',
     'path_now' => 'الآن', 'path_stopped' => 'متوقف', 'path_state_done' => 'مكتملة', 'path_state_now' => 'المرحلة الحالية', 'path_state_todo' => 'لم تبدأ', 'path_state_stopped' => 'توقف الطلب هنا', 'path_state_paused' => 'متوقف مؤقتاً', 'path_state_withdrawn' => 'انسحب المستفيد هنا', 'path_state_complete' => 'اكتمل المسار',
     'next_step' => 'الخطوة التالية', 'waiting_on' => 'بانتظار: :who', 'quick_filters' => 'فلاتر سريعة',
@@ -66,7 +66,7 @@ return [
     'cmd_words' => ['visit' => 'زيارة زيارات متابعة تقييم', 'payment' => 'دفعة دفعات قسط أقساط تسديد مالية قرض', 'checklist' => 'دراسة تقييم قائمة', 'strength' => 'قوة مؤشر تقييم درجة', 'edit' => 'تعديل طلب استمارة', 'special_cases' => 'حالة حالات خاصة', 'executive' => 'تنفيذي ملف', 'purchasing' => 'شراء مشتريات فاتورة'],
     'cmd_this_project' => 'هذا المشروع · :number',
     'cmd_new_application' => 'طلب جديد', 'cmd_new_person' => 'إضافة شخص', 'cmd_national_check' => 'فحص رقم وطني', 'cmd_change_password' => 'تغيير كلمة المرور',
-    'path_group_intake' => 'تسجيل', 'path_group_assessment' => 'دراسة', 'path_group_decision' => 'قرار (مؤجل)', 'path_group_funding' => 'تمويل', 'path_group_followup' => 'متابعة', 'path_group_closing' => 'انتهاء', 'path_group_stopped' => 'متوقف',
+    'path_group_on_hold' => 'تسجيل أولي', 'path_group_waiting' => 'بالانتظار', 'path_group_under_review' => 'قيد الدراسة', 'path_group_delayed' => 'مؤجل', 'path_group_rejected' => 'مرفوض', 'path_group_accepted' => 'مقبول', 'path_group_financed' => 'ممول', 'path_group_canceled' => 'ملغى', 'path_group_finished' => 'منتهي', 'path_group_closed' => 'مغلق', 'path_group_withdrew' => 'منسحب',
     // Smart filter bar (smart-search plan 2026-11, phase 1)
     'filters' => 'الفلاتر', 'filter_add' => 'فلتر', 'filter_remove' => 'إزالة فلتر :field', 'filter_done' => 'تم', 'filter_apply' => 'تطبيق', 'filter_operator' => 'طريقة المطابقة',
     'filter_op_in' => 'يساوي', 'filter_op_not_in' => 'لا يساوي', 'filter_op_empty' => 'فارغ', 'filter_op_not_empty' => 'غير فارغ', 'filter_not' => 'ليس',

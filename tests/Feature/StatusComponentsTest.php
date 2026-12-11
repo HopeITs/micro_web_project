@@ -75,7 +75,7 @@ class StatusComponentsTest extends TestCase
         }
         $complete = Blade::render('<x-hc.stage-bar current="closing" mode="complete" note="منتهي"/>');
         $this->assertSame(6, substr_count($complete, 'class="hc-stage is-done'));
-        $this->assertStringContainsString('متابعة', $complete);
+        $this->assertStringContainsString('ممول', $complete);
     }
 
     public function test_count_tiles_and_chips_say_which_filter_is_on(): void
@@ -98,6 +98,6 @@ class StatusComponentsTest extends TestCase
             ->assertSee('hc-stages is-stopped', false)
             ->assertSee(__('hc.path_title', [], 'ar'))
             ->assertSee('hc-badge hc-badge-danger has-icon', false);
-        $this->get("/en/projects/{$project}")->assertOk()->assertSee('Decision')->assertSee('Follow-up')->assertSee('Rejected');
+        $this->get("/en/projects/{$project}")->assertOk()->assertSee('Decision')->assertSee('Financed')->assertSee('Rejected');
     }
 }

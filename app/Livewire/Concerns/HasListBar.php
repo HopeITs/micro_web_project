@@ -128,7 +128,7 @@ trait HasListBar
         $byState = $this->filteredQuery('state')->toBase()->reorder()->select('st.name_en')->selectRaw('COUNT(*) as n')->groupBy('st.name_en')->pluck('n', 'name_en');
         $active = $this->activeProjectStage();
         $out = [];
-        foreach (ProjectStatus::groups() as $group => $states) {
+        foreach (ProjectStatus::tiles() as $group => $states) {
             $out[] = ['key' => $group, 'label' => __('hc.path_group_'.$group), 'count' => (int) collect($states)->sum(fn ($s) => $byState[$s] ?? 0),
                 'active' => $active === $group, 'tone' => ProjectStatus::groupTone($group)];
         }

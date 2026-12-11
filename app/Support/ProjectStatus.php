@@ -95,25 +95,37 @@ final class ProjectStatus
     }
 
     /**
-     * Groups for the count tiles over the projects list (F3): the six stages hold the states still on the path,
-     * and "stopped" holds rejected, withdrew and cancelled, so each state is counted exactly once.
+     * The count tiles over the project lists: every state under its own name, in the order of the path (user, 11 December 2026:
+     * no collective names). Keys are the English state name in snake case; labels are `hc.path_group_<key>`.
      *
-     * @return array<string, list<string>> group => English state names
+     * @return array<string, list<string>> key => the English state name
      */
     public static function groups(): array
     {
-        $groups = array_fill_keys([...self::STAGES, 'stopped'], []);
-        foreach (self::MAP as $state => [, , $stage, $mode]) {
-            $groups[in_array($mode, [self::STOPPED, self::WITHDRAWN], true) ? 'stopped' : $stage][] = $state;
+        $groups = [];
+        foreach (array_keys(self::MAP) as $state) {
+            $groups[str_replace(' ', '_', strtolower($state))] = [$state];
         }
 
         return $groups;
     }
 
-    /** The tone of a count tile: the tone its states share, red for stopped. */
+    /** The groups shown as tiles: "delayed" has none (Fadi's notes, December 2026); its projects stay in "all" and in the state filter. */
+    public static function tiles(): array
+    {
+        return array_diff_key(self::groups(), ['delayed' => true]);
+    }
+
+    /** @return list<string> the states behind a `path=` value of an old projects-list address (a stage, or "stopped") */
+    public static function legacyPath(string $path): array
+    {
+        return array_keys(array_filter(self::MAP, fn (array $s) => $path === (in_array($s[3], [self::STOPPED, self::WITHDRAWN], true) ? 'stopped' : $s[2])));
+    }
+
+    /** The tone of a count tile. */
     public static function groupTone(string $group): ?string
     {
-        return ['assessment' => 'warn', 'decision' => 'warn', 'funding' => 'info', 'followup' => 'ok', 'closing' => 'ok', 'stopped' => 'danger'][$group] ?? null;
+        return self::tone(self::groups()[$group][0] ?? null);
     }
 
     /** @return list<array{key: string, label: string}> */

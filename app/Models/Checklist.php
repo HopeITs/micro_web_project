@@ -39,6 +39,8 @@ class Checklist extends CityModel
             'professional_training_end' => 'date',
             'has_management_training' => 'boolean',
             'management_training_date' => 'date',
+            'has_social_media_training' => 'boolean',
+            'social_media_training_date' => 'date',
             'team_date' => 'date',
             'committee_date' => 'date',
             'rejection_message' => 'integer',

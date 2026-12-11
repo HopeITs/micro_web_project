@@ -67,6 +67,22 @@ class ChecklistScenarioTest extends TestCase
         $this->assertSame((int) $visitor, (int) $checklist->home_visitor_1_id);
         $this->assertSame($project->id, (int) $checklist->project_id);
         $this->assertSame(1, DB::table('checklist_member_opinions')->where('person_id', $person)->where('location', 't')->count());
+
+        // Fadi's notes: social media training; the paper shows the strength score, the decision and the manager's signature, never the rejection message.
+        $form->set('form.header.has_social_media_training', '1')->set('form.header.social_media_trainer', 'مدرّب تجريبي')->set('form.header.social_media_training_place', 'المركز')
+            ->set('form.header.rejection_message', '1')->call('save')->assertHasNoErrors();
+        $this->assertSame('مدرّب تجريبي', DB::table('checklists')->where('person_id', $person)->value('social_media_trainer'));
+        $this->assertStringContainsString(__('strength.tile.none', [], 'ar'), $form->html());
+        DB::table('project_strength_assessments')->insert([
+            'city_id' => $project->city_id, 'project_id' => $project->id, 'profession_type' => 'simple', 'experience' => 'more_3', 'market_demand' => 'actual', 'currency' => 'USD',
+            'annual_rent' => 600, 'setup_cost' => 2000, 'monthly_operating' => 100, 'monthly_salaries' => 0, 'monthly_revenue' => 600, 'place_status' => 'owned', 'dedication' => 'full',
+            'employment' => 'one', 'marketing' => 'simple', 'license' => 'have_or_no_need', 'competition' => 'low', 'debt' => 'no_need', 'debt_amount' => 0,
+            'rules_version' => '1', 'lock_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->get('/ar/applications/'.$project->id.'/checklist/print')->assertOk()->assertSee('تدريب Social Media')->assertSee('مدرّب تجريبي')
+            ->assertSee('data-strength-total', false)->assertSee('data-decision', false)->assertSee('المدير')->assertDontSee('رسالة الرفض');
+        $this->get('/ar/applications/'.$project->id.'/checklist')->assertOk()->assertSee('data-strength-total', false);
+        $this->get('/ar/projects/'.$project->id.'/strength/print')->assertOk()->assertDontSee(__('strength.report.owner', [], 'ar'))->assertDontSee(__('strength.report.recommendations', [], 'ar'));
         $this->assertSame($scores, DB::table('project_scores')->where('project_id', $project->id)->whereNull('deleted_at')->count(), 'the checklist no longer writes project scores');
 
         // "No" clears what the question opened, as the desktop emptied it.

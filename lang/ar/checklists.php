@@ -12,6 +12,7 @@ return [
     'sections' => ['visits' => 'الزيارات', 'experience' => 'الخبرة والتدريب', 'need' => 'قياس الحاجة', 'decision' => 'ملاحظات وقرار'],
     'lists' => ['key_people' => 'الأشخاص المفتاحيون', 'team' => 'رأي الفريق', 'committee' => 'رأي اللجنة'],
     'fields' => [
+        'has_social_media_training' => 'خضع لتدريب Social Media', 'social_media_trainer' => 'المدرّب', 'social_media_training_place' => 'المكان', 'social_media_training_date' => 'التاريخ', 'social_media_training_result' => 'النتيجة',
         'has_home_visit' => 'تمت زيارة المنزل', 'home_visit_date' => 'تاريخ زيارة المنزل', 'home_visit_time' => 'الوقت', 'home_visitor_1_id' => 'الزائر الأول', 'home_visitor_2_id' => 'الزائر الثاني', 'home_visit_note' => 'ملاحظات الزيارة',
         'has_project_visit' => 'تمت زيارة المحل', 'project_visit_date' => 'تاريخ زيارة المحل', 'project_visit_time' => 'الوقت', 'project_visitor_1_id' => 'الزائر الأول', 'project_visitor_2_id' => 'الزائر الثاني', 'project_visit_note' => 'ملاحظات الزيارة',
         'visits_report' => 'تقرير الزيارات',
@@ -39,6 +40,7 @@ return [
     'save' => 'حفظ', 'print' => 'طباعة', 'delete' => 'حذف الـ Checklist', 'confirm_delete' => 'حذف الـ Checklist وآراء الأعضاء؟',
     'saved' => 'حُفظ الـ Checklist.', 'deleted' => 'حُذف الـ Checklist.', 'read_only' => 'للعرض فقط: التعديل والطباعة للمسؤول وإدخال البيانات.',
     'print_labels' => [
+        'social_train' => 'تدريب Social Media', 'decision' => 'قرار المشروع', 'decision_state' => 'حالة القرار', 'manager' => 'المدير',
         'info' => 'معلومات المستفيد', 'name' => 'الاسم', 'project_no' => 'رقم المشروع', 'city' => 'المدينة', 'project_name' => 'المشروع',
         'name_col' => 'الاسم', 'position' => 'العضو والمنصب', 'role' => 'الصفة', 'notes' => 'ملاحظات', 'visit' => 'الزيارات', 'visit_type' => 'الزيارة',
         'visit_date' => 'التاريخ', 'visit_time' => 'الوقت', 'visitors' => 'الزوار', 'home' => 'المنزل', 'project' => 'المحل', 'experience' => 'الخبرة والتدريب',

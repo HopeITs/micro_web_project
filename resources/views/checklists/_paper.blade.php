@@ -51,6 +51,9 @@
         <div class="sub">{{ $p('mng_train') }} ({{ $flag('has_management_training') }})</div>
         <table class="grid"><thead><tr><th>{{ $p('trainer') }}</th><th>{{ $p('place') }}</th><th>{{ $p('date') }}</th><th>{{ $p('result') }}</th></tr></thead><tbody>
         <tr><td>{{ $text('management_trainer') }}</td><td>{{ $text('management_training_place') }}</td><td>{{ $text('management_training_date') }}</td><td>{{ $text('management_training_result') }}</td></tr></tbody></table>
+        <div class="sub">{{ $p('social_train') }} ({{ $flag('has_social_media_training') }})</div>
+        <table class="grid"><thead><tr><th>{{ $p('trainer') }}</th><th>{{ $p('place') }}</th><th>{{ $p('date') }}</th><th>{{ $p('result') }}</th></tr></thead><tbody>
+        <tr><td>{{ $text('social_media_trainer') }}</td><td>{{ $text('social_media_training_place') }}</td><td>{{ $text('social_media_training_date') }}</td><td>{{ $text('social_media_training_result') }}</td></tr></tbody></table>
     </section>
 
     @foreach(['t' => ['team', 'team_date'], 'c' => ['committee', 'committee_date']] as $location => [$title, $dateField])
@@ -77,9 +80,21 @@
     </section>
     @endif
 
+    @if($strength !== null)
+    <section>
+        <div class="sec">{{ __('strength.title') }}</div>
+        @include('checklists._strength', ['strength' => $strength])
+    </section>
+    @endif
+
     <section>
         <div class="sec">{{ $p('notes') }}</div>
         <div class="box">{{ $text('notes') }}</div>
-        <div class="box"><b>{{ __('checklists.fields.rejection_message') }}:</b> {{ $flag('rejection_message') }}@if($h['rejection_message'] === '1') · {{ $text('rejection_message_date') }} · {{ $sender ?? '—' }}@endif</div>
+    </section>
+
+    <section style="break-inside:avoid">
+        <div class="sec">{{ $p('decision') }}</div>
+        <div class="box" data-decision><b>{{ $p('decision_state') }}:</b> {{ $decision === null ? '—' : ($ar ? $decision->name_ar : $decision->name_en) }}@if($decision?->changed_on) · <bdi>{{ substr((string) $decision->changed_on, 0, 10) }}</bdi>@endif</div>
+        <table class="grid"><tbody><tr><td style="height:18mm"><b>{{ $p('manager') }}:</b></td><td><b>{{ $p('signature') }}:</b></td></tr></tbody></table>
     </section>
     <p class="foot">{{ $p('printed') }} {{ now()->format('Y-m-d H:i') }}</p>

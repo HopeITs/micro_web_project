@@ -10,6 +10,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\Applications\ApplicationService;
 use App\Services\Applications\ProjectScores;
 use App\Services\People\PeopleService;
+use App\Services\Strength\StrengthService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -66,6 +67,11 @@ final class ChecklistService
             'management_training_place' => ['kind' => 'text', 'max' => 255, 'when' => 'has_management_training', 'needed' => true],
             'management_training_date' => ['kind' => 'date', 'when' => 'has_management_training'],
             'management_training_result' => ['kind' => 'textarea', 'when' => 'has_management_training'],
+            'has_social_media_training' => ['kind' => 'bool'],
+            'social_media_trainer' => ['kind' => 'text', 'max' => 255, 'when' => 'has_social_media_training', 'needed' => true],
+            'social_media_training_place' => ['kind' => 'text', 'max' => 255, 'when' => 'has_social_media_training', 'needed' => true],
+            'social_media_training_date' => ['kind' => 'date', 'when' => 'has_social_media_training'],
+            'social_media_training_result' => ['kind' => 'textarea', 'when' => 'has_social_media_training'],
         ],
         'decision' => [
             'team_date' => ['kind' => 'date'],
@@ -394,7 +400,9 @@ final class ChecklistService
         return [
             'project' => $project, 'city' => $city, 'person' => $this->assessee($projectId, $personId), 'state' => $state, 'names' => $names,
             'opinions' => $this->opinions()->keyBy('id'), 'need' => $this->need($projectId, $personId),
-            'sender' => $state['header']['rejection_message_sender_account_id'] ? DB::table('web_accounts')->where('id', $state['header']['rejection_message_sender_account_id'])->value('username') : null,
+            'strength' => app(StrengthService::class)->result($projectId),
+            'decision' => DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->where('h.project_id', $projectId)
+                ->where('h.is_current', true)->whereNull('h.deleted_at')->first(['s.name_ar', 's.name_en', 'h.changed_on']),
         ];
     }
 }

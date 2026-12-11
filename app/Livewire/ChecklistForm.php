@@ -103,6 +103,7 @@ class ChecklistForm extends Component
             'project' => $project, 'editable' => $service->canManage(auth()->user(), $project),
             'memberOptions' => ['k' => $service->members($city, 'k', $keep('k')), 't' => $service->members($city, 't', [...$keep('t'), ...$headerKeep]), 'c' => $service->members($city, 'c', $keep('c'))],
             'allMembers' => $service->members($city, null, $headerKeep), 'opinions' => $service->opinions(), 'need' => $service->need($this->projectId, $this->personId), 'senders' => $service->senders($city),
+            'strength' => app(\App\Services\Strength\StrengthService::class)->result($this->projectId),
             'manageMembers' => app(LookupAdminService::class)->canEdit(auth()->user(), 'checklist_members', $city),
             'person' => $this->personId ? DB::table('people')->where('id', $this->personId)->first() : null,
             'applicants' => $service->applicants($this->projectId),

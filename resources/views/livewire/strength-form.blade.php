@@ -29,7 +29,7 @@
     <x-hc.card>
         <dl class="hc-dl">
             <div><dt>{{ __('strength.header.number') }}</dt><dd><span class="ltr num">{{ $header['number'] }}</span></dd></div>
-            @foreach(['owner', 'trade', 'neighbourhood', 'subtype'] as $key)
+            @foreach(['trade', 'neighbourhood', 'subtype'] as $key)
                 <div><dt>{{ __('strength.header.'.$key) }}</dt><dd>@if($header[$key] !== ''){{ $header[$key] }}@else<span class="muted">—</span>@endif</dd></div>
             @endforeach
         </dl>

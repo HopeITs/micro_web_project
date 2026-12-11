@@ -16,7 +16,7 @@
         // The yes/no blocks: a question with the fields it opens right under it.
         $blocks = [
             'visits' => ['has_home_visit', 'has_project_visit'],
-            'experience' => ['needs_professional_test', 'has_professional_test', 'has_professional_training', 'has_management_training'],
+            'experience' => ['needs_professional_test', 'has_professional_test', 'has_professional_training', 'has_management_training', 'has_social_media_training'],
             'decision' => ['rejection_message'],
         ];
         $opened = fn (string $switch) => array_keys(array_filter($fields, fn ($s) => ($s['when'] ?? null) === $switch));
@@ -104,8 +104,18 @@
             @endif
         </x-hc.section>
 
+        {{-- The project strength score with its axes, read only (Fadi's notes) --}}
+        <x-hc.section :title="__('strength.title')" step="7">
+            @if($strength === null)
+                <p class="muted">{{ __('strength.tile.none') }}</p>
+            @else
+                @include('checklists._strength', ['strength' => $strength, 'screen' => true])
+            @endif
+            <a class="hc-btn hc-btn-secondary hc-btn-sm" href="{{ route('strength.show', ['locale' => app()->getLocale(), 'project' => $projectId]) }}">{{ __('strength.title') }}</a>
+        </x-hc.section>
+
         {{-- Notes and the rejection message --}}
-        <x-hc.section :title="__('checklists.sections.decision')" step="7">
+        <x-hc.section :title="__('checklists.sections.decision')" step="8">
             <x-hc.field :label="__('checklists.fields.notes')" for="cl-notes" :error="$errors->first('form.header.notes')">@include('people._input', $input('notes'))</x-hc.field>
             @foreach($blocks['decision'] as $switch)
                 @php($yes = ($h[$switch] ?? '') === '1')

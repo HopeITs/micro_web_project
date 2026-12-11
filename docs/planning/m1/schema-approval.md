@@ -144,3 +144,10 @@
 - **Difference from what was presented:** the presentation said the foreign key deletes in cascade; it restricts, as every foreign key of this schema does.
 - **Approved SHA-256:** `4c34355bf3a1cf23bc385c99d9e5271880ccedf87d5a31d6a028b33f5849bfc8`, covering [unified-schema-v1.11.json](unified-schema-v1.11.json).
 - **What this allows:** the migration, model and code of X11 follow v1.11 without asking again. No other table, column or index change is approved.
+
+## Addendum v1.12 — social media training on the Checklist
+
+- **Asked for by the user:** 11 December 2026 ("تدريب سوشل ميديا اي متل الاداري حاليا"), answering the question whether it takes the shape of the management training.
+- **What it adds:** five optional columns on `checklists`: `has_social_media_training`, `social_media_trainer`, `social_media_training_place`, `social_media_training_date`, `social_media_training_result`. No desktop source. Existing databases get them from `2026_12_11_000112_add_social_media_training_to_checklists`.
+- **SHA-256:** `ede9b105723193f313071d8ba13318753c2858d48a2b0859426a9ddfcaf734b1`, covering [unified-schema-v1.12.json](unified-schema-v1.12.json).
+- **What this allows:** these five columns only.

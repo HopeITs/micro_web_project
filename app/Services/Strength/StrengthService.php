@@ -69,6 +69,14 @@ final class StrengthService
     // ---------------------------------------------------------------- reading
 
     /** The stored assessment row of the project, or null. */
+    /** The computed score of the project's saved assessment, or null. Callers authorize. @return ?array<string, mixed> */
+    public function result(int $projectId): ?array
+    {
+        $row = $this->find($projectId);
+
+        return $row === null ? null : $this->score($row);
+    }
+
     public function find(int $projectId): ?object
     {
         return DB::table('project_strength_assessments')->where('project_id', $projectId)->whereNull('deleted_at')->first();

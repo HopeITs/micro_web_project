@@ -12,6 +12,7 @@ return [
     'sections' => ['visits' => 'Visits', 'experience' => 'Experience and training', 'need' => 'Need assessment', 'decision' => 'Notes and decision'],
     'lists' => ['key_people' => 'Key persons', 'team' => 'Team opinion', 'committee' => 'Committee opinion'],
     'fields' => [
+        'has_social_media_training' => 'Had social media training', 'social_media_trainer' => 'Trainer', 'social_media_training_place' => 'Place', 'social_media_training_date' => 'Date', 'social_media_training_result' => 'Result',
         'has_home_visit' => 'Home visited', 'home_visit_date' => 'Home visit date', 'home_visit_time' => 'Time', 'home_visitor_1_id' => 'First visitor', 'home_visitor_2_id' => 'Second visitor', 'home_visit_note' => 'Visit notes',
         'has_project_visit' => 'Shop visited', 'project_visit_date' => 'Shop visit date', 'project_visit_time' => 'Time', 'project_visitor_1_id' => 'First visitor', 'project_visitor_2_id' => 'Second visitor', 'project_visit_note' => 'Visit notes',
         'visits_report' => 'Visits report',
@@ -39,6 +40,7 @@ return [
     'save' => 'Save', 'print' => 'Print', 'delete' => 'Delete checklist', 'confirm_delete' => "Delete the checklist and the members' opinions?",
     'saved' => 'Checklist saved.', 'deleted' => 'Checklist deleted.', 'read_only' => 'Read only: administrators and data entry edit and print it.',
     'print_labels' => [
+        'social_train' => 'Social media training', 'decision' => 'Project decision', 'decision_state' => 'Decision', 'manager' => 'Manager',
         'info' => 'Beneficiary', 'name' => 'Name', 'project_no' => 'Project number', 'city' => 'City', 'project_name' => 'Project',
         'name_col' => 'Name', 'position' => 'Member and position', 'role' => 'Role', 'notes' => 'Notes', 'visit' => 'Visits', 'visit_type' => 'Visit',
         'visit_date' => 'Date', 'visit_time' => 'Time', 'visitors' => 'Visitors', 'home' => 'Home', 'project' => 'Shop', 'experience' => 'Experience and training',

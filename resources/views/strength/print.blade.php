@@ -34,9 +34,8 @@
 </style>
 <x-paper.page :city="$header['city_code']">
     <div class="p-title">{{ $L('title') }}</div>
-    <div class="row" style="--c:3">
+    <div class="row" style="--c:2">
         <x-paper.field :label="$L('number')" :value="$header['number']"/>
-        <x-paper.field :label="$L('owner')" :value="$header['owner']"/>
         <x-paper.field :label="$L('date')" :value="$date"/>
     </div>
     <div class="row" style="--c:3">
@@ -71,11 +70,6 @@
             <tr><td><b>{{ $L('total') }}</b></td><td><b>{{ $S::fixed((float) $result['total'], 1) }} / 100</b></td><td class="reason"><b>{{ $L('overall') }}: {{ __('strength.status.'.$result['status']) }}</b></td></tr>
         </tbody>
     </table>
-
-    @if($result['recommendations'] !== [])
-        <div class="bar">{{ $L('recommendations') }}</div>
-        <ul class="st-list">@foreach($result['recommendations'] as $r)<li>{{ $S::display($r) }}</li>@endforeach</ul>
-    @endif
 
     <div class="st-risk" style="border-width:1px;text-align:center"><span>{{ $L('similar') }}: </span><b>{{ trans_choice('strength.report.similar_count', $similar, ['count' => $similar]) }}</b></div>
 

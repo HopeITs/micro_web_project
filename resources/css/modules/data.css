@@ -12,6 +12,17 @@
 .hc-source-select option { font-weight: 500; }
 .hc-data-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .hc-data-actions .hc-btn { min-height: 40px; }
+/* Totals strip: one band under the head, the figures of this source and these filters; the ticked rows add a second band in the accent tint. */
+.hc-figures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 32px; padding: 12px 18px; margin-block-end: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.hc-fig { display: flex; flex-direction: column; min-width: 0; }
+.hc-fig strong { font-size: 1.4rem; line-height: 1.2; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.hc-fig span { color: var(--muted); font-size: .82rem; }
+.hc-picked { background: var(--brand-soft); border-color: var(--brand); animation: hc-fig-in .22s cubic-bezier(.22, 1, .36, 1); }
+.hc-picked .hc-btn { margin-inline-start: auto; }
+@keyframes hc-fig-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .hc-picked { animation: none; } }
+.hc-pick, .hc-pick-all { inline-size: 18px; block-size: 18px; margin-inline-end: 10px; vertical-align: middle; accent-color: var(--brand); cursor: pointer; }
+@media (max-width: 720px) { .hc-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 10px 14px; } .hc-fig strong { font-size: 1.15rem; } .hc-picked .hc-btn { margin-inline-start: 0; grid-column: 1 / -1; } }
 .hc-data-totals { display: flex; flex: 1 1 320px; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; min-width: 0; margin: 0; color: var(--muted); font-size: .88rem; }
 .hc-data-totals strong { color: var(--ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 

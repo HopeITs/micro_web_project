@@ -2,7 +2,8 @@
 
 // X4 W2 / X6.4: the data page (search, filter, download), the Reports area (quick summary and documents) and the full downloads.
 return [
-    'loans_total' => 'Loan totals', 'loans_in_usd' => 'Loans total (USD)', 'funded_projects' => 'funded projects (financed, finished, cancelled, closed)', 'sustainable_projects' => 'sustainable (:rate%): financed or finished, funded 9+ months ago', 'loans_in_syp' => 'SYP loans (SYP)', 'loans_unrated' => 'loans without a usable rate (not in the USD total)',
+    'picked' => 'rows ticked on this page', 'picked_clear' => 'Clear ticks', 'pick_row' => 'Tick this row', 'pick_all' => 'Tick every row on this page',
+    'loans_total' => 'Loan totals', 'loans_in_usd' => 'Loans total (USD)', 'funded_projects' => 'funded projects', 'funded_projects_hint' => 'financed, finished, cancelled, closed', 'sustainable_projects' => 'sustainable (:rate%)', 'sustainable_projects_hint' => 'financed or finished, funded 9 or more months ago', 'loans_in_syp' => 'SYP loans (SYP)', 'loans_unrated' => 'loans without a usable rate (not in the USD total)',
     'title' => 'Data',
     'intro' => 'Search, filter and download, on the same data and the same permissions.',
     'reports_title' => 'Reports',

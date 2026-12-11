@@ -343,15 +343,14 @@ class ProjectPageScenarioTest extends TestCase
 
         // Follow-up: finance and visits are this stage's work; the checklist stays one click away.
         $html = $this->page('en');
-        $this->assertMatchesRegularExpression('#class="hc-pj-tile[^"]*" href="[^"]+" data-module="finance"#', $html);
-        $this->assertMatchesRegularExpression('#class="hc-pj-tile[^"]*" href="[^"]+" data-module="visits"#', $html);
-        $this->assertMatchesRegularExpression('#class="hc-pj-modlink[^"]*" href="[^"]+" data-module="checklist"#', $html);
-        $this->assertStringContainsString('Other sections', $html);
+        $this->assertMatchesRegularExpression('#<li class="is-big"[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="finance"#', $html);
+        $this->assertMatchesRegularExpression('#<li class="is-big"[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="visits"#', $html);
+        $this->assertMatchesRegularExpression('#<li(?! class="is-big")[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="checklist"#', $html);
 
         // Assessment: the checklist moves up into the tiles and finance into the line.
         $this->history('Waiting', '2024-01-10', 'Under Review', '2024-02-01');
         $html = $this->page('en');
-        $this->assertMatchesRegularExpression('#class="hc-pj-tile[^"]*" href="[^"]+" data-module="checklist"#', $html);
-        $this->assertMatchesRegularExpression('#class="hc-pj-modlink[^"]*" href="[^"]+" data-module="finance"#', $html);
+        $this->assertMatchesRegularExpression('#<li class="is-big"[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="checklist"#', $html);
+        $this->assertMatchesRegularExpression('#<li(?! class="is-big")[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="finance"#', $html);
     }
 }

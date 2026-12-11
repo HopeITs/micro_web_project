@@ -34,24 +34,11 @@
             @include('projects.partials.modules')
 
         <div class="hc-pj-body">
-            <div class="hc-pj-tabs" role="tablist" aria-label="{{ __('project_page.tabs.label') }}" @keydown="key($event)">
-                @foreach($page['tabs'] as $tab)
-                    <button type="button" role="tab" class="hc-pj-tab" id="pj-tab-{{ $tab }}" data-tab="{{ $tab }}" aria-controls="pj-panel-{{ $tab }}"
-                        aria-selected="{{ $loop->first ? 'true' : 'false' }}" tabindex="{{ $loop->first ? 0 : -1 }}"
-                        :aria-selected="tab === '{{ $tab }}'" :tabindex="tab === '{{ $tab }}' ? 0 : -1" @click="open('{{ $tab }}')">
-                        {{ __('project_page.tabs.'.$tab) }}
-                        @if($tab === 'attachments')
-                            <span class="hc-pj-count num" x-data="{ total: {{ $page['files']['visible'] }} }" @attachments-changed.window="total = $event.detail.visible" x-text="total">{{ $page['files']['visible'] }}</span>
-                        @endif
-                    </button>
-                @endforeach
-            </div>
-
-            <div class="hc-pj-panel" role="tabpanel" id="pj-panel-overview" data-tab-panel="overview" aria-labelledby="pj-tab-overview" x-show="tab === 'overview'">
+            <div class="hc-pj-panel" role="region" id="pj-panel-overview" data-tab-panel="overview" aria-labelledby="pj-tab-overview" x-show="tab === 'overview'">
                 @include('projects.partials.overview')
             </div>
             @if($page['tracks'])
-            <div class="hc-pj-panel" role="tabpanel" id="pj-panel-progress" data-tab-panel="progress" aria-labelledby="pj-tab-progress" x-show="tab === 'progress'" x-cloak>
+            <div class="hc-pj-panel" role="region" id="pj-panel-progress" data-tab-panel="progress" aria-labelledby="pj-tab-progress" x-show="tab === 'progress'" x-cloak>
                 <div class="hc-pj-columns">
                     <livewire:project-lifecycle :project-id="$project->id" />
                     <livewire:project-tasks :project-id="$project->id" />
@@ -59,16 +46,16 @@
             </div>
             @endif
             {{-- The panel component decides itself what the account may see; it renders nothing without attachment grants. --}}
-            <div class="hc-pj-panel" @if($page['files']) role="tabpanel" id="pj-panel-attachments" data-tab-panel="attachments" aria-labelledby="pj-tab-attachments" x-show="tab === 'attachments'" x-cloak @else hidden @endif>
+            <div class="hc-pj-panel" @if($page['files']) role="region" id="pj-panel-attachments" data-tab-panel="attachments" aria-labelledby="pj-tab-attachments" x-show="tab === 'attachments'" x-cloak @else hidden @endif>
                 <livewire:attachments-panel owner="project" :owner-id="$project->id" :counted="false" />
             </div>
             @if(in_array('story', $page['tabs'], true))
-            <div class="hc-pj-panel" role="tabpanel" id="pj-panel-story" data-tab-panel="story" aria-labelledby="pj-tab-story" x-show="tab === 'story'" x-cloak>
+            <div class="hc-pj-panel" role="region" id="pj-panel-story" data-tab-panel="story" aria-labelledby="pj-tab-story" x-show="tab === 'story'" x-cloak>
                 <livewire:website-story-panel :project-id="$project->id" />
             </div>
             @endif
             @if($page['papers'] !== [])
-            <div class="hc-pj-panel" role="tabpanel" id="pj-panel-papers" data-tab-panel="papers" aria-labelledby="pj-tab-papers" x-show="tab === 'papers'" x-cloak>
+            <div class="hc-pj-panel" role="region" id="pj-panel-papers" data-tab-panel="papers" aria-labelledby="pj-tab-papers" x-show="tab === 'papers'" x-cloak>
                 @include('projects.partials.papers')
             </div>
             @endif

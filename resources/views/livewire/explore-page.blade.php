@@ -11,30 +11,21 @@
     $total = $show === 'list' ? $rowsPage->total() : (int) $kpis['count'];
     $mix = route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => 'all', 'g' => $source, 'sf' => $chosenCities !== [] ? ['city' => array_values($chosenCities)] : null]));
 @endphp
-<div class="hc-data" x-data="{ filtersOpen: false, downloadOpen: false }">
+<div class="hc-data" x-data="{
+        filtersOpen: false, downloadOpen: false, picked: { n: 0, sums: [] },
+        fmt(v) { return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }); },
+        recalc() {
+            const sums = {}; let n = 0;
+            this.$root.querySelectorAll('input.hc-pick:checked').forEach(box => {
+                n++;
+                JSON.parse(box.closest('tr').dataset.sel || '[]').forEach(([label, value, cur]) => { const k = label + '|' + cur; sums[k] = sums[k] || { l: label, c: cur, t: 0 }; sums[k].t += value; });
+            });
+            this.picked = { n, sums: Object.values(sums) };
+        },
+        clearPicked() { this.$root.querySelectorAll('input.hc-pick:checked, input.hc-pick-all:checked').forEach(i => i.checked = false); this.recalc(); }
+    }" x-init="window.Livewire && Livewire.hook('commit', ({ succeed }) => succeed(() => queueMicrotask(() => recalc())))">
     <div class="hc-data-head">
         @include('explore.partials.sources')
-
-        {{-- X4/X6.2: projects show their count, with the three counting units of these results behind it (the overall ones are on the
-             home page); the other sources show their count and money totals per currency (never added across currencies). --}}
-        @if($reach !== null)
-            <details class="hc-results" x-data @click.outside="$el.open = false" @keydown.escape="$el.open = false">
-                <summary><strong>{{ number_format($reach['projects']) }}</strong> <span>{{ __('hc.reach_projects') }}</span><span class="hc-results-more"><x-hc.icon name="info" :size="15"/>{{ __('data.reach_more') }}</span></summary>
-                <div class="hc-results-panel"><x-hc.reach :reach="$reach"/></div>
-            </details>
-            @if($loanTotals !== [])
-                <p class="hc-data-totals" role="group" aria-label="{{ __('data.loans_total') }}" data-loan-totals>
-                    @foreach($loanTotals as $t)<span><strong class="num">{{ number_format($t['total']) }}</strong> {{ $t['label'] }}</span>@endforeach
-                </p>
-            @endif
-        @else
-            <p class="hc-data-totals" role="group" aria-label="{{ __('explore.kpis') }}">
-                <span><strong>{{ number_format((int) $kpis['count']) }}</strong> {{ __('explore.kpi_count') }}</span>
-                @foreach($kpis['money'] as $m)
-                    <span><strong>{{ number_format($m['total'], 2) }}</strong> {{ $m['label'] }} · {{ $m['currency'] }}</span>
-                @endforeach
-            </p>
-        @endif
 
         <div class="hc-data-actions">
             {{-- X6.4: counting, grouping and charts live under Reports; this one button opens the summary with exactly these results. --}}
@@ -44,6 +35,35 @@
                 <x-hc.button size="sm" icon="download" x-on:click="downloadOpen = true" aria-haspopup="dialog" data-open="download" title="{{ __('data.download_button') }}"><span class="hc-act-text">{{ __('data.download_button') }}</span></x-hc.button>
             @endif
         </div>
+    </div>
+
+    {{-- Totals follow the source and every filter; the projects page shows project figures only, a loan list shows loan money. Ticked rows
+         (this page) are added up in the bar under it, never across currencies. --}}
+    @php
+        $fmtN = fn ($n) => number_format($n, fmod((float) $n, 1.0) === 0.0 ? 0 : 2);
+        $figures = [];
+        if ($reach !== null) {
+            $figures[] = ['key' => 'projects', 'value' => $reach['projects'], 'label' => __('hc.reach_projects'), 'hint' => __('hc.reach_projects_def')];
+            $figures[] = ['key' => 'beneficiaries', 'value' => $reach['beneficiaries'], 'label' => __('hc.reach_beneficiaries'), 'hint' => __('hc.reach_beneficiaries_def')];
+            $figures[] = ['key' => 'reached', 'value' => $reach['reached'], 'label' => __('hc.reach_reached'), 'hint' => __('hc.reach_reached_def')];
+            foreach ($fundedTotals as $t) { $figures[] = ['key' => null, 'value' => $t['total'], 'label' => $t['label'], 'hint' => $t['hint']]; }
+        } else {
+            $figures[] = ['key' => null, 'value' => $kpis['count'], 'label' => __('explore.kpi_count'), 'hint' => null];
+            foreach ($kpis['money'] as $m) { $figures[] = ['key' => null, 'value' => $m['total'], 'label' => $m['label'].' · '.$m['currency'], 'hint' => null]; }
+        }
+    @endphp
+    <div class="hc-figures" role="group" aria-label="{{ __('explore.kpis') }}" data-figures>
+        @foreach($figures as $f)
+            <div class="hc-fig" @if($f['hint']) title="{{ $f['hint'] }}" @endif>
+                <strong class="num" @if($f['key']) data-reach="{{ $f['key'] }}" @endif>{{ $fmtN($f['value']) }}</strong>
+                <span>{{ $f['label'] }}</span>
+            </div>
+        @endforeach
+    </div>
+    <div class="hc-figures hc-picked" x-show="picked.n > 0" x-cloak role="status" data-picked>
+        <div class="hc-fig"><strong class="num" x-text="picked.n"></strong><span>{{ __('data.picked') }}</span></div>
+        <template x-for="s in picked.sums" :key="s.l + s.c"><div class="hc-fig"><strong class="num" x-text="fmt(s.t)"></strong><span x-text="s.l + (s.c ? ' · ' + s.c : '')"></span></div></template>
+        <button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" x-on:click="clearPicked()">{{ __('data.picked_clear') }}</button>
     </div>
 
     <x-hc.card :flush="true" class="hc-data-card">
@@ -121,7 +141,7 @@
         @if($show === 'list')
             {{-- The table stays when nothing matches, so the filters under its headers stay in reach. --}}
             <div class="hc-table-wrap" wire:loading.class="opacity-60">
-                <x-hc.data-table :rows="$rowsPage" :table="$table" :filters="$columnFilters"/>
+                <x-hc.data-table :rows="$rowsPage" :table="$table" :filters="$columnFilters" :selectable="true" :sum="array_values(array_map(fn ($f) => $f->key, array_filter($this->dataset()->measurable(), fn ($f) => $f->type === 'money')))" :currency="$currencyAlias"/>
             </div>
             <div class="hc-pagination">
                 <span aria-live="polite">{{ __('hc.results', ['count' => number_format($rowsPage->total())]) }}@if($rowsPage->lastPage() > 1) · {{ __('hc.page', ['page' => $rowsPage->currentPage(), 'pages' => $rowsPage->lastPage()]) }}@endif</span>

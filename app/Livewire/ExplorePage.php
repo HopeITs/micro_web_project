@@ -9,6 +9,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Ask\AskService;
 use App\Services\Reports\FullExtract;
+use App\Services\Reports\ProjectReportFilters;
 use App\Services\Reports\ReachCounter;
 use App\Services\Reports\ReportDrill;
 use App\Services\Reports\ReportExport;
@@ -994,6 +995,26 @@ class ExplorePage extends Component
         ])));
     }
 
+    /**
+     * The loans of the filtered projects added up, as the desktop shows them: each currency as entered, and everything in dollars
+     * at each loan's own rate.
+     *
+     * @return list<array{label: string, total: float}>
+     */
+    private function loanTotals(): array
+    {
+        $loans = DB::table('loans')->whereNull('deleted_at')->whereIn('project_id', $this->filteredQuery()->toBase()->reorder()->select('projects.id'));
+        $usd = (clone $loans)->selectRaw('SUM('.ProjectReportFilters::usdSql('loans').') as total')->value('total');
+        if ($usd === null) {
+            return [];
+        }
+        $out = [['label' => __('data.loans_in_usd'), 'total' => (float) $usd]];
+        $syp = (clone $loans)->whereIn('currency', ['SYP', 'SP'])->sum('amount');
+        $syp > 0 && $out[] = ['label' => __('data.loans_in_syp'), 'total' => (float) $syp];
+
+        return $out;
+    }
+
     /** @return array{count: int, money: list<array{field: string, label: string, currency: string, total: float}>} */
     private function kpis(): array
     {
@@ -1287,6 +1308,7 @@ class ExplorePage extends Component
             'downloads' => $this->isSummary() ? null : $this->downloads($rows?->total()),
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
             'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(ReachCounter::class)->count($this->filteredQuery()) : null,
+            'loanTotals' => $this->source === 'projects' && ! $this->isSummary() ? $this->loanTotals() : [],
             'calc' => $this->calculation($spec, $result, $filterBar['chips']),
             'datasets' => array_map(fn (Dataset $d) => $d->label(), array_filter($this->readable(), fn (Dataset $d) => $d->group() === '')),
             // X4 W2b part 2: the search types, grouped as on the Search page.

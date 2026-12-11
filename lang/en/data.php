@@ -2,6 +2,7 @@
 
 // X4 W2 / X6.4: the data page (search, filter, download), the Reports area (quick summary and documents) and the full downloads.
 return [
+    'loans_total' => 'Loan totals', 'loans_in_usd' => 'Loans total (USD)', 'loans_in_syp' => 'SYP loans (SYP)',
     'title' => 'Data',
     'intro' => 'Search, filter and download, on the same data and the same permissions.',
     'reports_title' => 'Reports',

@@ -185,6 +185,9 @@ trait HasSmartFilters
         }
         $from = trim((string) $from);
         $to = trim((string) $to);
+        if ($f->type !== 'date') {
+            [$from, $to] = array_map(fn (string $v) => strtr($v, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9', ',' => '', '٬' => '', ' ' => '', '$' => '']), [$from, $to]);
+        }
         if ($from === '' && $to === '') {
             $this->removeFilter($f->key);
 
@@ -224,10 +227,10 @@ trait HasSmartFilters
         if ($f === null || ! $f->hasOptions() || $f->sensitive) {
             return [];
         }
-        $expression = DB::raw($f->sql);
-        $rows = $this->filteredQuery($f->key)->toBase()->reorder()
-            ->select(DB::raw("{$f->sql} as facet_value"))->selectRaw('COUNT(*) as facet_count')
-            ->groupBy($expression)->get();
+        // The value is read in a subquery and grouped outside: MariaDB's ONLY_FULL_GROUP_BY refuses to group by a correlated
+        // subquery ("funding amount" bands, data page).
+        $values = $this->filteredQuery($f->key)->toBase()->reorder()->select(DB::raw("{$f->sql} as facet_value"));
+        $rows = DB::query()->fromSub($values, 'facets')->select('facet_value')->selectRaw('COUNT(*) as facet_count')->groupBy('facet_value')->get();
 
         $counts = [];
         foreach ($rows as $row) {

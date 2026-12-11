@@ -22,6 +22,11 @@
                 <summary><strong>{{ number_format($reach['projects']) }}</strong> <span>{{ __('hc.reach_projects') }}</span><span class="hc-results-more"><x-hc.icon name="info" :size="15"/>{{ __('data.reach_more') }}</span></summary>
                 <div class="hc-results-panel"><x-hc.reach :reach="$reach"/></div>
             </details>
+            @if($loanTotals !== [])
+                <p class="hc-data-totals" role="group" aria-label="{{ __('data.loans_total') }}" data-loan-totals>
+                    @foreach($loanTotals as $t)<span><strong class="num">{{ number_format($t['total']) }}</strong> {{ $t['label'] }}</span>@endforeach
+                </p>
+            @endif
         @else
             <p class="hc-data-totals" role="group" aria-label="{{ __('explore.kpis') }}">
                 <span><strong>{{ number_format((int) $kpis['count']) }}</strong> {{ __('explore.kpi_count') }}</span>

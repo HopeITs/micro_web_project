@@ -997,20 +997,23 @@ class ExplorePage extends Component
 
     /**
      * The loans of the filtered projects added up, as the desktop shows them: each currency as entered, and everything in dollars
-     * at each loan's own rate.
+     * at each loan's own rate. A pound loan entered with a rate of 1 or less has no usable rate: left out of the dollars and counted.
      *
      * @return list<array{label: string, total: float}>
      */
     private function loanTotals(): array
     {
         $loans = DB::table('loans')->whereNull('deleted_at')->whereIn('project_id', $this->filteredQuery()->toBase()->reorder()->select('projects.id'));
-        $usd = (clone $loans)->selectRaw('SUM('.ProjectReportFilters::usdSql('loans').') as total')->value('total');
+        $unrated = fn ($q) => $q->whereIn('currency', ['SYP', 'SP'])->where(fn ($w) => $w->whereNull('exchange_rate')->orWhere('exchange_rate', '<=', 1));
+        $usd = (clone $loans)->whereNot($unrated)->selectRaw('SUM('.ProjectReportFilters::usdSql('loans').') as total')->value('total');
         if ($usd === null) {
             return [];
         }
         $out = [['label' => __('data.loans_in_usd'), 'total' => (float) $usd]];
         $syp = (clone $loans)->whereIn('currency', ['SYP', 'SP'])->sum('amount');
         $syp > 0 && $out[] = ['label' => __('data.loans_in_syp'), 'total' => (float) $syp];
+        $skipped = $unrated(clone $loans)->count();
+        $skipped > 0 && $out[] = ['label' => __('data.loans_unrated'), 'total' => (float) $skipped];
 
         return $out;
     }

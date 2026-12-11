@@ -69,7 +69,7 @@
                         @if($field === 'relation_id' && $isHead)
                             <p class="fam-fixed" id="{{ $uid }}{{ $field }}">{{ $row->relation ?? __('families.head') }} <x-hc.badge tone="brand">{{ __('families.head') }}</x-hc.badge></p>
                         @elseif($field === 'birth_date')
-                            <input class="hc-input ltr" id="{{ $uid }}{{ $field }}" type="text" dir="ltr" inputmode="numeric" maxlength="10" placeholder="1990" wire:model="{{ $prefix }}.{{ $field }}" autocomplete="off">
+                            <input class="hc-input ltr" id="{{ $uid }}{{ $field }}" type="text" dir="ltr" inputmode="numeric" data-digits="date" maxlength="10" placeholder="1990" wire:model="{{ $prefix }}.{{ $field }}" autocomplete="off">
                         @else
                             @include('people._input', ['model' => $prefix.'.'.$field, 'id' => $uid.$field, 'field' => $field, 'spec' => $spec, 'options' => $options[$field] ?? collect(),
                                 'live' => in_array($field, ['relation_id', 'has_work'], true) || ($isNew && in_array($field, ['first_name', 'father_name', 'last_name', 'national_number'], true))])

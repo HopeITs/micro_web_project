@@ -104,7 +104,7 @@
                                     @include('livewire.partials.kobo-field', ['field' => $gf, 'model' => 'r.'.$g.'.'.$row.'.'.$gf['index'], 'manage' => $manage, 'uid' => $spec['uid'], 'auto' => null])
                                 @endforeach
                             </div>
-                            @if($manage && count($r[$g]) > 1)<x-hc.button variant="ghost" size="sm" icon="x" type="button" wire:click="removeRow({{ $g }}, {{ $row }})">{{ __('kobo.visit.remove_row') }}</x-hc.button>@endif
+                            @if($manage && count($r[$g]) > 1)<x-hc.button variant="ghost" size="sm" icon="x" type="button" wire:click="removeRow({{ $g }}, {{ $row }})" wire:confirm="{{ __('people.confirm_delete_row') }}">{{ __('kobo.visit.remove_row') }}</x-hc.button>@endif
                         </div>
                     @endforeach
                     @if($manage)<div><x-hc.button variant="ghost" size="sm" icon="plus" type="button" wire:click="addRow({{ $g }})">{{ __('kobo.visit.add_row') }}</x-hc.button></div>@endif

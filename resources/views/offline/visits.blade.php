@@ -137,7 +137,7 @@
                                                             </template>
                                                         </template>
                                                     </div>
-                                                    <button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" x-show="ed.rows(g).length > 1" @click="ed.removeRow(g, i)"><x-hc.icon name="x" :size="18"/>{{ __('kobo.visit.remove_row') }}</button>
+                                                    <button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" x-show="ed.rows(g).length > 1" @click="window.confirm(@js(__('people.confirm_delete_row'))) && ed.removeRow(g, i)"><x-hc.icon name="x" :size="18"/>{{ __('kobo.visit.remove_row') }}</button>
                                                 </div>
                                             </template>
                                             <div><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" @click="ed.addRow(g)" :disabled="ed.rows(g).length >= 30"><x-hc.icon name="plus" :size="18"/>{{ __('kobo.visit.add_row') }}</button></div>

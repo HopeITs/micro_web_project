@@ -91,6 +91,9 @@ class PeopleScenarioTest extends TestCase
             // The desktop matches the number with or without its leading zero.
             ->set('person.national_number', substr($existing->national_number, 1))
             ->assertSee(__('people.duplicates_title', [], 'ar'))->assertSee($existing->first_name)
+            // Saving needs all 11 digits.
+            ->call('save')->assertHasErrors('person.national_number')
+            ->set('person.national_number', $existing->national_number)
             ->call('save')->assertHasErrors('confirm');
         $this->assertDatabaseMissing('people', ['first_name' => 'سامتو', 'last_name' => 'تجريبيان']);
 

@@ -58,7 +58,7 @@
                             <td data-label="{{ __('purchasing.trader') }}"><input class="hc-input" wire:model="rows.{{ $i }}.trader_name" maxlength="255" aria-label="{{ __('purchasing.trader') }} {{ $i + 1 }}">@error('rows.'.$i.'.trader_name')<p class="hc-error">{{ $message }}</p>@enderror</td>
                             <td class="full">
                                 @if($row['id'] === null)
-                                    <x-hc.button variant="ghost" size="sm" icon="x" wire:click="removeRow({{ $i }})">{{ __('purchasing.remove') }}</x-hc.button>
+                                    <x-hc.button variant="ghost" size="sm" icon="x" wire:click="removeRow({{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}">{{ __('purchasing.remove') }}</x-hc.button>
                                 @else
                                     <x-hc.button variant="ghost" size="sm" icon="x" wire:click="deleteItem({{ $i }})" wire:confirm="{{ __('purchasing.delete_confirm') }}">{{ __('purchasing.delete') }}</x-hc.button>
                                 @endif

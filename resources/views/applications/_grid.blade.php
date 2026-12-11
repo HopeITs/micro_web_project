@@ -31,7 +31,7 @@
                     @if($field === 'person_id')<td data-label="{{ __('applications.relation') }}" style="min-width:110px">{{ collect($options['person_id'] ?? [])->firstWhere('id', ($row['person_id'] ?? '') === '' ? 'self' : $row['person_id'])?->relation }}</td>@endif
                 @endforeach
                 @if($kind === 'materials')@php($n = fn ($v) => is_numeric(str_replace(',', '', (string) $v)) ? str_replace(',', '', (string) $v) : '0')<td data-label="{{ __('applications.budget.row_total') }}"><strong class="num">{{ rtrim(rtrim(number_format((float) bcmul($n($row['quantity'] ?? ''), $n($row['price'] ?? ''), 4), 4, '.', ','), '0'), '.') }}</strong></td>@endif
-                <td><button type="button" class="hc-icon-btn" wire:click="removeRow('{{ $kind }}', {{ $i }})" aria-label="{{ __('applications.remove_row') }}" title="{{ __('applications.remove_row') }}"><x-hc.icon name="x" :size="16"/></button></td>
+                <td><button type="button" class="hc-icon-btn" wire:click="removeRow('{{ $kind }}', {{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}" aria-label="{{ __('applications.remove_row') }}" title="{{ __('applications.remove_row') }}"><x-hc.icon name="x" :size="16"/></button></td>
             </tr>
         @endforeach
         </tbody>

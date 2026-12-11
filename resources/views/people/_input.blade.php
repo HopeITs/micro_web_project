@@ -10,7 +10,7 @@
         @break
     @case('int')
     @case('decimal')
-        <input class="hc-input ltr" type="text" inputmode="decimal" id="{{ $id }}" {{ $wire }}="{{ $model }}">
+        <input class="hc-input ltr" type="text" inputmode="decimal" data-digits="decimal" id="{{ $id }}" {{ $wire }}="{{ $model }}">
         @break
     @case('bool')
         <select class="hc-select" id="{{ $id }}" {{ $wire }}="{{ $model }}"><option value="">—</option><option value="1">{{ __('people.yes') }}</option><option value="0">{{ __('people.no') }}</option></select>
@@ -39,5 +39,5 @@
         @endif
         @break
     @default
-        <input class="hc-input @if(in_array($field, ['national_number', 'mobile', 'mobile_2', 'home_phone', 'full_name_en'], true)) ltr @endif" type="text" id="{{ $id }}" {{ $wire }}="{{ $model }}" maxlength="{{ $spec['max'] ?? 255 }}" autocomplete="off" @if(in_array($field, ['national_number', 'mobile', 'mobile_2', 'home_phone'], true)) inputmode="numeric" dir="ltr" @endif>
+        <input class="hc-input @if(in_array($field, ['national_number', 'mobile', 'mobile_2', 'home_phone', 'full_name_en'], true)) ltr @endif" type="text" id="{{ $id }}" {{ $wire }}="{{ $model }}" maxlength="{{ $spec['max'] ?? 255 }}" autocomplete="off" @if(in_array($field, ['national_number', 'mobile', 'mobile_2', 'home_phone'], true)) inputmode="numeric" dir="ltr" @endif @isset($spec['digits']) data-digits="int" @endisset>
 @endswitch

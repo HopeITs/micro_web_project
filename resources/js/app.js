@@ -572,3 +572,13 @@ document.addEventListener('alpine:init', () => {
         destroy() { this.sortable?.destroy(); },
     }));
 });
+
+// Number fields take digits only (Arabic digits become Western ones). Capture phase: runs before Livewire reads the value.
+const keptByKind = { int: /[^0-9]/g, decimal: /[^0-9.,]/g, date: /[^0-9-]/g };
+document.addEventListener('input', (event) => {
+    const input = event.target;
+    const dropped = keptByKind[input.dataset?.digits];
+    if (!dropped) return;
+    const clean = input.value.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(dropped, '');
+    if (clean !== input.value) input.value = clean;
+}, true);

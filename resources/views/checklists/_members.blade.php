@@ -33,7 +33,7 @@
                     </td>
                 @endif
                 <td data-label="{{ $location === 'k' ? __('checklists.opinion_k') : __('checklists.reason') }}" style="min-width:180px"><input class="hc-input" wire:model="form.members.{{ $location }}.{{ $i }}.notes" aria-label="{{ $location === 'k' ? __('checklists.opinion_k') : __('checklists.reason') }}"></td>
-                <td><button type="button" class="hc-icon-btn" wire:click="removeMember('{{ $location }}', {{ $i }})" aria-label="{{ __('applications.remove_row') }}"><x-hc.icon name="x" :size="16"/></button></td>
+                <td><button type="button" class="hc-icon-btn" wire:click="removeMember('{{ $location }}', {{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}" aria-label="{{ __('applications.remove_row') }}"><x-hc.icon name="x" :size="16"/></button></td>
             </tr>
         @endforeach
         </tbody>

@@ -24,10 +24,9 @@
         <p class="hc-guided-head">{{ __('applications.guide.title') }}</p>
         <ol class="hc-guided-steps">
         @foreach($steps as $i => $s)
-            <li><a href="#{{ $s['anchor'] }}" class="hc-guided-step {{ $s['errors'] ? 'has-error' : ($s['missing'] ? 'is-missing' : ($s['total'] && $s['filled'] === $s['total'] ? 'is-done' : '')) }}" data-step="{{ $s['key'] }}"
+            <li><a href="#{{ $s['anchor'] }}" class="hc-guided-step {{ $s['errors'] ? 'has-error' : ($s['missing'] ? 'is-missing' : '') }}" data-step="{{ $s['key'] }}"
                 x-on:click.prevent="go('{{ $s['anchor'] }}')" x-bind:aria-current="active === '{{ $s['anchor'] }}' ? 'step' : null">
-                <span class="n num">{{ $i + 1 }}</span><span class="t">{{ $s['title'] }}</span>
-                <span class="c num" title="{{ __('applications.guide.filled', ['filled' => $s['filled'], 'total' => $s['total']]) }}">{{ $s['filled'] }}/{{ $s['total'] }}</span></a></li>
+                <span class="n num">{{ $i + 1 }}</span><span class="t">{{ $s['title'] }}</span></a></li>
         @endforeach
         </ol>
         <div class="hc-guided-review" data-review>
@@ -138,7 +137,7 @@
                     <x-hc.field :label="__('people.fields.'.$field)" :for="'ap-'.$field" :required="$spec['required'] ?? false" :error="$errors->first('form.person.'.$field)" :hint="$field === 'birth_date' ? __('forms.year_hint') : null">
                         @if($field === 'birth_date')
                             {{-- The desktop takes the year only (P_DOB_textBox, MaxLength 4). --}}
-                            <input class="hc-input ltr" id="ap-birth_date" type="text" inputmode="numeric" dir="ltr" maxlength="10" placeholder="YYYY" wire:model="form.person.birth_date" autocomplete="off">
+                            <input class="hc-input ltr" id="ap-birth_date" type="text" data-digits="date" inputmode="numeric" dir="ltr" maxlength="10" placeholder="YYYY" wire:model="form.person.birth_date" autocomplete="off">
                         @else
                             @include('people._input', ['model' => 'form.person.'.$field, 'id' => 'ap-'.$field, 'options' => $personOptions[$field] ?? collect(), 'live' => in_array($field, ['first_name', 'last_name', 'father_name', 'national_number'], true)])
                         @endif

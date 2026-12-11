@@ -42,7 +42,7 @@ return [
     'confirm_delete_row' => 'Delete this row?', 'yes' => 'Yes', 'no' => 'No', 'male' => 'Male', 'female' => 'Female', 'choose' => 'Choose…', 'type_to_search' => 'Type to search or choose…', 'no_match' => 'No match.', 'type_more' => 'Type more to narrow the list.',
     'no_projects' => 'Has not applied for a project.', 'created' => 'Person registered.', 'updated' => 'Changes saved.',
     'errors' => [
-        'required' => 'This field is required.', 'too_long' => 'At most :max characters.', 'date' => 'Enter a valid date.', 'number' => 'Enter a valid number.', 'choice' => 'Choose a value from the list.',
+        'required' => 'This field is required.', 'too_long' => 'At most :max characters.', 'date' => 'Enter a valid date.', 'number' => 'Enter a valid number.', 'digits' => 'Enter :count digits, numbers only.', 'choice' => 'Choose a value from the list.',
         'duplicates' => 'Someone may be the same person (see the warning above). Check, then confirm if you want to save anyway.', 'empty_row' => 'Fill at least one field.',
         'already_member' => 'This person is already in the family.', 'self_member' => 'A person cannot be removed from their own family on their page.', 'pick_person' => 'Pick the person from the search results.', 'parent' => 'This value does not belong to the chosen :parent.',
     ],

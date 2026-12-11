@@ -283,6 +283,8 @@ final class PeopleService
 
     // ---------------------------------------------------------------- validation
 
+    private const EASTERN_DIGITS = ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9'];
+
     /**
      * Cleans and checks values for a field set; lookup values must be active (or unchanged) and of the city for city lists.
      *
@@ -307,6 +309,12 @@ final class PeopleService
                     $value = $empty ? null : (string) $raw;
                     if ($value !== null && mb_strlen($value) > ($spec['max'] ?? 5000)) {
                         $error = __('people.errors.too_long', ['max' => $spec['max'] ?? 5000]);
+                    }
+                    // Phone and national numbers: digits only, of an exact length. An old value left as it is stays savable.
+                    if ($value !== null && isset($spec['digits']) && $value !== trim((string) ($current[$field] ?? ''))
+                        && ! ($field === 'national_number' && ($input['nationality'] ?? $current['nationality'] ?? null) === 'other')) {
+                        $value = strtr($value, self::EASTERN_DIGITS + [' ' => '', '-' => '']);
+                        preg_match('/\A\d{'.$spec['digits'].'}\z/', $value) || $error = __('people.errors.digits', ['count' => $spec['digits']]);
                     }
                     break;
                 case 'date':

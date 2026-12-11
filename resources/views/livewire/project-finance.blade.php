@@ -159,7 +159,7 @@
                             <td data-label="{{ __('finance.installments.note') }}"><input class="hc-input" wire:model="rows.{{ $i }}.note" aria-label="{{ __('finance.installments.note') }} {{ $i + 1 }}"></td>
                             <td class="full">
                                 @if($row['id'] === null)
-                                    <x-hc.button variant="ghost" size="sm" icon="x" wire:click="removeRow({{ $i }})">{{ __('finance.installments.remove') }}</x-hc.button>
+                                    <x-hc.button variant="ghost" size="sm" icon="x" wire:click="removeRow({{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}">{{ __('finance.installments.remove') }}</x-hc.button>
                                 @elseif(! $row['is_paid'] && ! ($panel['installments']->firstWhere('id', $row['id'])?->is_paid))
                                     <x-hc.button variant="ghost" size="sm" icon="x" wire:click="deleteInstallment({{ $row['id'] }})" wire:confirm="{{ __('finance.installments.delete_confirm') }}">{{ __('finance.installments.delete') }}</x-hc.button>
                                 @endif

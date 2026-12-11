@@ -13,7 +13,7 @@ Plan for the website link: [x12-website-link](../planning/x12-website-link/plan.
 | X12.3 USD funding filter error; loan totals on the projects data page (pound loans with a rate of 1 or less are counted apart; requested amounts are not summed: no currency column) | built, tested locally |
 | X12.4 Checklist: social media training (schema v1.12), strength result, decision and manager signature on print, no rejection-message line; no owner name or advice on the strength print | built, tested locally. The new training fields are not yet in the checklist data export |
 | X12.5 Projects map with search by number, locations read from the website database | built; checked locally (1,850 places). Needs a read-only database user and `WEBSITE_DB_*` in the server `.env` |
-| X12.7 Map search and filters (city, state, donor, category, video) with the website link; funded and sustainable figures on the data page (owner decisions of 11 Dec) | built, checked locally |
+| X12.7 Map search and filters (city, state, donor, category, video) with the website link; funded and sustainable figures on the data page (owner decisions of 11 Dec) | deployed and checked online 11 Dec (`6b9ae9b`): 1,913 places, 3,139 funded, 2,408 sustainable (77%), no errors |
 | X12.6 Explanatory texts on screens | listed for the owner; nothing removed until decided |
 | Waiting | military service item (ask Fadi); donor visits schedule (deferred); story and website statistics (decisions in the plan) |
 

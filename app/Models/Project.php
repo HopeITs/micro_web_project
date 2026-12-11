@@ -173,6 +173,11 @@ class Project extends CityModel
         return $this->hasMany(ProjectStrengthAssessment::class, 'project_id');
     }
 
+    public function websiteStories(): HasMany
+    {
+        return $this->hasMany(WebsiteStory::class, 'project_id');
+    }
+
     public function projectTasks(): HasMany
     {
         return $this->hasMany(ProjectTask::class, 'project_id');

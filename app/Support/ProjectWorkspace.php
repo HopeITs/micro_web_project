@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Services\Website\StoryService;
 use App\Models\Project;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
@@ -83,6 +84,9 @@ final class ProjectWorkspace
 
         $tabs = array_keys(array_filter(['overview' => true, 'progress' => $views, 'attachments' => $files !== null, 'papers' => $papers !== []]));
         $status = $this->status($project);
+        if (app(StoryService::class)->offered($account, (int) $project->id, (int) $project->city_id, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en)) {
+            $tabs[] = 'story';
+        }
 
         return $flags + [
             'status' => $status,

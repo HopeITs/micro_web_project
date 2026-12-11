@@ -62,6 +62,11 @@
             <div class="hc-pj-panel" @if($page['files']) role="tabpanel" id="pj-panel-attachments" data-tab-panel="attachments" aria-labelledby="pj-tab-attachments" x-show="tab === 'attachments'" x-cloak @else hidden @endif>
                 <livewire:attachments-panel owner="project" :owner-id="$project->id" :counted="false" />
             </div>
+            @if(in_array('story', $page['tabs'], true))
+            <div class="hc-pj-panel" role="tabpanel" id="pj-panel-story" data-tab-panel="story" aria-labelledby="pj-tab-story" x-show="tab === 'story'" x-cloak>
+                <livewire:website-story-panel :project-id="$project->id" />
+            </div>
+            @endif
             @if($page['papers'] !== [])
             <div class="hc-pj-panel" role="tabpanel" id="pj-panel-papers" data-tab-panel="papers" aria-labelledby="pj-tab-papers" x-show="tab === 'papers'" x-cloak>
                 @include('projects.partials.papers')

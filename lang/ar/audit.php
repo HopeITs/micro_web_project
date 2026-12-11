@@ -53,7 +53,7 @@ return [
         'projects_exported' => 'تصدير قائمة المشاريع',
         'people_exported' => 'تصدير قائمة الأشخاص', 'family_members_exported' => 'تنزيل كل العائلات مع أفرادها',
         'search_loans_exported' => 'تصدير قائمة القروض والتمويل', 'search_checklists_exported' => 'تصدير قائمة Checklist', 'search_meetings_exported' => 'تصدير قائمة لقاءات المهن', 'families_exported' => 'تصدير قائمة العائلات', 'purchases_list_exported' => 'تصدير قائمة المشتريات',
-        'strength_exported' => 'تصدير قائمة تقييمات قوة المشروع', 'strength_saved' => 'حفظ مؤشر قوة المشروع', 'strength_printed' => 'طباعة تقرير قوة المشروع', 'strength_deleted' => 'حذف مؤشر قوة المشروع',
+        'strength_exported' => 'تصدير قائمة تقييمات قوة المشروع', 'strength_saved' => 'حفظ مؤشر قوة المشروع', 'strength_printed' => 'طباعة تقرير قوة المشروع', 'strength_deleted' => 'حذف مؤشر قوة المشروع', 'story_saved' => 'حفظ قصة الموقع', 'story_sent' => 'إرسال قصة الموقع', 'story_reopened' => 'إعادة فتح قصة الموقع',
         'installments_exported' => 'تصدير جدول الدفعات',
     ],
     'verbs' => [

@@ -6,7 +6,7 @@ return [
     'current_state' => 'الحالة الحالية',
     'modules' => 'أقسام المشروع', 'other_sections' => 'أقسام أخرى', 'needs_attention' => 'يحتاج إلى انتباه',
     'next_installment' => 'القسط القادم', 'show_installments' => 'عرض الأقساط (:count)',
-    'tabs' => ['label' => 'محتوى المشروع', 'overview' => 'نظرة عامة', 'progress' => 'الحالة والمهام', 'attachments' => 'المرفقات', 'papers' => 'الأوراق'],
+    'tabs' => ['label' => 'محتوى المشروع', 'overview' => 'نظرة عامة', 'progress' => 'الحالة والمهام', 'attachments' => 'المرفقات', 'papers' => 'الأوراق', 'story' => 'قصة الموقع'],
     'needs' => [
         'title' => 'ما يلزم لهذه المرحلة', 'done' => 'تم', 'open' => 'لم يتم بعد',
         'full' => 'اكتمال الطلب الكامل', 'checklist' => 'تسجيل قائمة التقييم',

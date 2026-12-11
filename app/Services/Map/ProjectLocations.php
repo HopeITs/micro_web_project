@@ -21,6 +21,12 @@ final class ProjectLocations
 
     public function __construct(private AccountAccess $access) {}
 
+    /** @return ?array{lat: ?float, lng: ?float, video: bool, web: ?string} the website's own record of one project */
+    public function forProject(string $city, int $number): ?array
+    {
+        return $this->places($number)[$city.'-'.$number] ?? null;
+    }
+
     /**
      * Each point with what the page filters on. The owner's name only where the account holds people.view; the website link only for a
      * project that is online there.
@@ -29,29 +35,9 @@ final class ProjectLocations
      */
     public function for(WebAccount $account): ?array
     {
-        if ((string) config('database.connections.website.database') === '') {
+        $at = $this->places();
+        if ($at === null) {
             return null;
-        }
-        try {
-            $places = DB::connection('website')->table('projects')->whereRaw('latitude + 0 <> 0 and longtitude + 0 <> 0')
-                ->get(['id', 'MPE_City', 'MicroProject_ID', 'latitude', 'longtitude', 'MPE_Published', 'MPE_Video']);
-        } catch (\Throwable $e) {
-            report($e);
-
-            return null;
-        }
-
-        $at = [];
-        foreach ($places as $p) {
-            $code = self::CITIES[(int) $p->MPE_City] ?? null;
-            [$lat, $lng] = [(float) $p->latitude, (float) $p->longtitude];
-            if ($code !== null && abs($lat) <= 90 && abs($lng) <= 180) {
-                $at[$code.'-'.(int) $p->MicroProject_ID] = [
-                    'lat' => $lat, 'lng' => $lng,
-                    'video' => ! in_array((string) $p->MPE_Video, ['', '0'], true),
-                    'web' => (int) $p->MPE_Published === 1 ? rtrim((string) config('services.website.url'), '/').'/projects/micro-projects?projectDetailsModal='.(int) $p->id : null,
-                ];
-            }
         }
 
         $ar = app()->isLocale('ar');
@@ -83,5 +69,39 @@ final class ProjectLocations
                 'url' => route('projects.show', ['locale' => app()->getLocale(), 'project' => $p->id]),
                 ...$at[$p->code.'-'.$p->project_number],
             ])->values()->all();
+    }
+
+    /** @return ?array<string, array{lat: float, lng: float, video: bool, web: ?string}> keyed "CITY-number"; null: the website database is not reachable */
+    private function places(?int $number = null): ?array
+    {
+        if ((string) config('database.connections.website.database') === '') {
+            return null;
+        }
+        try {
+            $places = DB::connection('website')->table('projects')
+                // The map needs placed projects; one project is asked for whether it has a place or not.
+                ->when($number === null, fn ($q) => $q->whereRaw('latitude + 0 <> 0 and longtitude + 0 <> 0'), fn ($q) => $q->where('MicroProject_ID', $number))
+                ->get(['id', 'MPE_City', 'MicroProject_ID', 'latitude', 'longtitude', 'MPE_Published', 'MPE_Video']);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+
+        $at = [];
+        foreach ($places as $p) {
+            $code = self::CITIES[(int) $p->MPE_City] ?? null;
+            [$lat, $lng] = [(float) $p->latitude, (float) $p->longtitude];
+            $placed = $lat != 0 && $lng != 0 && abs($lat) <= 90 && abs($lng) <= 180;
+            if ($code !== null && ($placed || $number !== null)) {
+                $at[$code.'-'.(int) $p->MicroProject_ID] = [
+                    'lat' => $placed ? $lat : null, 'lng' => $placed ? $lng : null,
+                    'video' => ! in_array((string) $p->MPE_Video, ['', '0'], true),
+                    'web' => (int) $p->MPE_Published === 1 ? rtrim((string) config('services.website.url'), '/').'/projects/micro-projects?projectDetailsModal='.(int) $p->id : null,
+                ];
+            }
+        }
+
+        return $at;
     }
 }

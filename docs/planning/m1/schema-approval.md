@@ -151,3 +151,10 @@
 - **What it adds:** five optional columns on `checklists`: `has_social_media_training`, `social_media_trainer`, `social_media_training_place`, `social_media_training_date`, `social_media_training_result`. No desktop source. Existing databases get them from `2026_12_11_000112_add_social_media_training_to_checklists`.
 - **SHA-256:** `ede9b105723193f313071d8ba13318753c2858d48a2b0859426a9ddfcaf734b1`, covering [unified-schema-v1.12.json](unified-schema-v1.12.json).
 - **What this allows:** these five columns only.
+
+## Addendum v1.13 — the website story of a project
+
+- **Approved by the user:** 11 December 2026 ("موافق، ابني التبويب"), after the table was narrowed to what no other table holds.
+- **What it adds:** one table `website_stories`, one row per project: story, suffering, skills, latitude, longitude, website governorate, status, return note, sent date.
+- **SHA-256:** `b13884515beffa7c36dd3bbb215813c20f6f8a53d158220de4c5a75a98c1ad13`, covering [unified-schema-v1.13.json](unified-schema-v1.13.json).
+- **What this allows:** this table only. A database view for the website to read is not part of it.

@@ -6,7 +6,7 @@ return [
     'current_state' => 'Current state',
     'modules' => 'Project sections', 'other_sections' => 'Other sections', 'needs_attention' => 'Needs attention',
     'next_installment' => 'Next instalment', 'show_installments' => 'Show instalments (:count)',
-    'tabs' => ['label' => 'Project content', 'overview' => 'Overview', 'progress' => 'State and tasks', 'attachments' => 'Attachments', 'papers' => 'Papers'],
+    'tabs' => ['label' => 'Project content', 'overview' => 'Overview', 'progress' => 'State and tasks', 'attachments' => 'Attachments', 'papers' => 'Papers', 'story' => 'Website story'],
     'needs' => [
         'title' => 'What this stage needs', 'done' => 'done', 'open' => 'not done yet',
         'full' => 'The full application is completed', 'checklist' => 'The assessment checklist is recorded',

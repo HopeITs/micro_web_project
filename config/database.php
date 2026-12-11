@@ -98,6 +98,19 @@ return [
             ]) : [],
         ],
 
+        // Read only: the public website's database (hcsyria.org), where the project locations are entered. Empty = no map.
+        'website' => [
+            'driver' => 'mysql',
+            'host' => env('WEBSITE_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('WEBSITE_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('WEBSITE_DB_DATABASE', ''),
+            'username' => env('WEBSITE_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('WEBSITE_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'strict' => true,
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

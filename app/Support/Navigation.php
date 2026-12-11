@@ -35,6 +35,7 @@ final class Navigation
             ['key' => 'checklist', 'icon' => 'clipboard', 'route' => 'checklists.index', 'capability' => 'assessments.view'],
             // X9.5: the list of all project strength assessments (each row opens the project's assessment page).
             ['key' => 'strength', 'icon' => 'chart', 'route' => 'strength.index', 'capability' => 'projects.view'],
+            ['key' => 'map', 'icon' => 'map', 'route' => 'map.index', 'capability' => 'projects.view'],
             ['key' => 'national_number', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ],
         'finance' => [

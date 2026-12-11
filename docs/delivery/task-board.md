@@ -2,6 +2,22 @@
 
 - 10 Dec local Laragon: use the PHP 8.5 PDO MySQL constant so its deprecation warning cannot corrupt Livewire JavaScript. Checked the HTTPS asset on `micro_web_project.test` with `node --check` and Laravel startup on PHP 8.4 and 8.5. Signed-in browser save and online verification pending.
 
+## X12: Fadi's notes and the projects map — 11 December 2026
+
+Plan for the website link: [x12-website-link](../planning/x12-website-link/plan.md).
+
+| Task | State |
+|---|---|
+| X12.1 Digit-only fields (national number 11, phones 10), confirm before removing a row, no step counter on the application form | built, tested locally |
+| X12.2 Project states named by their own names everywhere | built, tested locally |
+| X12.3 USD funding filter error; loan totals on the projects data page (pound loans with a rate of 1 or less are counted apart; requested amounts are not summed: no currency column) | built, tested locally |
+| X12.4 Checklist: social media training (schema v1.12), strength result, decision and manager signature on print, no rejection-message line; no owner name or advice on the strength print | built, tested locally. The new training fields are not yet in the checklist data export |
+| X12.5 Projects map with search by number, locations read from the website database | built; checked locally (1,850 places). Needs a read-only database user and `WEBSITE_DB_*` in the server `.env` |
+| X12.6 Explanatory texts on screens | listed for the owner; nothing removed until decided |
+| Waiting | military service item (ask Fadi); donor visits schedule (deferred); story and website statistics (decisions in the plan) |
+
+Not deployed yet; not verified online.
+
 ## X11: "My desk" the account arranges, speed and motion — 8 December 2026
 
 Design: [x11-my-desk](../planning/x11-my-desk/proposal.md).

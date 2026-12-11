@@ -236,7 +236,8 @@ class ExplorePage extends Component
         if ($this->source !== 'projects') {
             return [];
         }
-        $byState = $this->filteredQuery('state')->toBase()->reorder()->select('st.name_en')->selectRaw('COUNT(*) as n')->groupBy('st.name_en')->pluck('n', 'name_en');
+        $stateQuery = $this->filteredQuery('state')->toBase()->reorder()->select('st.name_en')->selectRaw('COUNT(*) as n')->groupBy('st.name_en');
+        $byState = \App\Support\CountCache::remember('states', $stateQuery, fn () => $stateQuery->pluck('n', 'name_en'));
         $active = $this->activeStage();
         $out = [];
         foreach (ProjectStatus::groups() as $group => $states) {
@@ -1313,7 +1314,7 @@ class ExplorePage extends Component
             'filterBar' => $filterBar,
             'stageTiles' => $this->isSummary() ? [] : $this->stageTiles(),
             // The "all" tab: the same conditions without the state.
-            'stageTotal' => $this->source === 'projects' && ! $this->isSummary() ? (int) $this->filteredQuery('state')->toBase()->reorder()->count() : 0,
+            'stageTotal' => $this->source === 'projects' && ! $this->isSummary() ? (function () { $q = $this->filteredQuery('state')->toBase()->reorder(); return (int) \App\Support\CountCache::remember('total', $q, fn () => $q->count()); })() : 0,
             'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
             'reportMenu' => $this->reportMenu(),
             'canAsk' => app(AskService::class)->allowed($account, $this->source),

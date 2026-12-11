@@ -7,6 +7,7 @@ use App\Http\Middleware\RestrictToPermittedCities;
 use App\Http\Middleware\SetLocale;
 use App\Services\AccountAccess;
 use App\Support\CityContext;
+use App\Support\CountCache;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
@@ -40,8 +41,11 @@ class AppServiceProvider extends ServiceProvider
         // AccountAccess remembers grants within a request: forget them as soon as they could differ.
         Event::listen([TransactionBeginning::class, TransactionRolledBack::class], fn () => AccountAccess::forget());
         Event::listen(QueryExecuted::class, function (QueryExecuted $query): void {
-            if (preg_match('/^\s*(insert|update|delete|replace|truncate)\b/i', $query->sql) && preg_match('/web_accounts|account_city_capabilities|cities/i', $query->sql)) {
+            if (preg_match('/^\s*(insert|update|delete|replace|truncate)\b/i', $query->sql) && preg_match('/web_accounts|account_city_capabilities|account_city_roles|cities|people/i', $query->sql)) {
                 AccountAccess::forget();
+            }
+            if (preg_match('/^\s*(insert|update|delete|replace|truncate)\b/i', $query->sql) && preg_match('/\b('.CountCache::TABLES.')\b/i', $query->sql)) {
+                CountCache::bump();
             }
         });
 

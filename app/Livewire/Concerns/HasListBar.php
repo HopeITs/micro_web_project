@@ -109,7 +109,9 @@ trait HasListBar
     /** The count of the "all" tab: every filter but the one the tabs set. */
     protected function listTabsTotal(): int
     {
-        return (int) $this->filteredQuery($this->listTabsField())->toBase()->reorder()->count();
+        $q = $this->filteredQuery($this->listTabsField())->toBase()->reorder();
+
+        return (int) \App\Support\CountCache::remember('total', $q, fn () => $q->count());
     }
 
     /** The filter field the tabs set (its own filter is left out of their counts). */

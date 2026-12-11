@@ -20,6 +20,12 @@ final class ReachCounter
     /** @return array{projects: int, beneficiaries: int, reached: int, partners: int, without_person: int} */
     public function count(Builder $projects): array
     {
+        return \App\Support\CountCache::remember('reach', $projects, fn () => $this->compute($projects));
+    }
+
+    /** @return array{projects: int, beneficiaries: int, reached: int, partners: int, without_person: int} */
+    private function compute(Builder $projects): array
+    {
         $ids = $this->projectIds($projects);
 
         $projectCount = (int) DB::query()->fromSub($ids, 'p')->count();

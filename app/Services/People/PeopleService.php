@@ -60,11 +60,18 @@ final class PeopleService
     /** A person the account may read (404 for other cities, as if it did not exist). */
     public function person(WebAccount $account, int $id): object
     {
-        $person = DB::table('people')->where('id', $id)->whereNull('deleted_at')->whereIn('city_id', $this->cityIds($account) ?: [0])->first();
-        abort_if($person === null, 404);
-        ContactAccess::hide([$person], $account);
+        // The person page draws ten sub-tables, each of which asks again: read once per request (a write to people drops the memory).
+        $memo = request()->attributes->get(AccountAccess::PEOPLE_MEMO, []);
+        $key = $account->id.':'.$id;
+        if (! isset($memo[$key])) {
+            $person = DB::table('people')->where('id', $id)->whereNull('deleted_at')->whereIn('city_id', $this->cityIds($account) ?: [0])->first();
+            abort_if($person === null, 404);
+            ContactAccess::hide([$person], $account);
+            $memo[$key] = $person;
+            request()->attributes->set(AccountAccess::PEOPLE_MEMO, $memo);
+        }
 
-        return $person;
+        return clone $memo[$key];
     }
 
     private function writable(WebAccount $account, int $id): object

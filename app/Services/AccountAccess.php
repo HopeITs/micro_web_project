@@ -43,6 +43,12 @@ final class AccountAccess
 
     private const MEMO = 'account-access';
 
+    /** What AccessRoles::roles() remembers within a request; dropped together with the grants. */
+    public const ROLES_MEMO = 'account-roles';
+
+    /** What PeopleService::person() remembers within a request; dropped together with the grants and on any write that mentions people. */
+    public const PEOPLE_MEMO = 'people-read';
+
     /**
      * The grants of one account, read once per request. A page asks the same questions hundreds of times (menu, desk, lists), which
      * cost seconds on the host. Forgotten by AppServiceProvider on any write to the accounts, grants or cities and at every start or
@@ -77,6 +83,8 @@ final class AccountAccess
     public static function forget(): void
     {
         request()->attributes->remove(self::MEMO);
+        request()->attributes->remove(self::ROLES_MEMO);
+        request()->attributes->remove(self::PEOPLE_MEMO);
     }
 
     public function active(WebAccount $account): bool

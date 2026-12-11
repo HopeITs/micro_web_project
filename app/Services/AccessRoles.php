@@ -114,10 +114,23 @@ final class AccessRoles
         });
     }
 
-    /** @return list<string> the account's active roles in the city */
+    /**
+     * The account's active roles in the city, read once per request (a notice list asked this once per city and notice kind);
+     * AccountAccess::forget() drops the memory when roles, grants or transactions change.
+     *
+     * @return list<string>
+     */
     public function roles(WebAccount $account, int $city): array
     {
-        return DB::table('account_city_roles')->where('account_id', $account->id)->where('city_id', $city)->whereNull('revoked_at')->orderBy('role')->pluck('role')->all();
+        $memo = request()->attributes->get(AccountAccess::ROLES_MEMO, []);
+        if (! isset($memo[$account->id])) {
+            // All the account's cities in one read.
+            $memo[$account->id] = DB::table('account_city_roles')->where('account_id', $account->id)->whereNull('revoked_at')->orderBy('role')->get(['city_id', 'role'])
+                ->groupBy('city_id')->map(fn ($rows) => $rows->pluck('role')->all())->all();
+            request()->attributes->set(AccountAccess::ROLES_MEMO, $memo);
+        }
+
+        return $memo[$account->id][$city] ?? [];
     }
 
     /**

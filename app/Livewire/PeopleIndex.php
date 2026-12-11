@@ -107,7 +107,8 @@ class PeopleIndex extends Component
     protected function listTabs(): array
     {
         $field = $this->dataset()->field('has_projects');
-        $counts = $this->filteredQuery('has_projects')->toBase()->reorder()->selectRaw('('.$field->sql.') as k, COUNT(*) as n')->groupBy('k')->pluck('n', 'k');
+        $countQuery = $this->filteredQuery('has_projects')->toBase()->reorder()->selectRaw('('.$field->sql.') as k, COUNT(*) as n')->groupBy('k');
+        $counts = \App\Support\CountCache::remember('tabs', $countQuery, fn () => $countQuery->pluck('n', 'k'));
         $active = $this->activeProjectsTab();
 
         return array_map(fn (string $key) => ['key' => $key, 'label' => __('people.'.$key.'_projects'), 'count' => (int) ($counts[$key] ?? 0), 'active' => $active === $key, 'tone' => null], ['with', 'without']);
@@ -168,7 +169,9 @@ class PeopleIndex extends Component
     {
         $account = auth()->user();
 
-        $rows = $this->tableQuery()->toBase()->paginate($this->perPage());
+        $query = $this->tableQuery()->toBase();
+        $total = \App\Support\CountCache::remember('list', $query->cloneWithout(['orders'])->cloneWithoutBindings(['order']), fn () => $query->getCountForPagination());
+        $rows = $query->paginate($this->perPage(), ['*'], 'page', null, $total);
 
         return view('livewire.people-index', [
             'people' => $rows,

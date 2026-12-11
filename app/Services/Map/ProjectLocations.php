@@ -21,7 +21,12 @@ final class ProjectLocations
 
     public function __construct(private AccountAccess $access) {}
 
-    /** @return ?list<array{number: string, name: string, state: string, lat: float, lng: float, url: string}> null: the website database is not reachable */
+    /**
+     * Each point with what the page filters on. The owner's name only where the account holds people.view; the website link only for a
+     * project that is online there.
+     *
+     * @return ?list<array<string, mixed>> null: the website database is not reachable
+     */
     public function for(WebAccount $account): ?array
     {
         if ((string) config('database.connections.website.database') === '') {
@@ -29,7 +34,7 @@ final class ProjectLocations
         }
         try {
             $places = DB::connection('website')->table('projects')->whereRaw('latitude + 0 <> 0 and longtitude + 0 <> 0')
-                ->get(['MPE_City', 'MicroProject_ID', 'latitude', 'longtitude']);
+                ->get(['id', 'MPE_City', 'MicroProject_ID', 'latitude', 'longtitude', 'MPE_Published', 'MPE_Video']);
         } catch (\Throwable $e) {
             report($e);
 
@@ -41,26 +46,42 @@ final class ProjectLocations
             $code = self::CITIES[(int) $p->MPE_City] ?? null;
             [$lat, $lng] = [(float) $p->latitude, (float) $p->longtitude];
             if ($code !== null && abs($lat) <= 90 && abs($lng) <= 180) {
-                $at[$code.'-'.(int) $p->MicroProject_ID] = [$lat, $lng];
+                $at[$code.'-'.(int) $p->MicroProject_ID] = [
+                    'lat' => $lat, 'lng' => $lng,
+                    'video' => ! in_array((string) $p->MPE_Video, ['', '0'], true),
+                    'web' => (int) $p->MPE_Published === 1 ? rtrim((string) config('services.website.url'), '/').'/projects/micro-projects?projectDetailsModal='.(int) $p->id : null,
+                ];
             }
         }
 
         $ar = app()->isLocale('ar');
-        $cities = $this->access->cities($account, 'projects.view')->pluck('id');
+        $column = $ar ? 'name_ar' : 'name_en';
+        $cities = $this->access->cities($account, 'projects.view');
+        $named = $this->access->cities($account, 'people.view')->pluck('id')->flip();
+        $cityNames = $cities->pluck($column, 'id');
+        $applicant = DB::table('project_applicants as pa')->whereNull('pa.deleted_at')->select('pa.project_id', DB::raw('MIN(pa.person_id) as person_id'))->groupBy('pa.project_id');
 
         return DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')
             ->leftJoin('project_state_history as h', fn ($j) => $j->on('h.project_id', '=', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at'))
             ->leftJoin('project_states as s', 's.id', '=', 'h.project_state_id')
-            ->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)->orderBy('p.id')
-            ->get(['p.id', 'p.name', 'p.project_number', 'c.code', 's.name_ar', 's.name_en'])
+            ->leftJoin('donors as d', 'd.id', '=', 'p.donor_id')
+            ->leftJoin('project_categories as g', 'g.id', '=', 'p.project_category_id')
+            ->leftJoinSub($applicant, 'a', 'a.project_id', '=', 'p.id')
+            ->leftJoin('people as o', 'o.id', '=', 'a.person_id')
+            ->whereNull('p.deleted_at')->whereIn('p.city_id', $cities->pluck('id'))->orderBy('p.id')
+            ->get(['p.id', 'p.name', 'p.city_id', 'p.project_number', 'c.code', "s.{$column} as state", "d.{$column} as donor", "g.{$column} as category",
+                'o.first_name', 'o.father_name', 'o.last_name'])
             ->filter(fn ($p) => isset($at[$p->code.'-'.$p->project_number]))
             ->map(fn ($p) => [
                 'number' => ProjectNumberAllocator::display((string) $p->code, (int) $p->project_number),
                 'name' => (string) $p->name,
-                'state' => (string) ($ar ? $p->name_ar : $p->name_en),
-                'lat' => $at[$p->code.'-'.$p->project_number][0],
-                'lng' => $at[$p->code.'-'.$p->project_number][1],
+                'owner' => $named->has($p->city_id) ? trim(preg_replace('/\s+/u', ' ', $p->first_name.' '.$p->father_name.' '.$p->last_name)) : '',
+                'city' => (string) $cityNames->get($p->city_id),
+                'state' => (string) $p->state,
+                'donor' => (string) $p->donor,
+                'category' => (string) $p->category,
                 'url' => route('projects.show', ['locale' => app()->getLocale(), 'project' => $p->id]),
+                ...$at[$p->code.'-'.$p->project_number],
             ])->values()->all();
     }
 }

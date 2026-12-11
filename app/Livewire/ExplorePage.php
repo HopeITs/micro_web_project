@@ -996,6 +996,32 @@ class ExplorePage extends Component
     }
 
     /**
+     * The public website's two figures (owner, December 2026): funded projects are the financed, finished, cancelled and closed ones;
+     * sustainable are the financed and finished ones whose funding is at least nine months old (the website's own rule).
+     *
+     * @return list<array{label: string, total: float}>
+     */
+    private function fundedTotals(): array
+    {
+        $states = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+            ->where('h.is_current', true)->whereNull('h.deleted_at')
+            ->whereIn('h.project_id', $this->filteredQuery()->toBase()->reorder()->select('projects.id'));
+        $funded = (clone $states)->whereIn('s.name_en', ['Financed', 'Finished', 'Canceled', 'Closed'])->count();
+        if ($funded === 0) {
+            return [];
+        }
+        $cutoff = now()->subMonths(9)->toDateString();
+        $sustainable = (clone $states)->whereIn('s.name_en', ['Financed', 'Finished'])
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('loans as l')->whereColumn('l.project_id', 'h.project_id')->whereNull('l.deleted_at')->where('l.taken_on', '>', $cutoff))
+            ->count();
+
+        return [
+            ['label' => __('data.funded_projects'), 'total' => (float) $funded],
+            ['label' => __('data.sustainable_projects', ['rate' => (int) round($sustainable * 100 / $funded)]), 'total' => (float) $sustainable],
+        ];
+    }
+
+    /**
      * The loans of the filtered projects added up, as the desktop shows them: each currency as entered, and everything in dollars
      * at each loan's own rate. A pound loan entered with a rate of 1 or less has no usable rate: left out of the dollars and counted.
      *
@@ -1311,7 +1337,7 @@ class ExplorePage extends Component
             'downloads' => $this->isSummary() ? null : $this->downloads($rows?->total()),
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
             'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(ReachCounter::class)->count($this->filteredQuery()) : null,
-            'loanTotals' => $this->source === 'projects' && ! $this->isSummary() ? $this->loanTotals() : [],
+            'loanTotals' => $this->source === 'projects' && ! $this->isSummary() ? [...$this->fundedTotals(), ...$this->loanTotals()] : [],
             'calc' => $this->calculation($spec, $result, $filterBar['chips']),
             'datasets' => array_map(fn (Dataset $d) => $d->label(), array_filter($this->readable(), fn (Dataset $d) => $d->group() === '')),
             // X4 W2b part 2: the search types, grouped as on the Search page.

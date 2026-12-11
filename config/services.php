@@ -2,6 +2,9 @@
 
 return [
 
+    // The public website: the map links to a project's page there.
+    'website' => ['url' => env('WEBSITE_URL', 'https://hcsyria.org')],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

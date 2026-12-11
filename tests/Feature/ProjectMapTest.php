@@ -28,13 +28,17 @@ class ProjectMapTest extends TestCase
             $t->integer('MicroProject_ID');
             $t->string('latitude');
             $t->string('longtitude');
+            $t->integer('id');
+            $t->integer('MPE_Published')->default(1);
+            $t->string('MPE_Video')->default('0');
         });
         $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('c.code', 'DAM')->whereNull('p.deleted_at')->first(['p.project_number']);
         DB::connection('website')->table('projects')->insert([
-            ['MPE_City' => 2, 'MicroProject_ID' => $project->project_number, 'latitude' => '33.51', 'longtitude' => '36.30'],
-            ['MPE_City' => 2, 'MicroProject_ID' => 999999, 'latitude' => '33.52', 'longtitude' => '36.31'],
+            ['id' => 77, 'MPE_City' => 2, 'MicroProject_ID' => $project->project_number, 'latitude' => '33.51', 'longtitude' => '36.30'],
+            ['id' => 78, 'MPE_City' => 2, 'MicroProject_ID' => 999999, 'latitude' => '33.52', 'longtitude' => '36.31'],
         ]);
 
-        $this->get('/ar/map')->assertOk()->assertSee('DAM-'.$project->project_number)->assertSee(__('map.count', ['count' => '1'], 'ar'))->assertDontSee('999999');
+        $this->get('/ar/map')->assertOk()->assertSee('DAM-'.$project->project_number)->assertSee(__('map.count', ['count' => '1'], 'ar'))->assertDontSee('999999')
+            ->assertSee('projectDetailsModal=77')->assertSee(__('map.state', [], 'ar'));
     }
 }

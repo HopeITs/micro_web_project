@@ -1,5 +1,16 @@
 # Delivery task board
 
+## X14: Restored Items — 14 December 2026
+
+Plan: [x14-restored-items](../planning/x14-restored-items/plan.md). The owner corrected the implementation path to `MicroProjects-Web`; `micro-projects-website` is not the target.
+
+| Task | State |
+|---|---|
+| X14.0 Source/code review and owner decisions | initial code and all Excel sheets reviewed; correct repository confirmed; business decisions and final schema proposal pending |
+| X14.1–X14.4 Storage, recovery UI, disposition operations and project links | not started; reuse purchasing, city access, audit and standard lists |
+| X14.5 Scenario checks, push, deployment and online verification | pending implementation; follow the existing delivery rule |
+| X14.6 Final historical Excel import | explicitly requested as the last phase; mapping, dry run and import plan approval required before production writes |
+
 - 10 Dec local Laragon: use the PHP 8.5 PDO MySQL constant so its deprecation warning cannot corrupt Livewire JavaScript. Checked the HTTPS asset on `micro_web_project.test` with `node --check` and Laravel startup on PHP 8.4 and 8.5. Signed-in browser save and online verification pending.
 
 ## X13: Follow-up path, team agenda, lawyer and logistics queues (Gabi's tool merged in) — 14 December 2026

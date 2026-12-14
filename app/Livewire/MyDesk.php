@@ -6,6 +6,7 @@ use App\Models\WebAccount;
 use App\Services\Desk\DeskArrangement;
 use App\Services\Desk\DeskFacts;
 use App\Services\Desk\DeskSummary;
+use App\Services\FollowUp\FollowPath;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -20,9 +21,17 @@ class MyDesk extends Component
 
     public bool $editing = false;
 
+    /** X13.1: the "my files" card shows every file of the managed cities instead of the account's own. */
+    public bool $allFiles = false;
+
     public function loadCards(): void
     {
         $this->cardsLoaded = true;
+    }
+
+    public function showAllFiles(bool $all): void
+    {
+        $this->allFiles = $all;
     }
 
     public function edit(bool $editing = true): void
@@ -83,6 +92,7 @@ class MyDesk extends Component
             'overview' => in_array('facts', $shown, true) ? $facts->overview() : null,
             'cities' => in_array('cities', $shown, true) ? $facts->cities() : null,
             'recent' => in_array('recent', $shown, true) ? $facts->recent() : null,
+            'files' => in_array('files', $shown, true) ? app(FollowPath::class)->files($account, $this->allFiles) : null,
             'followed' => $followed,
             'saved' => $saved,
             'cards' => $this->cardsLoaded && $ids('saved') !== [] ? array_column($desk->savedCards($account, $ids('saved')), null, 'id') : [],

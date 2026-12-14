@@ -527,6 +527,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/shell.css';
 @import './modules/guided.css';
 @import './modules/offline.css';
+@import './modules/follow.css';
 @import './modules/reports.css';
 @import './modules/strength.css';
 @import './modules/motion.css';

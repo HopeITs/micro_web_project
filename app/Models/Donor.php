@@ -31,4 +31,9 @@ class Donor extends LookupModel
     {
         return $this->hasMany(Project::class, 'donor_id');
     }
+
+    public function fundingTranches(): HasMany
+    {
+        return $this->hasMany(FundingTranche::class, 'donor_id');
+    }
 }

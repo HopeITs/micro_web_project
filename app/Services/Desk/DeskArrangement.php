@@ -17,13 +17,13 @@ use Illuminate\Support\Facades\DB;
  */
 final class DeskArrangement
 {
-    /** The fixed cards, in their default order; saved views and followed projects go after the first two. */
-    public const CARDS = ['waiting', 'facts', 'cities', 'recent'];
+    /** The fixed cards, in their default order; saved views and followed projects go after the first three. */
+    public const CARDS = ['waiting', 'facts', 'files', 'cities', 'recent'];
 
     /** Ready arrangements: the kinds each one shows. */
     public const PRESETS = [
-        'essentials' => ['waiting', 'facts', 'saved', 'project', 'cities', 'recent'],
-        'work' => ['waiting', 'project', 'saved'],
+        'essentials' => ['waiting', 'facts', 'files', 'saved', 'project', 'cities', 'recent'],
+        'work' => ['waiting', 'files', 'project', 'saved'],
         'numbers' => ['facts', 'cities', 'saved'],
     ];
 
@@ -37,7 +37,7 @@ final class DeskArrangement
         $stored = $this->stored($account);
         $saved = $this->desk->savedItems($account)->map(fn ($item) => 'saved:'.$item->id)->all();
         $pinned = $this->readable($account, array_values(array_filter(array_column($stored, 'key'), fn ($key) => str_starts_with($key, 'project:'))));
-        $available = [...array_slice(self::CARDS, 0, 2), ...$pinned, ...$saved, ...array_slice(self::CARDS, 2)];
+        $available = [...array_slice(self::CARDS, 0, 3), ...$pinned, ...$saved, ...array_slice(self::CARDS, 3)];
 
         $out = [];
         foreach ($stored as $item) {

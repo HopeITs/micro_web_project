@@ -23,6 +23,11 @@ class TaskDefinition extends LookupModel
         ];
     }
 
+    public function followSteps(): HasMany
+    {
+        return $this->hasMany(FollowStep::class, 'task_definition_id');
+    }
+
     public function projectTasks(): HasMany
     {
         return $this->hasMany(ProjectTask::class, 'task_definition_id');

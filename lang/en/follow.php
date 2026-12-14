@@ -1,0 +1,47 @@
+<?php
+
+// X13.1: the follow-up path of a project and the "my files" card of the desk.
+return [
+    'title' => 'Follow-up path',
+    'intro' => 'The project\'s steps in order. A step with a record in the system is ticked by itself when the record is saved.',
+    'progress' => ':done of :total steps',
+    'next' => 'Next step',
+    'complete' => 'The path is complete.',
+    'responsible' => 'Responsible volunteer',
+    'no_responsible' => 'Not chosen yet',
+    'choose' => 'Choose the volunteer',
+    'assign' => 'Save',
+    'assigned' => 'The responsible volunteer is saved.',
+    'saved' => 'The step is saved.',
+    'phase' => ['study' => 'Study', 'accepted' => 'After acceptance', 'financed' => 'After funding'],
+    'later' => 'After acceptance',
+    'not_applicable' => 'Does not apply',
+    'status' => ['done' => 'Done', 'open' => 'Not done', 'not_needed' => 'Not needed'],
+    'source' => ['auto' => 'from the record', 'seeded' => 'from the old task board', 'manual' => 'by hand'],
+    'overruled' => 'The record exists, but the step was marked "not done".',
+    'set_elsewhere' => [
+        'responsible' => 'Set by choosing the responsible volunteer.',
+        'decision' => 'Ticked when the decision is recorded on the state card.',
+    ],
+    'actions' => ['done' => 'Done', 'open' => 'Not done', 'not_needed' => 'Not needed'],
+    'role' => 'Done by: :role',
+    'anyone' => 'any team member',
+    'errors' => [
+        'responsible' => 'Choose a volunteer who has a role in the project\'s city.',
+        'responsible_required' => 'Choose the responsible volunteer before moving the project to "Under Review".',
+    ],
+    'desk' => [
+        'title' => 'My files',
+        'mine' => 'My files',
+        'all' => 'All files of your cities',
+        'none' => 'No file is waiting for a step from you.',
+        'none_all' => 'No file is being followed in your cities.',
+        'next' => 'Next step',
+        'urgent' => 'Rejected: send the rejection message',
+        'since' => 'Since',
+        'more' => 'and :n more',
+        'project' => 'Project',
+        'state' => 'State',
+        'responsible' => 'Responsible',
+    ],
+];

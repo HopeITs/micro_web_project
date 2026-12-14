@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Services\FollowUp\FollowPath;
 use App\Services\Lifecycle\LifecycleService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -18,8 +19,8 @@ class ProjectLifecycle extends Component
     #[Locked]
     public int $projectId;
 
-    /** @var array{state_id: string, reason_id: string, note: string, donor_id: string} */
-    public array $change = ['state_id' => '', 'reason_id' => '', 'note' => '', 'donor_id' => ''];
+    /** @var array{state_id: string, reason_id: string, note: string, donor_id: string, responsible_id: string} */
+    public array $change = ['state_id' => '', 'reason_id' => '', 'note' => '', 'donor_id' => '', 'responsible_id' => ''];
 
     /** @var array{reason_id: string, note: string} */
     public array $currentForm = ['reason_id' => '', 'note' => ''];
@@ -40,6 +41,7 @@ class ProjectLifecycle extends Component
         $this->version = $panel['version'];
         $this->currentForm = ['reason_id' => (string) ($panel['current']->state_reason_id ?? ''), 'note' => (string) ($panel['current']->note ?? '')];
         $this->change['donor_id'] = (string) ($panel['project']->donor_id ?? '');
+        $this->change['responsible_id'] = (string) ($panel['project']->responsible_account_id ?? '');
     }
 
     private function optionalId(string $value): ?int
@@ -52,10 +54,10 @@ class ProjectLifecycle extends Component
         $this->resetErrorBag();
         $this->validate([
             'change.state_id' => ['required', 'integer', 'min:1'], 'change.reason_id' => ['nullable', 'integer', 'min:1'],
-            'change.note' => ['nullable', 'string', 'max:5000'], 'change.donor_id' => ['nullable', 'integer', 'min:1'],
+            'change.note' => ['nullable', 'string', 'max:5000'], 'change.donor_id' => ['nullable', 'integer', 'min:1'], 'change.responsible_id' => ['nullable', 'integer', 'min:1'],
         ], attributes: ['change.state_id' => __('lifecycle.new_state')]);
         if (! $this->save(fn (LifecycleService $s) => $s->transition(auth()->user(), $this->projectId, (int) $this->change['state_id'], $this->optionalId($this->change['reason_id']),
-            trim($this->change['note']) === '' ? null : trim($this->change['note']), $this->optionalId($this->change['donor_id']), $this->version), 'change')) {
+            trim($this->change['note']) === '' ? null : trim($this->change['note']), $this->optionalId($this->change['donor_id']), $this->version, $this->optionalId($this->change['responsible_id'])), 'change')) {
             return;
         }
         session()->flash('status', __('lifecycle.saved'));
@@ -106,16 +108,19 @@ class ProjectLifecycle extends Component
         return true;
     }
 
-    public function render(LifecycleService $service): View
+    public function render(LifecycleService $service, FollowPath $follow): View
     {
-        return view('livewire.project-lifecycle', ['panel' => $service->panel(auth()->user(), $this->projectId), 'accepted' => $this->acceptedId()]);
+        $panel = $service->panel(auth()->user(), $this->projectId);
+
+        return view('livewire.project-lifecycle', ['panel' => $panel, 'accepted' => ($ids = $this->stateIds())[LifecycleService::ACCEPTED] ?? null, 'underReview' => $ids[LifecycleService::UNDER_REVIEW] ?? null,
+            // X13.1: Under Review asks for the responsible volunteer in the same step.
+            'candidates' => $panel['canManage'] ? $follow->candidates((int) $panel['project']->city_id) : collect()]);
     }
 
-    /** The Accepted state's id, so the donor field shows only when it is chosen. */
-    private function acceptedId(): ?string
+    /** @return array<string, string> the ids of Accepted (the donor field) and Under Review (the responsible field), by English name */
+    private function stateIds(): array
     {
-        $id = DB::table('project_states')->where('name_en', LifecycleService::ACCEPTED)->value('id');
-
-        return $id === null ? null : (string) $id;
+        return DB::table('project_states')->whereIn('name_en', [LifecycleService::ACCEPTED, LifecycleService::UNDER_REVIEW])->pluck('id', 'name_en')->map(fn ($id) => (string) $id)->all();
     }
+
 }

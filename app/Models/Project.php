@@ -45,6 +45,7 @@ class Project extends CityModel
             'paper_registrar_account_id' => 'integer',
             'program_registrar_account_id' => 'integer',
             'edited_by_account_id' => 'integer',
+            'responsible_account_id' => 'integer',
         ];
     }
 
@@ -113,6 +114,11 @@ class Project extends CityModel
         return $this->belongsTo(WebAccount::class, 'edited_by_account_id');
     }
 
+    public function responsibleAccount(): BelongsTo
+    {
+        return $this->belongsTo(WebAccount::class, 'responsible_account_id');
+    }
+
     public function personWorkExperiences(): HasMany
     {
         return $this->hasMany(PersonWorkExperience::class, 'project_id');
@@ -176,6 +182,31 @@ class Project extends CityModel
     public function websiteStories(): HasMany
     {
         return $this->hasMany(WebsiteStory::class, 'project_id');
+    }
+
+    public function projectFollowSteps(): HasMany
+    {
+        return $this->hasMany(ProjectFollowStep::class, 'project_id');
+    }
+
+    public function legalQueueItems(): HasMany
+    {
+        return $this->hasMany(LegalQueueItem::class, 'project_id');
+    }
+
+    public function logisticsQueueItems(): HasMany
+    {
+        return $this->hasMany(LogisticsQueueItem::class, 'project_id');
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class, 'project_id');
+    }
+
+    public function complaints(): HasMany
+    {
+        return $this->hasMany(Complaint::class, 'project_id');
     }
 
     public function projectTasks(): HasMany

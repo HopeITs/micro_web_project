@@ -7,6 +7,7 @@ namespace App\Services\Lifecycle;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
+use App\Services\FollowUp\FollowPath;
 use App\Services\Staff\NoticeService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -187,11 +188,14 @@ final class LifecycleService
 
     // ---------------------------------------------------------------- changing
 
-    /** The administrator's state change. Accepted needs `$donorId`. */
-    public function transition(WebAccount $account, int $projectId, int $stateId, ?int $reasonId, ?string $note, ?int $donorId, string $version): void
+    /**
+     * The administrator's state change. Accepted needs `$donorId`. Under Review needs a responsible volunteer (X13.1, meeting of
+     * 12 Dec 2026): `$responsibleId`, unless the project already has one.
+     */
+    public function transition(WebAccount $account, int $projectId, int $stateId, ?int $reasonId, ?string $note, ?int $donorId, string $version, ?int $responsibleId = null): void
     {
         $this->authorizeManage($account, $projectId);
-        DB::transaction(function () use ($account, $projectId, $stateId, $reasonId, $note, $donorId, $version) {
+        DB::transaction(function () use ($account, $projectId, $stateId, $reasonId, $note, $donorId, $version, $responsibleId) {
             $project = $this->locked($projectId);
             $city = (int) $project->city_id;
             $history = $this->history($projectId);
@@ -216,6 +220,12 @@ final class LifecycleService
                 $details[] = ['field' => 'state_note', 'before' => null, 'after' => $note];
             }
 
+            if ($state->name_en === self::UNDER_REVIEW && ($responsibleId !== null || $project->responsible_account_id === null)) {
+                if ($responsibleId === null) {
+                    throw ValidationException::withMessages(['responsible_id' => __('follow.errors.responsible_required')]);
+                }
+                app(FollowPath::class)->write($account, $project, $responsibleId);
+            }
             if ($state->name_en === self::ACCEPTED) {
                 $donor = $donorId === null ? null : $this->donors($project)->firstWhere('id', $donorId);
                 if ($donor === null) {

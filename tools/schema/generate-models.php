@@ -20,7 +20,9 @@ if ($schema['sha256'] !== $approved['sha256']) {
     exit(1);
 }
 
-$class = fn (string $table) => Str::studly(Str::singular($table));
+// The inflector turns "tranches" into "tranch"; name it as English does.
+$singular = fn (string $table) => $table === 'funding_tranches' ? 'funding_tranche' : Str::singular($table);
+$class = fn (string $table) => Str::studly($singular($table));
 $base = ['city' => 'CityModel', 'lookup' => 'LookupModel', 'city_lookup' => 'CityLookupModel', 'global' => null, 'explicit' => null];
 $standardCityColumns = ['id', 'city_id', 'legacy_id', 'created_at', 'updated_at', 'deleted_at'];
 
@@ -28,7 +30,7 @@ $standardCityColumns = ['id', 'city_id', 'legacy_id', 'created_at', 'updated_at'
 $reverse = [];
 foreach ($schema['tables'] as $table => $t) {
     foreach ($t['columns'] as $c) {
-        if (isset($c['references']) && $c['name'] === Str::singular($c['references']).'_id' && $c['name'] !== 'city_id') {
+        if (isset($c['references']) && $c['name'] === $singular($c['references']).'_id' && $c['name'] !== 'city_id') {
             $reverse[$c['references']][] = [$table, $c['name']];
         }
     }

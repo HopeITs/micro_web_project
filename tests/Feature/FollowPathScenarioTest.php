@@ -1,0 +1,159 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\MyDesk;
+use App\Livewire\ProjectFollowPath;
+use App\Models\WebAccount;
+use App\Services\FollowUp\FollowPath;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+
+/** X13.1: the follow-up path, its responsible volunteer, the "my files" desk card and the carry-over of the old task board. */
+class FollowPathScenarioTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+    }
+
+    private function account(string $name): WebAccount
+    {
+        return WebAccount::query()->where('username', $name)->firstOrFail();
+    }
+
+    private function project(string $state, int $skip = 0): int
+    {
+        $id = (int) DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('c.code', 'ALP')->whereNull('p.deleted_at')->orderBy('p.id')->skip($skip)->value('p.id');
+        DB::table('project_state_history')->where('project_id', $id)->update(['is_current' => false]);
+        DB::table('project_state_history')->insert([
+            'city_id' => DB::table('projects')->where('id', $id)->value('city_id'), 'project_id' => $id, 'project_state_id' => DB::table('project_states')->where('name_en', $state)->value('id'),
+            'changed_on' => '2026-12-01', 'is_current' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        // A clean start: no record proves anything yet.
+        DB::table('projects')->where('id', $id)->update(['responsible_account_id' => null, 'project_subtype_id' => null]);
+        foreach (['checklists', 'skills_tests', 'price_quotes', 'disbursement_requests', 'equipment_receipts', 'partnership_contracts', 'visits', 'website_stories', 'attachments'] as $table) {
+            DB::table($table)->where('project_id', $id)->update(['deleted_at' => now()]);
+        }
+
+        return $id;
+    }
+
+    private function step(string $nameAr): int
+    {
+        return (int) DB::table('follow_steps')->where('name_ar', $nameAr)->value('id');
+    }
+
+    private function path(int $project): array
+    {
+        app()->setLocale('ar');
+
+        return app(FollowPath::class)->paths(DB::table('projects')->where('id', $project)->get())[$project];
+    }
+
+    public function test_the_path_follows_the_records_and_the_team_ticks(): void
+    {
+        $this->assertSame(22, DB::table('follow_steps')->count());
+        $project = $this->project('Under Review');
+        $this->assertSame('تحديد المتطوع المسؤول', $this->path($project)['next']['name']);
+        $this->assertSame('later', collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر')['applies']);
+
+        // The administrator names the responsible volunteer on the path card.
+        $volunteer = $this->account('role.data-entry');
+        $this->actingAs($this->account('role.administrator'));
+        $this->get("/ar/projects/{$project}")->assertOk()->assertSeeLivewire(ProjectFollowPath::class);
+        Livewire::test(ProjectFollowPath::class, ['projectId' => $project])->set('responsible', (string) $volunteer->id)->call('assign')
+            ->assertHasNoErrors()->assertSee(__('follow.assigned'));
+        $this->assertSame($volunteer->id, (int) DB::table('projects')->where('id', $project)->value('responsible_account_id'));
+        $this->assertSame('رأي الطائفة', $this->path($project)['next']['name']);
+
+        // The volunteer ticks the next step; a financial account may not tick a data-entry step of someone else's file.
+        $this->actingAs($volunteer);
+        Livewire::test(ProjectFollowPath::class, ['projectId' => $project])->call('mark', $this->step('رأي الطائفة'), 'done')->assertHasNoErrors();
+        $this->assertSame('المفتاحيين', $this->path($project)['next']['name']);
+        $this->actingAs($this->account('role.financial'));
+        try {
+            app(FollowPath::class)->set($this->account('role.financial'), $project, $this->step('المفتاحيين'), 'done');
+            $this->fail('a financial account ticked a data-entry step');
+        } catch (HttpException $e) {
+            $this->assertContains($e->getStatusCode(), [403, 404]);
+        }
+
+        // Accepted: the steps after acceptance apply; a price quote ticks its step by itself, an untick overrules it.
+        $this->project('Accepted') === $project || $this->fail('another project');
+        DB::table('projects')->where('id', $project)->update(['responsible_account_id' => $volunteer->id]);
+        $quote = collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر');
+        $this->assertSame(['yes', 'open'], [$quote['applies'], $quote['status']]);
+        DB::table('price_quotes')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project, 'supplier_name' => 'مورد', 'quoted_on' => '2026-12-10', 'created_at' => now(), 'updated_at' => now()]);
+        $quote = collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر');
+        $this->assertSame(['done', 'auto'], [$quote['status'], $quote['source']]);
+        app(FollowPath::class)->set($this->account('role.administrator'), $project, $quote['id'], 'open');
+        $quote = collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر');
+        $this->assertSame(['open', 'manual', true], [$quote['status'], $quote['source'], $quote['proved']]);
+
+        $this->assertSame(['follow.responsible_set', 'follow.step_set', 'follow.step_set'],
+            DB::table('account_audit_events')->where('event_type', 'like', 'follow.%')->orderBy('id')->pluck('event_type')->all());
+    }
+
+    public function test_the_course_is_for_new_projects_and_a_rejection_stops_after_the_message(): void
+    {
+        $project = $this->project('Accepted');
+        $expand = DB::table('project_subtypes')->where('name_en', 'Development/Expand')->value('id');
+        DB::table('projects')->where('id', $project)->update(['project_subtype_id' => $expand]);
+        $this->assertSame('no', collect($this->path($project)['steps'])->firstWhere('name_ar', 'دورة إدارة المشاريع')['applies']);
+
+        $rejected = $this->project('Rejected', 1);
+        $steps = collect($this->path($rejected)['steps']);
+        $this->assertSame('done', $steps->firstWhere('name_ar', 'قرار المشروع')['status']);
+        $this->assertSame('no', $steps->firstWhere('name_ar', 'عرض السعر')['applies']);
+        $this->assertSame(0, $steps->where('phase', '<>', 'study')->where('applies', 'yes')->count());
+    }
+
+    public function test_my_files_lists_the_volunteers_files_with_the_rejection_reminder_first(): void
+    {
+        $volunteer = $this->account('role.data-entry');
+        $study = $this->project('Under Review');
+        $rejected = $this->project('Rejected', 1);
+        DB::table('projects')->whereIn('id', [$study, $rejected])->update(['responsible_account_id' => $volunteer->id]);
+
+        $this->actingAs($volunteer);
+        $files = app(FollowPath::class)->files($volunteer, false);
+        $this->assertSame([$rejected, $study], array_column($files['rows'], 'id'));
+        $this->assertTrue($files['rows'][0]['urgent']);
+        Livewire::test(MyDesk::class)->assertSee(__('follow.desk.title'))->assertSee(__('follow.desk.urgent'))->assertSeeHtml('data-file="'.$study.'"');
+
+        // The administrator sees every file of the cities they manage, with the responsible name.
+        $this->actingAs($this->account('role.administrator'));
+        Livewire::test(MyDesk::class)->call('showAllFiles', true)->assertSeeHtml('data-file="'.$rejected.'"')->assertSee($volunteer->username);
+        $this->assertSame([], app(FollowPath::class)->files($this->account('role.administrator'), false)['rows']);
+    }
+
+    public function test_the_old_task_ticks_are_carried_over_once(): void
+    {
+        $project = $this->project('Under Review');
+        $task = DB::table('task_definitions')->where('name_ar', 'الطائفة')->value('id');
+        $this->assertNotNull($task);
+        DB::table('project_tasks')->where('project_id', $project)->delete();
+        DB::table('project_tasks')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project, 'task_definition_id' => $task,
+            'state' => 1, 'task_date' => '2026-11-02 10:00:00', 'created_at' => now(), 'updated_at' => now()]);
+        $step = $this->step('رأي الطائفة');
+
+        $this->artisan('follow:seed-from-old')->assertSuccessful();
+        $this->assertFalse(DB::table('project_follow_steps')->where('project_id', $project)->exists(), 'a report writes nothing');
+
+        $this->artisan('follow:seed-from-old', ['--write' => true])->assertSuccessful();
+        $row = DB::table('project_follow_steps')->where('project_id', $project)->where('follow_step_id', $step)->first();
+        $this->assertSame(['done', 'seeded', '2026-11-02'], [$row->status, $row->source, substr((string) $row->done_on, 0, 10)]);
+        $this->assertSame('done', collect($this->path($project)['steps'])->firstWhere('id', $step)['status']);
+
+        $this->artisan('follow:seed-from-old', ['--write' => true])->assertSuccessful();
+        $this->assertSame(1, DB::table('project_follow_steps')->where('project_id', $project)->count());
+    }
+}

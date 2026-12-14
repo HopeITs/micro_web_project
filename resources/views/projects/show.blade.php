@@ -39,6 +39,8 @@
             </div>
             @if($page['tracks'])
             <div class="hc-pj-panel" role="region" id="pj-panel-progress" data-tab-panel="progress" aria-labelledby="pj-tab-progress" x-show="tab === 'progress'" x-cloak>
+                {{-- X13.1: the new follow-up path; the old tasks card stays beside the state for comparison until the owner retires it. --}}
+                <livewire:project-follow-path :project-id="$project->id" />
                 <div class="hc-pj-columns">
                     <livewire:project-lifecycle :project-id="$project->id" />
                     <livewire:project-tasks :project-id="$project->id" />

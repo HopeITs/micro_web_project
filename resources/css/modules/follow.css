@@ -1,0 +1,24 @@
+/* X13.1 the follow-up path of a project and the "my files" desk card. */
+.hc-follow-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.hc-follow-assign { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hc-follow-assign .hc-select { min-width: 12rem; }
+.hc-follow-next { margin: 4px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--brand); background: var(--brand-soft); border-radius: 6px; }
+.hc-follow-steps { list-style: none; margin: 0; padding: 0; }
+.hc-follow-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-block-end: 1px solid var(--line); }
+.hc-follow-steps li:last-child { border-block-end: 0; }
+.hc-follow-mark { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: .8rem; border: 1px solid var(--line-strong); color: var(--muted); }
+.hc-follow-steps li.is-done .hc-follow-mark { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+.hc-follow-steps li.is-next .hc-follow-mark { color: var(--brand); border-color: var(--brand); }
+.hc-follow-steps li.is-next strong { color: var(--brand); }
+.hc-follow-steps li.is-later, .hc-follow-steps li.is-skipped { opacity: .62; }
+.hc-follow-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hc-follow-meta { font-size: .8rem; }
+.hc-follow-actions { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+@media (max-width: 640px) {
+    .hc-follow-steps li { flex-wrap: wrap; }
+    .hc-follow-actions { width: 100%; padding-inline-start: 32px; }
+}
+.hc-files-tabs { display: flex; gap: 6px; margin-block-end: 10px; }
+.hc-files-urgent td { background: var(--danger-soft); }
+.hc-files-urgent .hc-files-next { color: var(--danger); font-weight: 700; }
+.hc-desk-item.is-files { grid-column: 1 / -1; }

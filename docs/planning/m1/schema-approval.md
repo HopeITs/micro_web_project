@@ -158,3 +158,10 @@
 - **What it adds:** one table `website_stories`, one row per project: story, suffering, skills, latitude, longitude, website governorate, status, return note, sent date.
 - **SHA-256:** `b13884515beffa7c36dd3bbb215813c20f6f8a53d158220de4c5a75a98c1ad13`, covering [unified-schema-v1.13.json](unified-schema-v1.13.json).
 - **What this allows:** this table only. A database view for the website to read is not part of it.
+
+## Addendum v1.14 — follow-up path, team agenda, queues, funding tranches and complaints (X13)
+
+- **Approved by the user:** 14 December 2026 ("موافق، ابدأ"), on the plan `docs/planning/x13-follow-up-and-agenda/plan.md` that lists every table and column.
+- **What it adds:** the column `projects.responsible_account_id` (existing databases get it from `2026_12_14_000114_add_responsible_account_to_projects`) and twelve tables: `follow_steps`, `project_follow_steps`, `legal_queue_items`, `funding_tranches`, `logistics_queue_items`, `activity_kinds`, `activities`, `activity_assignees`, `monthly_targets`, `monthly_report_notes`, `complaints`, `complaint_replies`.
+- **SHA-256:** `79c0be9272ea98910c1577d1644e925c78e2427fb369df0f39ab73cb1042577c`, covering [unified-schema-v1.14.json](unified-schema-v1.14.json).
+- **What this allows:** these tables and this column only. `project_tasks` and `task_definitions` are unchanged until the old task board is removed by a later decision.

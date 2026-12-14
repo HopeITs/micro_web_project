@@ -95,6 +95,8 @@
                 @endif
                 @if($kind === 'waiting')
                     @include('desk.waiting')
+                @elseif($kind === 'files')
+                    @include('desk.files')
                 @elseif($kind === 'facts')
                     @include('desk.facts')
                 @elseif($kind === 'cities')

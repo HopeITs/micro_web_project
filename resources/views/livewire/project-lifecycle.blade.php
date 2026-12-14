@@ -35,6 +35,12 @@
                             @foreach($panel['donors'] as $donor)<option value="{{ $donor->id }}">{{ $name($donor->name_ar, $donor->name_en) }}</option>@endforeach
                         </select>
                     </x-hc.field>
+                    <x-hc.field x-show="state === '{{ $underReview }}'" x-cloak :label="__('follow.responsible')" for="lc-responsible" :error="$errors->first('change.responsible_id')" required>
+                        <select class="hc-select" id="lc-responsible" wire:model="change.responsible_id" x-bind:required="state === '{{ $underReview }}'">
+                            <option value="">—</option>
+                            @foreach($candidates as $candidate)<option value="{{ $candidate->id }}">{{ $candidate->username }}</option>@endforeach
+                        </select>
+                    </x-hc.field>
                 <x-hc.field :label="__('lifecycle.reason')" for="lc-reason" :error="$errors->first('change.reason_id')">
                     <select class="hc-select" id="lc-reason" wire:model="change.reason_id">
                         <option value="">{{ __('hc.not_set') }}</option>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Base\CityModel;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Table `disbursement_requests` (city).
@@ -29,5 +30,10 @@ class DisbursementRequest extends CityModel
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'project_id');
+    }
+
+    public function logisticsQueueItems(): HasMany
+    {
+        return $this->hasMany(LogisticsQueueItem::class, 'disbursement_request_id');
     }
 }

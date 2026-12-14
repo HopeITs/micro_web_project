@@ -30,6 +30,11 @@ class PurchaseRequest extends CityModel
         return $this->belongsTo(Project::class, 'project_id');
     }
 
+    public function logisticsQueueItems(): HasMany
+    {
+        return $this->hasMany(LogisticsQueueItem::class, 'purchase_request_id');
+    }
+
     public function purchaseRequestItems(): HasMany
     {
         return $this->hasMany(PurchaseRequestItem::class, 'purchase_request_id');

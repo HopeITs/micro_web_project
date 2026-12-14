@@ -1,0 +1,76 @@
+@php($roleName = fn (?string $role) => $role === null ? __('follow.anyone') : __('admin.bundles.'.$role))
+<div id="follow-path">
+@if($card !== null)
+<x-hc.card :title="__('follow.title')">
+    @if($notice !== '')<x-hc.alert type="success" style="margin-block-end:12px" role="status">{{ $notice }}</x-hc.alert>@endif
+    <p class="muted" style="margin:0 0 8px">{{ __('follow.intro') }}</p>
+
+    <div class="hc-follow-head">
+        <div>
+            <span class="muted">{{ __('follow.responsible') }}:</span>
+            <strong data-follow-responsible>{{ $card['responsible'] ?? __('follow.no_responsible') }}</strong>
+        </div>
+        @if($card['canAssign'])
+            <form wire:submit="assign" class="hc-follow-assign">
+                <label class="visually-hidden" for="fp-responsible">{{ __('follow.choose') }}</label>
+                <select class="hc-select" id="fp-responsible" wire:model="responsible">
+                    <option value="">{{ __('follow.choose') }}</option>
+                    @foreach($card['candidates'] as $c)<option value="{{ $c->id }}">{{ $c->username }}</option>@endforeach
+                </select>
+                <x-hc.button type="submit" size="sm" variant="secondary" wire:loading.attr="disabled" wire:target="assign">{{ __('follow.assign') }}</x-hc.button>
+            </form>
+            @error('responsible_id')<p class="hc-error" role="alert">{{ $message }}</p>@enderror
+        @endif
+    </div>
+
+    @if($card['total'] > 0)
+        <p class="muted" style="margin:12px 0 6px" data-follow-progress>{{ __('follow.progress', ['done' => $card['done'], 'total' => $card['total']]) }}</p>
+        <div class="hc-progress" style="margin-block-end:12px"><span style="width: {{ round($card['done'] / $card['total'] * 100) }}%"></span></div>
+    @endif
+    <p class="hc-follow-next" data-follow-next>
+        @if($card['next'])<span class="muted">{{ __('follow.next') }}:</span> <strong>{{ $card['next']['name'] }}</strong>@else<strong>{{ __('follow.complete') }}</strong>@endif
+    </p>
+
+    @foreach(['study', 'accepted', 'financed'] as $phase)
+        @php($rows = collect($card['steps'])->where('phase', $phase))
+        @if($rows->isNotEmpty())
+        <h3 style="font-size:.9rem;margin:14px 0 6px">{{ __('follow.phase.'.$phase) }}</h3>
+        <ol class="hc-follow-steps">
+            @foreach($rows as $step)
+                @php($isNext = $card['next'] && $card['next']['id'] === $step['id'])
+                <li @class(['is-done' => $step['status'] === 'done', 'is-skipped' => $step['status'] === 'not_needed' || $step['applies'] === 'no', 'is-later' => $step['applies'] === 'later', 'is-next' => $isNext])
+                    data-step="{{ $step['id'] }}" data-status="{{ $step['applies'] === 'yes' ? $step['status'] : $step['applies'] }}">
+                    <span class="hc-follow-mark" aria-hidden="true">@if($step['status'] === 'done' && $step['applies'] === 'yes')✓@elseif($isNext)●@else○@endif</span>
+                    <div class="hc-follow-body">
+                        <strong>{{ $step['name'] }}</strong>
+                        <span class="muted hc-follow-meta">
+                            @if($step['applies'] === 'later'){{ __('follow.later') }}
+                            @elseif($step['applies'] === 'no'){{ __('follow.not_applicable') }}
+                            @else
+                                {{ __('follow.status.'.$step['status']) }}@if($step['status'] !== 'open' && $step['source']) · {{ __('follow.source.'.$step['source']) }}@endif
+                                @if($step['done_on']) · <bdi class="num" dir="ltr">{{ \Illuminate\Support\Str::limit((string) $step['done_on'], 10, '') }}</bdi>@endif
+                                @if($step['status'] === 'open' && $step['proved']) · {{ __('follow.overruled') }}@endif
+                            @endif
+                            · {{ __('follow.role', ['role' => $roleName($step['role'])]) }}
+                        </span>
+                        @if(in_array($step['proof'], ['responsible', 'decision'], true) && $step['applies'] === 'yes' && $step['status'] === 'open')
+                            <span class="hc-hint">{{ __('follow.set_elsewhere.'.$step['proof']) }}</span>
+                        @endif
+                    </div>
+                    @if($step['can'])
+                        <div class="hc-follow-actions" role="group" aria-label="{{ $step['name'] }}">
+                            @foreach(['done', 'open', 'not_needed'] as $status)
+                                @if($status !== $step['status'])
+                                    <x-hc.button size="sm" :variant="$status === 'done' ? 'primary' : 'ghost'" wire:click="mark({{ $step['id'] }}, '{{ $status }}')" wire:loading.attr="disabled" wire:target="mark" data-mark="{{ $status }}">{{ __('follow.actions.'.$status) }}</x-hc.button>
+                                @endif
+                            @endforeach
+                        </div>
+                    @endif
+                </li>
+            @endforeach
+        </ol>
+        @endif
+    @endforeach
+</x-hc.card>
+@endif
+</div>

@@ -23,7 +23,7 @@ return [
     'edit' => 'Arrange my desk', 'done' => 'Done', 'edit_hint' => 'Drag a card by its handle or move it with the arrows, and hide what you do not need. Every change is saved at once.',
     'presets' => 'Ready layout:', 'preset' => ['essentials' => 'Essentials', 'work' => 'Daily work', 'numbers' => 'Numbers'], 'reset' => 'Back to default',
     'hidden_cards' => 'Hidden cards:', 'move_up' => 'Move up', 'move_down' => 'Move down', 'hide' => 'Hide',
-    'card' => ['waiting' => 'Waiting on me', 'facts' => 'Your cities in numbers', 'cities' => 'By city', 'recent' => 'Latest applications'],
+    'card' => ['waiting' => 'Waiting on me', 'files' => 'My files', 'facts' => 'Your cities in numbers', 'cities' => 'By city', 'recent' => 'Latest applications'],
     'all_hidden' => 'Every card is hidden', 'all_hidden_hint' => 'Press "Arrange my desk" to show what you want.',
     'pin' => 'Add to my desk', 'pinned' => 'On my desk', 'pin_full' => 'Your desk holds :count projects. Remove one to add another.',
 ];

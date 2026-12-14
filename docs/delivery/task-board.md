@@ -4,12 +4,12 @@
 
 ## X13: Follow-up path, team agenda, lawyer and logistics queues (Gabi's tool merged in) — 14 December 2026
 
-Plan and schema addendum v1.14 (draft): [x13-follow-up-and-agenda](../planning/x13-follow-up-and-agenda/plan.md).
+Plan and schema addendum v1.14 (approved 14 Dec, "موافق، ابدأ"): [x13-follow-up-and-agenda](../planning/x13-follow-up-and-agenda/plan.md).
 
 | Task | State |
 |---|---|
-| X13.0 Analysis of Gabi's tool, owner decisions of 14 Dec, step ← proof table, schema addendum v1.14 | written; waiting for the owner's approval. No code before it |
-| X13.1 Follow-up path (responsible volunteer, ordered steps, next step on the desk, rejection reminder, seed from old tasks) | not started (first priority) |
+| X13.0 Analysis of Gabi's tool, owner decisions of 14 Dec, step ← proof table, schema addendum v1.14 | approved by the owner 14 Dec; v1.14 migrations and models generated |
+| X13.1 Follow-up path (responsible volunteer, ordered steps, next step on the desk, rejection reminder, seed from old tasks) | built, tested locally: 22 steps (`FollowStepDefaults`) computed from the records at read time, manual decisions stored in `project_follow_steps`; path card on the project's state tab; Under Review asks for the responsible volunteer; desk card "My files" (mine / all for managers, rejected without message first); `php artisan follow:seed-from-old` (report, `--write`). Open: how the first/second committee map to the old team meeting and committee; the daily e-mail reminder is not built (the desk row is the reminder); old board kept for comparison |
 | X13.2 Activity agenda | waiting for the owner's list of activity names (internal / external) |
 | X13.3–X13.7 Monthly plan and report, lawyer and logistics queues with printing from the row, funding tranches, complaints, removing the old board | not started |
 

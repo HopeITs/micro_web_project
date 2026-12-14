@@ -2,6 +2,17 @@
 
 - 10 Dec local Laragon: use the PHP 8.5 PDO MySQL constant so its deprecation warning cannot corrupt Livewire JavaScript. Checked the HTTPS asset on `micro_web_project.test` with `node --check` and Laravel startup on PHP 8.4 and 8.5. Signed-in browser save and online verification pending.
 
+## X13: Follow-up path, team agenda, lawyer and logistics queues (Gabi's tool merged in) — 14 December 2026
+
+Plan and schema addendum v1.14 (draft): [x13-follow-up-and-agenda](../planning/x13-follow-up-and-agenda/plan.md).
+
+| Task | State |
+|---|---|
+| X13.0 Analysis of Gabi's tool, owner decisions of 14 Dec, step ← proof table, schema addendum v1.14 | written; waiting for the owner's approval. No code before it |
+| X13.1 Follow-up path (responsible volunteer, ordered steps, next step on the desk, rejection reminder, seed from old tasks) | not started (first priority) |
+| X13.2 Activity agenda | waiting for the owner's list of activity names (internal / external) |
+| X13.3–X13.7 Monthly plan and report, lawyer and logistics queues with printing from the row, funding tranches, complaints, removing the old board | not started |
+
 ## X12: Fadi's notes and the projects map — 11 December 2026
 
 Plan for the website link: [x12-website-link](../planning/x12-website-link/plan.md).

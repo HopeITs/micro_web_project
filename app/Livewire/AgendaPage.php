@@ -79,17 +79,17 @@ class AgendaPage extends Component
 
     public function mount(): void
     {
-        // From the project page's "add activity": the form opens with that project and its next activity.
-        $for = request()->integer('project');
-        if ($for > 0 && app(Agenda::class)->canAdd(auth()->user())) {
-            $this->add(null, $for);
-        }
         // Records saved anywhere since the last visit: their activities become done, or are created (announced on the page).
         $agenda = app(Agenda::class);
         $this->auto = app(ActivityProof::class)->sync(auth()->user(), $agenda->cities(auth()->user())->pluck('id')->map(fn ($i) => (int) $i)->all(), $agenda);
         $this->month = preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $this->month) === 1 ? $this->month : now()->format('Y-m');
         $this->day = $this->validDay($this->day) ? $this->day : (now()->format('Y-m') === $this->month ? now()->toDateString() : $this->month.'-01');
         in_array($this->tab, ['mine', 'team'], true) || $this->tab = 'mine';
+        // After the day is known: from the project page's "add activity": the form opens with that project and its next activity.
+        $for = request()->integer('project');
+        if ($for > 0 && app(Agenda::class)->canAdd(auth()->user())) {
+            $this->add(null, $for);
+        }
     }
 
     private function validDay(string $day): bool

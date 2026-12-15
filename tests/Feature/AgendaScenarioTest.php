@@ -206,8 +206,9 @@ class AgendaScenarioTest extends TestCase
         $html = $this->get('/ar/agenda?project='.$project)->assertOk()->getContent();
         $this->assertStringContainsString('data-picked="'.$project.'"', $html);
         $this->assertStringContainsString('data-kind-guessed', $html);
+        $this->assertStringContainsString('data-picked="'.$project.'"', $html);
         $this->assertLessThan(strpos($html, 'id="ag-kind"'), strpos($html, 'data-project-picker'), 'the project comes before the activity');
-        Livewire::withQueryParams(['project' => $project])->test(AgendaPage::class)->assertSet('form.kind_id', (string) $next)->assertSet('form.project_id', (string) $project);
+        Livewire::withQueryParams(['project' => $project])->test(AgendaPage::class)->assertSet('form.on_date', now()->toDateString())->assertSet('form.kind_id', (string) $next)->assertSet('form.project_id', (string) $project);
 
         // Planned, it shows on the project page with its status; the page offers to add another.
         $id = app(Agenda::class)->save($volunteer, ['kind_id' => $next, 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];

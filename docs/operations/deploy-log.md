@@ -18,4 +18,5 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-15 | Claude | db9b35e | start — X13 activities follow records: migrate (only 000117, data-only follow_steps proofs), CSS build, caches |
 | 2026-12-15 | Claude | db9b35e / 83d7997 | end — migration 000117 applied (data only), CSS built, caches rebuilt; online: record window AR/EN, done refused under status, plan page, path page, log clean; no records written |
 | 2026-12-15 | Codex | 42a5ca9 | start — X14 Arabic/English audit-event label correction only; no migration or historical data writes |
+| 2026-12-15 | Codex | 02b242f | end — audit labels verified through the live application in AR/EN; schema ready and restored tables still empty. Signed-in browser acceptance remains open (browser unavailable in this chat). |
 | 2026-12-16 | Claude | dedaaa0 | start — project-first agenda form, project step guide, registrations; no migration |

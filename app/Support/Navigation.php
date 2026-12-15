@@ -64,6 +64,8 @@ final class Navigation
             ['key' => 'follow', 'icon' => 'task', 'route' => 'follow.index', 'capability' => 'tasks.view'],
             // X13.2: the team agenda.
             ['key' => 'agenda', 'icon' => 'calendar', 'route' => 'agenda.index', 'capability' => 'tasks.view'],
+            // X13.3: the monthly plan and report.
+            ['key' => 'plan', 'icon' => 'chart', 'route' => 'plan.index', 'capability' => 'tasks.view'],
             ['key' => 'tasks', 'icon' => 'task', 'route' => 'tasks.board', 'capability' => 'tasks.view'],
             ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view'],
             ['key' => 'papers', 'icon' => 'printer', 'route' => 'papers.index', 'capability' => 'projects.view'],

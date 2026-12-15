@@ -290,7 +290,11 @@ final class Agenda
         $path = $this->path->paths(collect([$row]))[(int) $row->id];
         $home = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $row->id)->whereNull('a.deleted_at')
             ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->value('pe.home_address');
-        $nextKind = $dressed['next_id'] === null ? null : DB::table('activity_kinds')->where('follow_step_id', $dressed['next_id'])->where('is_active', true)->orderBy('sort_order')->value('id');
+        // The activity to guess: that of the first open step that has one (the responsible volunteer or the decision has none).
+        $withKind = DB::table('activity_kinds')->where('is_active', true)->whereNotNull('follow_step_id')->orderBy('sort_order')->pluck('id', 'follow_step_id');
+        $open = collect($path['steps'])->where('applies', 'yes')->where('status', 'open')->pluck('id')->map(fn ($i) => (int) $i);
+        $first = $dressed['next_id'] !== null && isset($withKind[$dressed['next_id']]) ? (int) $dressed['next_id'] : $open->first(fn ($id) => isset($withKind[$id]));
+        $nextKind = $first === null ? null : $withKind[$first];
 
         return $dressed + [
             'next_kind_id' => $nextKind === null ? null : (int) $nextKind,

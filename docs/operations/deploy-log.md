@@ -16,3 +16,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-15 | Codex | 1137789 / 65bd940 / 3b6bb35 | start — X14 restored items: approved v1.15 migration, role capability sync and online verification; historical Excel writes excluded |
 | 2026-12-15 | Codex | a2e4924 | end — X14 v1.15 migration applied (batch 8), 218 role grants added, caches rebuilt, financial hashes unchanged; AR/EN login 200 and restored routes redirect to login. Signed-in browser acceptance remains OPEN: local browser access unavailable after reconnect. No historical import. |
 | 2026-12-15 | Claude | db9b35e | start — X13 activities follow records: migrate (only 000117, data-only follow_steps proofs), CSS build, caches |
+| 2026-12-15 | Claude | db9b35e / 83d7997 | end — migration 000117 applied (data only), CSS built, caches rebuilt; online: record window AR/EN, done refused under status, plan page, path page, log clean; no records written |

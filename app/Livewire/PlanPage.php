@@ -6,6 +6,8 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Services\AccountAccess;
+use App\Services\Agenda\ActivityProof;
+use App\Services\Agenda\Agenda;
 use App\Services\Agenda\MonthlyReport;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
@@ -38,10 +40,18 @@ class PlanPage extends Component
 
     public string $notice = '';
 
+    /** What the automatic update of the agenda changed on opening (safety notice). */
+    public string $auto = '';
+
     public function mount(): void
     {
         MonthlyReport::validMonth($this->month) || $this->month = now()->format('Y-m');
         in_array($this->tab, ['plan', 'report'], true) || $this->tab = 'plan';
+        // The plan counts done activities: bring the agenda in line with the saved records first, and say what changed (safety notice).
+        $agenda = app(Agenda::class);
+        $auto = app(ActivityProof::class)->sync(auth()->user(), $agenda->cities(auth()->user())->pluck('id')->map(fn ($i) => (int) $i)->all(), $agenda);
+        $n = count($auto['done']) + count($auto['created']);
+        $this->auto = $n === 0 ? '' : __('plan.auto_synced', ['done' => count($auto['done']), 'created' => count($auto['created'])]);
     }
 
     public function shiftMonth(int $by): void

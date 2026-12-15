@@ -3,6 +3,8 @@
 // X13.3: the monthly plan and the monthly report.
 return [
     'title' => 'Monthly plan and report',
+    'auto_synced' => 'Before counting, the agenda was updated from saved records: :done activities marked done and :created created (marked "Automatic").',
+    'auto_see' => 'See them in the agenda',
     'intro' => 'Each activity\'s target for the month against what the agenda shows done, and the month\'s report for the project manager.',
     'tabs' => ['plan' => 'Monthly plan', 'report' => 'Monthly report'],
     'this_month' => 'This month', 'print' => 'Print', 'cities' => 'Cities', 'all_cities' => 'All cities',

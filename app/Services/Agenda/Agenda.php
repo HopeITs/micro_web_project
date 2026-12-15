@@ -159,7 +159,7 @@ final class Agenda
                 'project_id' => $r->project_id === null ? null : (int) $r->project_id,
                 'project' => $r->project_id === null ? null : ProjectNumberAllocator::display((string) $r->code, (int) $r->project_number),
                 'beneficiary' => $r->project_id === null ? null : ($beneficiaries[$r->project_id] ?? null),
-                'step' => $step['name'] ?? null, 'team' => $team, 'can_edit' => $canEdit,
+                'step' => $step['name'] ?? null, 'team' => $team, 'can_edit' => $canEdit, 'auto' => $r->created_by_account_id === null,
             ];
         }
 
@@ -335,8 +335,12 @@ final class Agenda
         }
         $results[] = 'none';
         $en = app()->getLocale() === 'en';
+        // The committee's date in the checklist is written on saving when it is missing; the window says so beforehand.
+        $proofs = app(ActivityProof::class);
+        $proof = $proofs->proofOf(DB::table('activity_kinds')->where('id', $row['kind_id'])->first());
+        $records = $proof !== null && ! $proofs->has($row['project_id'], $proof) ? __('agenda.proof.labels.'.$proof).' '.$row['on_date'] : null;
 
-        return ['activity' => $row, 'stage' => $stage, 'results' => $results, 'can_decide' => $panel['canManage'],
+        return ['activity' => $row, 'stage' => $stage, 'results' => $results, 'can_decide' => $panel['canManage'], 'records' => $records,
             'state' => $panel['current'] === null ? null : ($en ? $panel['current']->state_en : $panel['current']->state_ar),
             'reasons' => $panel['reasons']->map(fn ($r) => ['id' => (int) $r->id, 'name' => $en && $r->name_en ? $r->name_en : $r->name_ar])->all(),
             'donors' => $panel['donors']->map(fn ($d) => ['id' => (int) $d->id, 'name' => $en && $d->name_en ? $d->name_en : $d->name_ar])->all(),
@@ -375,12 +379,19 @@ final class Agenda
                     $lifecycle->version($project, $lifecycle->history($row['project_id'])));
                 $state = $target->name_ar;
             }
+            // The committee's record is its date in the checklist: written now when missing, and said in the notice.
+            $proofs = app(ActivityProof::class);
+            $proof = $proofs->proofOf(DB::table('activity_kinds')->where('id', $row['kind_id'])->first());
+            $filled = null;
+            if ($proof !== null && ! $proofs->has($row['project_id'], $proof)) {
+                $filled = $proofs->fill($account, $row, $proof, ['date' => $row['on_date']]);
+            }
             $written = __('agenda.committee.results.'.$result, [], 'ar').($note === null ? '' : ' — '.$note);
             $saved = $this->save($account, ['kind_id' => $row['kind_id'], 'on_date' => $row['on_date'], 'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'],
                 'project_id' => $row['project_id'], 'city_id' => $row['city_id'], 'place' => $row['place'], 'status' => 'done', 'note' => $row['note'],
                 'result' => trim(($row['result'] ? $row['result']."\n" : '').$written), 'team' => array_column($row['team'], 'id')], $row['id']);
 
-            return ['step' => $saved['step'], 'state' => $state];
+            return ['step' => $saved['step'], 'state' => $state, 'filled' => $filled];
         });
     }
 
@@ -453,6 +464,14 @@ final class Agenda
             if ($before === null || ! $before['can_edit']) {
                 $this->audit->record($account->id, 'access.denied', 'denied', $before['city_id'] ?? null);
                 abort(403);
+            }
+        }
+        // Done only with its record (owner, 15 Dec 2026): a visit needs its visit in the checklist, a price quote its quote, and so on.
+        if ($status === 'done' && $projectId !== null && $kind !== null && ($before === null || $before['stored_status'] !== 'done')) {
+            $proofs = app(ActivityProof::class);
+            $proof = $proofs->proofOf($kind);
+            if ($proof !== null && ! $proofs->has($projectId, $proof)) {
+                $errors['form.status'] = __('agenda.proof.required', ['record' => __('agenda.proof.labels.'.$proof)]);
             }
         }
         if ($errors !== []) {

@@ -86,3 +86,8 @@
 .hc-person.is-nobody { border-color: var(--danger); }
 .hc-person.is-nobody .hc-person-avatar { background: var(--danger-soft); color: var(--danger); }
 .hc-person.is-stuck:not(.is-on) .hc-person-avatar { background: var(--warn-soft, var(--surface-2)); }
+
+/* Safety notice of automatic changes (owner, 15 Dec 2026) */
+.hc-agenda-auto-head { display: block; margin-block: 6px 2px; font-weight: 600; }
+.hc-agenda-auto-list { margin: 0 0 8px; padding-inline-start: 18px; }
+.hc-agenda-auto-list li { margin-block: 2px; }

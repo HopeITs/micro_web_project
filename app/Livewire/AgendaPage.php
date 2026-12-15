@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
+use App\Services\Agenda\ActivityProof;
 use App\Services\Agenda\Agenda;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
@@ -64,6 +65,12 @@ class AgendaPage extends Component
 
     public string $notice = '';
 
+    /** What the automatic update changed when the page opened (A1 + A2), shown until dismissed. @var array{done: list<array<string, mixed>>, created: list<array<string, mixed>>} */
+    public array $auto = ['done' => [], 'created' => []];
+
+    /** The «done» window asking for the activity's record: null closed. @var ?array<string, mixed> */
+    public ?array $proofWin = null;
+
     /** What is typed in the project box of the form. */
     public string $projectQ = '';
 
@@ -72,6 +79,9 @@ class AgendaPage extends Component
 
     public function mount(): void
     {
+        // Records saved anywhere since the last visit: their activities become done, or are created (announced on the page).
+        $agenda = app(Agenda::class);
+        $this->auto = app(ActivityProof::class)->sync(auth()->user(), $agenda->cities(auth()->user())->pluck('id')->map(fn ($i) => (int) $i)->all(), $agenda);
         $this->month = preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $this->month) === 1 ? $this->month : now()->format('Y-m');
         $this->day = $this->validDay($this->day) ? $this->day : (now()->format('Y-m') === $this->month ? now()->toDateString() : $this->month.'-01');
         in_array($this->tab, ['mine', 'team'], true) || $this->tab = 'mine';
@@ -161,19 +171,75 @@ class AgendaPage extends Component
         $this->cancel();
     }
 
-    /** Marks an activity done from the day sheet (the same save, so the step of the path is ticked too). */
+    public function dismissAuto(): void
+    {
+        $this->auto = ['done' => [], 'created' => []];
+    }
+
+    /** The record is missing: the «done» window asks for it (B1) or sends to its page (B2). */
+    private function needsRecord(int $id): bool
+    {
+        $agenda = app(Agenda::class);
+        $row = $agenda->find(auth()->user(), $id);
+        if ($row === null || $row['project_id'] === null) {
+            return false;
+        }
+        $proofs = app(ActivityProof::class);
+        $proof = $proofs->proofOf($agenda->kinds()->firstWhere('id', $row['kind_id']) ?? (object) ['follow_step_id' => null]);
+        if ($proof === null || $proofs->has($row['project_id'], $proof)) {
+            return false;
+        }
+        $this->resetErrorBag();
+        $this->proofWin = ['id' => $id, 'proof' => $proof, 'data' => $proofs->window(auth()->user(), $row, $proof)['defaults']];
+
+        return true;
+    }
+
+    public function closeProof(): void
+    {
+        $this->proofWin = null;
+        $this->resetErrorBag();
+    }
+
+    /** Records what the window asked for (into the checklist), then marks the activity done. */
+    public function saveProof(): void
+    {
+        abort_if($this->proofWin === null, 422);
+        $this->resetErrorBag();
+        $agenda = app(Agenda::class);
+        $row = $agenda->find(auth()->user(), (int) $this->proofWin['id']);
+        abort_unless($row !== null && $row['can_edit'], 403);
+        $recorded = app(ActivityProof::class)->fill(auth()->user(), $row, (string) $this->proofWin['proof'], (array) $this->proofWin['data']);
+        $this->proofWin = null;
+        $this->edit((int) $row['id']);
+        $this->form['status'] = 'done';
+        $this->save();
+        $this->notice = __('agenda.proof.recorded', ['record' => $recorded]).' '.$this->notice;
+    }
+
+    /** Marks an activity done from the day sheet (the same save, so the step of the path is ticked too); a committee or a missing record opens its window first. */
     public function markDone(int $id): void
+    {
+        if ($this->committeeOrRecord($id)) {
+            return;
+        }
+        $this->edit($id);
+        $this->form['status'] = 'done';
+        $this->save();
+    }
+
+    /** A committee opens its result window; an activity without its record opens the record window. */
+    private function committeeOrRecord(int $id): bool
     {
         $window = app(Agenda::class)->committeeWindow(auth()->user(), $id);
         if ($window !== null) {
             $this->resetErrorBag();
             $this->decision = ['id' => $id, 'result' => $window['results'][0], 'reason_id' => '', 'note' => '', 'recheck' => '', 'donor_id' => (string) ($window['donor_id'] ?? '')];
 
-            return;
+            return true;
         }
-        $this->edit($id);
-        $this->form['status'] = 'done';
-        $this->save();
+
+        return $this->needsRecord($id);
     }
 
     public function delete(int $id): void
@@ -279,8 +345,9 @@ class AgendaPage extends Component
 
             return;
         }
-        $this->notice = $done['state'] === null ? ($done['step'] === null ? __('agenda.saved') : __('agenda.saved_step', ['step' => $done['step']]))
-            : __('agenda.committee.saved', ['state' => $done['state']]);
+        $this->notice = ($done['state'] === null ? ($done['step'] === null ? __('agenda.saved') : __('agenda.saved_step', ['step' => $done['step']]))
+            : __('agenda.committee.saved', ['state' => $done['state']]))
+            .($done['filled'] === null ? '' : ' '.__('agenda.proof.auto_filled', ['record' => $done['filled']]));
         $this->decision = null;
     }
 
@@ -376,6 +443,11 @@ class AgendaPage extends Component
             }
         }
         $window = $this->decision === null ? null : $agenda->committeeWindow($account, (int) $this->decision['id']);
+        $proofWindow = null;
+        if ($this->proofWin !== null && ($proofRow = $agenda->find($account, (int) $this->proofWin['id'])) !== null) {
+            $proofWindow = app(ActivityProof::class)->window($account, $proofRow, (string) $this->proofWin['proof']) + ['activity' => $proofRow,
+                'filled' => app(ActivityProof::class)->filledDate((int) $proofRow['project_id'], (string) $this->proofWin['proof'])];
+        }
         $counts = array_count_values(array_column($rows, 'status'));
 
         return view('livewire.agenda-page', [
@@ -384,7 +456,7 @@ class AgendaPage extends Component
             'kinds' => $agenda->kinds(), 'canAdd' => $agenda->canAdd($account), 'counts' => $counts,
             'manageCities' => app(AccountAccess::class)->cities($account, 'tasks.manage')->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all(),
             'candidates' => $formCity === 0 ? collect() : $agenda->candidates($formCity), 'today' => now()->toDateString(),
-            'smart' => $form, 'window' => $window,
+            'smart' => $form, 'window' => $window, 'proofWindow' => $proofWindow,
         ]);
     }
 }

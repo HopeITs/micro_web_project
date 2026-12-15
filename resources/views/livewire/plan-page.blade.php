@@ -6,6 +6,7 @@
 @endphp
 <div data-plan-page>
     @if($notice !== '')<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
+    @if($auto !== '')<x-hc.alert type="warning" :title="__('agenda.proof.auto.title')" data-auto-notice>{{ $auto }} <a href="{{ route('agenda.index', ['locale' => app()->getLocale()]) }}">{{ __('plan.auto_see') }}</a></x-hc.alert>@endif
 
     <x-hc.card :flush="true">
         <div class="hc-agenda-head hc-plan-head">

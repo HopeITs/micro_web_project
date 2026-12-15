@@ -82,9 +82,13 @@ class AgendaScenarioTest extends TestCase
         $this->assertSame(['scheduled', $project], [DB::table('activities')->value('status'), (int) DB::table('activities')->value('project_id')]);
         $this->assertSame('open', $this->stepStatus($project, 'زيارة المحل'));
 
-        // It shows on the desk, then "done" ticks the step of the path.
+        // It shows on the desk; "done" first asks for the visit itself (the checklist record), then ticks the step of the path.
         Livewire::test(MyDesk::class)->assertSeeHtml('data-desk-activity="'.$activity.'"');
-        $page->call('markDone', $activity)->assertSee(__('agenda.saved_step', ['step' => 'زيارة المحل']));
+        $page->call('markDone', $activity)->assertSeeHtml('data-proof="checklist_shop_visit"');
+        $this->assertSame('scheduled', DB::table('activities')->value('status'));
+        $page->set('proofWin.data.visitor_1', (string) $this->teamMember())->call('saveProof')->assertHasNoErrors()
+            ->assertSee(__('agenda.proof.recorded', ['record' => __('agenda.proof.labels.checklist_shop_visit')]));
+        $this->assertSame($today, substr((string) DB::table('checklists')->where('project_id', $project)->whereNull('deleted_at')->value('project_visit_date'), 0, 10));
         $this->assertSame('done', DB::table('activities')->value('status'));
         $this->assertSame('done', $this->stepStatus($project, 'زيارة المحل'));
 
@@ -101,25 +105,108 @@ class AgendaScenarioTest extends TestCase
 
     public function test_an_activity_set_back_from_done_takes_its_tick_back(): void
     {
-        $volunteer = $this->account('role.data-entry');
+        // The lawyer check has no record of its own: "done" ticks the step by hand, and going back takes the tick away.
+        $volunteer = $this->account('role.administrator');
         [$project] = $this->project();
+        $this->state($project, 'Accepted');
         $this->actingAs($volunteer);
-        $id = app(Agenda::class)->save($volunteer, ['kind_id' => $this->kind('زيارة محل'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
-        $page = Livewire::test(AgendaPage::class)->call('markDone', $id);
-        $this->assertSame('done', $this->stepStatus($project, 'زيارة المحل'));
+        $id = app(Agenda::class)->save($volunteer, ['kind_id' => $this->kind('كشف محامي'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
+        $page = Livewire::test(AgendaPage::class)->call('markDone', $id)->assertHasNoErrors();
+        $this->assertSame('done', $this->stepStatus($project, 'كشف المحامي'));
 
-        // Back to scheduled: the activity shows scheduled and the step is open again.
         $page->call('edit', $id)->set('form.status', 'scheduled')->call('save')->assertHasNoErrors()
             ->assertSeeHtml('data-activity="'.$id.'" data-status="scheduled"');
-        $this->assertSame('open', $this->stepStatus($project, 'زيارة المحل'));
+        $this->assertSame('open', $this->stepStatus($project, 'كشف المحامي'));
+    }
 
-        // A step proved by a record stays done: then the activity shows done because of it.
-        $page->call('markDone', $id);
-        DB::table('checklists')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project,
-            'person_id' => DB::table('project_applicants')->where('project_id', $project)->value('person_id'), 'project_visit_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
-        $page->call('edit', $id)->set('form.status', 'scheduled')->call('save');
-        $this->assertSame('done', $this->stepStatus($project, 'زيارة المحل'));
-        $this->assertTrue(app(Agenda::class)->find($volunteer, $id)['by_step']);
+    public function test_done_needs_its_record_and_records_make_activities_done(): void
+    {
+        $volunteer = $this->account('role.data-entry');
+        [$project, $number] = $this->project();
+        $city = (int) DB::table('projects')->where('id', $project)->value('city_id');
+        $person = (int) DB::table('project_applicants')->where('project_id', $project)->value('person_id');
+        $this->actingAs($volunteer);
+        $agenda = app(Agenda::class);
+
+        // Saved as done without its record: refused, with the record named.
+        try {
+            $agenda->save($volunteer, ['kind_id' => $this->kind('زيارة منزل'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'status' => 'done', 'team' => [$volunteer->id]]);
+            $this->fail('done without the home visit was saved');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertStringContainsString(__('agenda.proof.labels.checklist_home_visit'), $e->errors()['form.status'][0]);
+        }
+        // A kind without a record (a meeting) is saved done as before.
+        $agenda->save($volunteer, ['kind_id' => $this->kind('اجتماع'), 'on_date' => now()->toDateString(), 'city_id' => $city, 'status' => 'done', 'team' => [$volunteer->id]]);
+
+        // A1: an open activity becomes done when its record is saved elsewhere, and the page says so.
+        $home = $agenda->save($volunteer, ['kind_id' => $this->kind('زيارة منزل'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
+        DB::table('checklists')->insert(['city_id' => $city, 'project_id' => $project, 'person_id' => $person, 'home_visit_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        // A2: a church opinion saved today with no planned activity creates a done one, marked automatic.
+        DB::table('checklist_member_opinions')->insert(['city_id' => $city, 'person_id' => $person, 'checklist_member_id' => $this->church($city), 'location' => 'k', 'notes' => 'موافقة',
+            'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $page = Livewire::test(AgendaPage::class)->assertSeeHtml('data-auto-notice')->assertSeeHtml('data-auto="done"')->assertSeeHtml('data-auto="created"')
+            ->assertSee(__('agenda.proof.auto.title'))->assertSee($number);
+        $this->assertSame('done', DB::table('activities')->where('id', $home)->value('status'));
+        $this->assertStringContainsString('تلقائي', (string) DB::table('activities')->where('id', $home)->value('result'));
+        $created = DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('رأي الطائفة'))->first();
+        $this->assertSame(['done', null], [$created->status, $created->created_by_account_id]);
+        $page->set('tab', 'team')->assertSeeHtml('data-auto-badge');
+        $this->assertSame(1, DB::table('account_audit_events')->where('event_type', 'agenda.synced')->count());
+
+        // Once said, nothing more to say; a deleted automatic activity is not created again.
+        Livewire::test(AgendaPage::class)->assertDontSeeHtml('data-auto-notice');
+        $agenda->delete($this->account('role.administrator'), (int) $created->id); // an automatic activity has no creator: the city's manager deletes it
+        Livewire::test(AgendaPage::class)->assertDontSeeHtml('data-auto-notice');
+        $this->assertSame(1, DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('رأي الطائفة'))->count());
+    }
+
+    public function test_the_done_window_records_the_church_opinion_or_sends_to_the_page(): void
+    {
+        $volunteer = $this->account('role.data-entry');
+        [$project] = $this->project();
+        $city = (int) DB::table('projects')->where('id', $project)->value('city_id');
+        DB::table('checklist_member_opinions')->whereIn('person_id', DB::table('project_applicants')->where('project_id', $project)->pluck('person_id'))->update(['deleted_at' => now()]);
+        $this->actingAs($volunteer);
+        $agenda = app(Agenda::class);
+        $this->church($city);
+        $church = $agenda->save($volunteer, ['kind_id' => $this->kind('رأي الطائفة'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
+
+        $page = Livewire::test(AgendaPage::class)->call('markDone', $church)->assertSeeHtml('data-proof="church_opinion"')
+            ->call('saveProof')->assertHasErrors('proof.text');
+        $page->set('proofWin.data.text', 'الطائفة موافقة')->call('saveProof')->assertHasNoErrors()->assertSeeHtml('data-activity="'.$church.'" data-status="done"');
+        $this->assertSame('الطائفة موافقة', DB::table('checklist_member_opinions')->where('checklist_member_id', $this->church($city))->whereNull('deleted_at')->orderByDesc('id')->value('notes'));
+        $this->assertSame('done', $this->stepStatus($project, 'رأي الطائفة'));
+
+        // A price quote is recorded on its own page: the window sends there and does not mark the activity.
+        $this->state($project, 'Accepted');
+        $quote = $agenda->save($volunteer, ['kind_id' => $this->kind('عرض سعر'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
+        $page->call('markDone', $quote)->assertSeeHtml('data-proof="price_quote"')->assertSeeHtml('data-proof-link')->assertDontSeeHtml('data-proof-save');
+        $this->assertSame('scheduled', DB::table('activities')->where('id', $quote)->value('status'));
+        // The delete warning names the activity.
+        $page->assertSee(__('agenda.confirm_delete_named', ['kind' => 'عرض سعر', 'date' => now()->toDateString()]));
+    }
+
+    private function teamMember(): int
+    {
+        return (int) DB::table('checklist_members as m')->join('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')
+            ->where('m.city_id', DB::table('cities')->where('code', 'ALP')->value('id'))->where('p.type', 't')->where('m.is_active', true)->value('m.id');
+    }
+
+    private function church(int $city): int
+    {
+        // The real lists have «الطائفة» as a key person in every city; the invented data may not.
+        $id = DB::table('checklist_members as m')->join('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')->where('m.city_id', $city)->where('p.type', 'k')->where('m.name_ar', 'الطائفة')->value('m.id');
+
+        return (int) ($id ?? DB::table('checklist_members')->insertGetId(['city_id' => $city, 'name_ar' => 'الطائفة', 'is_active' => true,
+            'checklist_position_id' => DB::table('checklist_positions')->where('type', 'k')->value('id'), 'created_at' => now(), 'updated_at' => now()]));
+    }
+
+    private function state(int $project, string $state): void
+    {
+        $city = DB::table('projects')->where('id', $project)->value('city_id');
+        DB::table('project_state_history')->where('project_id', $project)->update(['is_current' => false]);
+        DB::table('project_state_history')->insert(['city_id' => $city, 'project_id' => $project, 'project_state_id' => DB::table('project_states')->where('name_en', $state)->value('id'),
+            'changed_on' => now()->toDateString(), 'is_current' => true, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     public function test_the_form_checks_what_it_needs(): void

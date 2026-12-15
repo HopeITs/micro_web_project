@@ -36,10 +36,13 @@ final class FollowPath
     /** Proofs that are set elsewhere: never ticked on the path. */
     private const SET_ELSEWHERE = ['responsible', 'decision'];
 
+    /** The key person of the checklist lists whose opinion is the church's («رأي الطائفة»). */
+    public const CHURCH_MEMBER = 'الطائفة';
+
     /** Checklist columns that prove a step. */
     private const CHECKLIST = [
         'checklist_shop_visit' => 'project_visit_date', 'checklist_home_visit' => 'home_visit_date', 'checklist_committee' => 'committee_date',
-        'checklist_management_training' => 'management_training_date', 'notified' => 'rejection_message_date',
+        'checklist_management_training' => 'management_training_date', 'notified' => 'rejection_message_date', 'team_meeting' => 'team_date',
     ];
 
     private ?Collection $steps = null;
@@ -203,6 +206,16 @@ final class FollowPath
             $mark('attachment_legal', $files->filter(fn ($f) => $f->category === 'أوراق قانونية - Legal')->pluck('project_id'));
             $mark('attachment_financial', $files->filter(fn ($f) => $f->category === 'أوراق مالية - Financial')->pluck('project_id'));
             $mark('attachment_hold', $files->filter(fn ($f) => $f->name_en === 'Detention')->pluck('project_id'));
+
+            // The key people's opinions of the checklist (per applicant): the member named «الطائفة» is the church's opinion (X13, 15 Dec 2026).
+            $opinions = DB::table('checklist_member_opinions as o')->join('checklist_members as m', 'm.id', '=', 'o.checklist_member_id')
+                ->join('project_applicants as a', fn ($j) => $j->on('a.person_id', '=', 'o.person_id')->whereNull('a.deleted_at'))
+                ->whereIn('a.project_id', $chunk)->whereNull('o.deleted_at')->where('o.location', 'k')->distinct()->get(['a.project_id', 'm.name_ar']);
+            $mark('church_opinion', $opinions->where('name_ar', self::CHURCH_MEMBER)->pluck('project_id'));
+            $mark('key_people', $opinions->where('name_ar', '!=', self::CHURCH_MEMBER)->pluck('project_id'));
+            $mark('checklist_print', DB::table('account_audit_events')->where('event_type', 'assessments.printed')->where('subject_type', 'application_entity')
+                ->whereIn('subject_id', $chunk)->distinct()->pluck('subject_id'));
+            $mark('me_visit', DB::table('me_visits')->whereIn('project_id', $chunk)->whereNull('deleted_at')->distinct()->pluck('project_id'));
 
             $decided = [...self::ACCEPTED_STATES, ...self::STOPPED_STATES, LifecycleService::DELAYED];
             $mark('decision', collect($this->states($chunk))->filter(fn ($s) => in_array($s->name_en, $decided, true))->keys());

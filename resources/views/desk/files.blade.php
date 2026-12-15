@@ -1,5 +1,6 @@
 {{-- X13.1: the files the account follows (it is their responsible volunteer), or every file of the cities it manages. --}}
 <x-hc.card :title="__('follow.desk.title')" :flush="true">
+    @php($allFiles = $files['all'])
     @if($files['can_all'])
         <x-slot:actions>
             <div class="hc-files-tabs" role="group" aria-label="{{ __('follow.desk.title') }}">

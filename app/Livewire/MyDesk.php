@@ -21,8 +21,11 @@ class MyDesk extends Component
 
     public bool $editing = false;
 
-    /** X13.1: the "my files" card shows every file of the managed cities instead of the account's own. */
-    public bool $allFiles = false;
+    /**
+     * X13.1: the "my files" card shows the team's files (every file of the cities the account manages) or the account's own.
+     * Null = not chosen: a manager sees the team's files first (owner, 15 Dec 2026), a volunteer their own.
+     */
+    public ?bool $allFiles = null;
 
     public function loadCards(): void
     {
@@ -92,7 +95,7 @@ class MyDesk extends Component
             'overview' => in_array('facts', $shown, true) ? $facts->overview() : null,
             'cities' => in_array('cities', $shown, true) ? $facts->cities() : null,
             'recent' => in_array('recent', $shown, true) ? $facts->recent() : null,
-            'files' => in_array('files', $shown, true) ? app(FollowPath::class)->files($account, $this->allFiles) : null,
+            'files' => in_array('files', $shown, true) ? app(FollowPath::class)->files($account, $this->allFiles ?? true) : null,
             'followed' => $followed,
             'saved' => $saved,
             'cards' => $this->cardsLoaded && $ids('saved') !== [] ? array_column($desk->savedCards($account, $ids('saved')), null, 'id') : [],

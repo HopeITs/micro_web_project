@@ -326,7 +326,7 @@ final class FollowPath
      * Files followed on the desk: the account's own (responsible), or with `$all` every file of the cities it manages. A file is a
      * project whose state is not final; rejected and withdrawn files stay until their path is complete (the rejection message).
      *
-     * @return array{rows: list<array<string, mixed>>, total: int, can_all: bool}
+     * @return array{rows: list<array<string, mixed>>, total: int, can_all: bool, all: bool}
      */
     public function files(WebAccount $account, bool $all, int $limit = 25): array
     {
@@ -366,6 +366,6 @@ final class FollowPath
         // Rejections waiting for their message first, then the files waiting longest.
         usort($rows, fn ($a, $b) => [$b['urgent'], (string) $a['since']] <=> [$a['urgent'], (string) $b['since']]);
 
-        return ['rows' => array_slice($rows, 0, $limit), 'total' => count($rows), 'can_all' => $managed !== []];
+        return ['rows' => array_slice($rows, 0, $limit), 'total' => count($rows), 'can_all' => $managed !== [], 'all' => $all];
     }
 }

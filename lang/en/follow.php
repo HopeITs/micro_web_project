@@ -33,7 +33,7 @@ return [
     'desk' => [
         'title' => 'My files',
         'mine' => 'My files',
-        'all' => 'All files of your cities',
+        'all' => 'Team files',
         'none' => 'No file is waiting for a step from you.',
         'none_all' => 'No file is being followed in your cities.',
         'next' => 'Next step',

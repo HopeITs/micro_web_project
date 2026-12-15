@@ -129,9 +129,11 @@ class FollowPathScenarioTest extends TestCase
         $this->assertTrue($files['rows'][0]['urgent']);
         Livewire::test(MyDesk::class)->assertSee(__('follow.desk.title'))->assertSee(__('follow.desk.urgent'))->assertSeeHtml('data-file="'.$study.'"');
 
-        // The administrator sees every file of the cities they manage, with the responsible name.
+        // The administrator (project manager of the city) sees the team's files first, with the responsible name (owner, 15 Dec 2026),
+        // and may switch to their own.
         $this->actingAs($this->account('role.administrator'));
-        Livewire::test(MyDesk::class)->call('showAllFiles', true)->assertSeeHtml('data-file="'.$rejected.'"')->assertSee($volunteer->username);
+        Livewire::test(MyDesk::class)->assertSeeHtml('data-files-tab="all"')->assertSeeHtml('data-file="'.$rejected.'"')->assertSee($volunteer->username)
+            ->call('showAllFiles', false)->assertDontSeeHtml('data-file="'.$rejected.'"');
         $this->assertSame([], app(FollowPath::class)->files($this->account('role.administrator'), false)['rows']);
     }
 

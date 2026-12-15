@@ -7,6 +7,7 @@ use App\Livewire\MyDesk;
 use App\Models\WebAccount;
 use App\Services\Agenda\Agenda;
 use App\Services\FollowUp\FollowPath;
+use App\Services\Lifecycle\LifecycleService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -100,25 +101,25 @@ class AgendaScenarioTest extends TestCase
 
     public function test_an_activity_set_back_from_done_takes_its_tick_back(): void
     {
-        $volunteer = $this->account("role.data-entry");
+        $volunteer = $this->account('role.data-entry');
         [$project] = $this->project();
         $this->actingAs($volunteer);
-        $id = app(Agenda::class)->save($volunteer, ["kind_id" => $this->kind("زيارة محل"), "on_date" => now()->toDateString(), "project_id" => $project, "team" => [$volunteer->id]])["id"];
-        $page = Livewire::test(AgendaPage::class)->call("markDone", $id);
-        $this->assertSame("done", $this->stepStatus($project, "زيارة المحل"));
+        $id = app(Agenda::class)->save($volunteer, ['kind_id' => $this->kind('زيارة محل'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
+        $page = Livewire::test(AgendaPage::class)->call('markDone', $id);
+        $this->assertSame('done', $this->stepStatus($project, 'زيارة المحل'));
 
         // Back to scheduled: the activity shows scheduled and the step is open again.
-        $page->call("edit", $id)->set("form.status", "scheduled")->call("save")->assertHasNoErrors()
-            ->assertSeeHtml("data-activity=\"".$id."\" data-status=\"scheduled\"");
-        $this->assertSame("open", $this->stepStatus($project, "زيارة المحل"));
+        $page->call('edit', $id)->set('form.status', 'scheduled')->call('save')->assertHasNoErrors()
+            ->assertSeeHtml('data-activity="'.$id.'" data-status="scheduled"');
+        $this->assertSame('open', $this->stepStatus($project, 'زيارة المحل'));
 
         // A step proved by a record stays done: then the activity shows done because of it.
-        $page->call("markDone", $id);
-        DB::table("checklists")->insert(["city_id" => DB::table("projects")->where("id", $project)->value("city_id"), "project_id" => $project,
-            "person_id" => DB::table("project_applicants")->where("project_id", $project)->value("person_id"), "project_visit_date" => now()->toDateString(), "created_at" => now(), "updated_at" => now()]);
-        $page->call("edit", $id)->set("form.status", "scheduled")->call("save");
-        $this->assertSame("done", $this->stepStatus($project, "زيارة المحل"));
-        $this->assertTrue(app(Agenda::class)->find($volunteer, $id)["by_step"]);
+        $page->call('markDone', $id);
+        DB::table('checklists')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project,
+            'person_id' => DB::table('project_applicants')->where('project_id', $project)->value('person_id'), 'project_visit_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        $page->call('edit', $id)->set('form.status', 'scheduled')->call('save');
+        $this->assertSame('done', $this->stepStatus($project, 'زيارة المحل'));
+        $this->assertTrue(app(Agenda::class)->find($volunteer, $id)['by_step']);
     }
 
     public function test_the_form_checks_what_it_needs(): void
@@ -161,65 +162,65 @@ class AgendaScenarioTest extends TestCase
 
     public function test_the_form_finds_the_project_and_fills_in_the_rest(): void
     {
-        $volunteer = $this->account("role.data-entry");
+        $volunteer = $this->account('role.data-entry');
         [$project, $number] = $this->project();
-        $p = DB::table("projects")->where("id", $project)->first();
-        DB::table("projects")->where("id", $project)->update(["responsible_account_id" => $volunteer->id, "place_address" => "سوق التلل"]);
-        $name = DB::table("project_applicants as a")->join("people as pe", "pe.id", "=", "a.person_id")->where("a.project_id", $project)->whereNull("a.deleted_at")->orderBy("a.id")->value("pe.first_name");
+        $p = DB::table('projects')->where('id', $project)->first();
+        DB::table('projects')->where('id', $project)->update(['responsible_account_id' => $volunteer->id, 'place_address' => 'سوق التلل']);
+        $name = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $project)->whereNull('a.deleted_at')->orderBy('a.id')->value('pe.first_name');
         $this->actingAs($volunteer);
         $agenda = app(Agenda::class);
 
         // The bare number is enough, and so is the beneficiary name.
-        $this->assertContains($project, array_column($agenda->searchProjects($volunteer, (string) $p->project_number), "id"));
-        $this->assertContains($project, array_column($agenda->searchProjects($volunteer, $number), "id"));
-        $name !== null && $this->assertContains($project, array_column($agenda->searchProjects($volunteer, $name, 50), "id"));
+        $this->assertContains($project, array_column($agenda->searchProjects($volunteer, (string) $p->project_number), 'id'));
+        $this->assertContains($project, array_column($agenda->searchProjects($volunteer, $number), 'id'));
+        $name !== null && $this->assertContains($project, array_column($agenda->searchProjects($volunteer, $name, 50), 'id'));
 
         // The file waits for its church opinion: the suggestions for that kind show it.
-        $this->assertContains($project, array_column($agenda->suggestions($volunteer, $this->kind("رأي الطائفة")), "id"));
+        $this->assertContains($project, array_column($agenda->suggestions($volunteer, $this->kind('رأي الطائفة')), 'id'));
 
         // Picking it fills the city, the responsible volunteer, the kind of the next step; a shop visit takes the shop address;
         // the end time follows the start.
-        $page = Livewire::test(AgendaPage::class)->call("add")->set("form.team", [])->set("projectQ", (string) $p->project_number)
-            ->assertSeeHtml("data-pick=\"".$project."\"")->call("pickProject", $project)
-            ->assertSet("form.city_id", (string) $p->city_id)->assertSet("form.team", [(string) $volunteer->id])
-            ->assertSet("form.kind_id", (string) $this->kind("رأي الطائفة"))->assertSeeHtml("data-picked=\"".$project."\"")
-            ->set("form.kind_id", (string) $this->kind("زيارة محل"))->assertSet("form.place", "سوق التلل")
-            ->set("form.starts_at", "09:30")->assertSet("form.ends_at", "10:30")
-            ->call("save")->assertHasNoErrors();
-        $this->assertSame([$project, "سوق التلل"], [(int) DB::table("activities")->value("project_id"), DB::table("activities")->value("place")]);
+        $page = Livewire::test(AgendaPage::class)->call('add')->set('form.team', [])->set('projectQ', (string) $p->project_number)
+            ->assertSeeHtml('data-pick="'.$project.'"')->call('pickProject', $project)
+            ->assertSet('form.city_id', (string) $p->city_id)->assertSet('form.team', [(string) $volunteer->id])
+            ->assertSet('form.kind_id', (string) $this->kind('رأي الطائفة'))->assertSeeHtml('data-picked="'.$project.'"')
+            ->set('form.kind_id', (string) $this->kind('زيارة محل'))->assertSet('form.place', 'سوق التلل')
+            ->set('form.starts_at', '09:30')->assertSet('form.ends_at', '10:30')
+            ->call('save')->assertHasNoErrors();
+        $this->assertSame([$project, 'سوق التلل'], [(int) DB::table('activities')->value('project_id'), DB::table('activities')->value('place')]);
     }
 
     public function test_the_committee_window_records_the_decision(): void
     {
-        $manager = $this->account("role.administrator");
+        $manager = $this->account('role.administrator');
         [$project] = $this->project();
         $this->actingAs($manager);
         $agenda = app(Agenda::class);
-        $first = $agenda->save($manager, ["kind_id" => $this->kind("اللجنة الأولى"), "on_date" => now()->toDateString(), "project_id" => $project, "team" => [$manager->id]])["id"];
+        $first = $agenda->save($manager, ['kind_id' => $this->kind('اللجنة الأولى'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$manager->id]])['id'];
 
         // A first committee: "done" opens the window; "on to the second" ticks the step and leaves the state.
-        $page = Livewire::test(AgendaPage::class)->call("markDone", $first)->assertSeeHtml("data-committee=\"".$first."\"")
-            ->assertSeeHtml("data-result=\"next\"")->assertSeeHtml("data-result=\"rejected\"")->assertDontSeeHtml("data-result=\"accepted\"")
-            ->call("saveDecision")->assertHasNoErrors()->assertSet("decision", null);
-        $this->assertSame("done", $this->stepStatus($project, "اللجنة الأولى"));
-        $this->assertSame("Under Review", app(\App\Services\Lifecycle\LifecycleService::class)->currentState($project)->state_en);
+        $page = Livewire::test(AgendaPage::class)->call('markDone', $first)->assertSeeHtml('data-committee="'.$first.'"')
+            ->assertSeeHtml('data-result="next"')->assertSeeHtml('data-result="rejected"')->assertDontSeeHtml('data-result="accepted"')
+            ->call('saveDecision')->assertHasNoErrors()->assertSet('decision', null);
+        $this->assertSame('done', $this->stepStatus($project, 'اللجنة الأولى'));
+        $this->assertSame('Under Review', app(LifecycleService::class)->currentState($project)->state_en);
 
         // A second committee rejects: the state changes with its reason, the activity carries the result.
-        $second = $agenda->save($manager, ["kind_id" => $this->kind("اللجنة الثانية"), "on_date" => now()->toDateString(), "project_id" => $project, "team" => [$manager->id]])["id"];
-        $reason = (int) DB::table("state_reasons")->where("is_active", true)->value("id");
-        $page->call("markDone", $second)->set("decision.result", "rejected")->set("decision.reason_id", (string) $reason)->set("decision.note", "لا خبرة كافية")
-            ->call("saveDecision")->assertHasNoErrors()->assertSee(__("agenda.committee.saved", ["state" => "مرفوض"]));
-        $this->assertSame("Rejected", app(\App\Services\Lifecycle\LifecycleService::class)->currentState($project)->state_en);
-        $this->assertSame("done", DB::table("activities")->where("id", $second)->value("status"));
-        $this->assertStringContainsString("مرفوض", (string) DB::table("activities")->where("id", $second)->value("result"));
+        $second = $agenda->save($manager, ['kind_id' => $this->kind('اللجنة الثانية'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$manager->id]])['id'];
+        $reason = (int) DB::table('state_reasons')->where('is_active', true)->value('id');
+        $page->call('markDone', $second)->set('decision.result', 'rejected')->set('decision.reason_id', (string) $reason)->set('decision.note', 'لا خبرة كافية')
+            ->call('saveDecision')->assertHasNoErrors()->assertSee(__('agenda.committee.saved', ['state' => 'مرفوض']));
+        $this->assertSame('Rejected', app(LifecycleService::class)->currentState($project)->state_en);
+        $this->assertSame('done', DB::table('activities')->where('id', $second)->value('status'));
+        $this->assertStringContainsString('مرفوض', (string) DB::table('activities')->where('id', $second)->value('result'));
 
         // A volunteer without the state right may only record that it was held.
-        $volunteer = $this->account("role.data-entry");
-        $third = $agenda->save($manager, ["kind_id" => $this->kind("اللجنة الثانية"), "on_date" => now()->toDateString(), "project_id" => $this->project(1)[0], "team" => [$volunteer->id]])["id"];
+        $volunteer = $this->account('role.data-entry');
+        $third = $agenda->save($manager, ['kind_id' => $this->kind('اللجنة الثانية'), 'on_date' => now()->toDateString(), 'project_id' => $this->project(1)[0], 'team' => [$volunteer->id]])['id'];
         $this->actingAs($volunteer);
-        Livewire::test(AgendaPage::class)->call("markDone", $third)->assertSeeHtml("data-result=\"none\"")->assertDontSeeHtml("data-result=\"rejected\"")
-            ->call("saveDecision")->assertHasNoErrors();
-        $this->assertSame("done", DB::table("activities")->where("id", $third)->value("status"));
+        Livewire::test(AgendaPage::class)->call('markDone', $third)->assertSeeHtml('data-result="none"')->assertDontSeeHtml('data-result="rejected"')
+            ->call('saveDecision')->assertHasNoErrors();
+        $this->assertSame('done', DB::table('activities')->where('id', $third)->value('status'));
     }
 
     public function test_the_month_moves_and_exports(): void

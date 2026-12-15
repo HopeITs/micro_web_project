@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\WebAccount;
 use App\Services\Reports\ReportQuery;
+use App\Services\Reports\ReportResult;
 use App\Services\Reports\StatisticsService;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ExplorePresets;
@@ -126,7 +127,7 @@ class StatisticsInWorkspaceTest extends TestCase
 
         $top = $plain->ordered('default', 5)->pivot();
         $this->assertCount(min(6, count($plain->pivot()['rows'])), $top['rows']);
-        $this->assertSame(\App\Services\Reports\ReportResult::OTHERS, end($top['rows'])['key']);
+        $this->assertSame(ReportResult::OTHERS, end($top['rows'])['key']);
         $this->assertEquals($plain->pivot()['grand'], $top['grand'], 'the others row keeps the grand total');
         $this->assertEquals($plain->pivot()['colTotals'], $top['colTotals']);
         $this->assertEquals(array_sum(array_column($plain->pivot()['rows'], 'total')), array_sum(array_column($top['rows'], 'total')));

@@ -7,6 +7,7 @@ use App\Support\ContactAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 
 /**
  * A searchable entity described once (smart-search plan 2026-11): its base query, which always starts from a
@@ -31,7 +32,7 @@ abstract class Dataset
     {
         $key = 'data.source_desc.'.$this->key();
 
-        return \Illuminate\Support\Facades\Lang::has($key) ? (string) __($key) : '';
+        return Lang::has($key) ? (string) __($key) : '';
     }
 
     /** Whole months from $from to $to (dates), cut toward zero as Carbon's diffInMonths and MariaDB's TIMESTAMPDIFF. */

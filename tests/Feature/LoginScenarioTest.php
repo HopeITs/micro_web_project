@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -196,11 +197,11 @@ class LoginScenarioTest extends TestCase
 
     public function test_a_refused_sign_in_logs_its_reason_without_the_name_or_password(): void
     {
-        \Illuminate\Support\Facades\Log::spy();
+        Log::spy();
         $this->post('/ar/login', ['login' => 'nobody-here', 'password' => 'secret-typed'])->assertSessionHasErrors('login');
         $this->post('/ar/login', ['login' => 'judy', 'password' => 'wrong-one'])->assertSessionHasErrors('login');
-        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->with('login.denied', ['reason' => 'unknown_login', 'by' => 'name'])->once();
-        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(fn ($m, $c) => $m === 'login.denied' && in_array($c['reason'], ['wrong_web_password', 'wrong_desktop_password'], true)
+        Log::shouldHaveReceived('warning')->with('login.denied', ['reason' => 'unknown_login', 'by' => 'name'])->once();
+        Log::shouldHaveReceived('warning')->withArgs(fn ($m, $c) => $m === 'login.denied' && in_array($c['reason'], ['wrong_web_password', 'wrong_desktop_password'], true)
             && ! str_contains(json_encode($c), 'judy') && ! str_contains(json_encode($c), 'wrong-one'))->once();
     }
 

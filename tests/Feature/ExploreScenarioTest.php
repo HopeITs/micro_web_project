@@ -6,8 +6,11 @@ use App\Livewire\ExplorePage;
 use App\Livewire\ReportSummary;
 use App\Models\WebAccount;
 use App\Services\AccountProvisioner;
+use App\Support\CityContext;
+use App\Support\DataHub;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ExplorePresets;
+use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use App\Support\Navigation;
 use Database\Seeders\DatabaseSeeder;
@@ -74,7 +77,7 @@ class ExploreScenarioTest extends TestCase
         $this->assertContains('data', $keys);
         $this->assertContains('reports', $keys);
         $this->assertNotContains('explore', $keys);
-        $this->assertSame('summary', \App\Support\DataHub::tabs($admin)[0]['key']);
+        $this->assertSame('summary', DataHub::tabs($admin)[0]['key']);
         // X4 W3c: the three old pages are removed; their addresses redirect (checked in DataWorkspaceScenarioTest).
         foreach (['search', 'statistics', 'reports'] as $old) {
             $this->get('/ar/'.$old)->assertStatus(301);
@@ -164,10 +167,10 @@ class ExploreScenarioTest extends TestCase
                 $this->assertContains($preset['view'], ExplorePresets::VIEWS);
                 if ($preset['view'] !== 'list') {
                     $spec = new ReportSpec($preset['rows'], $preset['rowGrain'] ?: null, $preset['columns'] ?: null, $preset['columnGrain'] ?: null,
-                        $preset['measure'], $preset['measureField'] ?: null, \App\Support\Datasets\QuerySpec::fromArray(['filters' => $preset['filters']]));
+                        $preset['measure'], $preset['measureField'] ?: null, QuerySpec::fromArray(['filters' => $preset['filters']]));
                     $this->assertSame([], $spec->errors($dataset), "$key/{$preset['key']}");
                 } else {
-                    $this->assertSame([], \App\Support\Datasets\QuerySpec::fromArray(['filters' => $preset['filters']])->errors($dataset), "$key/{$preset['key']}");
+                    $this->assertSame([], QuerySpec::fromArray(['filters' => $preset['filters']])->errors($dataset), "$key/{$preset['key']}");
                 }
                 foreach (['ar', 'en'] as $locale) {
                     $this->assertNotSame('explore.q.'.$key.'.'.$preset['key'], __('explore.q.'.$key.'.'.$preset['key'], [], $locale));
@@ -233,7 +236,7 @@ class ExploreScenarioTest extends TestCase
 
         // The administrator exports the list and the pivot through the existing single-use tokens.
         $admin = $this->as('role.administrator');
-        app(\App\Support\CityContext::class)->restrictTo(DB::table('cities')->pluck('id')); // what the request middleware does
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id')); // what the request middleware does
         $page = Livewire::test(ExplorePage::class);
         $page->call('exportTable', 'csv')->assertRedirect();
         $url = (string) parse_url($this->lastRedirect($page), PHP_URL_PATH);

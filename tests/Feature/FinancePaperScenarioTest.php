@@ -8,6 +8,7 @@ use App\Services\Papers\ArabicAmountInWords;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RoleAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -113,10 +114,11 @@ class FinancePaperScenarioTest extends TestCase
         $this->assertContains($this->get('/ar/applications/'.$hms.'/finance-papers/clearance')->status(), [200, 403]);
         $this->get('/ar/applications/'.$hms.'/finance-papers/unknown')->assertNotFound();
 
-        \Illuminate\Support\Facades\Auth::guard()->logout();
+        Auth::guard()->logout();
         $this->flushSession();
         $this->get('/ar/applications/'.$hms.'/finance-papers/clearance')->assertRedirect();
     }
+
     public function test_the_beneficiary_card_prints_the_instalments_in_the_twelve_slots_and_the_counter_details(): void
     {
         $id = $this->project('DAM');

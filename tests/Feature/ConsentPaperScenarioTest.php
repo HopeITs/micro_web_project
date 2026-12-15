@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Services\AccessRoles;
 use App\Services\Papers\PaperLibrary;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RoleAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -97,8 +99,8 @@ class ConsentPaperScenarioTest extends TestCase
         $this->donor($id, 'Caritas Poland');
         $base = '/ar/applications/'.$id;
         $papers = ['print', 'file/print', 'papers/audio-consent', 'papers/special-case', 'papers/experience-test', 'papers/photo-informed', 'papers/photo-adult', 'papers/photo-child'];
-        foreach (array_keys(\App\Services\AccessRoles::ROLES) as $role) {
-            \Illuminate\Support\Facades\Auth::guard()->logout();
+        foreach (array_keys(AccessRoles::ROLES) as $role) {
+            Auth::guard()->logout();
             $this->flushSession();
             $this->post('/ar/login', ['login' => RoleAccountsSeeder::email('role.'.$role), 'password' => 'password'])->assertRedirect();
             $page = $this->get('/ar/projects/'.$id)->assertOk()->getContent();

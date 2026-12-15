@@ -22,7 +22,7 @@ final class SecurityHardeningTest extends TestCase
         $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
         // The visit forms may read the GPS point; camera and microphone stay closed, and no other site gets any of them.
         $this->assertSame('camera=(), microphone=(), geolocation=(self)', $response->headers->get('Permissions-Policy'));
-        $this->assertStringContainsString("Disallow: /", (string) file_get_contents(public_path('robots.txt')));
+        $this->assertStringContainsString('Disallow: /', (string) file_get_contents(public_path('robots.txt')));
     }
 
     public function test_only_the_host_of_the_application_address_is_trusted(): void

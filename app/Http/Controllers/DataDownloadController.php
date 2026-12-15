@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
+use App\Services\Reports\AllDataExport;
 use App\Services\Reports\FullExtract;
 use App\Services\Reports\TableExport;
+use App\Services\Reports\WorkspaceListExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -39,7 +41,7 @@ class DataDownloadController
     }
 
     /** X4 W2b: the workspace list of a search type (columns, conditions and sort as shown), by its single-use token. */
-    public function listExport(Request $request, \App\Services\Reports\WorkspaceListExport $export, string $locale, string $token): StreamedResponse
+    public function listExport(Request $request, WorkspaceListExport $export, string $locale, string $token): StreamedResponse
     {
         $account = $request->user();
         abort_unless($account instanceof WebAccount, 403);
@@ -48,7 +50,7 @@ class DataDownloadController
     }
 
     /** X5.6: the "All data" file the page prepared, once. */
-    public function allData(Request $request, \App\Services\Reports\AllDataExport $export, string $locale, string $token): StreamedResponse
+    public function allData(Request $request, AllDataExport $export, string $locale, string $token): StreamedResponse
     {
         $account = $request->user();
         abort_unless($account instanceof WebAccount, 403);

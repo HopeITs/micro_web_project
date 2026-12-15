@@ -126,5 +126,4 @@ class ProjectLifecycle extends Component
     {
         return DB::table('project_states')->whereIn('name_en', [LifecycleService::ACCEPTED, LifecycleService::UNDER_REVIEW])->pluck('id', 'name_en')->map(fn ($id) => (string) $id)->all();
     }
-
 }

@@ -3,8 +3,10 @@
 namespace App\Support\Datasets;
 
 use App\Models\AssetType;
+use App\Models\Career;
 use App\Models\City;
 use App\Models\Donor;
+use App\Models\DonorGroup;
 use App\Models\EducationLevel;
 use App\Models\EducationType;
 use App\Models\FundType;
@@ -16,9 +18,11 @@ use App\Models\ProjectState;
 use App\Models\ProjectSubcategory;
 use App\Models\ProjectSubtype;
 use App\Models\ProjectType;
+use App\Models\Street;
 use App\Services\People\Households;
 use App\Services\ProjectNumberAllocator;
 use App\Services\Reports\ProjectReportFilters;
+use App\Services\Reports\Search\ApplicationSearch;
 use App\Services\Reports\StatisticsService;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
@@ -143,16 +147,16 @@ final class ProjectsDataset extends Dataset
         $sqlite = DB::getDriverName() === 'sqlite';
         $loan = '(SELECT MIN(lw.id) FROM loans lw WHERE lw.project_id = projects.id AND lw.deleted_at IS NULL)';
         $taken = "(SELECT lt.taken_on FROM loans lt WHERE lt.id = {$loan})";
-        $closed = "'".implode("', '", \App\Services\Reports\Search\ApplicationSearch::CLOSED)."'";
-        $funded = "'".implode("', '", \App\Services\Reports\Search\ApplicationSearch::FUNDED)."'";
+        $closed = "'".implode("', '", ApplicationSearch::CLOSED)."'";
+        $funded = "'".implode("', '", ApplicationSearch::FUNDED)."'";
         $end = "(CASE WHEN st.name_en IN ({$closed}) THEN cs.changed_on WHEN st.name_en IN ({$funded}) THEN CURRENT_DATE END)";
         $days = $sqlite ? "(julianday({$end}) - julianday({$taken}))" : "DATEDIFF({$end}, {$taken})";
 
         return [
-            new Field('career', 'search.columns.career', 'lookup', 'projects.career_id', groupable: true, options: $lookup(\App\Models\Career::class)),
+            new Field('career', 'search.columns.career', 'lookup', 'projects.career_id', groupable: true, options: $lookup(Career::class)),
             new Field('speciality', 'search.columns.speciality', 'text', 'projects.speciality'),
-            new Field('donor_group', 'search.f.donor_group', 'lookup', 'projects.donor_group_id', groupable: true, options: $lookup(\App\Models\DonorGroup::class)),
-            new Field('project_street', 'search.columns.project_street', 'lookup', 'projects.street_id', groupable: true, options: $lookup(\App\Models\Street::class)),
+            new Field('donor_group', 'search.f.donor_group', 'lookup', 'projects.donor_group_id', groupable: true, options: $lookup(DonorGroup::class)),
+            new Field('project_street', 'search.columns.project_street', 'lookup', 'projects.street_id', groupable: true, options: $lookup(Street::class)),
             new Field('project_place', 'search.columns.project_place', 'text', 'projects.place_address'),
             new Field('state_count', 'search.columns.state_count', 'number',
                 '(SELECT COUNT(*) FROM project_state_history sh WHERE sh.project_id = projects.id AND sh.deleted_at IS NULL)', aggregatable: true),

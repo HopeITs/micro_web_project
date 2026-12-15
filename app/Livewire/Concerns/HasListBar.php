@@ -4,6 +4,7 @@ namespace App\Livewire\Concerns;
 
 use App\Models\WebAccount;
 use App\Services\Ask\AskService;
+use App\Support\CountCache;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\SearchTerms;
 use App\Support\ProjectStatus;
@@ -111,7 +112,7 @@ trait HasListBar
     {
         $q = $this->filteredQuery($this->listTabsField())->toBase()->reorder();
 
-        return (int) \App\Support\CountCache::remember('total', $q, fn () => $q->count());
+        return (int) CountCache::remember('total', $q, fn () => $q->count());
     }
 
     /** The filter field the tabs set (its own filter is left out of their counts). */

@@ -7,6 +7,7 @@ use App\Services\AccountProvisioner;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RoleAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -146,7 +147,7 @@ class PurchasePaperScenarioTest extends TestCase
         $this->assertContains($this->post('/ar/applications/'.$dam.'/purchase-data/receipt', ['received_on' => '2026-11-02'])->status(), [403, 404]);
         $this->get('/ar/applications/'.$hms.'/purchase-papers/unknown')->assertNotFound();
 
-        \Illuminate\Support\Facades\Auth::guard()->logout();
+        Auth::guard()->logout();
         $this->flushSession();
         $this->get('/ar/applications/'.$hms.'/purchase-data')->assertRedirect();
 

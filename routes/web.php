@@ -1,10 +1,9 @@
 <?php
 
 use App\Http\Controllers\AccountAdminController;
-use App\Http\Controllers\AgendaController;
-use App\Http\Controllers\PlanController;
 use App\Http\Controllers\AccountEmailController;
 use App\Http\Controllers\AccountPasswordController;
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AttachmentFileController;
 use App\Http\Controllers\AuditLogController;
@@ -37,6 +36,7 @@ use App\Http\Controllers\PaperSettingsController;
 use App\Http\Controllers\PaymentExportController;
 use App\Http\Controllers\PeopleController;
 use App\Http\Controllers\PeopleExportController;
+use App\Http\Controllers\PlanController;
 use App\Http\Controllers\ProfessionMeetingController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectExportController;

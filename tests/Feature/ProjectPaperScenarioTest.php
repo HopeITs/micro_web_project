@@ -7,6 +7,7 @@ use App\Services\AccountProvisioner;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RoleAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -89,7 +90,7 @@ class ProjectPaperScenarioTest extends TestCase
         $this->assertContains($this->get('/ar/applications/'.$dam.'/papers/audio-consent')->status(), [403, 404]);
         $this->assertContains($this->get('/ar/applications/'.$dam.'/papers/special-case')->status(), [403, 404]);
 
-        \Illuminate\Support\Facades\Auth::guard()->logout();
+        Auth::guard()->logout();
         $this->flushSession();
         $this->get('/ar/applications/'.$hms.'/papers/audio-consent')->assertRedirect();
     }

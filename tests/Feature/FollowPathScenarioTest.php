@@ -162,6 +162,6 @@ class FollowPathScenarioTest extends TestCase
         $this->assertSame('done', collect($this->path($project)['steps'])->firstWhere('id', $this->step('اللجنة الأولى'))['status']);
 
         $this->artisan('follow:seed-from-old', ['--write' => true])->assertSuccessful();
-        $this->assertSame(2,DB::table('project_follow_steps')->where('project_id', $project)->count());
+        $this->assertSame(2, DB::table('project_follow_steps')->where('project_id', $project)->count());
     }
 }

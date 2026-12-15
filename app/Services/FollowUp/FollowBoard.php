@@ -7,6 +7,8 @@ namespace App\Services\FollowUp;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Lifecycle\LifecycleService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,7 +48,7 @@ final class FollowBoard
 
     public function __construct(private AccountAccess $access, private FollowPath $path) {}
 
-    /** @return \Illuminate\Support\Collection<int, object> the cities the account may follow (id, name_ar, name_en, code) */
+    /** @return Collection<int, object> the cities the account may follow (id, name_ar, name_en, code) */
     public function cities(WebAccount $account)
     {
         return $this->access->cities($account, 'tasks.view');
@@ -125,7 +127,7 @@ final class FollowBoard
             }
             $message = collect($path['steps'])->first(fn ($s) => $s['proof'] === 'notified' && $s['applies'] === 'yes' && $s['status'] === 'open');
             $since = max((string) substr((string) $path['changed_on'], 0, 10), (string) substr((string) ($lastStep[$id] ?? ''), 0, 10));
-            $days = $since === '' ? null : (int) \Illuminate\Support\Carbon::parse($since)->startOfDay()->diffInDays($today);
+            $days = $since === '' ? null : (int) Carbon::parse($since)->startOfDay()->diffInDays($today);
             $rows[] = [
                 'id' => $id, 'city_id' => (int) $p->city_id, 'code' => $codes[$p->city_id] ?? '', 'number' => $p->project_number, 'name' => $people[$id] ?? null,
                 'state' => $path['state_ar'] === null ? null : ($en ? $path['state'] : $path['state_ar']), 'state_en' => $path['state'],

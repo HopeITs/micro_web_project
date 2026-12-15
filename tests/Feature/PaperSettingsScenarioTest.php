@@ -9,6 +9,7 @@ use App\Services\Papers\PaperSettings;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RoleAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -90,7 +91,7 @@ class PaperSettingsScenarioTest extends TestCase
         $this->post('/ar/papers/settings', ['city' => $this->city('DAM'), 'phone_1' => '1'])->assertForbidden();
 
         $media = $this->account('media.dam', 'DAM', 'media');
-        \Illuminate\Support\Facades\Auth::guard()->logout();
+        Auth::guard()->logout();
         $this->flushSession();
         $this->signIn($media);
         $this->get('/ar/papers/settings')->assertOk();

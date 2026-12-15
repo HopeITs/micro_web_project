@@ -13,6 +13,7 @@ use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -54,7 +55,7 @@ final class WorkspaceListExport
     /** @param  array{dataset: string, format: string, spec: array<string, mixed>, columns: list<string>, search?: string}  $payload */
     public function issue(WebAccount $account, array $payload): string
     {
-        $token = \Illuminate\Support\Str::random(40);
+        $token = Str::random(40);
         Cache::put(self::TOKEN_PREFIX.$token, ['account' => $account->id, ...$payload], now()->addMinutes(5));
 
         return $token;

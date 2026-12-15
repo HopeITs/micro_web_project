@@ -62,7 +62,7 @@ return [
             'strict' => false,
             'options' => [
                 PDO::ATTR_EMULATE_PREPARES => false,
-                (PHP_VERSION_ID >= 80500 ? Pdo\Mysql::ATTR_USE_BUFFERED_QUERY : PDO::MYSQL_ATTR_USE_BUFFERED_QUERY) => true,
+                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_USE_BUFFERED_QUERY : PDO::MYSQL_ATTR_USE_BUFFERED_QUERY) => true,
             ],
         ],
 

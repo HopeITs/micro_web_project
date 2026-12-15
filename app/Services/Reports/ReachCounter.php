@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Support\CountCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ final class ReachCounter
     /** @return array{projects: int, beneficiaries: int, reached: int, partners: int, without_person: int} */
     public function count(Builder $projects): array
     {
-        return \App\Support\CountCache::remember('reach', $projects, fn () => $this->compute($projects));
+        return CountCache::remember('reach', $projects, fn () => $this->compute($projects));
     }
 
     /** @return array{projects: int, beneficiaries: int, reached: int, partners: int, without_person: int} */

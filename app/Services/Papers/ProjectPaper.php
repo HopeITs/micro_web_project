@@ -7,6 +7,7 @@ namespace App\Services\Papers;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
+use App\Services\Applications\ApplicationService;
 use App\Services\Assessments\ChecklistService;
 use App\Services\Field\SpecialCaseService;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +75,7 @@ final class ProjectPaper
     private function consent(int $projectId, string $name): array
     {
         $person = DB::table('project_applicants as a')->join('people as p', 'p.id', '=', 'a.person_id')->where('a.project_id', $projectId)->whereNull('a.deleted_at')
-            ->orderByRaw('CASE WHEN a.role = ? THEN 0 ELSE 1 END', [\App\Services\Applications\ApplicationService::BENEFICIARY])->orderBy('a.id')->first(['p.id', 'p.full_name_en']);
+            ->orderByRaw('CASE WHEN a.role = ? THEN 0 ELSE 1 END', [ApplicationService::BENEFICIARY])->orderBy('a.id')->first(['p.id', 'p.full_name_en']);
         $children = [];
         if ($person !== null) {
             $families = DB::table('family_members')->where('person_id', $person->id)->whereNull('deleted_at')->pluck('family_id');
@@ -111,7 +112,9 @@ final class ProjectPaper
             if (($h['has_professional_test'] ?? '') === '1') {
                 $tester = ($h['professional_tester_id'] ?? '') !== '' ? DB::table('checklist_members')->where('id', (int) $h['professional_tester_id'])->value('name_ar') : '';
                 $test = ['date' => (string) ($h['professional_test_date'] ?? ''), 'tester' => (string) ($tester ?: ($h['professional_test_note'] ?? '')),
-                    'result' => match ((string) ($h['professional_test_result'] ?? '')) { '1' => 'good', '0' => 'none', default => '' }];
+                    'result' => match ((string) ($h['professional_test_result'] ?? '')) {
+                        '1' => 'good', '0' => 'none', default => ''
+                    }];
             }
         }
 

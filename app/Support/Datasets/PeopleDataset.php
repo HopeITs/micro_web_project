@@ -6,8 +6,11 @@ use App\Models\AssetType;
 use App\Models\City;
 use App\Models\EducationLevel;
 use App\Models\MaritalStatus;
+use App\Models\Parish;
 use App\Models\Person;
+use App\Models\Priest;
 use App\Models\ProjectState;
+use App\Models\Street;
 use App\Services\People\Households;
 use App\Services\People\PeopleService;
 use App\Services\ProjectNumberAllocator;
@@ -160,10 +163,10 @@ final class PeopleDataset extends Dataset
             // The second mobile follows the national number and mobile rule (contact: people.manage in the person's city).
             new Field('mobile2', 'search.columns.mobile2', 'text', 'people.mobile_2', filterable: false, sortable: false, sensitive: true, cell: fn () => ['ltr' => true], contact: true),
             new Field('mother', 'search.columns.mother', 'text', 'people.mother_name', sortable: false, sensitive: true),
-            new Field('parish', 'search.columns.parish', 'lookup', 'people.parish_id', groupable: true, options: $lookup(\App\Models\Parish::class)),
-            new Field('priest1', 'search.columns.priest1', 'lookup', 'people.priest_id', groupable: true, options: $lookup(\App\Models\Priest::class)),
-            new Field('priest2', 'search.columns.priest2', 'lookup', 'people.second_priest_id', groupable: true, options: $lookup(\App\Models\Priest::class)),
-            new Field('home_street', 'search.columns.home_street', 'lookup', 'people.street_id', groupable: true, options: $lookup(\App\Models\Street::class)),
+            new Field('parish', 'search.columns.parish', 'lookup', 'people.parish_id', groupable: true, options: $lookup(Parish::class)),
+            new Field('priest1', 'search.columns.priest1', 'lookup', 'people.priest_id', groupable: true, options: $lookup(Priest::class)),
+            new Field('priest2', 'search.columns.priest2', 'lookup', 'people.second_priest_id', groupable: true, options: $lookup(Priest::class)),
+            new Field('home_street', 'search.columns.home_street', 'lookup', 'people.street_id', groupable: true, options: $lookup(Street::class)),
             new Field('registration', 'search.columns.registration', 'text', 'people.registration_place'),
             new Field('military', 'search.columns.military', 'text', 'people.military_service'),
             new Field('military_war', 'search.columns.military_war', 'bool', 'people.military_in_war', groupable: true,

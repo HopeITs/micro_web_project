@@ -6,6 +6,7 @@ use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Services\People\PeopleService;
+use App\Support\CountCache;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\PeopleDataset;
 use Illuminate\Contracts\View\View;
@@ -108,7 +109,7 @@ class PeopleIndex extends Component
     {
         $field = $this->dataset()->field('has_projects');
         $countQuery = $this->filteredQuery('has_projects')->toBase()->reorder()->selectRaw('('.$field->sql.') as k, COUNT(*) as n')->groupBy('k');
-        $counts = \App\Support\CountCache::remember('tabs', $countQuery, fn () => $countQuery->pluck('n', 'k'));
+        $counts = CountCache::remember('tabs', $countQuery, fn () => $countQuery->pluck('n', 'k'));
         $active = $this->activeProjectsTab();
 
         return array_map(fn (string $key) => ['key' => $key, 'label' => __('people.'.$key.'_projects'), 'count' => (int) ($counts[$key] ?? 0), 'active' => $active === $key, 'tone' => null], ['with', 'without']);
@@ -170,7 +171,7 @@ class PeopleIndex extends Component
         $account = auth()->user();
 
         $query = $this->tableQuery()->toBase();
-        $total = \App\Support\CountCache::remember('list', $query->cloneWithout(['orders'])->cloneWithoutBindings(['order']), fn () => $query->getCountForPagination());
+        $total = CountCache::remember('list', $query->cloneWithout(['orders'])->cloneWithoutBindings(['order']), fn () => $query->getCountForPagination());
         $rows = $query->paginate($this->perPage(), ['*'], 'page', null, $total);
 
         return view('livewire.people-index', [

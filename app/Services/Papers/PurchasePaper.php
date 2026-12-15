@@ -6,6 +6,7 @@ namespace App\Services\Papers;
 
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
+use App\Services\Applications\ApplicationService;
 use App\Services\Finance\Money;
 use App\Services\Finance\PurchasingService;
 use App\Services\ProjectNumberAllocator;
@@ -248,7 +249,7 @@ final class PurchasePaper
 
     private function beneficiary(int $projectId): ?object
     {
-        $link = DB::table('project_applicants')->where('project_id', $projectId)->whereNull('deleted_at')->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [\App\Services\Applications\ApplicationService::BENEFICIARY])->orderBy('id')->first();
+        $link = DB::table('project_applicants')->where('project_id', $projectId)->whereNull('deleted_at')->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [ApplicationService::BENEFICIARY])->orderBy('id')->first();
 
         return $link ? DB::table('people')->where('id', $link->person_id)->first() : null;
     }

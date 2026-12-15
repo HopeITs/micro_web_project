@@ -9,6 +9,7 @@ use App\Services\Papers\DeedPaper;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RoleAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -43,7 +44,7 @@ class LegalPaperScenarioTest extends TestCase
 
     private function account(string $name, string $role, string $city): void
     {
-        \Illuminate\Support\Facades\Auth::guard()->logout();
+        Auth::guard()->logout();
         $this->flushSession();
         $account = app(AccountProvisioner::class)->createPlain($name, $name.'@hcsyria.org', Hash::make('password'), 'test:papers');
         DB::table('web_accounts')->where('id', $account->id)->update(['password_changed_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
@@ -198,7 +199,7 @@ class LegalPaperScenarioTest extends TestCase
         $this->get('/ar/applications/'.$hms.'/deeds')->assertForbidden();
         $this->post('/ar/applications/'.$hms.'/sale-contracts/device', ['seller_name' => 'x'])->assertForbidden();
 
-        \Illuminate\Support\Facades\Auth::guard()->logout();
+        Auth::guard()->logout();
         $this->flushSession();
         $this->get('/ar/applications/'.$hms.'/deeds')->assertRedirect();
         $this->assertSame(1, DB::table('project_deed_terms')->count());

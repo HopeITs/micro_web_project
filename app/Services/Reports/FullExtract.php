@@ -7,6 +7,7 @@ namespace App\Services\Reports;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
+use App\Services\Staff\AuditLogService;
 use App\Support\CityContext;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\FamilyMembersDataset;
@@ -140,7 +141,7 @@ final class FullExtract
             [__('data.def_content'), __('data.extract_hint.'.$key)],
             [__('data.def_rows'), number_format($count)],
             [__('data.def_cities'), $names],
-            [__('data.def_date'), now()->setTimezone(\App\Services\Staff\AuditLogService::TIMEZONE)->format('Y-m-d H:i')],
+            [__('data.def_date'), now()->setTimezone(AuditLogService::TIMEZONE)->format('Y-m-d H:i')],
             [__('hc.reach_projects'), __('hc.reach_projects_def')],
             [__('hc.reach_beneficiaries'), __('hc.reach_beneficiaries_def')],
             [__('hc.reach_reached'), __('hc.reach_reached_def')],

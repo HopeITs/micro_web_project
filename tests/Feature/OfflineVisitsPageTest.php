@@ -6,6 +6,7 @@ use App\Models\WebAccount;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportAutoInjectedAssets\SupportAutoInjectedAssets;
 use Tests\TestCase;
 
 /**
@@ -33,7 +34,7 @@ class OfflineVisitsPageTest extends TestCase
         $this->assertNotEmpty($people);
 
         // Livewire remembers "a component was rendered" for the whole test process; a real request starts clean.
-        \Livewire\Features\SupportAutoInjectedAssets\SupportAutoInjectedAssets::$hasRenderedAComponentThisRequest = false;
+        SupportAutoInjectedAssets::$hasRenderedAComponentThisRequest = false;
 
         foreach (['ar' => 'rtl', 'en' => 'ltr'] as $locale => $dir) {
             $response = $this->get("/{$locale}/offline/visits")->assertOk()

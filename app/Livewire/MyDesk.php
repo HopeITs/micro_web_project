@@ -3,10 +3,10 @@
 namespace App\Livewire;
 
 use App\Models\WebAccount;
+use App\Services\Agenda\Agenda;
 use App\Services\Desk\DeskArrangement;
 use App\Services\Desk\DeskFacts;
 use App\Services\Desk\DeskSummary;
-use App\Services\Agenda\Agenda;
 use App\Services\FollowUp\FollowPath;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;

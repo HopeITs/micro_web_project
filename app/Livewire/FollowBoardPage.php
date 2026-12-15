@@ -9,7 +9,6 @@ use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
 use App\Services\FollowUp\FollowBoard;
 use App\Services\FollowUp\FollowPath;
-use App\Services\Lifecycle\LifecycleService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -170,7 +169,9 @@ class FollowBoardPage extends Component
         $tabs = [];
         foreach (FollowBoard::TABS as $key) {
             $tabs[] = ['key' => $key, 'label' => __('follow.board.tabs.'.$key), 'count' => count($board->inTab($all, $key, (int) $account->id)),
-                'active' => $this->tab === $key, 'tone' => match ($key) { 'stuck' => 'warn', 'rejected' => 'danger', default => null }];
+                'active' => $this->tab === $key, 'tone' => match ($key) {
+                    'stuck' => 'warn', 'rejected' => 'danger', default => null
+                }];
         }
         $rows = $board->inTab($all, $this->tab, (int) $account->id);
         $page = max(1, (int) $this->getPage());

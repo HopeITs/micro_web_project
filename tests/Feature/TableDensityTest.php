@@ -25,6 +25,6 @@ class TableDensityTest extends TestCase
     {
         $layout = file_get_contents(resource_path('views/components/layouts/hc.blade.php'));
         $this->assertStringContainsString("localStorage.getItem('hc-density') === 'compact'", $layout);
-        $this->assertLessThan(strpos($layout, '@vite'), strpos($layout, "hc-density"));
+        $this->assertLessThan(strpos($layout, '@vite'), strpos($layout, 'hc-density'));
     }
 }

@@ -140,6 +140,9 @@ class AgendaScenarioTest extends TestCase
 
         // A1: an open activity becomes done when its record is saved elsewhere, and the page says so.
         $home = $agenda->save($volunteer, ['kind_id' => $this->kind('زيارة منزل'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
+        // The edit form says why, under the status.
+        Livewire::test(AgendaPage::class)->call('edit', $home)->set('form.status', 'done')->call('save')->assertHasErrors('form.status')
+            ->assertSee(__('agenda.proof.required', ['record' => __('agenda.proof.labels.checklist_home_visit')]));
         DB::table('checklists')->insert(['city_id' => $city, 'project_id' => $project, 'person_id' => $person, 'home_visit_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
         // A2: a church opinion saved today with no planned activity creates a done one, marked automatic.
         DB::table('checklist_member_opinions')->insert(['city_id' => $city, 'person_id' => $person, 'checklist_member_id' => $this->church($city), 'location' => 'k', 'notes' => 'موافقة',

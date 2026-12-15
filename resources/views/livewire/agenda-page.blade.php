@@ -185,7 +185,7 @@
                 <x-hc.field :label="__('agenda.where')" for="ag-place">
                     <input class="hc-input" type="text" id="ag-place" wire:model="form.place" maxlength="255">
                 </x-hc.field>
-                <x-hc.field :label="__('agenda.status_label')" for="ag-status">
+                <x-hc.field :label="__('agenda.status_label')" for="ag-status" :error="$errors->first('form.status')">
                     <select class="hc-select" id="ag-status" wire:model="form.status">
                         @foreach(\App\Services\Agenda\Agenda::STATUSES as $s)<option value="{{ $s }}">{{ __('agenda.status.'.$s) }}</option>@endforeach
                     </select>

@@ -331,7 +331,7 @@ final class Agenda
         $results = $stage === 'first' ? ['next'] : [];
         foreach (self::DECISIONS as $key => $state) {
             // Acceptance comes after the second committee; the first leads on to it (the path of 12 Dec 2026).
-            in_array($state, $targets, true) && ! ($stage === "first" && $key === "accepted") && $results[] = $key;
+            in_array($state, $targets, true) && ! ($stage === 'first' && $key === 'accepted') && $results[] = $key;
         }
         $results[] = 'none';
         $en = app()->getLocale() === 'en';
@@ -537,7 +537,7 @@ final class Agenda
             $start->subDay();
         }
         $weeks = [];
-        for ($day = $start->copy(); $day->lte($first->copy()->endOfMonth()); ) {
+        for ($day = $start->copy(); $day->lte($first->copy()->endOfMonth());) {
             $week = [];
             for ($i = 0; $i < 7; $i++, $day->addDay()) {
                 $week[] = $day->month === $first->month ? $day->toDateString() : null;

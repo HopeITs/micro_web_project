@@ -11,6 +11,7 @@ use App\Services\Agenda\Agenda;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -270,7 +271,7 @@ class AgendaPage extends Component
         try {
             $done = app(Agenda::class)->decide(auth()->user(), (int) $d['id'], (string) $d['result'], (int) $d['reason_id'] ?: null, (string) $d['note'],
                 (int) $d['donor_id'] ?: null, (string) $d['recheck']);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             // The state rules answer on state_id / donor_id / responsible_id: show them in the window.
             foreach ($e->errors() as $key => $messages) {
                 $this->addError(str_starts_with($key, 'decision.') ? $key : 'decision.'.($key === 'donor_id' ? 'donor_id' : 'result'), $messages[0]);
@@ -374,7 +375,8 @@ class AgendaPage extends Component
                 $form['suggested'] = $agenda->suggestions($account, $form['kind']?->id === null ? null : (int) $form['kind']->id);
             }
         }
-        $window = $this->decision === null ? null : $agenda->committeeWindow($account, (int) $this->decision['id']);        $counts = array_count_values(array_column($rows, 'status'));
+        $window = $this->decision === null ? null : $agenda->committeeWindow($account, (int) $this->decision['id']);
+        $counts = array_count_values(array_column($rows, 'status'));
 
         return view('livewire.agenda-page', [
             'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $byDay[$this->day] ?? [], 'listBar' => $listBar,

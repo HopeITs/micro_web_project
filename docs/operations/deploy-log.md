@@ -8,3 +8,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 |---|---|---|---|
 | 2026-12-15 | Claude | 03d350e | end — X13.2 agenda live and checked |
 | 2026-12-15 | Claude | (this push) | start — agenda: smart project search, volunteer cards, committee window |
+| 2026-12-15 | Claude | b081617 | end — agenda smart form, committee window, follow team cards live and checked |

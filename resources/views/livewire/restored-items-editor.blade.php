@@ -1,6 +1,6 @@
 <div class="hc-grid">
     @if($notice)<x-hc.alert type="success">{{ $notice }}</x-hc.alert>@endif
-    @if($errors->any())<x-hc.alert type="danger"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></x-hc.alert>@endif
+    @if($errors->any())<x-hc.alert type="danger"><ul>@foreach(array_unique($errors->all()) as $error)<li>{{ $error }}</li>@endforeach</ul></x-hc.alert>@endif
     <x-hc.alert type="info">{{ __('restored_editor.tracking_only') }}</x-hc.alert>
 
     @if(!$panel && $batch->isEmpty())

@@ -30,9 +30,11 @@ Manager/administrator, data entry, financial and logistics use city-scoped resto
 
 ## Deployment and historical import
 
-Status: local implementation verified; commit/push/deployment/online acceptance in progress. This document does not yet claim online acceptance.
+Status: implementation pushed and deployed through `a2e4924`; online database/HTTP checks passed. Signed-in online acceptance remains open: browser access became unavailable in this chat after reconnect. Local browser evidence does not substitute for that acceptance.
 
 Before deployment, a private database backup was made and `gzip -t` passed: `~/private/mp-before-x14-20261215-143029-33980d.sql.gz`, SHA-256 `a75d475c91e185b57eb196e28856ac7b2d28bbc13802a25b27288e6a43068e15`. Financial-table counts/hashes were captured privately for comparison after migration.
+
+A fresh pre-activation backup also passed `gzip -t`: `~/private/mp-before-x14-20261215-153656-8e2884.sql.gz`, SHA-256 `7f690aec39524f39bff78f2741783acee275265da611f9af44a760ba0ddd3bfa`. The approved migration ran in batch 8 on MySQL; both new tables and `purchases.is_historical` were verified. Role synchronization added 218 grants, removed none, and a repeated dry-run proposed zero changes. Restored tables remain empty: no historical or synthetic business rows were added online. Loans (3,129), installments (53,863) and disbursement requests (0) retain their exact pre-activation hashes. Config/routes/views were cached. AR/EN login pages return 200 and both protected restored routes return 302 to their language's login page. The current daily server log contained zero ERROR entries when checked after activation. Existing compiled assets were newer than the feature templates.
 
 Historical import is the final separate phase. `restored:review <xlsx>` writes a private candidate report only. `restored:import <reviewed-manifest.json> --account=<id>` is read-only by default; writing requires `--write --approval-sha=<exact approved file hash>`. It validates registered projects, quantities, currencies, chain references and stable provenance, and refuses duplicate/tampered identities. An import manifest must be reviewed; the raw candidate report is deliberately not an import manifest.
 

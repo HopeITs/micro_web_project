@@ -14,3 +14,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-15 | Claude | (this push) | start — agenda: setting an activity back from done takes its tick back |
 | 2026-12-15 | Claude | d1deb86 | end — fix live and checked; old tick of activity 4 cleared through the page |
 | 2026-12-15 | Codex | 1137789 / 65bd940 / 3b6bb35 | start — X14 restored items: approved v1.15 migration, role capability sync and online verification; historical Excel writes excluded |
+| 2026-12-15 | Codex | a2e4924 | end — X14 v1.15 migration applied (batch 8), 218 role grants added, caches rebuilt, financial hashes unchanged; AR/EN login 200 and restored routes redirect to login. Signed-in browser acceptance remains OPEN: local browser access unavailable after reconnect. No historical import. |

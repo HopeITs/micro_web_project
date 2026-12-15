@@ -200,8 +200,11 @@ final class Agenda
             ->orderByRaw('CASE WHEN p.project_number = ? THEN 0 ELSE 1 END', [$digits ? (int) $q : ($parsed[1] ?? -1)])
             ->orderByRaw('CASE WHEN p.responsible_account_id = ? THEN 0 ELSE 1 END', [$account->id])->orderByDesc('p.id')
             ->limit($limit)->get(['p.id', 'p.city_id', 'p.project_number', 'p.project_subtype_id', 'p.responsible_account_id', 'c.code']);
+        $out = $this->dressProjects($account, $rows);
+        // Open files before closed ones, keeping the order above (the sort is stable).
+        usort($out, fn ($a, $b) => ($a['next'] === null) <=> ($b['next'] === null));
 
-        return $this->dressProjects($account, $rows);
+        return $out;
     }
 
     /**
@@ -244,11 +247,13 @@ final class Agenda
             ->groupBy('project_id')->map(fn ($r) => trim($r->first()->first_name.' '.$r->first()->last_name));
         $people = DB::table('web_accounts')->whereIn('id', $rows->pluck('responsible_account_id')->filter()->unique()->all())->pluck('username', 'id');
         $en = app()->getLocale() === 'en';
+        $closed = fn ($id) => in_array($paths[$id]['state'] ?? null, FollowPath::FINAL_STATES, true);
 
         return $rows->map(fn ($r) => [
             'id' => (int) $r->id, 'city_id' => (int) $r->city_id, 'label' => ProjectNumberAllocator::display((string) $r->code, (int) $r->project_number),
             'name' => $names[$r->id] ?? null, 'state' => $en ? ($paths[$r->id]['state'] ?? null) : ($paths[$r->id]['state_ar'] ?? null),
-            'next' => $paths[$r->id]['next']['name'] ?? null, 'next_id' => $paths[$r->id]['next']['id'] ?? null,
+            // A closed file has no next step to plan.
+            'next' => $closed($r->id) ? null : ($paths[$r->id]['next']['name'] ?? null), 'next_id' => $closed($r->id) ? null : ($paths[$r->id]['next']['id'] ?? null),
             'responsible_id' => $r->responsible_account_id === null ? null : (int) $r->responsible_account_id,
             'responsible' => $people[$r->responsible_account_id] ?? null, 'mine' => (int) $r->responsible_account_id === (int) $account->id,
         ])->values()->all();

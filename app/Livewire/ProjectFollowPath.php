@@ -5,8 +5,8 @@ namespace App\Livewire;
 use App\Services\Agenda\Agenda;
 use App\Services\FollowUp\FollowPath;
 use App\Services\Lifecycle\LifecycleService;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -26,7 +26,6 @@ class ProjectFollowPath extends Component
     {
         $this->projectId = $projectId;
     }
-
 
     public function assign(FollowPath $path): void
     {

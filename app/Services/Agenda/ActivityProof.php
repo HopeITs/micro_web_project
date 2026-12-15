@@ -323,7 +323,7 @@ final class ActivityProof
                 $proof === 'full_form' => DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->join('projects as p', 'p.id', '=', 'h.project_id')
                     ->whereIn('p.city_id', $cities)->whereNull('p.deleted_at')->where('s.name_en', LifecycleService::WAITING)->whereNull('p.legacy_id')->where('h.created_at', '>=', $since)->where('h.changed_on', '>=', $since)
                     ->get(['h.project_id', 'h.changed_on as d', DB::raw('COALESCE(p.edited_by_account_id, p.program_registrar_account_id) as account')]),
-                $proof === 'checklist_print' =>DB::table('account_audit_events')->where('event_type', 'assessments.printed')->whereIn('city_id', $cities)->where('occurred_at', '>=', $since)
+                $proof === 'checklist_print' => DB::table('account_audit_events')->where('event_type', 'assessments.printed')->whereIn('city_id', $cities)->where('occurred_at', '>=', $since)
                     ->whereNotNull('subject_id')->get(['subject_id as project_id', 'occurred_at as d']),
                 default => collect(),
             };

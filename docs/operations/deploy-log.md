@@ -20,3 +20,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-15 | Codex | 42a5ca9 | start — X14 Arabic/English audit-event label correction only; no migration or historical data writes |
 | 2026-12-15 | Codex | 02b242f | end — audit labels verified through the live application in AR/EN; schema ready and restored tables still empty. Signed-in browser acceptance remains open (browser unavailable in this chat). |
 | 2026-12-16 | Claude | dedaaa0 | start — project-first agenda form, project step guide, registrations; no migration |
+| 2026-12-16 | Claude | 1ff9727 | end — online: project page guide + activities, form from project with date and guessed activity, record window saved a test church opinion (ALP-444, activity 8), log clean |

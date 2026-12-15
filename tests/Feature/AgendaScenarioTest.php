@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\AgendaPage;
 use App\Livewire\MyDesk;
+use App\Livewire\ProjectFollowPath;
 use App\Models\WebAccount;
 use App\Services\Agenda\Agenda;
 use App\Services\FollowUp\FollowPath;
@@ -11,6 +12,7 @@ use App\Services\Lifecycle\LifecycleService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -132,7 +134,7 @@ class AgendaScenarioTest extends TestCase
         try {
             $agenda->save($volunteer, ['kind_id' => $this->kind('زيارة منزل'), 'on_date' => now()->toDateString(), 'project_id' => $project, 'status' => 'done', 'team' => [$volunteer->id]]);
             $this->fail('done without the home visit was saved');
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->assertStringContainsString(__('agenda.proof.labels.checklist_home_visit'), $e->errors()['form.status'][0]);
         }
         // A kind without a record (a meeting) is saved done as before.
@@ -193,6 +195,8 @@ class AgendaScenarioTest extends TestCase
     {
         $volunteer = $this->account('role.data-entry');
         [$project] = $this->project();
+        // With no responsible volunteer yet (a step without an activity), the guess is the first open step that has one.
+        $this->assertSame($this->kind('رأي الطائفة'), app(Agenda::class)->projectFacts($volunteer, $project)['next_kind_id']);
         DB::table('projects')->where('id', $project)->update(['responsible_account_id' => $volunteer->id]);
         $this->actingAs($volunteer);
 
@@ -207,7 +211,7 @@ class AgendaScenarioTest extends TestCase
 
         // Planned, it shows on the project page with its status; the page offers to add another.
         $id = app(Agenda::class)->save($volunteer, ['kind_id' => $next, 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
-        Livewire::test(\App\Livewire\ProjectFollowPath::class, ['projectId' => $project])->assertSeeHtml('data-project-activity="'.$id.'" data-status="scheduled"')
+        Livewire::test(ProjectFollowPath::class, ['projectId' => $project])->assertSeeHtml('data-project-activity="'.$id.'" data-status="scheduled"')
             ->assertSeeHtml('data-add-activity');
     }
 

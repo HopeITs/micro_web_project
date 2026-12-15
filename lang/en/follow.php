@@ -41,7 +41,7 @@ return [
         'empty' => ['mine' => 'No files you are responsible for.', 'team' => 'No files being followed.', 'stuck' => 'No stuck files.', 'rejected' => 'No rejection waiting for its message.'],
         'phases' => 'Phase',
         'states' => ['under_review' => 'Under review', 'accepted' => 'Accepted', 'financed' => 'Financed', 'delayed' => 'Delayed', 'rejected' => 'Rejected'],
-        'stuck_n' => ':n stuck',
+        'stuck_n' => ':n stuck', 'files_n' => 'files',
         'days' => 'Days without progress',
         'days_n' => ':n days',
         'since' => 'Last progress',

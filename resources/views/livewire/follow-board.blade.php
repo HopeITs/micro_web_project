@@ -10,11 +10,19 @@
         {{-- The manager's strip: one tile per volunteer; pressing a tile shows only that volunteer's files. --}}
         <section class="hc-follow-team" aria-label="{{ __('follow.board.team') }}">
             <h2 class="hc-follow-team-title">{{ __('follow.board.team') }}</h2>
-            <div class="hc-counts">
+            <div class="hc-agenda-people hc-follow-people">
                 @foreach($team as $t)
-                    <x-hc.count-tile wire:key="vol-{{ $t['id'] }}" wire:click="pickVolunteer('{{ $t['id'] }}')" :active="$responsible === [$t['id']]"
-                        :count="$t['files']" :label="($t['name'] ?? __('follow.no_responsible')).($t['stuck'] ? ' · '.__('follow.board.stuck_n', ['n' => $t['stuck']]) : '')"
-                        :tone="$t['id'] === '0' ? 'danger' : ($t['stuck'] ? 'warn' : null)" data-volunteer="{{ $t['id'] }}"/>
+                    @php($on = $responsible === [$t['id']])
+                    @php($nobody = $t['id'] === '0')
+                    <button type="button" wire:key="vol-{{ $t['id'] }}" wire:click="pickVolunteer('{{ $t['id'] }}')" data-volunteer="{{ $t['id'] }}"
+                        @class(['hc-person', 'is-on' => $on, 'is-nobody' => $nobody, 'is-stuck' => ! $nobody && $t['stuck']]) aria-pressed="{{ $on ? 'true' : 'false' }}">
+                        <span class="hc-person-avatar" aria-hidden="true">{{ $nobody ? '?' : mb_strtoupper(mb_substr((string) $t['name'], 0, 1)) }}</span>
+                        <span class="hc-person-text">
+                            <span class="hc-person-name">{{ $t['name'] ?? __('follow.no_responsible') }}</span>
+                            <span class="hc-person-role"><b class="num">{{ $t['files'] }}</b> {{ __('follow.board.files_n') }}@if($t['stuck']) · <span class="hc-follow-late">{{ __('follow.board.stuck_n', ['n' => $t['stuck']]) }}</span>@endif</span>
+                        </span>
+                        @if($on)<x-hc.icon name="check" class="hc-person-check"/>@endif
+                    </button>
                 @endforeach
             </div>
         </section>

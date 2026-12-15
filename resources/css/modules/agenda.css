@@ -81,3 +81,8 @@
     .hc-agenda-counts { margin-inline-start: 0; }
     .hc-agenda-time { width: auto; }
 }
+/* The volunteers' strip of the follow-up page uses the same person cards. */
+.hc-follow-people { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
+.hc-person.is-nobody { border-color: var(--danger); }
+.hc-person.is-nobody .hc-person-avatar { background: var(--danger-soft); color: var(--danger); }
+.hc-person.is-stuck:not(.is-on) .hc-person-avatar { background: var(--warn-soft, var(--surface-2)); }

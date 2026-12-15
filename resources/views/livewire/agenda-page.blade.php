@@ -106,7 +106,7 @@
                     <input class="hc-input" type="date" id="ag-date" wire:model="form.on_date" required>
                 </x-hc.field>
                 <x-hc.field :label="__('agenda.from')" for="ag-from" :error="$errors->first('form.ends_at')">
-                    <input class="hc-input" type="time" id="ag-from" wire:model="form.starts_at">
+                    <input class="hc-input" type="time" id="ag-from" wire:model.live="form.starts_at">
                 </x-hc.field>
                 <x-hc.field :label="__('agenda.to')" for="ag-to">
                     <input class="hc-input" type="time" id="ag-to" wire:model="form.ends_at">

@@ -1,0 +1,37 @@
+<?php
+
+// X13.2: the team agenda.
+return [
+    'title' => 'Team agenda',
+    'intro' => 'The team\'s activities on a calendar. An activity linked to a project ticks its step on the follow-up path when done.',
+    'search' => 'Project number, activity or place',
+    'tabs' => ['mine' => 'My activities', 'team' => 'All activities'],
+    'prev' => 'Previous month', 'next' => 'Next month', 'today' => 'Today',
+    'add' => 'Add activity', 'add_day' => 'Activity on this day', 'new' => 'New activity', 'change' => 'Change activity',
+    'more' => '+:n more', 'count' => ':n activities',
+    'none_day' => 'No activities on this day.',
+    'kind' => 'Activity', 'date' => 'Date', 'from' => 'From', 'to' => 'To', 'project' => 'Project', 'beneficiary' => 'Beneficiary',
+    'project_hint' => 'A project number such as ALP-1184. Leave empty for an activity without a project.',
+    'city' => 'City', 'city_hint' => 'For an activity without a project.', 'where' => 'Place', 'team' => 'Volunteers', 'team_city_first' => 'Type the project number or choose the city to see the team.',
+    'status_label' => 'Status', 'result' => 'Result', 'note' => 'Note', 'inside_outside' => 'Inside / outside',
+    'status' => ['scheduled' => 'Scheduled', 'in_progress' => 'In progress', 'done' => 'Done', 'delayed' => 'Postponed', 'canceled' => 'Canceled'],
+    'places' => ['internal' => 'Inside', 'external' => 'Outside'],
+    'save' => 'Save', 'cancel' => 'Cancel', 'edit' => 'Change', 'delete' => 'Delete', 'mark_done' => 'Done',
+    'confirm_delete' => 'Delete this activity?',
+    'saved' => 'Activity saved.',
+    'saved_step' => 'Activity saved, and the step ":step" is ticked on the follow-up path.',
+    'deleted' => 'Activity deleted.',
+    'by_step' => 'Done because the step ":step" was ticked on the follow-up path.',
+    'step_note' => 'From the agenda activity of :date',
+    'desk' => ['title' => 'My activities', 'none' => 'No activities scheduled for you in the next seven days.', 'late' => 'Late', 'all' => 'Open the agenda'],
+    'errors' => [
+        'kind' => 'Choose the activity.',
+        'date' => 'Type a valid date.',
+        'time' => 'Type times as 09:30, with "To" after "From".',
+        'project' => 'This project is not in your cities. Type the number like ALP-1184.',
+        'project_needed' => 'This activity needs the project number.',
+        'city' => 'Choose a city where you may change tasks.',
+        'team' => 'Choose volunteers who have a role in the activity\'s city.',
+        'team_needed' => 'Choose at least one volunteer.',
+    ],
+];

@@ -47,11 +47,11 @@ class MyDeskArrangementTest extends TestCase
         $page = Livewire::test(MyDesk::class)->call('edit')->assertSeeHtml('data-desk-preset="work"')
             ->call('hide', 'cities')->assertSeeHtml('data-desk-show="cities"')->assertDontSee(__('hc.collected'))
             ->call('move', 'facts', -1);
-        $this->assertSame(['facts', 'waiting', 'files', 'recent'], $this->shown($me));
+        $this->assertSame(['facts', 'waiting', 'files', 'agenda', 'recent'], $this->shown($me));
         $this->assertSame(DeskArrangement::CARDS, $this->shown($other));
 
         $page->call('reorder', ['recent', 'waiting', 'nonsense', 'facts']);
-        $this->assertSame(['recent', 'waiting', 'facts', 'files'], $this->shown($me));
+        $this->assertSame(['recent', 'waiting', 'facts', 'files', 'agenda'], $this->shown($me));
 
         $page->call('preset', 'numbers');
         $this->assertSame(['facts', 'cities'], $this->shown($me));

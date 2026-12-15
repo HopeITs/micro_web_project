@@ -6,6 +6,7 @@ use App\Models\WebAccount;
 use App\Services\Desk\DeskArrangement;
 use App\Services\Desk\DeskFacts;
 use App\Services\Desk\DeskSummary;
+use App\Services\Agenda\Agenda;
 use App\Services\FollowUp\FollowPath;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
@@ -96,6 +97,8 @@ class MyDesk extends Component
             'cities' => in_array('cities', $shown, true) ? $facts->cities() : null,
             'recent' => in_array('recent', $shown, true) ? $facts->recent() : null,
             'files' => in_array('files', $shown, true) ? app(FollowPath::class)->files($account, $this->allFiles ?? true) : null,
+            // X13.2: the account's activities of the coming week and the late ones.
+            'agenda' => in_array('agenda', $shown, true) && app(Agenda::class)->cities($account)->isNotEmpty() ? app(Agenda::class)->mine($account) : null,
             'followed' => $followed,
             'saved' => $saved,
             'cards' => $this->cardsLoaded && $ids('saved') !== [] ? array_column($desk->savedCards($account, $ids('saved')), null, 'id') : [],

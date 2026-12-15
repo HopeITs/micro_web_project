@@ -55,7 +55,7 @@ return [
         'search_loans_exported' => 'Exported the loans and funding list', 'search_checklists_exported' => 'Exported the checklists list', 'search_meetings_exported' => 'Exported the profession meetings list', 'families_exported' => 'Exported the families list', 'purchases_list_exported' => 'Exported the purchases list',
         'strength_exported' => 'Exported the strength assessments list', 'strength_saved' => 'Saved the strength score', 'strength_printed' => 'Printed the strength report', 'strength_deleted' => 'Deleted the strength score', 'story_saved' => 'Saved the website story', 'story_sent' => 'Sent the website story', 'story_reopened' => 'Reopened the website story',
         'installments_exported' => 'Exported the payment schedule',
-        'follow_step_set' => 'Marked a step of the follow-up path', 'follow_responsible_set' => 'Set the volunteer responsible for a project',
+        'follow_step_set' => 'Marked a step of the follow-up path', 'follow_responsible_set' => 'Set the volunteer responsible for a project', 'agenda_saved' => 'Saved an activity in the team agenda', 'agenda_deleted' => 'Deleted an activity from the team agenda',
     ],
     'verbs' => [
         'view' => 'Opened', 'list' => 'Listed', 'listed' => 'Listed', 'board' => 'Opened the board', 'search' => 'Searched', 'statistics' => 'Opened statistics',

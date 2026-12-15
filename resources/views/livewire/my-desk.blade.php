@@ -97,6 +97,8 @@
                     @include('desk.waiting')
                 @elseif($kind === 'files')
                     @include('desk.files')
+                @elseif($kind === 'agenda')
+                    @if($agenda !== null)@include('desk.agenda')@endif
                 @elseif($kind === 'facts')
                     @include('desk.facts')
                 @elseif($kind === 'cities')

@@ -55,7 +55,7 @@ return [
         'search_loans_exported' => 'تصدير قائمة القروض والتمويل', 'search_checklists_exported' => 'تصدير قائمة Checklist', 'search_meetings_exported' => 'تصدير قائمة لقاءات المهن', 'families_exported' => 'تصدير قائمة العائلات', 'purchases_list_exported' => 'تصدير قائمة المشتريات',
         'strength_exported' => 'تصدير قائمة تقييمات قوة المشروع', 'strength_saved' => 'حفظ مؤشر قوة المشروع', 'strength_printed' => 'طباعة تقرير قوة المشروع', 'strength_deleted' => 'حذف مؤشر قوة المشروع', 'story_saved' => 'حفظ قصة الموقع', 'story_sent' => 'إرسال قصة الموقع', 'story_reopened' => 'إعادة فتح قصة الموقع',
         'installments_exported' => 'تصدير جدول الدفعات',
-        'follow_step_set' => 'تعليم خطوة في مسار المتابعة', 'follow_responsible_set' => 'تحديد المتطوع المسؤول عن المشروع',
+        'follow_step_set' => 'تعليم خطوة في مسار المتابعة', 'follow_responsible_set' => 'تحديد المتطوع المسؤول عن المشروع', 'agenda_saved' => 'حفظ نشاط في أجندة الفريق', 'agenda_deleted' => 'حذف نشاط من أجندة الفريق',
     ],
     'verbs' => [
         'view' => 'فتح', 'list' => 'عرض قائمة', 'listed' => 'عرض قائمة', 'board' => 'فتح لوحة', 'search' => 'بحث في', 'statistics' => 'إحصاءات',

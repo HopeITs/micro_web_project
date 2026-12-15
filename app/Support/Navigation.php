@@ -61,6 +61,8 @@ final class Navigation
         'tools' => [
             // X13.1b: the team's files and their follow-up steps on one screen (replaces the task board once approved).
             ['key' => 'follow', 'icon' => 'task', 'route' => 'follow.index', 'capability' => 'tasks.view'],
+            // X13.2: the team agenda.
+            ['key' => 'agenda', 'icon' => 'calendar', 'route' => 'agenda.index', 'capability' => 'tasks.view'],
             ['key' => 'tasks', 'icon' => 'task', 'route' => 'tasks.board', 'capability' => 'tasks.view'],
             ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view'],
             ['key' => 'papers', 'icon' => 'printer', 'route' => 'papers.index', 'capability' => 'projects.view'],

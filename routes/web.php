@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountAdminController;
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AccountEmailController;
 use App\Http\Controllers\AccountPasswordController;
 use App\Http\Controllers\ApplicationController;
@@ -217,6 +218,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // M4.16 task board (TaskBoardService / ProjectTaskService recheck tasks.view, applications.view, tasks.manage and the responsibility per city) and the notification box.
             // X13.1b the project follow-up page (FollowBoard rechecks tasks.view per city; FollowPath::set rechecks every tick).
             Route::get('/follow', [FollowBoardController::class, 'index'])->name('follow.index');
+            // X13.2 the team agenda (Agenda rechecks tasks.view / tasks.manage per city and who may change each activity).
+            Route::get('/agenda', [AgendaController::class, 'index'])->name('agenda.index');
+            Route::get('/agenda/export', [AgendaController::class, 'export'])->middleware('throttle:10,1')->name('agenda.export');
             Route::get('/follow/export', [FollowBoardController::class, 'export'])->middleware('throttle:10,1')->name('follow.export');
             Route::get('/task-board', [TaskBoardController::class, 'index'])->name('tasks.board');
             Route::get('/task-board/export', [TaskBoardController::class, 'export'])->middleware('throttle:10,1')->name('tasks.board.export');

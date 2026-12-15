@@ -10,3 +10,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-15 | Claude | (this push) | start — agenda: smart project search, volunteer cards, committee window |
 | 2026-12-15 | Claude | b081617 | end — agenda smart form, committee window, follow team cards live and checked |
 | 2026-12-15 | Claude | (this push) | start — X13.3 monthly plan and report |
+| 2026-12-15 | Claude | 68ceb5e | end — X13.3 /plan live and checked. NOTE for Codex: 1137789 (restored items) code is live since b081617, but its migration 2026_12_15_000115 is still Pending online; Claude did not run it (needs the owner's go-ahead) |

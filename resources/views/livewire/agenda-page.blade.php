@@ -113,25 +113,6 @@
     @if($editing !== null)
         <x-hc.card :title="$editing === 0 ? __('agenda.new') : __('agenda.change')" id="agenda-form">
             <form wire:submit="save" class="hc-agenda-form" data-agenda-form>
-                <x-hc.field :label="__('agenda.kind')" for="ag-kind" :error="$errors->first('form.kind_id')" required>
-                    <select class="hc-select" id="ag-kind" wire:model.live="form.kind_id" required>
-                        <option value="">—</option>
-                        @foreach(['external', 'internal'] as $p)
-                            <optgroup label="{{ __('agenda.places.'.$p) }}">
-                                @foreach($kinds->where('place', $p) as $k)<option value="{{ $k->id }}">{{ $k->name }}</option>@endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
-                </x-hc.field>
-                <x-hc.field :label="__('agenda.date')" for="ag-date" :error="$errors->first('form.on_date')" required>
-                    <input class="hc-input" type="date" id="ag-date" wire:model="form.on_date" required>
-                </x-hc.field>
-                <x-hc.field :label="__('agenda.from')" for="ag-from" :error="$errors->first('form.ends_at')">
-                    <input class="hc-input" type="time" id="ag-from" wire:model.live="form.starts_at">
-                </x-hc.field>
-                <x-hc.field :label="__('agenda.to')" for="ag-to">
-                    <input class="hc-input" type="time" id="ag-to" wire:model="form.ends_at">
-                </x-hc.field>
                 <div class="hc-agenda-project is-wide" data-project-picker>
                     <label class="hc-label" for="ag-project">{{ __('agenda.project') }}@if($smart['kind']?->needs_project) <span aria-hidden="true">*</span>@endif</label>
                     @if($smart['facts'])
@@ -182,6 +163,26 @@
                     </x-hc.field>
                 @elseif($errors->has('form.city_id'))<p class="hc-error" role="alert">{{ $errors->first('form.city_id') }}</p>
                 @endif
+                <x-hc.field :label="__('agenda.kind')" for="ag-kind" :error="$errors->first('form.kind_id')" required>
+                    <select class="hc-select" id="ag-kind" wire:model.live="form.kind_id" required>
+                        <option value="">—</option>
+                        @foreach(['external', 'internal'] as $p)
+                            <optgroup label="{{ __('agenda.places.'.$p) }}">
+                                @foreach($kinds->where('place', $p) as $k)<option value="{{ $k->id }}">{{ $k->name }}</option>@endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    @if($smart['facts'] && ($smart['facts']['next_kind_id'] ?? null) !== null && (string) $smart['facts']['next_kind_id'] === (string) ($form['kind_id'] ?? ''))<p class="hc-hint" data-kind-guessed>{{ __('agenda.smart.kind_guessed') }}</p>@endif
+                </x-hc.field>
+                <x-hc.field :label="__('agenda.date')" for="ag-date" :error="$errors->first('form.on_date')" required>
+                    <input class="hc-input" type="date" id="ag-date" wire:model="form.on_date" required>
+                </x-hc.field>
+                <x-hc.field :label="__('agenda.from')" for="ag-from" :error="$errors->first('form.ends_at')">
+                    <input class="hc-input" type="time" id="ag-from" wire:model.live="form.starts_at">
+                </x-hc.field>
+                <x-hc.field :label="__('agenda.to')" for="ag-to">
+                    <input class="hc-input" type="time" id="ag-to" wire:model="form.ends_at">
+                </x-hc.field>
                 <x-hc.field :label="__('agenda.where')" for="ag-place">
                     <input class="hc-input" type="text" id="ag-place" wire:model="form.place" maxlength="255">
                 </x-hc.field>

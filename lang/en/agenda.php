@@ -25,6 +25,7 @@ return [
     'step_note' => 'From the agenda activity of :date', 'step_undone' => 'The agenda activity was set back to not done (:date)',
     'desk' => ['title' => 'My activities', 'none' => 'No activities scheduled for you in the next seven days.', 'late' => 'Late', 'all' => 'Open the agenda'],
     'smart' => [
+        'kind_guessed' => 'Chosen from the project\'s next step; change it if needed.',
         'placeholder' => 'Number or beneficiary name', 'none' => 'No project in your cities matches.',
         'waiting' => 'Files whose next step is ":kind"', 'my_files' => 'My files', 'mine' => 'Mine',
         'next' => 'Next: :step', 'responsible' => 'Responsible: :name', 'responsible_short' => 'Responsible',
@@ -55,7 +56,7 @@ return [
             'equipment_receipt' => 'the equipment receipt (handover)', 'disbursement' => 'the disbursement order', 'contract' => 'the signed partnership contract',
             'attachment_legal' => 'a legal papers attachment', 'attachment_financial' => 'a financial papers attachment', 'attachment_hold' => 'the hold attachment',
             'visit_opening' => 'the opening visit', 'me_visit' => 'the M&E visit', 'website_story' => 'the beneficiary story sent to the website',
-            'checklist_print' => 'the checklist printing',
+            'checklist_print' => 'the checklist printing', 'zero_form' => 'the zero (preliminary) form', 'full_form' => 'the full form',
         ],
         'required' => 'It cannot be done before :record is recorded. Press "Done" on the day sheet to record it.',
         'auto_done' => 'Automatic: marked done because :record was recorded.',

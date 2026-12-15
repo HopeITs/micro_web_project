@@ -3,7 +3,7 @@
 // X13.1: the follow-up path of a project and the "my files" card of the desk.
 return [
     'title' => 'Follow-up path',
-    'intro' => 'The project\'s steps in order. A step with a record in the system is ticked by itself when the record is saved.',
+    'intro' => 'The project\'s steps in the order of its life. A step is done when its record is saved, or when its activity is done in the agenda.',
     'progress' => ':done of :total steps',
     'next' => 'Next step',
     'complete' => 'The path is complete.',
@@ -13,11 +13,13 @@ return [
     'assign' => 'Save',
     'assigned' => 'The responsible volunteer is saved.',
     'saved' => 'The step is saved.',
+    'guide' => ['title' => 'Step guide', 'zero_form' => 'Zero (preliminary) form registered', 'full_form' => 'Full form registered', 'me_visit' => 'M&E visits', 'visits' => ':n visits'],
+    'activities' => ['title' => 'Project activities', 'add' => 'Add activity', 'none' => 'No activities planned for this project. Add one to see it in the agenda.'],
     'phase' => ['study' => 'Study', 'accepted' => 'After acceptance', 'financed' => 'After funding'],
     'later' => 'After acceptance',
     'not_applicable' => 'Does not apply',
     'status' => ['done' => 'Done', 'open' => 'Not done', 'not_needed' => 'Not needed'],
-    'source' => ['auto' => 'from the record', 'seeded' => 'from the old task board', 'manual' => 'by hand'],
+    'source' => ['auto' => 'from the record', 'seeded' => 'from the old task board', 'manual' => 'from an agenda activity'],
     'overruled' => 'The record exists, but the step was marked "not done".',
     'set_elsewhere' => [
         'responsible' => 'Set by choosing the responsible volunteer.',

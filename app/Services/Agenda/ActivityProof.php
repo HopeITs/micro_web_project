@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Assessments\ChecklistService;
 use App\Services\FollowUp\FollowPath;
+use App\Services\Lifecycle\LifecycleService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class ActivityProof
 {
-    /** Records from this day on create activities when none was planned (A2); older ones are history. */
+    /** Records from this day on create activities when none was planned (A2); older ones are history. Registrations count only for projects entered on the web (no desktop id), so a data transfer never creates them. */
     public const AUTO_SINCE = '2026-12-15';
 
     /** Filled in the «done» window (B1): they are fields of the checklist. */
@@ -32,11 +33,14 @@ final class ActivityProof
 
     /** Recorded on their own page (B2): route and anchor. */
     public const PAGES = [
-        'price_quote' => ['purchasing.show', ''], 'equipment_receipt' => ['purchasing.show', ''],
+        'full_form' => ['applications.edit', ''], 'price_quote' => ['purchasing.show', ''], 'equipment_receipt' => ['purchasing.show', ''],
         'disbursement' => ['applications.paper-data', ''], 'contract' => ['applications.paper-data', ''],
         'attachment_legal' => ['projects.show', '#attachments'], 'attachment_financial' => ['projects.show', '#attachments'], 'attachment_hold' => ['projects.show', '#attachments'],
         'visit_opening' => ['visits.hub', ''], 'me_visit' => ['visits.hub', ''], 'website_story' => ['projects.show', '#story'], 'checklist_print' => ['checklists.show', ''],
     ];
+
+    /** Kinds with no step of the path whose record is known (owner, 16 Dec 2026: zero form = the preliminary form, full = completed later). */
+    private const OWN = ['M&E visit' => 'me_visit', 'Zero form registration' => 'zero_form', 'Full form registration' => 'full_form'];
 
     /** Proofs that are no record of their own (set elsewhere or by hand): no requirement. */
     private const NONE = ['manual', 'responsible', 'decision'];
@@ -47,7 +51,7 @@ final class ActivityProof
     public function proofOf(object $kind): ?string
     {
         if ($kind->follow_step_id === null) {
-            return ($kind->name_en ?? null) === 'M&E visit' ? 'me_visit' : null;
+            return self::OWN[$kind->name_en ?? ''] ?? null;
         }
         $proof = $this->path->steps()->firstWhere('id', (int) $kind->follow_step_id)?->proof;
 
@@ -56,7 +60,26 @@ final class ActivityProof
 
     public function has(int $projectId, string $proof): bool
     {
-        return isset($this->path->proofs([$projectId])[$proof][$projectId]);
+        return isset($this->proven([$projectId])[$proof][$projectId]);
+    }
+
+    /**
+     * What is proved for the projects: the proofs of the path, plus the two registrations.
+     *
+     * @param  list<int>  $ids
+     * @return array<string, array<int, true>>
+     */
+    public function proven(array $ids): array
+    {
+        $proofs = $this->path->proofs($ids);
+        foreach (DB::table('projects')->whereIn('id', $ids)->whereNull('deleted_at')->get(['id', 'application_stage']) as $p) {
+            $proofs['zero_form'][(int) $p->id] = true;
+            if (($p->application_stage ?? 'full') === 'full') {
+                $proofs['full_form'][(int) $p->id] = true;
+            }
+        }
+
+        return $proofs;
     }
 
     public function link(string $proof, int $projectId): ?string
@@ -217,7 +240,7 @@ final class ActivityProof
         $open = DB::table('activities')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNotNull('project_id')
             ->whereIn('status', Agenda::OPEN)->whereIn('activity_kind_id', $kinds->keys()->all())->get(['id', 'project_id', 'activity_kind_id', 'on_date', 'city_id', 'result']);
         if ($open->isNotEmpty()) {
-            $proofs = $this->path->proofs($open->pluck('project_id')->unique()->map(fn ($i) => (int) $i)->values()->all());
+            $proofs = $this->proven($open->pluck('project_id')->unique()->map(fn ($i) => (int) $i)->values()->all());
             $projects = $numbers($open->pluck('project_id')->unique()->all());
             foreach ($open as $a) {
                 $kind = $kinds[$a->activity_kind_id];
@@ -244,8 +267,9 @@ final class ActivityProof
             $id = (int) DB::table('activities')->insertGetId(['city_id' => $p->city_id, 'activity_kind_id' => $kind->id, 'project_id' => $p->id, 'on_date' => $record['date'],
                 'status' => 'done', 'note' => __('agenda.proof.auto_created', ['record' => __('agenda.proof.labels.'.$record['proof'], [], 'ar')], 'ar'),
                 'created_by_account_id' => null, 'updated_by_account_id' => null, 'created_at' => $now, 'updated_at' => $now]);
-            if ($p->responsible_account_id !== null) {
-                DB::table('activity_assignees')->insert(['activity_id' => $id, 'account_id' => $p->responsible_account_id, 'created_at' => $now]);
+            $who = $record['account'] ?? $p->responsible_account_id;
+            if ($who !== null) {
+                DB::table('activity_assignees')->insert(['activity_id' => $id, 'account_id' => $who, 'created_at' => $now]);
             }
             $out['created'][] = ['id' => $id, 'kind' => $kind->name, 'project' => $codes[$p->city_id].'-'.$p->project_number, 'project_id' => (int) $p->id,
                 'date' => $record['date'], 'record' => __('agenda.proof.labels.'.$record['proof']), 'city' => (int) $p->city_id];
@@ -292,13 +316,20 @@ final class ActivityProof
                     ->whereIn('a.city_id', $cities)->whereNull('a.deleted_at')->whereNotNull('a.project_id')->where('a.created_at', '>=', $since)
                     ->when($proof === 'attachment_hold', fn ($w) => $w->where('t.name_en', 'Detention'), fn ($w) => $w->where('t.category', $proof === 'attachment_legal' ? 'أوراق قانونية - Legal' : 'أوراق مالية - Financial'))
                     ->get(['a.project_id', 'a.created_at as d']),
-                $proof === 'checklist_print' => DB::table('account_audit_events')->where('event_type', 'assessments.printed')->whereIn('city_id', $cities)->where('occurred_at', '>=', $since)
+                $proof === 'zero_form' => DB::table('projects')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNull('legacy_id')->where('created_at', '>=', $since)->where('request_date', '>=', $since)
+                    ->where(fn ($w) => $w->where('application_stage', 'preliminary')->orWhereExists(fn ($e) => $e->from('project_state_history as h')
+                        ->join('project_states as s', 's.id', '=', 'h.project_state_id')->whereColumn('h.project_id', 'projects.id')->where('s.name_en', LifecycleService::ON_HOLD)))
+                    ->get(['id as project_id', 'created_at as d', 'program_registrar_account_id as account']),
+                $proof === 'full_form' => DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->join('projects as p', 'p.id', '=', 'h.project_id')
+                    ->whereIn('p.city_id', $cities)->whereNull('p.deleted_at')->where('s.name_en', LifecycleService::WAITING)->whereNull('p.legacy_id')->where('h.created_at', '>=', $since)->where('h.changed_on', '>=', $since)
+                    ->get(['h.project_id', 'h.changed_on as d', DB::raw('COALESCE(p.edited_by_account_id, p.program_registrar_account_id) as account')]),
+                $proof === 'checklist_print' =>DB::table('account_audit_events')->where('event_type', 'assessments.printed')->whereIn('city_id', $cities)->where('occurred_at', '>=', $since)
                     ->whereNotNull('subject_id')->get(['subject_id as project_id', 'occurred_at as d']),
                 default => collect(),
             };
             // The first record of each project.
             foreach ($rows->sortBy('d')->unique('project_id') as $r) {
-                $q[] = ['proof' => $proof, 'project_id' => (int) $r->project_id, 'date' => substr((string) $r->d, 0, 10)];
+                $q[] = ['proof' => $proof, 'project_id' => (int) $r->project_id, 'date' => substr((string) $r->d, 0, 10), 'account' => isset($r->account) ? (int) $r->account : null];
             }
         }
 

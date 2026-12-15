@@ -79,6 +79,11 @@ class AgendaPage extends Component
 
     public function mount(): void
     {
+        // From the project page's "add activity": the form opens with that project and its next activity.
+        $for = request()->integer('project');
+        if ($for > 0 && app(Agenda::class)->canAdd(auth()->user())) {
+            $this->add(null, $for);
+        }
         // Records saved anywhere since the last visit: their activities become done, or are created (announced on the page).
         $agenda = app(Agenda::class);
         $this->auto = app(ActivityProof::class)->sync(auth()->user(), $agenda->cities(auth()->user())->pluck('id')->map(fn ($i) => (int) $i)->all(), $agenda);

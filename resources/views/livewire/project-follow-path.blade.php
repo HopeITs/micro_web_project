@@ -31,8 +31,34 @@
         @if($card['next'])<span class="muted">{{ __('follow.next') }}:</span> <strong>{{ $card['next']['name'] }}</strong>@else<strong>{{ __('follow.complete') }}</strong>@endif
     </p>
 
+    @if($activities !== null)
+        <section class="hc-follow-activities" data-project-activities>
+            <div class="hc-follow-activities-head">
+                <h3>{{ __('follow.activities.title') }}</h3>
+                @if($activities['canAdd'])<x-hc.button size="sm" :href="route('agenda.index', ['locale' => app()->getLocale(), 'project' => $projectId])" data-add-activity>{{ __('follow.activities.add') }}</x-hc.button>@endif
+            </div>
+            @if($activities['open'] === [] && $activities['done'] === [])
+                <p class="muted">{{ __('follow.activities.none') }}</p>
+            @else
+                <ul class="hc-follow-activity-list">
+                    @foreach([...$activities['open'], ...$activities['done']] as $a)
+                        <li data-project-activity="{{ $a['id'] }}" data-status="{{ $a['status'] }}">
+                            <a href="{{ route('agenda.index', ['locale' => app()->getLocale(), 'tab' => 'team', 'day' => $a['on_date']]) }}">
+                                <bdi class="num" dir="ltr">{{ $a['on_date'] }}@if($a['starts_at']) {{ $a['starts_at'] }}@endif</bdi>
+                                <strong>{{ $a['kind'] }}</strong>
+                            </a>
+                            <x-hc.badge :tone="$a['status'] === 'done' ? 'ok' : ($a['status'] === 'delayed' ? 'warn' : 'info')">{{ __('agenda.status.'.$a['status']) }}</x-hc.badge>
+                            <span class="muted">{{ implode('، ', array_column($a['team'], 'name')) }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
+
+    <h3 class="hc-follow-guide-title">{{ __('follow.guide.title') }}</h3>
     @foreach(['study', 'accepted', 'financed'] as $phase)
-        @php($rows = collect($card['steps'])->where('phase', $phase))
+        @php($rows = collect($guide)->where('phase', $phase))
         @if($rows->isNotEmpty())
         <h3 style="font-size:.9rem;margin:14px 0 6px">{{ __('follow.phase.'.$phase) }}</h3>
         <ol class="hc-follow-steps">
@@ -50,8 +76,9 @@
                                 {{ __('follow.status.'.$step['status']) }}@if($step['status'] !== 'open' && $step['source']) · {{ __('follow.source.'.$step['source']) }}@endif
                                 @if($step['done_on']) · <bdi class="num" dir="ltr">{{ \Illuminate\Support\Str::limit((string) $step['done_on'], 10, '') }}</bdi>@endif
                                 @if($step['status'] === 'open' && $step['proved']) · {{ __('follow.overruled') }}@endif
+                                @if(isset($step['count']) && $step['count'] > 0) · {{ __('follow.guide.visits', ['n' => $step['count']]) }}@endif
                             @endif
-                            · {{ __('follow.role', ['role' => $roleName($step['role'])]) }}
+                            @if(empty($step['extra'])) · {{ __('follow.role', ['role' => $roleName($step['role'])]) }}@endif
                         </span>
                         @if(in_array($step['proof'], ['responsible', 'decision'], true) && $step['applies'] === 'yes' && $step['status'] === 'open')
                             <span class="hc-hint">{{ __('follow.set_elsewhere.'.$step['proof']) }}</span>
@@ -61,15 +88,6 @@
                             @endif
                         @endif
                     </div>
-                    @if($step['can'])
-                        <div class="hc-follow-actions" role="group" aria-label="{{ $step['name'] }}">
-                            @foreach(['done', 'open', 'not_needed'] as $status)
-                                @if($status !== $step['status'])
-                                    <x-hc.button size="sm" :variant="$status === 'done' ? 'primary' : 'ghost'" wire:click="mark({{ $step['id'] }}, '{{ $status }}')" wire:loading.attr="disabled" wire:target="mark" data-mark="{{ $status }}">{{ __('follow.actions.'.$status) }}</x-hc.button>
-                                @endif
-                            @endforeach
-                        </div>
-                    @endif
                 </li>
             @endforeach
         </ol>

@@ -25,6 +25,7 @@ return [
     'step_note' => 'من نشاط الأجندة بتاريخ :date', 'step_undone' => 'أُرجع نشاط الأجندة إلى غير منجز (:date)',
     'desk' => ['title' => 'أنشطتي', 'none' => 'لا أنشطة مجدولة لك في الأيام السبعة القادمة.', 'late' => 'متأخر', 'all' => 'فتح الأجندة'],
     'smart' => [
+        'kind_guessed' => 'اختير النشاط حسب الخطوة التالية للمشروع؛ غيّره إن أردت.',
         'placeholder' => 'الرقم أو اسم المستفيد', 'none' => 'لا مشروع يطابق في مدنك.',
         'waiting' => 'ملفات خطوتها التالية «:kind»', 'my_files' => 'ملفاتي', 'mine' => 'ملفي',
         'next' => 'التالي: :step', 'responsible' => 'المسؤول: :name', 'responsible_short' => 'المسؤول',
@@ -55,7 +56,7 @@ return [
             'equipment_receipt' => 'استلام المعدات (بروتوكول التسليم)', 'disbursement' => 'أمر الصرف', 'contract' => 'عقد المحاصة بتاريخ توقيعه',
             'attachment_legal' => 'مرفق أوراق قانونية', 'attachment_financial' => 'مرفق أوراق مالية', 'attachment_hold' => 'مرفق الحجز',
             'visit_opening' => 'الزيارة الافتتاحية', 'me_visit' => 'زيارة المراقبة والتقييم', 'website_story' => 'قصة المستفيد المرسلة إلى الموقع',
-            'checklist_print' => 'طباعة الـChecklist',
+            'checklist_print' => 'طباعة الـChecklist', 'zero_form' => 'استمارة زيرو (الأولية)', 'full_form' => 'الاستمارة الكاملة',
         ],
         'required' => 'لا يصير منجزاً قبل تسجيل :record. اضغط «أُنجز» في ورقة اليوم لتسجيله.',
         'auto_done' => 'تلقائي: عُلِّم منجزاً لأن :record سُجّل.',

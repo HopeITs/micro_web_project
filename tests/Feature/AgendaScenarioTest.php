@@ -189,6 +189,52 @@ class AgendaScenarioTest extends TestCase
         $page->assertSee(__('agenda.confirm_delete_named', ['kind' => 'عرض سعر', 'date' => now()->toDateString()]));
     }
 
+    public function test_the_project_comes_first_and_the_project_page_lists_its_activities(): void
+    {
+        $volunteer = $this->account('role.data-entry');
+        [$project] = $this->project();
+        DB::table('projects')->where('id', $project)->update(['responsible_account_id' => $volunteer->id]);
+        $this->actingAs($volunteer);
+
+        // From the project page: the form opens with the project and its next activity guessed, said under the activity.
+        $next = app(Agenda::class)->projectFacts($volunteer, $project)['next_kind_id'];
+        $this->assertNotNull($next);
+        $html = $this->get('/ar/agenda?project='.$project)->assertOk()->getContent();
+        $this->assertStringContainsString('data-picked="'.$project.'"', $html);
+        $this->assertStringContainsString('data-kind-guessed', $html);
+        $this->assertLessThan(strpos($html, 'id="ag-kind"'), strpos($html, 'data-project-picker'), 'the project comes before the activity');
+        Livewire::withQueryParams(['project' => $project])->test(AgendaPage::class)->assertSet('form.kind_id', (string) $next)->assertSet('form.project_id', (string) $project);
+
+        // Planned, it shows on the project page with its status; the page offers to add another.
+        $id = app(Agenda::class)->save($volunteer, ['kind_id' => $next, 'on_date' => now()->toDateString(), 'project_id' => $project, 'team' => [$volunteer->id]])['id'];
+        Livewire::test(\App\Livewire\ProjectFollowPath::class, ['projectId' => $project])->assertSeeHtml('data-project-activity="'.$id.'" data-status="scheduled"')
+            ->assertSeeHtml('data-add-activity');
+    }
+
+    public function test_registrations_count_as_activities(): void
+    {
+        $volunteer = $this->account('role.data-entry');
+        [$project] = $this->project();
+        $city = (int) DB::table('projects')->where('id', $project)->value('city_id');
+        $this->actingAs($volunteer);
+        // A preliminary form entered on the web today, then completed: one zero and one full registration, for the one who registered.
+        DB::table('projects')->where('id', $project)->update(['application_stage' => 'preliminary', 'legacy_id' => null, 'created_at' => now(), 'request_date' => now()->toDateString(),
+            'program_registrar_account_id' => $volunteer->id]);
+        Livewire::test(AgendaPage::class);
+        $zero = DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('تسجيل استمارة زيرو'))->first();
+        $this->assertSame('done', $zero->status);
+        $this->assertSame($volunteer->id, (int) DB::table('activity_assignees')->where('activity_id', $zero->id)->value('account_id'));
+        $this->assertFalse(DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('تسجيل استمارة كاملة'))->exists());
+
+        DB::table('projects')->where('id', $project)->update(['application_stage' => 'full']);
+        DB::table('project_state_history')->insert(['city_id' => $city, 'project_id' => $project, 'project_state_id' => DB::table('project_states')->where('name_en', 'Waiting')->value('id'),
+            'changed_on' => now()->toDateString(), 'is_current' => false, 'created_at' => now(), 'updated_at' => now()]);
+        Livewire::test(AgendaPage::class)->assertSeeHtml('data-auto="created"');
+        $this->assertSame('done', DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('تسجيل استمارة كاملة'))->value('status'));
+        // Only this project: the invented projects of the seed (no desktop id but made long ago) create nothing.
+        $this->assertSame(2, DB::table('activities')->count());
+    }
+
     private function teamMember(): int
     {
         return (int) DB::table('checklist_members as m')->join('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')

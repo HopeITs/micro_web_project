@@ -79,6 +79,7 @@ final class Agenda
         $rows = DB::table('activities as a')->join('activity_kinds as k', 'k.id', '=', 'a.activity_kind_id')
             ->leftJoin('projects as p', 'p.id', '=', 'a.project_id')->leftJoin('cities as c', 'c.id', '=', 'p.city_id')
             ->whereNull('a.deleted_at')->whereIn('a.city_id', $cities)->whereBetween('a.on_date', [$from, $to])
+            ->when(isset($filters['project']), fn ($w) => $w->where('a.project_id', (int) $filters['project']))
             ->when($kinds !== [], fn ($w) => $w->whereIn('a.activity_kind_id', $kinds))
             ->when($places !== [], fn ($w) => $w->whereIn('k.place', $places))
             ->when($assignees !== [], fn ($w) => $w->whereExists(fn ($s) => $s->from('activity_assignees as aa')->whereColumn('aa.activity_id', 'a.id')->whereIn('aa.account_id', $assignees)))
@@ -92,6 +93,19 @@ final class Agenda
             ->get(['a.*', 'k.name_ar as kind_ar', 'k.name_en as kind_en', 'k.place as kind_place', 'k.follow_step_id', 'p.project_number', 'p.city_id as project_city', 'p.responsible_account_id', 'p.project_subtype_id', 'c.code']);
 
         return $this->dress($account, $rows, $filters['status'] ?? []);
+    }
+
+    /**
+     * A project's activities for its page (owner, 16 Dec 2026): the open ones, then the last done ones.
+     *
+     * @return array{open: list<array<string, mixed>>, done: list<array<string, mixed>>}
+     */
+    public function forProject(WebAccount $account, int $projectId, int $done = 5): array
+    {
+        $rows = collect($this->between($account, '2000-01-01', '2100-12-31', ['project' => $projectId]));
+
+        return ['open' => $rows->whereIn('stored_status', self::OPEN)->values()->all(),
+            'done' => $rows->where('stored_status', 'done')->sortByDesc('on_date')->take($done)->values()->all()];
     }
 
     /** One activity (for the form), or null when the account may not see it. */

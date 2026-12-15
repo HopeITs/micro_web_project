@@ -18,8 +18,19 @@ use Illuminate\Support\Facades\DB;
  */
 final class FollowBoard
 {
-    /** States whose files are followed even without a responsible volunteer. */
+    /** States whose files are followed (the filter's choices). */
     public const WORKED_STATES = [LifecycleService::UNDER_REVIEW, LifecycleService::ACCEPTED, LifecycleService::FINANCED, LifecycleService::DELAYED, LifecycleService::REJECTED];
+
+    /** Always followed: the study and the accepted files waiting for their loan. */
+    public const OPEN_STATES = [LifecycleService::UNDER_REVIEW, LifecycleService::ACCEPTED];
+
+    /**
+     * Followed only while recent (or with a responsible volunteer): the real data holds thousands of rejected, delayed and financed
+     * projects from past years that nobody works on any more (15 Dec 2026: 3,904 rejected, 1,056 delayed, 1,741 financed).
+     */
+    public const RECENT_STATES = [LifecycleService::FINANCED, LifecycleService::DELAYED, LifecycleService::REJECTED];
+
+    public const RECENT_DAYS = 90;
 
     public const TABS = ['mine', 'team', 'stuck', 'rejected'];
 
@@ -68,7 +79,8 @@ final class FollowBoard
         $states = array_values(array_intersect($filters['state'] ?? [], self::WORKED_STATES));
 
         $projects = DB::table('projects as p')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
-            ->where(fn ($w) => $w->whereNotNull('p.responsible_account_id')->orWhereExists(fn ($s) => $current($s, self::WORKED_STATES)))
+            ->where(fn ($w) => $w->whereNotNull('p.responsible_account_id')->orWhereExists(fn ($s) => $current($s, self::OPEN_STATES))
+                ->orWhereExists(fn ($s) => $current($s, self::RECENT_STATES)->where('h.changed_on', '>=', now()->subDays(self::RECENT_DAYS)->toDateString())))
             ->whereNotExists(fn ($s) => $current($s, FollowPath::FINAL_STATES))
             ->when($states !== [], fn ($w) => $w->whereExists(fn ($s) => $current($s, $states)))
             ->when($responsible !== [], fn ($w) => $w->where(function ($w) use ($responsible) {

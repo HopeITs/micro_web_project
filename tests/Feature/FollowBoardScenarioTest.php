@@ -97,6 +97,12 @@ class FollowBoardScenarioTest extends TestCase
         $this->assertSame([$stuck], array_column(array_filter($board->inTab($files, 'stuck', $manager->id), fn ($r) => in_array($r['id'], [$study, $stuck, $rejected], true)), 'id'));
         $this->assertContains($rejected, array_column($board->inTab($files, 'rejected', $manager->id), 'id'));
         $this->assertTrue($files[0]['urgent'], 'a rejection waiting for its message comes first');
+        // An old rejection nobody works on stays out; with a responsible volunteer it comes back.
+        $old = $this->project('Rejected', 4, now()->subDays(FollowBoard::RECENT_DAYS + 30)->toDateString());
+        $this->assertNotContains($old, array_column($board->files($manager, []), 'id'));
+        DB::table('projects')->where('id', $old)->update(['responsible_account_id' => $volunteer->id]);
+        $this->assertContains($old, array_column($board->files($manager, []), 'id'));
+        DB::table('projects')->where('id', $old)->update(['responsible_account_id' => null]);
 
         $page = Livewire::test(FollowBoardPage::class)->assertSet('tab', 'team')
             ->assertSeeHtml('data-volunteer="'.$volunteer->id.'"')->assertSeeHtml('data-volunteer="0"')->assertSee($volunteer->username)

@@ -12,7 +12,7 @@ return [
     'nav_home' => 'الرئيسية', 'nav_projects' => 'المشاريع', 'nav_new_application' => 'طلب جديد', 'nav_people' => 'الأشخاص والعائلات',
     'nav_checklist' => 'Checklist', 'nav_strength' => 'مؤشر قوة المشروع', 'nav_map' => 'خريطة المشاريع', 'nav_national_number' => 'فحص الرقم الوطني', 'nav_loans' => 'القروض والتمويل', 'nav_payments' => 'جدول الدفعات',
     'nav_attachments' => 'المرفقات', 'nav_visits' => 'جدول الزيارات', 'nav_visit_results' => 'نتائج الزيارات', 'nav_visitor_statistics' => 'إحصائيات الزوار', 'nav_special_cases' => 'الحالات الخاصة', 'nav_kobo' => 'الزيارات', 'nav_purchases' => 'المشتريات', 'nav_executive_files' => 'الملفات التنفيذية (القانونية)', 'nav_meetings_report' => 'إحصاءات اللقاءات', 'nav_meetings' => 'اجتماعات المهن',
-    'nav_notifications' => 'الإشعارات', 'nav_search' => 'البحث', 'nav_statistics' => 'الإحصاءات', 'nav_tasks' => 'لوحة المهام', 'nav_accounts' => 'الحسابات والصلاحيات', 'nav_lookups' => 'القوائم', 'nav_audit' => 'سجل الأحداث', 'nav_papers' => 'الأوراق الرسمية', 'nav_design' => 'مكونات التصميم',
+    'nav_notifications' => 'الإشعارات', 'nav_search' => 'البحث', 'nav_statistics' => 'الإحصاءات', 'nav_follow' => 'متابعة المشاريع', 'nav_tasks' => 'لوحة المهام القديمة', 'nav_accounts' => 'الحسابات والصلاحيات', 'nav_lookups' => 'القوائم', 'nav_audit' => 'سجل الأحداث', 'nav_papers' => 'الأوراق الرسمية', 'nav_design' => 'مكونات التصميم',
 
     // login
     'login_title' => 'تسجيل الدخول', 'login_heading' => 'نظام إدارة المشاريع الصغيرة',
@@ -110,7 +110,7 @@ return [
     'back_to' => [
         'home' => 'العودة إلى الصفحة الرئيسية', 'projects_index' => 'العودة إلى المشاريع', 'projects_show' => 'العودة إلى المشروع', 'special-cases_index' => 'العودة إلى الحالات الخاصة',
         'special-cases_project' => 'العودة إلى الحالات الخاصة للمشروع', 'checklists_index' => 'العودة إلى قوائم التدقيق', 'finance_loans' => 'العودة إلى القروض والتمويل',
-        'finance_payments' => 'العودة إلى الدفعات', 'tasks_board' => 'العودة إلى لوحة المهام', 'people_index' => 'العودة إلى الأشخاص', 'people_show' => 'العودة إلى الشخص',
+        'finance_payments' => 'العودة إلى الدفعات', 'tasks_board' => 'العودة إلى لوحة المهام', 'follow_index' => 'العودة إلى متابعة المشاريع', 'people_index' => 'العودة إلى الأشخاص', 'people_show' => 'العودة إلى الشخص',
         'families_index' => 'العودة إلى العائلات', 'families_show' => 'العودة إلى العائلة', 'meetings_index' => 'العودة إلى الاجتماعات', 'meetings_show' => 'العودة إلى الاجتماع',
         'kobo_index' => 'العودة إلى الزيارات', 'visits_hub' => 'العودة إلى الزيارات', 'visits_schedule' => 'العودة إلى جدول الزيارات', 'visits_results' => 'العودة إلى نتائج الزيارات',
         'visits_statistics' => 'العودة إلى إحصائيات الزيارات', 'explore_index' => 'العودة إلى البحث', 'reports_summary' => 'العودة إلى الملخص', 'data_downloads' => 'العودة إلى البيانات',

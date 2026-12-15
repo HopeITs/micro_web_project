@@ -167,3 +167,4 @@
 @media (max-width: 560px) { .hc-attach-actions > * { flex: 1; } }
 .hc-attach-ops { white-space: nowrap; }
 @media (max-width: 720px) { .hc-table.stack td.hc-attach-ops { display: flex; flex-wrap: wrap; gap: 4px; white-space: normal; } }
+.hc-pj-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

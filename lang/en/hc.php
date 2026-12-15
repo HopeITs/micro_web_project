@@ -12,7 +12,7 @@ return [
     'nav_home' => 'Home', 'nav_projects' => 'Projects', 'nav_new_application' => 'New application', 'nav_people' => 'People & families',
     'nav_checklist' => 'Checklist', 'nav_strength' => 'Strength scores', 'nav_map' => 'Projects map', 'nav_national_number' => 'National number check', 'nav_loans' => 'Loans and funding', 'nav_payments' => 'Payment schedule',
     'nav_attachments' => 'Attachments', 'nav_visits' => 'Visit schedule', 'nav_visit_results' => 'Visit results', 'nav_visitor_statistics' => 'Visitor statistics', 'nav_special_cases' => 'Special cases', 'nav_kobo' => 'Visits', 'nav_purchases' => 'Purchases', 'nav_executive_files' => 'Executive (legal) files', 'nav_meetings_report' => 'Meetings statistics', 'nav_meetings' => 'Profession meetings',
-    'nav_notifications' => 'Notifications', 'nav_search' => 'Search', 'nav_statistics' => 'Statistics', 'nav_tasks' => 'Task board', 'nav_accounts' => 'Accounts & permissions', 'nav_lookups' => 'Lists', 'nav_audit' => 'Audit log', 'nav_papers' => 'Official papers', 'nav_design' => 'Design components',
+    'nav_notifications' => 'Notifications', 'nav_search' => 'Search', 'nav_statistics' => 'Statistics', 'nav_follow' => 'Project follow-up', 'nav_tasks' => 'Old task board', 'nav_accounts' => 'Accounts & permissions', 'nav_lookups' => 'Lists', 'nav_audit' => 'Audit log', 'nav_papers' => 'Official papers', 'nav_design' => 'Design components',
 
     'login_title' => 'Sign in', 'login_heading' => 'Micro Projects management',
     'login_intro' => 'One platform for every city: applications, assessment, loans, visits and reports.',
@@ -105,7 +105,7 @@ return [
     'back_to' => [
         'home' => 'Back to the home page', 'projects_index' => 'Back to projects', 'projects_show' => 'Back to the project', 'special-cases_index' => 'Back to special cases',
         'special-cases_project' => 'Back to the special cases of the project', 'checklists_index' => 'Back to checklists', 'finance_loans' => 'Back to loans and funding',
-        'finance_payments' => 'Back to payments', 'tasks_board' => 'Back to the task board', 'people_index' => 'Back to people', 'people_show' => 'Back to the person',
+        'finance_payments' => 'Back to payments', 'tasks_board' => 'Back to the task board', 'follow_index' => 'Back to project follow-up', 'people_index' => 'Back to people', 'people_show' => 'Back to the person',
         'families_index' => 'Back to families', 'families_show' => 'Back to the family', 'meetings_index' => 'Back to meetings', 'meetings_show' => 'Back to the meeting',
         'kobo_index' => 'Back to visits', 'visits_hub' => 'Back to the visits', 'visits_schedule' => 'Back to the visit schedule', 'visits_results' => 'Back to visit results',
         'visits_statistics' => 'Back to visit statistics', 'explore_index' => 'Back to search', 'reports_summary' => 'Back to the summary', 'data_downloads' => 'Back to data',

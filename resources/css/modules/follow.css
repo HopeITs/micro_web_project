@@ -22,3 +22,28 @@
 .hc-files-urgent td { background: var(--danger-soft); }
 .hc-files-urgent .hc-files-next { color: var(--danger); font-weight: 700; }
 .hc-desk-item.is-files { grid-column: 1 / -1; }
+/* X13.1b the "project follow-up" page: the volunteers' strip, the phase buttons, the grid and its phone cards. */
+.hc-follow-team { margin-block-end: 14px; }
+.hc-follow-team-title { font-size: .95rem; margin: 0 0 8px; }
+.hc-follow-phases { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px; border-block-end: 1px solid var(--line); }
+.hc-follow-legend { font-size: .8rem; margin-inline-start: auto; }
+.hc-follow-col { min-width: 5.5rem; font-size: .8rem; white-space: normal; }
+.hc-follow-cell { text-align: center; }
+.hc-follow-cell.is-done { color: var(--ok); font-weight: 700; }
+.hc-follow-cell.is-next { color: var(--brand); background: var(--brand-soft); }
+.hc-follow-cell.is-later, .hc-follow-cell.is-skip { color: var(--muted); opacity: .6; }
+.hc-follow-tick { min-width: 36px; min-height: 32px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.hc-follow-tick:hover { border-color: var(--ink-2); }
+.hc-follow-tick:focus-visible { outline: none; box-shadow: var(--focus); }
+.hc-follow-cell.is-done .hc-follow-tick { background: var(--ok-soft); border-color: var(--ok); }
+.hc-follow-late { color: var(--warn); font-weight: 700; }
+.hc-follow-cards { display: none; list-style: none; margin: 0; padding: 8px 12px; }
+.hc-follow-cards li { border: 1px solid var(--line); border-radius: 10px; margin-block-end: 8px; }
+.hc-follow-cards li.is-urgent { border-color: var(--danger); background: var(--danger-soft); }
+.hc-follow-cards a { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; color: inherit; text-decoration: none; }
+.hc-follow-card-head { display: flex; justify-content: space-between; gap: 8px; }
+@media (max-width: 640px) {
+    .hc-follow-grid { display: none; }
+    .hc-follow-cards { display: block; }
+    .hc-follow-legend { display: none; }
+}

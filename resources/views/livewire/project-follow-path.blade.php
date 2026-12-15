@@ -55,6 +55,10 @@
                         </span>
                         @if(in_array($step['proof'], ['responsible', 'decision'], true) && $step['applies'] === 'yes' && $step['status'] === 'open')
                             <span class="hc-hint">{{ __('follow.set_elsewhere.'.$step['proof']) }}</span>
+                            @if($step['proof'] === 'decision')
+                                <a class="hc-btn hc-btn-secondary hc-btn-sm" style="align-self:flex-start;margin-block-start:4px" href="#lifecycle" data-open-lifecycle
+                                   onclick="const d = document.querySelector('#lifecycle details'); if (d) d.open = true;">{{ __('follow.open_decision') }}</a>
+                            @endif
                         @endif
                     </div>
                     @if($step['can'])

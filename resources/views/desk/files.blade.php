@@ -35,4 +35,5 @@
         </div>
         @if($files['total'] > count($files['rows']))<p class="muted" style="margin:0;padding:10px 16px">{{ __('follow.desk.more', ['n' => $files['total'] - count($files['rows'])]) }}</p>@endif
     @endif
+    <p style="margin:0;padding:10px 16px"><a href="{{ route('follow.index', ['locale' => app()->getLocale(), 'tab' => $allFiles ? 'team' : 'mine']) }}" data-files-all>{{ __('follow.desk.view_all') }}</a></p>
 </x-hc.card>

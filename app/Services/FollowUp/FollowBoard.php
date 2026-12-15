@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\FollowUp;
+
+use App\Models\WebAccount;
+use App\Services\AccountAccess;
+use App\Services\Lifecycle\LifecycleService;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The "project follow-up" page (X13.1b, owner 15 Dec 2026): every file of the team on one screen, like the old task board — a row per
+ * file, a column per step of the chosen phase — so the volunteers and their manager follow the same thing. A file is a project that is
+ * being worked on (under review, accepted, financed, delayed, or rejected and still waiting for its message) or that has a responsible
+ * volunteer, whose state is not final and whose path is not complete. Cities are those where the account holds `tasks.view`; an
+ * all-cities administrator therefore sees every governorate and a city manager their own city.
+ */
+final class FollowBoard
+{
+    /** States whose files are followed even without a responsible volunteer. */
+    public const WORKED_STATES = [LifecycleService::UNDER_REVIEW, LifecycleService::ACCEPTED, LifecycleService::FINANCED, LifecycleService::DELAYED, LifecycleService::REJECTED];
+
+    public const TABS = ['mine', 'team', 'stuck', 'rejected'];
+
+    public const PHASES = ['study', 'accepted', 'financed'];
+
+    /** A file with no progress for longer than this is "stuck". */
+    public const STUCK_DAYS = 14;
+
+    public const PER_PAGE = 50;
+
+    /** Safety limit of files read at once. */
+    private const LIMIT = 5000;
+
+    public function __construct(private AccountAccess $access, private FollowPath $path) {}
+
+    /** @return \Illuminate\Support\Collection<int, object> the cities the account may follow (id, name_ar, name_en, code) */
+    public function cities(WebAccount $account)
+    {
+        return $this->access->cities($account, 'tasks.view');
+    }
+
+    /** Whether the account manages a city (it then sees the team first and the strip of volunteers). */
+    public function manages(WebAccount $account): bool
+    {
+        return $this->access->cities($account, 'lifecycle.manage')->isNotEmpty();
+    }
+
+    /**
+     * Every file the filters match, with its path, before the tab is applied.
+     *
+     * @param  array{cities?: list<int>, q?: string, responsible?: list<string>, state?: list<string>}  $filters
+     * @return list<array<string, mixed>>
+     */
+    public function files(WebAccount $account, array $filters): array
+    {
+        $permitted = $this->cities($account)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $chosen = array_values(array_intersect(array_map('intval', $filters['cities'] ?? []), $permitted));
+        $cities = $chosen === [] ? $permitted : $chosen;
+        if ($cities === []) {
+            return [];
+        }
+        $current = fn ($s, array $states) => $s->from('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+            ->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')->whereIn('s.name_en', $states);
+        $q = trim(mb_substr((string) ($filters['q'] ?? ''), 0, 100));
+        $responsible = array_values(array_map('strval', $filters['responsible'] ?? []));
+        $states = array_values(array_intersect($filters['state'] ?? [], self::WORKED_STATES));
+
+        $projects = DB::table('projects as p')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
+            ->where(fn ($w) => $w->whereNotNull('p.responsible_account_id')->orWhereExists(fn ($s) => $current($s, self::WORKED_STATES)))
+            ->whereNotExists(fn ($s) => $current($s, FollowPath::FINAL_STATES))
+            ->when($states !== [], fn ($w) => $w->whereExists(fn ($s) => $current($s, $states)))
+            ->when($responsible !== [], fn ($w) => $w->where(function ($w) use ($responsible) {
+                $ids = array_map('intval', array_filter($responsible, fn ($r) => $r !== '0'));
+                $ids !== [] && $w->orWhereIn('p.responsible_account_id', $ids);
+                in_array('0', $responsible, true) && $w->orWhereNull('p.responsible_account_id');
+            }))
+            ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
+                $w->where('p.project_number', 'like', $like)->orWhereExists(fn ($s) => $s->from('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')
+                    ->whereColumn('a.project_id', 'p.id')->whereNull('a.deleted_at')
+                    ->where(fn ($n) => $n->where('pe.first_name', 'like', $like)->orWhere('pe.last_name', 'like', $like)));
+            }))
+            ->orderBy('p.id')->limit(self::LIMIT)
+            ->get(['p.id', 'p.city_id', 'p.project_number', 'p.project_subtype_id', 'p.responsible_account_id']);
+        if ($projects->isEmpty()) {
+            return [];
+        }
+
+        $ids = $projects->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $paths = $this->path->paths($projects);
+        $codes = DB::table('cities')->pluck('code', 'id');
+        $names = DB::table('web_accounts')->whereIn('id', $projects->pluck('responsible_account_id')->filter()->unique()->all())->pluck('username', 'id');
+        $people = collect();
+        $lastStep = collect();
+        foreach (array_chunk($ids, 900) as $chunk) {
+            $people = $people->union(DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereIn('a.project_id', $chunk)
+                ->whereNull('a.deleted_at')->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->get(['a.project_id', 'pe.first_name', 'pe.last_name'])
+                ->groupBy('project_id')->map(fn ($r) => trim($r->first()->first_name.' '.$r->first()->last_name)));
+            $lastStep = $lastStep->union(DB::table('project_follow_steps')->whereIn('project_id', $chunk)->whereNull('deleted_at')->whereNotNull('done_on')
+                ->groupBy('project_id')->selectRaw('project_id, MAX(done_on) as last_on')->pluck('last_on', 'project_id'));
+        }
+        $en = app()->getLocale() === 'en';
+        $today = now()->startOfDay();
+
+        $rows = [];
+        foreach ($projects as $p) {
+            $id = (int) $p->id;
+            $path = $paths[$id];
+            if ($path['next'] === null) {
+                continue;
+            }
+            $message = collect($path['steps'])->first(fn ($s) => $s['proof'] === 'notified' && $s['applies'] === 'yes' && $s['status'] === 'open');
+            $since = max((string) substr((string) $path['changed_on'], 0, 10), (string) substr((string) ($lastStep[$id] ?? ''), 0, 10));
+            $days = $since === '' ? null : (int) \Illuminate\Support\Carbon::parse($since)->startOfDay()->diffInDays($today);
+            $rows[] = [
+                'id' => $id, 'city_id' => (int) $p->city_id, 'code' => $codes[$p->city_id] ?? '', 'number' => $p->project_number, 'name' => $people[$id] ?? null,
+                'state' => $path['state_ar'] === null ? null : ($en ? $path['state'] : $path['state_ar']), 'state_en' => $path['state'],
+                'responsible_id' => $p->responsible_account_id === null ? null : (int) $p->responsible_account_id,
+                'responsible' => $p->responsible_account_id === null ? null : ($names[$p->responsible_account_id] ?? null),
+                'next' => $path['next'], 'done' => $path['done'], 'total' => $path['total'], 'steps' => $path['steps'],
+                'since' => $since === '' ? null : $since, 'days' => $days,
+                'urgent' => $path['state'] === LifecycleService::REJECTED && $message !== null,
+                'stuck' => $days !== null && $days > self::STUCK_DAYS,
+                'project' => $p,
+            ];
+        }
+        // Rejections waiting for their message first, then the files waiting longest.
+        usort($rows, fn ($a, $b) => [$b['urgent'], (string) $a['since'], $a['id']] <=> [$a['urgent'], (string) $b['since'], $b['id']]);
+
+        return $rows;
+    }
+
+    /** @param  list<array<string, mixed>>  $rows */
+    public function inTab(array $rows, string $tab, int $accountId): array
+    {
+        return array_values(array_filter($rows, fn ($r) => match ($tab) {
+            'mine' => $r['responsible_id'] === $accountId,
+            'stuck' => $r['stuck'],
+            'rejected' => $r['urgent'],
+            default => true,
+        }));
+    }
+
+    /**
+     * The manager's strip: one tile per volunteer (and one for files without a volunteer) with their files and how many are stuck.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{id: string, name: ?string, files: int, stuck: int}>
+     */
+    public function team(array $rows): array
+    {
+        $out = [];
+        foreach ($rows as $r) {
+            $key = (string) ($r['responsible_id'] ?? 0);
+            $out[$key] ??= ['id' => $key, 'name' => $r['responsible'], 'files' => 0, 'stuck' => 0];
+            $out[$key]['files']++;
+            $out[$key]['stuck'] += $r['stuck'] ? 1 : 0;
+        }
+        uasort($out, fn ($a, $b) => [$a['id'] === '0', $a['name']] <=> [$b['id'] === '0', $b['name']]);
+
+        return array_values($out);
+    }
+
+    /** The cells of a phase for one row: the step, its mark and whether the account may tick it here. */
+    public function cells(WebAccount $account, array $row, string $phase): array
+    {
+        $out = [];
+        foreach ($row['steps'] as $step) {
+            if ($step['phase'] !== $phase) {
+                continue;
+            }
+            $mark = match (true) {
+                $step['applies'] === 'no' || ($step['applies'] === 'yes' && $step['status'] === 'not_needed') => 'skip',
+                $step['applies'] === 'later' => 'later',
+                $step['status'] === 'done' => 'done',
+                $row['next']['id'] === $step['id'] => 'next',
+                default => 'open',
+            };
+            $can = $step['applies'] === 'yes' && in_array($step['status'], ['done', 'open'], true) && $this->path->canTick($account, $row['project'], (object) $step);
+            $out[] = ['id' => $step['id'], 'mark' => $mark, 'can' => $can];
+        }
+
+        return $out;
+    }
+
+    /** @return list<object> the steps of a phase, in order (the columns) */
+    public function columns(string $phase): array
+    {
+        $en = app()->getLocale() === 'en';
+
+        return $this->path->steps()->where('phase', $phase)->map(fn ($s) => (object) ['id' => (int) $s->id, 'label' => $en && $s->name_en ? $s->name_en : $s->name_ar])->values()->all();
+    }
+
+    /** The volunteers who appear as responsible in the account's cities (the filter's choices). */
+    public function volunteers(WebAccount $account): array
+    {
+        $cities = $this->cities($account)->pluck('id')->all();
+        $ids = DB::table('projects')->whereIn('city_id', $cities)->whereNotNull('responsible_account_id')->whereNull('deleted_at')->distinct()->pluck('responsible_account_id');
+
+        return ['0' => __('follow.no_responsible')] + DB::table('web_accounts')->whereIn('id', $ids)->orderBy('username')->pluck('username', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => $n])->all();
+    }
+}

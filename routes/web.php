@@ -17,6 +17,7 @@ use App\Http\Controllers\ExecutiveFilesListController;
 use App\Http\Controllers\FamiliesController;
 use App\Http\Controllers\FamiliesExportController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\FollowBoardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KoboController;
 use App\Http\Controllers\LegalPaperController;
@@ -214,6 +215,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/profession-meetings/{meeting}/print/{kind}', [MeetingPaperController::class, 'show'])->whereNumber('meeting')->where('kind', 'minutes|survey')->name('meetings.print');
             Route::get('/profession-meetings/{meeting}/word/{kind}', [MeetingPaperController::class, 'word'])->whereNumber('meeting')->where('kind', 'minutes|survey')->middleware('throttle:30,1')->name('meetings.word');
             // M4.16 task board (TaskBoardService / ProjectTaskService recheck tasks.view, applications.view, tasks.manage and the responsibility per city) and the notification box.
+            // X13.1b the project follow-up page (FollowBoard rechecks tasks.view per city; FollowPath::set rechecks every tick).
+            Route::get('/follow', [FollowBoardController::class, 'index'])->name('follow.index');
+            Route::get('/follow/export', [FollowBoardController::class, 'export'])->middleware('throttle:10,1')->name('follow.export');
             Route::get('/task-board', [TaskBoardController::class, 'index'])->name('tasks.board');
             Route::get('/task-board/export', [TaskBoardController::class, 'export'])->middleware('throttle:10,1')->name('tasks.board.export');
             Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

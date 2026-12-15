@@ -72,7 +72,7 @@ class LifecycleScenarioTest extends TestCase
         $this->assertSame('Waiting', $this->current($project->id));
         $volunteer = (string) WebAccount::where('username', 'role.data-entry')->value('id');
         $panel = Livewire::test(ProjectLifecycle::class, ['projectId' => $project->id])
-            ->set('change.state_id', (string) $this->state('Under Review'))->set('change.responsible_id', $volunteer)->set('change.note', 'بدأت الدراسة')->call('changeState')->assertHasNoErrors()->assertRedirect();
+            ->set('change.state_id', (string) $this->state('Under Review'))->set('change.responsible_id', $volunteer)->set('change.note', 'بدأت الدراسة')->call('changeState')->assertHasNoErrors()->assertRedirectContains('?changed=');
         $this->assertSame($volunteer, (string) DB::table('projects')->where('id', $project->id)->value('responsible_account_id'));
         $this->assertSame('Under Review', $this->current($project->id));
         $this->assertSame(1, DB::table('project_state_history')->where('project_id', $project->id)->where('is_current', true)->count());

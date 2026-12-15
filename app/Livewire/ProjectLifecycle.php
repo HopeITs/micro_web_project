@@ -86,10 +86,14 @@ class ProjectLifecycle extends Component
         $this->reload();
     }
 
-    /** Reloads the project page (its status and stage bar follow), back on the state tab. */
+    /**
+     * Reloads the project page (its status, stage bar and follow-up path follow), back on the state tab. The `changed` mark makes
+     * the address differ from the open one: a browser already on ".../projects/N#progress" only jumps to the anchor and keeps the
+     * old page, whose next change is then refused as made by someone else (seen online 15 Dec 2026).
+     */
     private function reload(): void
     {
-        $this->redirect(route('projects.show', ['locale' => app()->getLocale(), 'project' => $this->projectId]).'#progress');
+        $this->redirect(route('projects.show', ['locale' => app()->getLocale(), 'project' => $this->projectId, 'changed' => now()->format('His')]).'#progress');
     }
 
     private function save(callable $action, string $form): bool

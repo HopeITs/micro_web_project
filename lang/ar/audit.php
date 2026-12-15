@@ -32,6 +32,7 @@ return [
     ],
     'subjects' => ['family' => 'عائلة #:id', 'meeting' => 'اجتماع #:id'],
     'events' => [
+        'restored_recovered' => 'استرداد مواد من مشروع', 'restored_disposed' => 'بيع أو تسليم أو إتلاف مواد مستردة', 'restored_updated' => 'تعديل تقييم مادة مستردة', 'restored_items_exported' => 'تصدير المواد المستردة',
         'login_succeeded' => 'دخول', 'login_denied' => 'دخول مرفوض', 'logout_succeeded' => 'خروج', 'access_denied' => 'صفحة مرفوضة',
         'password_changed' => 'غيّر كلمة المرور', 'password_reset_requested' => 'طلب استعادة كلمة المرور', 'password_reset' => 'استعاد كلمة المرور',
         'password_reset_denied' => 'استعادة كلمة مرور مرفوضة', 'password_rehashed' => 'تحديث تخزين كلمة المرور',

@@ -32,6 +32,7 @@ return [
     ],
     'subjects' => ['family' => 'Family #:id', 'meeting' => 'Meeting #:id'],
     'events' => [
+        'restored_recovered' => 'Recovered materials from a project', 'restored_disposed' => 'Sold, handed over or destroyed recovered materials', 'restored_updated' => 'Updated a recovered material valuation', 'restored_items_exported' => 'Exported restored materials',
         'login_succeeded' => 'Signed in', 'login_denied' => 'Sign-in refused', 'logout_succeeded' => 'Signed out', 'access_denied' => 'Page refused',
         'password_changed' => 'Changed password', 'password_reset_requested' => 'Asked for a password reset', 'password_reset' => 'Reset password',
         'password_reset_denied' => 'Password reset refused', 'password_rehashed' => 'Password storage upgraded',

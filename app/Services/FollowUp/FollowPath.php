@@ -360,7 +360,7 @@ final class FollowPath
             $rejected = $path['state'] === LifecycleService::REJECTED && $message !== null;
             $rows[] = ['id' => (int) $p->id, 'code' => $codes[$p->city_id] ?? '', 'number' => $p->project_number, 'name' => $people[$p->id] ?? null,
                 'state' => $path['state_ar'] === null ? null : (app()->getLocale() === 'en' ? $path['state'] : $path['state_ar']), 'state_en' => $path['state'],
-                'next' => $path['next']['name'], 'urgent' => $rejected, 'done' => $path['done'], 'total' => $path['total'],
+                'next' => $path['next']['name'], 'next_id' => $path['next']['id'], 'urgent' => $rejected, 'done' => $path['done'], 'total' => $path['total'],
                 'since' => $path['changed_on'], 'responsible' => $p->responsible_account_id === null ? null : ($names[$p->responsible_account_id] ?? null)];
         }
         // Rejections waiting for their message first, then the files waiting longest.

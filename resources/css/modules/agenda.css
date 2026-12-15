@@ -28,7 +28,42 @@
 .hc-agenda-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .hc-agenda-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .hc-agenda-form .is-wide, .hc-agenda-team, .hc-agenda-form-actions { grid-column: 1 / -1; }
-.hc-agenda-team { display: flex; flex-wrap: wrap; gap: 8px 16px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; }
+.hc-agenda-team { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; min-width: 0; }
+.hc-agenda-team-count { font-weight: 400; font-size: .8rem; margin-inline-start: 4px; }
+.hc-agenda-team-search { max-width: 18rem; }
+/* Volunteers as cards: avatar, name and role; the chosen ones first and filled. */
+.hc-agenda-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px; }
+.hc-person { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.hc-person:hover { border-color: var(--line-strong); }
+.hc-person:focus-visible { outline: none; box-shadow: var(--focus); }
+.hc-person.is-on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--surface)); }
+.hc-person-avatar { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: .85rem; }
+.hc-person.is-on .hc-person-avatar { background: var(--brand); color: #fff; }
+.hc-person-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.hc-person-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-person-role { font-size: .74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-person-role:empty { display: none; }
+.hc-person-check { flex: none; color: var(--brand); }
+/* The project picker: search results and suggestions, then the chosen file. */
+.hc-agenda-project { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hc-agenda-suggest-title { margin: 6px 0 0; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.hc-agenda-results { list-style: none; margin: 2px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.hc-agenda-results li + li { border-block-start: 1px solid var(--line); }
+.hc-agenda-results button { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; padding: 8px 10px; border: 0; background: var(--surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.hc-agenda-results button:hover, .hc-agenda-results button:focus-visible { background: var(--surface-2); outline: none; }
+.hc-agenda-results .muted { font-size: .8rem; margin-inline-start: auto; }
+.hc-agenda-picked { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--brand); border-radius: 10px; background: color-mix(in srgb, var(--brand) 6%, var(--surface)); }
+.hc-agenda-picked .muted { font-size: .8rem; }
+.hc-hint.is-warn { color: var(--warn, #9a6700); }
+/* The committee window. */
+.hc-agenda-decision { display: flex; flex-direction: column; gap: 12px; }
+.hc-agenda-results-pick { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; }
+.hc-agenda-results-pick legend { font-weight: 700; margin-block-end: 6px; }
+.hc-agenda-choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.hc-agenda-choice:has(input:checked) { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); }
+.hc-agenda-choice > span { display: flex; flex-direction: column; gap: 2px; }
+.hc-agenda-choice .muted { font-size: .8rem; }
+.hc-agenda-choice input { margin-block-start: 4px; }
 .hc-agenda-team legend { font-weight: 700; font-size: .9rem; padding: 0 4px; }
 .hc-agenda-form-actions { display: flex; gap: 8px; }
 /* The desk card "my activities". */

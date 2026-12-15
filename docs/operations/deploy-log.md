@@ -1,0 +1,10 @@
+# Deploy log (shared by the agents working in this checkout)
+
+Two agents work in this checkout at the same time: Claude (X13 follow-up path, agenda, monthly plan) and Codex (X14 restored items).
+Before deploying: `git fetch`, read the last line here, and wait if another deploy started in the last 15 minutes without an "end" line.
+Add a "start" line (pushed) before the deploy and an "end" line after the online check.
+
+| When (Damascus) | Who | Commit | Step |
+|---|---|---|---|
+| 2026-12-15 | Claude | 03d350e | end — X13.2 agenda live and checked |
+| 2026-12-15 | Claude | (this push) | start — agenda: smart project search, volunteer cards, committee window |

@@ -111,10 +111,48 @@
                 <x-hc.field :label="__('agenda.to')" for="ag-to">
                     <input class="hc-input" type="time" id="ag-to" wire:model="form.ends_at">
                 </x-hc.field>
-                <x-hc.field :label="__('agenda.project')" for="ag-project" :error="$errors->first('form.project')" :hint="__('agenda.project_hint')">
-                    <input class="hc-input" type="text" id="ag-project" dir="ltr" wire:model.live.debounce.500ms="form.project" placeholder="ALP-1184" autocomplete="off">
-                </x-hc.field>
-                @if(count($manageCities) > 1)
+                <div class="hc-agenda-project is-wide" data-project-picker>
+                    <label class="hc-label" for="ag-project">{{ __('agenda.project') }}@if($smart['kind']?->needs_project) <span aria-hidden="true">*</span>@endif</label>
+                    @if($smart['facts'])
+                        @php($f = $smart['facts'])
+                        <div class="hc-agenda-picked" data-picked="{{ $f['id'] }}">
+                            <div>
+                                <bdi class="num"><strong>{{ $f['label'] }}</strong></bdi>@if($f['name']) · {{ $f['name'] }}@endif
+                                <div class="muted">
+                                    @if($f['state']){{ $f['state'] }}@endif
+                                    @if($f['next']) · {{ __('agenda.smart.next', ['step' => $f['next']]) }}@endif
+                                    @if($f['responsible']) · {{ __('agenda.smart.responsible', ['name' => $f['responsible']]) }}@endif
+                                </div>
+                                @if($smart['kind']?->follow_step_id && in_array((int) $smart['kind']->follow_step_id, $f['done_steps'], true))
+                                    <div class="hc-hint is-warn" data-step-done>{{ __('agenda.smart.step_done') }}</div>
+                                @endif
+                            </div>
+                            <x-hc.button type="button" size="sm" variant="ghost" wire:click="clearProject" data-project-clear>{{ __('agenda.smart.change') }}</x-hc.button>
+                        </div>
+                    @else
+                        <input class="hc-input" type="search" id="ag-project" wire:model.live.debounce.300ms="projectQ" placeholder="{{ __('agenda.smart.placeholder') }}" autocomplete="off" aria-describedby="ag-project-hint">
+                        <p class="hc-hint" id="ag-project-hint">{{ __('agenda.project_hint') }}</p>
+                        @php($list = trim($projectQ) !== '' ? $smart['found'] : $smart['suggested'])
+                        @if(trim($projectQ) !== '' && $list === [])<p class="muted" style="margin:4px 0 0">{{ __('agenda.smart.none') }}</p>@endif
+                        @if($list !== [])
+                            @if(trim($projectQ) === '')<p class="hc-agenda-suggest-title">{{ $smart['kind'] ? __('agenda.smart.waiting', ['kind' => $smart['kind']->name]) : __('agenda.smart.my_files') }}</p>@endif
+                            <ul class="hc-agenda-results" role="listbox" aria-label="{{ __('agenda.project') }}">
+                                @foreach($list as $p)
+                                    <li role="option" aria-selected="false" wire:key="pp-{{ $p['id'] }}">
+                                        <button type="button" wire:click="pickProject({{ $p['id'] }})" data-pick="{{ $p['id'] }}">
+                                            <bdi class="num"><strong>{{ $p['label'] }}</strong></bdi>
+                                            <span>{{ $p['name'] ?? '—' }}</span>
+                                            <span class="muted">@if($p['next']){{ __('agenda.smart.next', ['step' => $p['next']]) }}@else{{ $p['state'] }}@endif</span>
+                                            @if($p['mine'])<x-hc.badge tone="info">{{ __('agenda.smart.mine') }}</x-hc.badge>@endif
+                                        </button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endif
+                    @error('form.project')<p class="hc-error" role="alert">{{ $message }}</p>@enderror
+                </div>
+                @if(count($manageCities) > 1 && ! $smart['facts'])
                     <x-hc.field :label="__('agenda.city')" for="ag-city" :error="$errors->first('form.city_id')" :hint="__('agenda.city_hint')">
                         <select class="hc-select" id="ag-city" wire:model.live="form.city_id">
                             <option value="">—</option>
@@ -131,12 +169,31 @@
                         @foreach(\App\Services\Agenda\Agenda::STATUSES as $s)<option value="{{ $s }}">{{ __('agenda.status.'.$s) }}</option>@endforeach
                     </select>
                 </x-hc.field>
-                <fieldset class="hc-agenda-team">
-                    <legend>{{ __('agenda.team') }} <span aria-hidden="true">*</span></legend>
-                    @if($candidates->isEmpty())<p class="muted" style="margin:0">{{ __('agenda.team_city_first') }}</p>@endif
-                    @foreach($candidates as $c)
-                        <label class="hc-check"><input type="checkbox" value="{{ $c->id }}" wire:model="form.team"> {{ $c->username }}</label>
-                    @endforeach
+                @php($chosenTeam = array_map('intval', $form['team'] ?? []))
+                @php($responsibleId = $smart['facts']['responsible_id'] ?? null)
+                <fieldset class="hc-agenda-team" x-data="{ q: '' }" data-team>
+                    <legend>{{ __('agenda.team') }} <span aria-hidden="true">*</span>
+                        @if($chosenTeam !== [])<span class="muted hc-agenda-team-count">{{ __('agenda.smart.chosen', ['n' => count($chosenTeam)]) }}</span>@endif
+                    </legend>
+                    @if($candidates->isEmpty())<p class="muted" style="margin:0">{{ __('agenda.team_city_first') }}</p>
+                    @else
+                        @if($candidates->count() > 10)
+                            <input class="hc-input hc-agenda-team-search" type="search" x-model="q" placeholder="{{ __('agenda.smart.team_search') }}" aria-label="{{ __('agenda.smart.team_search') }}">
+                        @endif
+                        <div class="hc-agenda-people">
+                            @foreach($candidates->sortBy(fn ($c) => [! in_array((int) $c->id, $chosenTeam, true), (int) $c->id !== $responsibleId, mb_strtolower($c->username)]) as $c)
+                                @php($on = in_array((int) $c->id, $chosenTeam, true))
+                                @php($roleNames = collect($c->roles ?? [])->map(fn ($r) => __('admin.bundles.'.$r) === 'admin.bundles.'.$r ? $r : __('admin.bundles.'.$r))->implode('، '))
+                                <button type="button" wire:key="tm-{{ $c->id }}" wire:click="toggleMember({{ $c->id }})" @class(['hc-person', 'is-on' => $on])
+                                    aria-pressed="{{ $on ? 'true' : 'false' }}" data-member="{{ $c->id }}" x-show="q === '' || {{ json_encode(mb_strtolower($c->username.' '.$roleNames)) }}.includes(q.toLowerCase())">
+                                    <span class="hc-person-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($c->username, 0, 1)) }}</span>
+                                    <span class="hc-person-text"><span class="hc-person-name">{{ $c->username }}</span>
+                                        <span class="hc-person-role">@if((int) $c->id === $responsibleId){{ __('agenda.smart.responsible_short') }} · @endif{{ $roleNames }}</span></span>
+                                    @if($on)<x-hc.icon name="check" class="hc-person-check"/>@endif
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                     @error('form.team')<p class="hc-error" role="alert">{{ $message }}</p>@enderror
                 </fieldset>
                 <x-hc.field :label="__('agenda.result')" for="ag-result" class="is-wide">
@@ -151,5 +208,52 @@
                 </div>
             </form>
         </x-hc.card>
+    @endif
+
+    @if($window)
+        @php($a = $window['activity'])
+        <x-hc.drawer id="committee-window" :title="__('agenda.committee.title', ['kind' => $a['kind']])" close="closeDecision">
+            <form wire:submit="saveDecision" class="hc-agenda-decision" data-committee="{{ $a['id'] }}">
+                <p style="margin:0"><bdi class="num"><strong>{{ $a['project'] }}</strong></bdi>@if($a['beneficiary']) · {{ $a['beneficiary'] }}@endif
+                    @if($window['state'])<br><span class="muted">{{ __('agenda.committee.state_now', ['state' => $window['state']]) }}</span>@endif</p>
+                <fieldset class="hc-agenda-results-pick">
+                    <legend>{{ __('agenda.committee.result') }}</legend>
+                    @foreach($window['results'] as $r)
+                        <label @class(['hc-agenda-choice', 'is-'.$r])><input type="radio" name="decision-result" value="{{ $r }}" wire:model.live="decision.result" data-result="{{ $r }}">
+                            <span><strong>{{ __('agenda.committee.results.'.$r) }}</strong><span class="muted">{{ __('agenda.committee.explain.'.$r) }}</span></span></label>
+                    @endforeach
+                    @error('decision.result')<p class="hc-error" role="alert">{{ $message }}</p>@enderror
+                    @if(! $window['can_decide'])<p class="hc-hint">{{ __('agenda.committee.no_right') }}</p>@endif
+                </fieldset>
+                @if(($decision['result'] ?? '') === 'accepted')
+                    <x-hc.field :label="__('agenda.committee.donor')" for="cw-donor" :error="$errors->first('decision.donor_id')" required>
+                        <select class="hc-select" id="cw-donor" wire:model="decision.donor_id" required>
+                            <option value="">—</option>
+                            @foreach($window['donors'] as $d)<option value="{{ $d['id'] }}">{{ $d['name'] }}</option>@endforeach
+                        </select>
+                    </x-hc.field>
+                @endif
+                @if(in_array($decision['result'] ?? '', ['delayed', 'rejected'], true))
+                    <x-hc.field :label="__('agenda.committee.reason')" for="cw-reason">
+                        <select class="hc-select" id="cw-reason" wire:model="decision.reason_id">
+                            <option value="">—</option>
+                            @foreach($window['reasons'] as $r)<option value="{{ $r['id'] }}">{{ $r['name'] }}</option>@endforeach
+                        </select>
+                    </x-hc.field>
+                @endif
+                @if(($decision['result'] ?? '') === 'delayed')
+                    <x-hc.field :label="__('agenda.committee.recheck')" for="cw-recheck" :error="$errors->first('decision.recheck')">
+                        <input class="hc-input" type="date" id="cw-recheck" wire:model="decision.recheck">
+                    </x-hc.field>
+                @endif
+                <x-hc.field :label="__('agenda.note')" for="cw-note">
+                    <textarea class="hc-textarea" id="cw-note" wire:model="decision.note" rows="3" maxlength="900"></textarea>
+                </x-hc.field>
+                <div class="hc-agenda-form-actions">
+                    <x-hc.button type="submit" wire:loading.attr="disabled" wire:target="saveDecision" data-decision-save>{{ __('agenda.committee.save') }}</x-hc.button>
+                    <x-hc.button type="button" variant="ghost" wire:click="closeDecision">{{ __('agenda.cancel') }}</x-hc.button>
+                </div>
+            </form>
+        </x-hc.drawer>
     @endif
 </div>

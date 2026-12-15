@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\FollowUp\FollowPath;
+use App\Services\Lifecycle\LifecycleService;
 use App\Services\ProjectNumberAllocator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -165,17 +166,235 @@ final class Agenda
         return $out;
     }
 
-    // ---------------------------------------------------------------- writing
+    // ---------------------------------------------------------------- the smart form
 
-    /** Accounts that may be put on an activity in a city (the same as the responsible volunteer). */
-    public function candidates(int $city): Collection
+    /**
+     * Projects the account may put on an activity (cities with `tasks.manage`) matching what was typed: a number alone (1184, in any of
+     * its cities), a full number (ALP-1184) or words of the beneficiary's name. Exact numbers first, then the account's own files.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function searchProjects(WebAccount $account, string $q, int $limit = 8): array
     {
-        return $this->path->candidates($city);
+        $q = trim(mb_substr($q, 0, 60));
+        $cities = $this->access->cities($account, 'tasks.manage')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if ($q === '' || $cities === []) {
+            return [];
+        }
+        $parsed = ProjectNumberAllocator::parse($q);
+        $digits = preg_match('/\A\d{1,7}\z/', $q) === 1;
+        $words = $parsed === null && ! $digits ? array_slice(array_filter(preg_split('/\s+/u', $q)), 0, 4) : [];
+        if ($parsed === null && ! $digits && ($words === [] || mb_strlen($q) < 2)) {
+            return [];
+        }
+        $like = fn (string $w) => '%'.str_replace(['%', '_'], ['\%', '\_'], $w).'%';
+        $rows = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
+            ->when($parsed !== null && $parsed[0] !== null, fn ($w) => $w->where('c.code', $parsed[0])->where('p.project_number', $parsed[1]))
+            ->when($digits, fn ($w) => $w->where(fn ($w) => $w->where('p.project_number', (int) $q)->orWhereRaw('CAST(p.project_number AS CHAR) LIKE ?', [$q.'%'])))
+            ->when($words !== [], fn ($w) => $w->whereExists(function ($s) use ($words, $like) {
+                $s->from('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereColumn('a.project_id', 'p.id')->whereNull('a.deleted_at');
+                foreach ($words as $word) {
+                    $s->where(fn ($s) => $s->where('pe.first_name', 'like', $like($word))->orWhere('pe.last_name', 'like', $like($word))->orWhere('pe.father_name', 'like', $like($word)));
+                }
+            }))
+            ->orderByRaw('CASE WHEN p.project_number = ? THEN 0 ELSE 1 END', [$digits ? (int) $q : ($parsed[1] ?? -1)])
+            ->orderByRaw('CASE WHEN p.responsible_account_id = ? THEN 0 ELSE 1 END', [$account->id])->orderByDesc('p.id')
+            ->limit($limit)->get(['p.id', 'p.city_id', 'p.project_number', 'p.project_subtype_id', 'p.responsible_account_id', 'c.code']);
+
+        return $this->dressProjects($account, $rows);
     }
 
     /**
-     * Adds or changes an activity. `$data`: kind_id, on_date, starts_at, ends_at, place, status, result, note, project (a number such as
-     * ALP-1184, or empty), city_id (used when there is no project), team (account ids).
+     * Files the account would likely put on an activity of this kind: those whose next step is the kind's step (the account's own files
+     * first). Without a kind (or a kind with no step): the account's own files with their next step.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function suggestions(WebAccount $account, ?int $kindId, int $limit = 6): array
+    {
+        $step = $kindId === null ? null : DB::table('activity_kinds')->where('id', $kindId)->value('follow_step_id');
+        $manage = $this->access->cities($account, 'tasks.manage')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if ($manage === []) {
+            return [];
+        }
+        $files = $this->path->files($account, $step !== null, 500)['rows'];
+        $files = array_values(array_filter($files, fn ($f) => $step === null || (int) $f['next_id'] === (int) $step));
+        usort($files, fn ($a, $b) => [$a['responsible'] !== $account->username, (string) $a['since']] <=> [$b['responsible'] !== $account->username, (string) $b['since']]);
+        $ids = array_column(array_slice($files, 0, $limit * 2), 'id');
+        if ($ids === []) {
+            return [];
+        }
+        $rows = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereIn('p.id', $ids)->whereIn('p.city_id', $manage)
+            ->get(['p.id', 'p.city_id', 'p.project_number', 'p.project_subtype_id', 'p.responsible_account_id', 'c.code'])
+            ->sortBy(fn ($r) => array_search((int) $r->id, $ids, true))->values()->take($limit);
+
+        return $this->dressProjects($account, $rows);
+    }
+
+    /** @return list<array<string, mixed>> id, city_id, label, name, state, next, next_id, responsible_id, responsible, mine */
+    private function dressProjects(WebAccount $account, Collection $rows): array
+    {
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $paths = $this->path->paths($rows);
+        $ids = $rows->pluck('id')->all();
+        $names = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereIn('a.project_id', $ids)->whereNull('a.deleted_at')
+            ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->get(['a.project_id', 'pe.first_name', 'pe.last_name'])
+            ->groupBy('project_id')->map(fn ($r) => trim($r->first()->first_name.' '.$r->first()->last_name));
+        $people = DB::table('web_accounts')->whereIn('id', $rows->pluck('responsible_account_id')->filter()->unique()->all())->pluck('username', 'id');
+        $en = app()->getLocale() === 'en';
+
+        return $rows->map(fn ($r) => [
+            'id' => (int) $r->id, 'city_id' => (int) $r->city_id, 'label' => ProjectNumberAllocator::display((string) $r->code, (int) $r->project_number),
+            'name' => $names[$r->id] ?? null, 'state' => $en ? ($paths[$r->id]['state'] ?? null) : ($paths[$r->id]['state_ar'] ?? null),
+            'next' => $paths[$r->id]['next']['name'] ?? null, 'next_id' => $paths[$r->id]['next']['id'] ?? null,
+            'responsible_id' => $r->responsible_account_id === null ? null : (int) $r->responsible_account_id,
+            'responsible' => $people[$r->responsible_account_id] ?? null, 'mine' => (int) $r->responsible_account_id === (int) $account->id,
+        ])->values()->all();
+    }
+
+    /**
+     * What the form fills in once a project is chosen: its city, its responsible volunteer, its next step and the kind that does it,
+     * the steps already done, and where the visit happens (the shop for a shop visit, the home for a home visit).
+     *
+     * @return ?array<string, mixed>
+     */
+    public function projectFacts(WebAccount $account, int $projectId): ?array
+    {
+        $row = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.id', $projectId)->whereNull('p.deleted_at')
+            ->first(['p.id', 'p.city_id', 'p.project_number', 'p.project_subtype_id', 'p.responsible_account_id', 'p.place_address', 'c.code']);
+        if ($row === null || ! $this->access->check($account, (int) $row->city_id, 'tasks.manage')) {
+            return null;
+        }
+        $dressed = $this->dressProjects($account, collect([$row]))[0];
+        $path = $this->path->paths(collect([$row]))[(int) $row->id];
+        $home = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $row->id)->whereNull('a.deleted_at')
+            ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->value('pe.home_address');
+        $nextKind = $dressed['next_id'] === null ? null : DB::table('activity_kinds')->where('follow_step_id', $dressed['next_id'])->where('is_active', true)->orderBy('sort_order')->value('id');
+
+        return $dressed + [
+            'next_kind_id' => $nextKind === null ? null : (int) $nextKind,
+            'done_steps' => collect($path['steps'])->where('applies', 'yes')->where('status', '!=', 'open')->pluck('id')->map(fn ($i) => (int) $i)->all(),
+            'shop' => $this->text($row->place_address, 255), 'home' => $this->text($home, 255),
+        ];
+    }
+
+    /** Where an activity of this kind on this project likely happens: the home for a home visit, the shop for other outside work. */
+    public function suggestPlace(object $kind, array $facts): ?string
+    {
+        $proof = $kind->follow_step_id === null ? null : DB::table('follow_steps')->where('id', $kind->follow_step_id)->value('proof');
+
+        return match (true) {
+            $proof === 'checklist_home_visit' => $facts['home'] ?? null,
+            $kind->place === 'external' => $facts['shop'] ?? $facts['home'] ?? null,
+            default => null,
+        };
+    }
+
+    // ---------------------------------------------------------------- the committee
+
+    /** The committee steps, by their name in the path list (first, second). */
+    public const COMMITTEE_STEPS = ['اللجنة الأولى' => 'first', 'اللجنة الثانية' => 'second'];
+
+    /** "first" or "second" when the kind holds a committee, else null. */
+    public function committee(int $kindId): ?string
+    {
+        $name = DB::table('activity_kinds as k')->join('follow_steps as s', 's.id', '=', 'k.follow_step_id')->where('k.id', $kindId)->value('s.name_ar');
+
+        return self::COMMITTEE_STEPS[$name] ?? null;
+    }
+
+    /** The decisions offered once a committee is held. */
+    private const DECISIONS = ['accepted' => LifecycleService::ACCEPTED, 'delayed' => LifecycleService::DELAYED, 'rejected' => LifecycleService::REJECTED];
+
+    /**
+     * What the committee window offers for a done committee: its stage, the results the account may record (the state changes come from
+     * the project's state rules: a first committee may also just lead on to the second), the reasons and donors, and the project's state.
+     *
+     * @return ?array<string, mixed> null when the activity is no committee on a project the account may change
+     */
+    public function committeeWindow(WebAccount $account, int $activityId): ?array
+    {
+        $row = $this->find($account, $activityId);
+        if ($row === null || ! $row['can_edit'] || $row['project_id'] === null || ($stage = $this->committee($row['kind_id'])) === null) {
+            return null;
+        }
+        $lifecycle = app(LifecycleService::class);
+        $panel = $lifecycle->panel($account, $row['project_id']);
+        $targets = $panel['targets']->pluck('name_en')->all();
+        $results = $stage === 'first' ? ['next'] : [];
+        foreach (self::DECISIONS as $key => $state) {
+            // Acceptance comes after the second committee; the first leads on to it (the path of 12 Dec 2026).
+            in_array($state, $targets, true) && ! ($stage === "first" && $key === "accepted") && $results[] = $key;
+        }
+        $results[] = 'none';
+        $en = app()->getLocale() === 'en';
+
+        return ['activity' => $row, 'stage' => $stage, 'results' => $results, 'can_decide' => $panel['canManage'],
+            'state' => $panel['current'] === null ? null : ($en ? $panel['current']->state_en : $panel['current']->state_ar),
+            'reasons' => $panel['reasons']->map(fn ($r) => ['id' => (int) $r->id, 'name' => $en && $r->name_en ? $r->name_en : $r->name_ar])->all(),
+            'donors' => $panel['donors']->map(fn ($d) => ['id' => (int) $d->id, 'name' => $en && $d->name_en ? $d->name_en : $d->name_ar])->all(),
+            'donor_id' => $panel['project']->donor_id === null ? null : (int) $panel['project']->donor_id];
+    }
+
+    /**
+     * Records the committee's result: the project's state changes through LifecycleService (its rules and rights hold: Accepted needs
+     * `lifecycle.accept` and a donor), and the activity is marked done with the result written on it, which ticks its committee step.
+     * `$result`: next (first committee: on to the second), accepted, delayed, rejected, or none (held, no decision yet).
+     *
+     * @return array{step: ?string, state: ?string}
+     */
+    public function decide(WebAccount $account, int $activityId, string $result, ?int $reasonId, ?string $note, ?int $donorId, ?string $recheck): array
+    {
+        $window = $this->committeeWindow($account, $activityId);
+        if ($window === null || ! in_array($result, $window['results'], true)) {
+            abort(403);
+        }
+        $row = $window['activity'];
+        $note = $this->text($note, 900);
+        if ($result === 'delayed' && ($recheck ?? '') !== '') {
+            if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $recheck) !== 1 || ! strtotime($recheck)) {
+                throw ValidationException::withMessages(['decision.recheck' => __('agenda.errors.date')]);
+            }
+            $note = trim(($note ?? '').' — '.__('agenda.committee.recheck_on', ['date' => $recheck], 'ar'), ' —');
+        }
+        $lifecycle = app(LifecycleService::class);
+        $state = null;
+
+        return DB::transaction(function () use ($account, $row, $result, $reasonId, $note, $donorId, $lifecycle, &$state) {
+            if (isset(self::DECISIONS[$result])) {
+                $project = $lifecycle->project($account, $row['project_id']);
+                $target = DB::table('project_states')->where('name_en', self::DECISIONS[$result])->first(['id', 'name_ar']);
+                $lifecycle->transition($account, $row['project_id'], (int) $target->id, $reasonId ?: null, $note, $donorId ?: null,
+                    $lifecycle->version($project, $lifecycle->history($row['project_id'])));
+                $state = $target->name_ar;
+            }
+            $written = __('agenda.committee.results.'.$result, [], 'ar').($note === null ? '' : ' — '.$note);
+            $saved = $this->save($account, ['kind_id' => $row['kind_id'], 'on_date' => $row['on_date'], 'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'],
+                'project_id' => $row['project_id'], 'city_id' => $row['city_id'], 'place' => $row['place'], 'status' => 'done', 'note' => $row['note'],
+                'result' => trim(($row['result'] ? $row['result']."\n" : '').$written), 'team' => array_column($row['team'], 'id')], $row['id']);
+
+            return ['step' => $saved['step'], 'state' => $state];
+        });
+    }
+
+    // ---------------------------------------------------------------- writing
+
+    /** Accounts that may be put on an activity in a city (the same as the responsible volunteer), with their role there. */
+    public function candidates(int $city): Collection
+    {
+        $roles = DB::table('account_city_roles')->where('city_id', $city)->whereNull('revoked_at')->where('role', '<>', 'guest')
+            ->get(['account_id', 'role'])->groupBy('account_id');
+
+        return $this->path->candidates($city)->each(function ($c) use ($roles) {
+            $c->roles = ($roles[$c->id] ?? collect())->pluck('role')->unique()->values()->all();
+        });
+    }
+
+    /**
+     * Adds or changes an activity. `$data`: kind_id, on_date, starts_at, ends_at, place, status, result, note, project_id (the project
+     * chosen in the form) or project (a number such as ALP-1184), city_id (used when there is no project), team (account ids).
      *
      * @return array{id: int, step: ?string} the activity and the step it ticked, if any
      */
@@ -196,10 +415,15 @@ final class Agenda
         $projectId = null;
         $city = (int) ($data['city_id'] ?? 0);
         $number = trim((string) ($data['project'] ?? ''));
-        if ($number !== '') {
-            $parsed = ProjectNumberAllocator::parse($number);
-            $project = $parsed === null || $parsed[0] === null ? null : DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')
-                ->where('c.code', $parsed[0])->where('p.project_number', $parsed[1])->whereNull('p.deleted_at')->first(['p.id', 'p.city_id']);
+        $chosen = (int) ($data['project_id'] ?? 0);
+        if ($chosen > 0 || $number !== '') {
+            $parsed = $chosen > 0 ? null : ProjectNumberAllocator::parse($number);
+            $project = match (true) {
+                $chosen > 0 => DB::table('projects as p')->where('p.id', $chosen)->whereNull('p.deleted_at')->first(['p.id', 'p.city_id']),
+                $parsed === null || $parsed[0] === null => null,
+                default => DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')
+                    ->where('c.code', $parsed[0])->where('p.project_number', $parsed[1])->whereNull('p.deleted_at')->first(['p.id', 'p.city_id']),
+            };
             if ($project === null || ! $this->access->check($account, (int) $project->city_id, 'tasks.view')) {
                 $errors['form.project'] = __('agenda.errors.project');
             } else {

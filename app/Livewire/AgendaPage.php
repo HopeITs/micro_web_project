@@ -8,7 +8,6 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
 use App\Services\Agenda\Agenda;
-use App\Services\ProjectNumberAllocator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +63,12 @@ class AgendaPage extends Component
 
     public string $notice = '';
 
+    /** What is typed in the project box of the form. */
+    public string $projectQ = '';
+
+    /** The committee window: null closed, else the activity and the result chosen. @var ?array<string, mixed> */
+    public ?array $decision = null;
+
     public function mount(): void
     {
         $this->month = preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $this->month) === 1 ? $this->month : now()->format('Y-m');
@@ -112,14 +117,16 @@ class AgendaPage extends Component
 
     // ---------------------------------------------------------------- the form
 
-    public function add(?string $day = null): void
+    public function add(?string $day = null, ?int $project = null): void
     {
         abort_unless(app(Agenda::class)->canAdd(auth()->user()), 403);
         $cities = app(AccountAccess::class)->cities(auth()->user(), 'tasks.manage');
         $this->resetErrorBag();
         $this->editing = 0;
-        $this->form = ['kind_id' => '', 'on_date' => $day !== null && $this->validDay($day) ? $day : $this->day, 'starts_at' => '', 'ends_at' => '', 'project' => '',
+        $this->form = ['kind_id' => '', 'on_date' => $day !== null && $this->validDay($day) ? $day : $this->day, 'starts_at' => '', 'ends_at' => '', 'project_id' => '', 'project_label' => '',
             'city_id' => $cities->count() === 1 ? (string) $cities->first()->id : '', 'place' => '', 'status' => 'scheduled', 'result' => '', 'note' => '', 'team' => [(string) auth()->id()]];
+        $this->projectQ = '';
+        $project !== null && $this->pickProject($project);
     }
 
     public function edit(int $id): void
@@ -129,14 +136,16 @@ class AgendaPage extends Component
         $this->resetErrorBag();
         $this->editing = $id;
         $this->form = ['kind_id' => (string) $row['kind_id'], 'on_date' => $row['on_date'], 'starts_at' => (string) $row['starts_at'], 'ends_at' => (string) $row['ends_at'],
-            'project' => (string) $row['project'], 'city_id' => (string) $row['city_id'], 'place' => (string) $row['place'], 'status' => $row['stored_status'],
+            'project_id' => (string) ($row['project_id'] ?? ''), 'project_label' => (string) $row['project'], 'city_id' => (string) $row['city_id'], 'place' => (string) $row['place'], 'status' => $row['stored_status'],
             'result' => (string) $row['result'], 'note' => (string) $row['note'], 'team' => array_map(fn ($t) => (string) $t['id'], $row['team'])];
+        $this->projectQ = '';
     }
 
     public function cancel(): void
     {
         $this->editing = null;
         $this->form = [];
+        $this->projectQ = '';
         $this->resetErrorBag();
     }
 
@@ -154,6 +163,13 @@ class AgendaPage extends Component
     /** Marks an activity done from the day sheet (the same save, so the step of the path is ticked too). */
     public function markDone(int $id): void
     {
+        $window = app(Agenda::class)->committeeWindow(auth()->user(), $id);
+        if ($window !== null) {
+            $this->resetErrorBag();
+            $this->decision = ['id' => $id, 'result' => $window['results'][0], 'reason_id' => '', 'note' => '', 'recheck' => '', 'donor_id' => (string) ($window['donor_id'] ?? '')];
+
+            return;
+        }
         $this->edit($id);
         $this->form['status'] = 'done';
         $this->save();
@@ -169,15 +185,102 @@ class AgendaPage extends Component
     /** The city whose volunteers the form offers: the project's city, else the chosen city. */
     private function formCity(): int
     {
-        $parsed = ProjectNumberAllocator::parse((string) ($this->form['project'] ?? ''));
-        if ($parsed !== null && $parsed[0] !== null) {
-            $city = DB::table('cities')->where('code', $parsed[0])->value('id');
-            if ($city !== null && app(AccountAccess::class)->check(auth()->user(), (int) $city, 'tasks.manage')) {
-                return (int) $city;
-            }
-        }
-
         return (int) ($this->form['city_id'] ?? 0);
+    }
+
+    /**
+     * A project chosen in the form (from the search or the suggestions): its city, its responsible volunteer on the team, the kind of
+     * its next step when no kind is chosen yet, and where the activity happens.
+     */
+    public function pickProject(int $id): void
+    {
+        abort_if($this->editing === null, 422);
+        $agenda = app(Agenda::class);
+        $facts = $agenda->projectFacts(auth()->user(), $id);
+        if ($facts === null) {
+            $this->addError('form.project', __('agenda.errors.project'));
+
+            return;
+        }
+        $this->resetErrorBag('form.project');
+        $this->form['project_id'] = (string) $facts['id'];
+        $this->form['project_label'] = $facts['label'];
+        $this->form['city_id'] = (string) $facts['city_id'];
+        $this->projectQ = '';
+        if (($this->form['kind_id'] ?? '') === '' && $facts['next_kind_id'] !== null) {
+            $this->form['kind_id'] = (string) $facts['next_kind_id'];
+        }
+        $candidates = $agenda->candidates($facts['city_id'])->pluck('id')->map(fn ($i) => (string) $i)->all();
+        $team = array_values(array_intersect(array_map('strval', $this->form['team'] ?? []), $candidates));
+        if ($facts['responsible_id'] !== null && in_array((string) $facts['responsible_id'], $candidates, true) && ! in_array((string) $facts['responsible_id'], $team, true)) {
+            $team[] = (string) $facts['responsible_id'];
+        }
+        $this->form['team'] = $team;
+        $this->suggestPlace();
+    }
+
+    public function clearProject(): void
+    {
+        $this->form['project_id'] = '';
+        $this->form['project_label'] = '';
+    }
+
+    public function toggleMember(int $id): void
+    {
+        $team = array_map('strval', $this->form['team'] ?? []);
+        $this->form['team'] = in_array((string) $id, $team, true) ? array_values(array_diff($team, [(string) $id])) : [...$team, (string) $id];
+    }
+
+    /** The kind or the start time changed: fill the place and the end time when they are still empty. */
+    public function updatedForm(mixed $value, string $key): void
+    {
+        if ($key === 'kind_id') {
+            $this->suggestPlace();
+        }
+        if ($key === 'starts_at' && ($this->form['ends_at'] ?? '') === '' && preg_match('/\A([01]\d|2[0-3]):[0-5]\d\z/', (string) $value) === 1) {
+            $end = Carbon::createFromFormat('H:i', (string) $value)->addHour();
+            $this->form['ends_at'] = $end->format('H:i') > (string) $value ? $end->format('H:i') : '23:59';
+        }
+    }
+
+    private function suggestPlace(): void
+    {
+        if (($this->form['place'] ?? '') !== '' || ($this->form['project_id'] ?? '') === '' || ($this->form['kind_id'] ?? '') === '') {
+            return;
+        }
+        $agenda = app(Agenda::class);
+        $kind = $agenda->kinds()->firstWhere('id', (int) $this->form['kind_id']);
+        $facts = $agenda->projectFacts(auth()->user(), (int) $this->form['project_id']);
+        $place = $kind === null || $facts === null ? null : $agenda->suggestPlace($kind, $facts);
+        $place !== null && $this->form['place'] = $place;
+    }
+
+    // ---------------------------------------------------------------- the committee window
+
+    public function closeDecision(): void
+    {
+        $this->decision = null;
+        $this->resetErrorBag();
+    }
+
+    public function saveDecision(): void
+    {
+        abort_if($this->decision === null, 422);
+        $d = $this->decision;
+        try {
+            $done = app(Agenda::class)->decide(auth()->user(), (int) $d['id'], (string) $d['result'], (int) $d['reason_id'] ?: null, (string) $d['note'],
+                (int) $d['donor_id'] ?: null, (string) $d['recheck']);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // The state rules answer on state_id / donor_id / responsible_id: show them in the window.
+            foreach ($e->errors() as $key => $messages) {
+                $this->addError(str_starts_with($key, 'decision.') ? $key : 'decision.'.($key === 'donor_id' ? 'donor_id' : 'result'), $messages[0]);
+            }
+
+            return;
+        }
+        $this->notice = $done['state'] === null ? ($done['step'] === null ? __('agenda.saved') : __('agenda.saved_step', ['step' => $done['step']]))
+            : __('agenda.committee.saved', ['state' => $done['state']]);
+        $this->decision = null;
     }
 
     // ---------------------------------------------------------------- list bar and export
@@ -260,7 +363,18 @@ class AgendaPage extends Component
         $cities = $agenda->cities($account)->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all();
         $listBar = $this->plainBar($tabs, count($rows), $this->q, __('agenda.search'), $cities, $this->cities, $this->canExportTable());
         $formCity = $this->editing === null ? 0 : $this->formCity();
-        $counts = array_count_values(array_column($rows, 'status'));
+        $form = ['found' => [], 'suggested' => [], 'facts' => null, 'kind' => null];
+        if ($this->editing !== null) {
+            $form['kind'] = ($this->form['kind_id'] ?? '') === '' ? null : $agenda->kinds()->firstWhere('id', (int) $this->form['kind_id']);
+            if (($this->form['project_id'] ?? '') !== '') {
+                $form['facts'] = $agenda->projectFacts($account, (int) $this->form['project_id']);
+            } elseif (trim($this->projectQ) !== '') {
+                $form['found'] = $agenda->searchProjects($account, $this->projectQ);
+            } elseif ($form['kind'] === null || $form['kind']->needs_project) {
+                $form['suggested'] = $agenda->suggestions($account, $form['kind']?->id === null ? null : (int) $form['kind']->id);
+            }
+        }
+        $window = $this->decision === null ? null : $agenda->committeeWindow($account, (int) $this->decision['id']);        $counts = array_count_values(array_column($rows, 'status'));
 
         return view('livewire.agenda-page', [
             'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $byDay[$this->day] ?? [], 'listBar' => $listBar,
@@ -268,6 +382,7 @@ class AgendaPage extends Component
             'kinds' => $agenda->kinds(), 'canAdd' => $agenda->canAdd($account), 'counts' => $counts,
             'manageCities' => app(AccountAccess::class)->cities($account, 'tasks.manage')->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all(),
             'candidates' => $formCity === 0 ? collect() : $agenda->candidates($formCity), 'today' => now()->toDateString(),
+            'smart' => $form, 'window' => $window,
         ]);
     }
 }

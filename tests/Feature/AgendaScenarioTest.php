@@ -98,6 +98,29 @@ class AgendaScenarioTest extends TestCase
         $this->assertSame(['agenda.saved', 'agenda.saved', 'agenda.saved'], DB::table('account_audit_events')->where('event_type', 'like', 'agenda.%')->orderBy('id')->pluck('event_type')->all());
     }
 
+    public function test_an_activity_set_back_from_done_takes_its_tick_back(): void
+    {
+        $volunteer = $this->account("role.data-entry");
+        [$project] = $this->project();
+        $this->actingAs($volunteer);
+        $id = app(Agenda::class)->save($volunteer, ["kind_id" => $this->kind("زيارة محل"), "on_date" => now()->toDateString(), "project_id" => $project, "team" => [$volunteer->id]])["id"];
+        $page = Livewire::test(AgendaPage::class)->call("markDone", $id);
+        $this->assertSame("done", $this->stepStatus($project, "زيارة المحل"));
+
+        // Back to scheduled: the activity shows scheduled and the step is open again.
+        $page->call("edit", $id)->set("form.status", "scheduled")->call("save")->assertHasNoErrors()
+            ->assertSeeHtml("data-activity=\"".$id."\" data-status=\"scheduled\"");
+        $this->assertSame("open", $this->stepStatus($project, "زيارة المحل"));
+
+        // A step proved by a record stays done: then the activity shows done because of it.
+        $page->call("markDone", $id);
+        DB::table("checklists")->insert(["city_id" => DB::table("projects")->where("id", $project)->value("city_id"), "project_id" => $project,
+            "person_id" => DB::table("project_applicants")->where("project_id", $project)->value("person_id"), "project_visit_date" => now()->toDateString(), "created_at" => now(), "updated_at" => now()]);
+        $page->call("edit", $id)->set("form.status", "scheduled")->call("save");
+        $this->assertSame("done", $this->stepStatus($project, "زيارة المحل"));
+        $this->assertTrue(app(Agenda::class)->find($volunteer, $id)["by_step"]);
+    }
+
     public function test_the_form_checks_what_it_needs(): void
     {
         $volunteer = $this->account('role.data-entry');

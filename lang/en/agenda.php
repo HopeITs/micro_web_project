@@ -22,7 +22,7 @@ return [
     'saved_step' => 'Activity saved, and the step ":step" is ticked on the follow-up path.',
     'deleted' => 'Activity deleted.',
     'by_step' => 'Done because the step ":step" was ticked on the follow-up path.',
-    'step_note' => 'From the agenda activity of :date',
+    'step_note' => 'From the agenda activity of :date', 'step_undone' => 'The agenda activity was set back to not done (:date)',
     'desk' => ['title' => 'My activities', 'none' => 'No activities scheduled for you in the next seven days.', 'late' => 'Late', 'all' => 'Open the agenda'],
     'smart' => [
         'placeholder' => 'Number or beneficiary name', 'none' => 'No project in your cities matches.',

@@ -480,6 +480,21 @@ final class Agenda
             details: [['field' => 'activity', 'before' => $before === null ? null : $before['kind'].' — '.$before['on_date'].' — '.__('agenda.status.'.$before['stored_status'], [], 'ar'),
                 'after' => $kindName.' — '.$date.' — '.__('agenda.status.'.$status, [], 'ar')]]);
 
+        // Taken back from done: the tick this activity made on its step is taken back too (a step proved by a record stays done).
+        if ($before !== null && $before['stored_status'] === 'done' && $status !== 'done' && $before['project_id'] !== null && $kind->follow_step_id !== null) {
+            $own = DB::table('project_follow_steps')->where('project_id', $before['project_id'])->where('follow_step_id', $kind->follow_step_id)->whereNull('deleted_at')
+                ->where('status', 'done')->where('source', 'manual')->where('note', __('agenda.step_note', ['date' => $before['on_date']], 'ar'))->exists();
+            $project = DB::table('projects')->where('id', $before['project_id'])->first(['id', 'city_id', 'responsible_account_id', 'project_subtype_id']);
+            $step = $this->path->steps()->firstWhere('id', (int) $kind->follow_step_id);
+            if ($own && $step !== null && $this->path->canTick($account, $project, $step)) {
+                // The tick is removed, not turned to "not done": a record that proves the step still counts.
+                DB::table('project_follow_steps')->where('project_id', $before['project_id'])->where('follow_step_id', $kind->follow_step_id)
+                    ->update(['deleted_at' => now(), 'updated_at' => now(), 'done_by_account_id' => $account->id]);
+                $this->audit->record($account->id, 'follow.step_set', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: (int) $project->id,
+                    details: [['field' => 'follow_step', 'before' => $step->name_ar.' — '.__('follow.status.done', [], 'ar'), 'after' => __('agenda.step_undone', ['date' => $date], 'ar')]]);
+            }
+        }
+
         // Done with a project: the step the activity carries out is ticked, when the account may tick it and it is still open.
         $ticked = null;
         if ($status === 'done' && $projectId !== null && $kind->follow_step_id !== null) {

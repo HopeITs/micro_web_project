@@ -103,3 +103,4 @@
 
 /* X13.4 the queues: the actions of a row stay together and wrap on phones. */
 .hc-queue-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+[data-queue] td .ltr.num { white-space: nowrap; }

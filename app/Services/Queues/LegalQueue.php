@@ -192,7 +192,7 @@ final class LegalQueue
         abort_if($row->done_on !== null, 422);
         $proof = ['contract' => 'contract', 'hold' => 'attachment_hold'][$row->kind] ?? null;
         if ($proof !== null && ! $this->proofs->has((int) $row->project_id, $proof)) {
-            throw ValidationException::withMessages(['done' => __('agenda.proof.required', ['record' => __('agenda.proof.labels.'.$proof)])]);
+            throw ValidationException::withMessages(['done' => __('queues.legal.needs_record', ['record' => __('agenda.proof.labels.'.$proof)])]);
         }
         $changed = [];
         DB::transaction(function () use ($account, $row, &$changed) {

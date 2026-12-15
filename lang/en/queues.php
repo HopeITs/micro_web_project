@@ -29,6 +29,7 @@ return [
         'no_signatory' => 'No valid legal representative for this city: the name stays blank on the paper.', 'settings' => 'Paper settings',
         'no_paper' => 'This kind has no paper.', 'print_not_done' => 'After the signing or the appointment, come back and mark the row done.',
         'added_auto' => 'A row was added to the lawyer\'s queue automatically.', 'result' => '(done from the lawyer\'s queue)',
+        'needs_record' => 'It cannot be done before :record is recorded. Record it from "Review and edit the data" in the "Print the paper" window.',
     ],
     'logistics' => [
         'page_intro' => 'The purchases of each project after the disbursement order: the first tick is logistics (bought and handed over), the second the micro team (final amount and hold amount). A row is done after both.',

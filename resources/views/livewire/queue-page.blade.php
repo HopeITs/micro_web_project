@@ -12,12 +12,12 @@
         {{-- Safety notice: rows added by themselves are said, with which projects and why. --}}
         <div class="hc-alert hc-alert-warning" role="alert" data-queue-synced>
             <x-hc.icon name="warning"/>
-            <div><strong>{{ __('queues.logistics.synced', ['n' => count($synced)]) }}</strong> <bdi class="num">{{ implode('، ', $synced) }}</bdi>
+            <div><strong>{{ __('queues.logistics.synced', ['n' => count($synced)]) }}</strong> <bdi class="num">{{ implode(app()->isLocale('en') ? ', ' : '، ', $synced) }}</bdi>
                 <x-hc.button size="sm" variant="secondary" wire:click="dismissSynced">{{ __('agenda.proof.auto.ok') }}</x-hc.button></div>
         </div>
     @endif
     @if($noLawyer !== [])
-        <x-hc.alert type="warning" data-no-lawyer>{{ __('queues.legal.no_lawyer', ['cities' => implode('، ', $noLawyer)]) }}</x-hc.alert>
+        <x-hc.alert type="warning" data-no-lawyer>{{ __('queues.legal.no_lawyer', ['cities' => implode(app()->isLocale('en') ? ', ' : '، ', $noLawyer)]) }}</x-hc.alert>
     @endif
 
     <x-hc.card :flush="true">

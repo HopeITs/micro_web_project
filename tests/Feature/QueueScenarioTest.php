@@ -71,7 +71,7 @@ class QueueScenarioTest extends TestCase
         $this->get('/ar/legal-queue/'.$row->id.'/print/clearance')->assertNotFound();
 
         // Done needs the signed contract; printing is not doing.
-        $page->call('markDone', $row->id)->assertHasErrors('done');
+        $page->call('markDone', $row->id)->assertHasErrors('done')->assertSee(__('queues.legal.needs_record', ['record' => __('agenda.proof.labels.contract')]));
         $this->assertNull(DB::table('legal_queue_items')->where('id', $row->id)->value('done_on'));
         DB::table('partnership_contracts')->insert(['city_id' => $city, 'project_id' => $project, 'signed_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
         $page->call('markDone', $row->id)->assertHasNoErrors()->assertSee(__('queues.legal.done_saved'));

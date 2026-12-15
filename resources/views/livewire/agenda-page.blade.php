@@ -1,7 +1,9 @@
 @php
     $locale = app()->getLocale();
-    $dayName = fn (string $d) => \Illuminate\Support\Carbon::parse($d)->locale($locale)->translatedFormat('l j F');
-    $weekdays = collect(range(0, 6))->map(fn ($i) => \Illuminate\Support\Carbon::parse('2026-12-12')->addDays($i)->locale($locale)->translatedFormat('D'));
+    // Syrian month names (كانون الأول, not ديسمبر).
+    $dateLocale = $locale === 'ar' ? 'ar_SY' : 'en';
+    $dayName = fn (string $d) => \Illuminate\Support\Carbon::parse($d)->locale($dateLocale)->translatedFormat('l j F');
+    $weekdays = collect(range(0, 6))->map(fn ($i) => \Illuminate\Support\Carbon::parse('2026-12-12')->addDays($i)->locale($dateLocale)->translatedFormat($locale === 'ar' ? 'l' : 'D'));
     $tone = ['scheduled' => 'info', 'in_progress' => 'warn', 'done' => 'ok', 'delayed' => 'warn', 'canceled' => null];
 @endphp
 <div data-agenda>

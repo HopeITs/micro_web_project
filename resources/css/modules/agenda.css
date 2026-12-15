@@ -5,7 +5,7 @@
 .hc-agenda-counts { display: flex; flex-wrap: wrap; gap: 10px; font-size: .82rem; margin-inline-start: auto; }
 .hc-agenda-month { padding: 8px 12px 12px; }
 .hc-agenda-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-block-end: 4px; }
-.hc-agenda-weekdays span { font-size: .78rem; font-weight: 700; color: var(--muted); text-align: center; padding: 4px 0; }
+.hc-agenda-weekdays span { font-size: .78rem; font-weight: 700; color: var(--muted); text-align: center; padding: 4px 0; white-space: nowrap; overflow: hidden; }
 .hc-agenda-day { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 92px; padding: 4px 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; text-align: start; cursor: pointer; position: relative; overflow: hidden; }
 .hc-agenda-day:hover { border-color: var(--line-strong); }
 .hc-agenda-day:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -39,6 +39,7 @@
 @media (max-width: 640px) {
     .hc-agenda-month { padding: 6px; }
     .hc-agenda-row { gap: 2px; }
+    .hc-agenda-weekdays span { font-size: .62rem; }
     .hc-agenda-day { min-height: 46px; padding: 3px; }
     .hc-agenda-chip, .hc-agenda-more { display: none; }
     .hc-agenda-dot { display: block; }

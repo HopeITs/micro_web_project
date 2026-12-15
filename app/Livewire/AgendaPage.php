@@ -264,7 +264,7 @@ class AgendaPage extends Component
 
         return view('livewire.agenda-page', [
             'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $byDay[$this->day] ?? [], 'listBar' => $listBar,
-            'monthName' => Carbon::createFromFormat('Y-m-d', $first)->locale(app()->getLocale())->translatedFormat('F Y'),
+            'monthName' => Carbon::createFromFormat('Y-m-d', $first)->locale(app()->getLocale() === 'ar' ? 'ar_SY' : 'en')->translatedFormat('F Y'),
             'kinds' => $agenda->kinds(), 'canAdd' => $agenda->canAdd($account), 'counts' => $counts,
             'manageCities' => app(AccountAccess::class)->cities($account, 'tasks.manage')->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all(),
             'candidates' => $formCity === 0 ? collect() : $agenda->candidates($formCity), 'today' => now()->toDateString(),

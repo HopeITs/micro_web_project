@@ -22,7 +22,7 @@ final class FollowStepDefaults
         ['زيارة المحل', 'Shop visit', 'study', 'all', 'always', 'data-entry', 'checklist_shop_visit', 'زيارة المحل'],
         ['زيارة المنزل', 'Home visit', 'study', 'all', 'always', 'data-entry', 'checklist_home_visit', 'زيارة المنزل'],
         ['فحص الخبرة', 'Skills test', 'study', 'all', 'always', 'data-entry', 'skills_test', null],
-        ['اللجنة الأولى', 'First committee', 'study', 'all', 'always', 'administrator', 'manual', null],
+        ['اللجنة الأولى', 'First committee', 'study', 'all', 'always', 'administrator', 'manual', 'اجتماع الفريق'],
         ['اللجنة الثانية', 'Second committee', 'study', 'all', 'always', 'administrator', 'checklist_committee', 'اجتماع اللجنة'],
         ['قرار المشروع', 'Project decision', 'study', 'all', 'always', 'administrator', 'decision', null],
         ['التخبير بالحالة', 'Beneficiary told of the decision', 'study', 'all', 'always', null, 'notified', null],

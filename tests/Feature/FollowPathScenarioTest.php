@@ -139,10 +139,15 @@ class FollowPathScenarioTest extends TestCase
     {
         $project = $this->project('Under Review');
         $task = DB::table('task_definitions')->where('name_ar', 'الطائفة')->value('id');
+        // Owner, 15 Dec 2026: the old "team meeting" is the first committee.
+        $meeting = DB::table('task_definitions')->where('name_ar', 'اجتماع الفريق')->value('id');
         $this->assertNotNull($task);
+        $this->assertNotNull($meeting);
         DB::table('project_tasks')->where('project_id', $project)->delete();
-        DB::table('project_tasks')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project, 'task_definition_id' => $task,
-            'state' => 1, 'task_date' => '2026-11-02 10:00:00', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([$task, $meeting] as $definition) {
+            DB::table('project_tasks')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project, 'task_definition_id' => $definition,
+                'state' => 1, 'task_date' => '2026-11-02 10:00:00', 'created_at' => now(), 'updated_at' => now()]);
+        }
         $step = $this->step('رأي الطائفة');
 
         $this->artisan('follow:seed-from-old')->assertSuccessful();
@@ -152,8 +157,9 @@ class FollowPathScenarioTest extends TestCase
         $row = DB::table('project_follow_steps')->where('project_id', $project)->where('follow_step_id', $step)->first();
         $this->assertSame(['done', 'seeded', '2026-11-02'], [$row->status, $row->source, substr((string) $row->done_on, 0, 10)]);
         $this->assertSame('done', collect($this->path($project)['steps'])->firstWhere('id', $step)['status']);
+        $this->assertSame('done', collect($this->path($project)['steps'])->firstWhere('id', $this->step('اللجنة الأولى'))['status']);
 
         $this->artisan('follow:seed-from-old', ['--write' => true])->assertSuccessful();
-        $this->assertSame(1, DB::table('project_follow_steps')->where('project_id', $project)->count());
+        $this->assertSame(2,DB::table('project_follow_steps')->where('project_id', $project)->count());
     }
 }

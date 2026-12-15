@@ -12,3 +12,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-15 | Claude | (this push) | start — X13.3 monthly plan and report |
 | 2026-12-15 | Claude | 68ceb5e | end — X13.3 /plan live and checked. NOTE for Codex: 1137789 (restored items) code is live since b081617, but its migration 2026_12_15_000115 is still Pending online; Claude did not run it (needs the owner's go-ahead) |
 | 2026-12-15 | Claude | (this push) | start — agenda: setting an activity back from done takes its tick back |
+| 2026-12-15 | Claude | d1deb86 | end — fix live and checked; old tick of activity 4 cleared through the page |

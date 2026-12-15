@@ -165,3 +165,12 @@
 - **What it adds:** the column `projects.responsible_account_id` (existing databases get it from `2026_12_14_000114_add_responsible_account_to_projects`) and twelve tables: `follow_steps`, `project_follow_steps`, `legal_queue_items`, `funding_tranches`, `logistics_queue_items`, `activity_kinds`, `activities`, `activity_assignees`, `monthly_targets`, `monthly_report_notes`, `complaints`, `complaint_replies`.
 - **SHA-256:** `79c0be9272ea98910c1577d1644e925c78e2427fb369df0f39ab73cb1042577c`, covering [unified-schema-v1.14.json](unified-schema-v1.14.json).
 - **What this allows:** these tables and this column only. `project_tasks` and `task_definitions` are unchanged until the old task board is removed by a later decision.
+
+## Addendum v1.15 — Restored Items (X14)
+
+- **Approved by the user:** 15 December 2026, explicitly: "موافق على الملحق، تابع التنفيذ", after presenting [the physical schema proposal](../x14-restored-items/schema-proposal.md).
+- **What it adds:** two city tables, `restored_items` (recovery lots) and `restored_dispositions` (partial sale, free handover or destruction), with the exact fields listed in that proposal, including `request_hash` alongside `operation_key`. `source_disposition_id` preserves later recovery from an existing receiving project. `import_key` and `source_refs` reserve stable provenance for the final approved historical import.
+- **Existing-table change:** one column `purchases.is_historical BOOLEAN NOT NULL DEFAULT false`; historical purchase prices remain nullable. No loan, payment, disbursement or income row is created by recovery, disposition or this migration.
+- **SHA-256:** `79790e65956cafa4dca0a71303748f86eaf023f549df5b65be17e4f5e67d3cc4`, covering [unified-schema-v1.15.json](unified-schema-v1.15.json): 175 tables and 2,001 columns. The canonical schema builder reports no validation errors.
+- **Migration:** `2026_12_15_000115_create_restored_items_and_dispositions` adds the purchase column and both new tables, then installs the circular back-reference after both exist. Earlier deployed migrations are unchanged.
+- **What this allows:** implementation, migrations and checks for these two tables and this column. It does not approve any other schema change or the production import of historical Excel rows; that remains the final separate phase after mapping and dry-run acceptance.

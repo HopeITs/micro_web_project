@@ -6,10 +6,10 @@ Plan: [x14-restored-items](../planning/x14-restored-items/plan.md). The owner co
 
 | Task | State |
 |---|---|
-| X14.0 Source/code review and owner decisions | initial code and all Excel sheets reviewed; correct repository confirmed; business decisions and final schema proposal pending |
-| X14.1–X14.4 Storage, recovery UI, disposition operations and project links | not started; reuse purchasing, city access, audit and standard lists |
-| X14.5 Scenario checks, push, deployment and online verification | pending implementation; follow the existing delivery rule |
-| X14.6 Final historical Excel import | explicitly requested as the last phase; mapping, dry run and import plan approval required before production writes |
+| X14.0 Source/code review and owner decisions | approved: operational answers and physical schema v1.15 (15 Dec, "موافق على الملحق، تابع التنفيذ"); all six Excel sheets reviewed |
+| X14.1–X14.4 Storage, recovery UI, disposition operations and project links | implemented and locally verified; quantities, lineage, cross-city access and historical financial isolation included; evidence: [x14-restored-items](x14-restored-items.md) |
+| X14.5 Scenario checks, push, deployment and online verification | local passes: build, JS188, general Unit468, feature batch45/743 assertions and follow-up batch46/581 assertions; synthetic browser checks AR/EN/phone/tablet and actual recovery/free cross-city handover passed; push/deployment/online verification in progress |
+| X14.6 Final historical Excel import | raw read-only review generated privately: 993 source rows / 556 candidate groups (not final distinct materials); two reader tests pass; manifest importer implemented locally, tests pending; source quantity/currency/conflict mapping and dry-run acceptance still precede production writes |
 
 - 10 Dec local Laragon: use the PHP 8.5 PDO MySQL constant so its deprecation warning cannot corrupt Livewire JavaScript. Checked the HTTPS asset on `micro_web_project.test` with `node --check` and Laravel startup on PHP 8.4 and 8.5. Signed-in browser save and online verification pending.
 

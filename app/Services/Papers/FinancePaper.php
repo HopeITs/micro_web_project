@@ -6,8 +6,10 @@ namespace App\Services\Papers;
 
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
+use App\Services\Applications\ApplicationService;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\Money;
+use App\Services\ProjectNumberAllocator;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,7 +41,7 @@ final class FinancePaper
 
         $d = [
             'paper' => $id, 'kind' => $kind, 'projectId' => $projectId, 'city' => ['id' => (int) $city->id, 'code' => (string) $city->code, 'name' => $en && $city->name_en ? $city->name_en : $city->name_ar],
-            'place' => PaperCity::placeName((string) $city->code), 'number' => \App\Services\ProjectNumberAllocator::display((string) $city->code, (int) $project->project_number),
+            'place' => PaperCity::placeName((string) $city->code), 'number' => ProjectNumberAllocator::display((string) $city->code, (int) $project->project_number),
             'date' => now()->format('Y/m/d'), 'project' => $project, 'person' => $this->identity($person), 'rep' => $this->signatory((int) $city->id, 'legal_representative'),
             'amount' => $this->amount($loan),
         ];
@@ -56,7 +58,7 @@ final class FinancePaper
 
     public function beneficiary(int $projectId): ?object
     {
-        $link = DB::table('project_applicants')->where('project_id', $projectId)->whereNull('deleted_at')->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [\App\Services\Applications\ApplicationService::BENEFICIARY])->orderBy('id')->first();
+        $link = DB::table('project_applicants')->where('project_id', $projectId)->whereNull('deleted_at')->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [ApplicationService::BENEFICIARY])->orderBy('id')->first();
 
         return $link ? DB::table('people')->where('id', $link->person_id)->first() : null;
     }
@@ -103,7 +105,7 @@ final class FinancePaper
     private function disbursement(object $project, ?object $loan, ?object $person, int $city): array
     {
         $request = DB::table('disbursement_requests')->where('project_id', $project->id)->whereNull('deleted_at')->orderByDesc('id')->first();
-        $purchases = DB::table('purchases')->where('project_id', $project->id)->whereNull('deleted_at')->orderBy('id')->get();
+        $purchases = DB::table('purchases')->where('project_id', $project->id)->where('is_historical', false)->whereNull('deleted_at')->orderBy('id')->get();
         $total = Money::sum($purchases->pluck('price')->map(fn ($p) => Money::canonical($p) ?? '0'));
         $first = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNotNull('due_on')->orderBy('due_on')->value('due_on') : null;
         $fmt = fn ($v) => $v === null || $v === '' ? '' : number_format((float) $v);

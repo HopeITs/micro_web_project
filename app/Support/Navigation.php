@@ -45,6 +45,7 @@ final class Navigation
             ['key' => 'payments', 'icon' => 'coins', 'route' => 'finance.payments', 'capability' => 'finance.view'],
             // X7 T12: the lists of all purchases and of all executive (legal) files; each project's own page opens from its row.
             ['key' => 'purchases', 'icon' => 'cart', 'route' => 'finance.purchases', 'capability' => 'purchasing.view'],
+            ['key' => 'restored', 'icon' => 'layers', 'route' => 'restored.index', 'capability' => 'restored.view'],
             ['key' => 'executive_files', 'icon' => 'folder', 'route' => 'executive.index', 'capability' => 'executive_files.view'],
             ['key' => 'attachments', 'icon' => 'file', 'route' => 'attachments.index', 'capability' => 'attachments.download'],
         ],

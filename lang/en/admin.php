@@ -29,7 +29,7 @@ return [
     'role_per_city' => 'Role in each city', 'role_none_short' => 'No role', 'no_candidates_hint' => 'Every desktop user of your cities is linked to an account or out of service.',
     'credential_unusable' => 'its desktop password cannot be used', 'tasks_funded' => 'Financed-project tasks', 'tasks_application' => 'Application-stage tasks', 'tasks_other' => 'Other tasks', 'task' => 'Task',
     'tasks_hint' => 'Only the responsibilities of :city are saved.', 'staff_counts' => ':accounts web accounts · :desktop desktop users', 'staff_web' => 'Web accounts', 'staff_desktop' => 'Desktop users',
-    'bundles' => ['administrator' => 'Administrator', 'data-entry' => 'Data entry', 'financial' => 'Financial', 'legal' => 'Legal', 'media' => 'Media', 'guest' => 'Guest (read only)', 'monitoring' => 'Monitoring & evaluation', 'communication' => 'Communication', 'cashier' => 'Cashier'],
+    'bundles' => ['administrator' => 'Administrator', 'data-entry' => 'Data entry', 'financial' => 'Financial', 'logistics' => 'Logistics', 'legal' => 'Legal', 'media' => 'Media', 'guest' => 'Guest (read only)', 'monitoring' => 'Monitoring & evaluation', 'communication' => 'Communication', 'cashier' => 'Cashier'],
     'roles_title' => 'Roles in this city', 'no_roles' => 'No role yet.', 'revoke_role' => 'Remove the role', 'role_revoked' => 'Role removed (:count capabilities revoked).',
     'email' => 'E-mail', 'email_hint' => 'The institution e-mail (@hcsyria.org): the account signs in with it and receives the "forgot password" link there.', 'email_locked' => 'Only an administrator who holds every capability of this account can change its e-mail.', 'email_from_identity' => 'Empty: the e-mail stored for the password identity, when it is valid and unused.',
     'one_time_password' => 'One-time password', 'one_time_note' => 'Hand it to the user now. It is shown only once; the user must choose their own password at first login.',
@@ -47,6 +47,7 @@ return [
         'task' => 'Choose only tasks of this city\'s board.', 'task_account' => 'Choose only accounts that may manage tasks in this city.', 'credential_hash' => 'The desktop password of this identity cannot be used; choose another identity or create a brand-new account.',
     ],
     'cap' => [
+        'restored' => ['view' => 'View restored materials', 'manage' => 'Manage material recovery and dispositions'],
         'projects' => ['view' => 'View projects'], 'attachments' => ['download' => 'Download attachments', 'personal' => 'Personal attachments', 'legal' => 'Legal attachments', 'financial' => 'Financial attachments'], 'people' => ['view' => 'View people', 'manage' => 'Create and edit people'],
         'applications' => ['view' => 'View applications', 'manage' => 'Create and edit applications'], 'lifecycle' => ['manage' => 'Change project state', 'accept' => 'Accept applications'],
         'assessments' => ['view' => 'View assessments', 'manage' => 'Edit assessments'], 'finance' => ['view' => 'View loans and instalments', 'manage' => 'Edit loans and instalments', 'export' => 'Export payments'],

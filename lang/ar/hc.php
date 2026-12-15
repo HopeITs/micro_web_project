@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'nav_restored' => 'المواد المستردة',
     'brand' => 'المشاريع الصغيرة', 'organization' => 'مركز الرجاء', 'skip' => 'انتقل إلى المحتوى', 'menu' => 'القائمة', 'close_menu' => 'إغلاق القائمة',
     'navigation' => 'التنقل الرئيسي', 'theme' => 'المظهر', 'theme_light' => 'فاتح', 'theme_dark' => 'داكن', 'theme_auto' => 'حسب الجهاز',
     'account' => 'الحساب', 'signed_in' => 'مسجل الدخول', 'logout' => 'تسجيل الخروج', 'yes' => 'نعم', 'no' => 'لا',

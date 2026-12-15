@@ -41,8 +41,8 @@ class ProjectPurchases extends Component
         $this->version = $panel['version'];
         $this->rows = $panel['items']->map(fn ($r) => [
             'id' => (int) $r->id, 'item_name' => (string) $r->item_name, 'brand' => (string) ($r->brand ?? ''), 'category_id' => (string) ($r->purchasing_category_id ?? ''),
-            'quantity' => (string) ($r->quantity ?? 0), 'price' => (string) $r->price, 'currency' => (string) ($r->currency ?? 'USD'), 'invoice_date' => (string) $r->invoice_date,
-            'invoice_number' => (string) ($r->invoice_number ?? ''), 'trader_name' => (string) ($r->trader_name ?? ''),
+            'quantity' => (string) ($r->quantity ?? 0), 'price' => (string) $r->price, 'currency' => (string) ($r->currency ?? (($r->is_historical ?? false) ? '' : 'USD')), 'invoice_date' => (string) $r->invoice_date,
+            'invoice_number' => (string) ($r->invoice_number ?? ''), 'trader_name' => (string) ($r->trader_name ?? ''), 'is_historical' => (bool) ($r->is_historical ?? false),
         ])->values()->all();
     }
 

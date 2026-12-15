@@ -196,7 +196,16 @@ final class PurchasingService
                 if ($id === null && $this->empty($row)) {
                     continue;
                 }
-                $payload = $this->payload($row, 'rows.'.$index.'.');
+                $payload = $this->payload($row, 'rows.'.$index.'.', $item !== null && ($item->is_historical ?? false));
+                if ($item !== null && ($item->is_historical ?? false) && Fields::blank($row['price'] ?? null)) {
+                    $payload['price'] = null;
+                }
+                if ($item !== null) {
+                    $recovered = (int) DB::table('restored_items')->where('purchase_id', $item->id)->whereNull('source_disposition_id')->whereNull('deleted_at')->sum('quantity');
+                    if ((int) $payload['quantity'] < $recovered) {
+                        throw ValidationException::withMessages(['rows.'.$index.'.quantity' => __('restored.errors.linked_purchase')]);
+                    }
+                }
                 if ($item !== null && AccountAuditTrail::changes($item, $payload) === null) {
                     continue;
                 }
@@ -228,6 +237,9 @@ final class PurchasingService
             [$project, $items] = $this->begin($projectId, $version);
             $item = $items->firstWhere('id', $itemId);
             $item === null && $this->fail('rows', 'row_missing');
+            if (DB::table('restored_items')->where('purchase_id', $itemId)->whereNull('deleted_at')->exists()) {
+                throw ValidationException::withMessages(['rows' => __('restored.errors.linked_purchase')]);
+            }
             $now = now();
             DB::table('purchases')->where('id', $itemId)->update(['deleted_at' => $now, 'updated_at' => $now]);
             $this->audit->record($account->id, 'purchasing.deleted', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: $projectId,
@@ -253,7 +265,7 @@ final class PurchasingService
     }
 
     /** Validated columns of one row. `$path` prefixes the error keys (rows.N.). */
-    private function payload(array $row, string $path): array
+    private function payload(array $row, string $path, bool $historical = false): array
     {
         $text = fn (string $key) => is_string($row[$key] ?? null) ? trim($row[$key]) : (is_numeric($row[$key] ?? null) ? (string) $row[$key] : '');
         $name = $text('item_name');
@@ -266,7 +278,7 @@ final class PurchasingService
         $price = $text('price') === '' ? '0' : Money::normalize($text('price'));
         (Money::isDecimal($price, 2) && strlen(explode('.', $price)[0]) <= 13) || $this->fail($path.'price', 'price');
         $currency = $text('currency');
-        in_array($currency, self::CURRENCIES, true) || $this->fail($path.'currency', 'currency');
+        (in_array($currency, self::CURRENCIES, true) || ($historical && $currency === '' && $text('price') === '')) || $this->fail($path.'currency', 'currency');
         $date = $text('invoice_date');
         ($date === '' || Fields::isDate($date)) || $this->fail($path.'invoice_date', 'date');
         $categoryId = $text('category_id') === '' ? null : (int) $text('category_id');
@@ -276,7 +288,7 @@ final class PurchasingService
 
         return [
             'item_name' => $name, 'brand' => $text('brand') === '' ? null : $text('brand'), 'purchasing_category_id' => $categoryId, 'quantity' => (int) $quantity,
-            'price' => Money::canonical($price) ?? '0', 'currency' => $currency, 'invoice_date' => $date === '' ? null : $date,
+            'price' => Money::canonical($price) ?? '0', 'currency' => $currency === '' ? null : $currency, 'invoice_date' => $date === '' ? null : $date,
             'invoice_number' => $text('invoice_number') === '' ? null : $text('invoice_number'), 'trader_name' => $text('trader_name') === '' ? null : $text('trader_name'),
         ];
     }

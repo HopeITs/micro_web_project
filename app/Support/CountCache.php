@@ -18,7 +18,7 @@ final class CountCache
     private const TTL = 600;
 
     /** Tables whose rows the cached counters read; a write to one of them drops every cached counter. */
-    public const TABLES = 'people|projects|families|family_members|project_applicants|project_state_history|project_states|loans|cities';
+    public const TABLES = 'people|projects|families|family_members|project_applicants|project_state_history|project_states|loans|cities|purchases|restored_items|restored_dispositions';
 
     /** @template T @param Closure(): T $compute @return T */
     public static function remember(string $kind, BuilderContract $query, Closure $compute): mixed

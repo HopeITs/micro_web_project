@@ -42,7 +42,7 @@
                 @foreach($rows as $i => $row)
                     <tr wire:key="purchase-{{ $row['id'] ?? 'new-'.$i }}">
                         @if($manage)
-                            <td data-label="{{ __('purchasing.name') }}"><input class="hc-input" wire:model.live.debounce.400ms="rows.{{ $i }}.item_name" maxlength="255" aria-label="{{ __('purchasing.name') }} {{ $i + 1 }}">@error('rows.'.$i.'.item_name')<p class="hc-error">{{ $message }}</p>@enderror</td>
+                            <td data-label="{{ __('purchasing.name') }}"><input class="hc-input" wire:model.live.debounce.400ms="rows.{{ $i }}.item_name" maxlength="255" aria-label="{{ __('purchasing.name') }} {{ $i + 1 }}">@if($row['is_historical'] ?? false)<span class="hc-hint">{{ __('restored_editor.historical') }}</span>@endif @error('rows.'.$i.'.item_name')<p class="hc-error">{{ $message }}</p>@enderror</td>
                             <td data-label="{{ __('purchasing.brand') }}"><input class="hc-input" wire:model="rows.{{ $i }}.brand" maxlength="255" aria-label="{{ __('purchasing.brand') }} {{ $i + 1 }}">@error('rows.'.$i.'.brand')<p class="hc-error">{{ $message }}</p>@enderror</td>
                             <td data-label="{{ __('purchasing.category') }}"><select class="hc-select" wire:model="rows.{{ $i }}.category_id" aria-label="{{ __('purchasing.category') }} {{ $i + 1 }}">
                                 <option value="">—</option>
@@ -64,7 +64,7 @@
                                 @endif
                             </td>
                         @else
-                            <td data-label="{{ __('purchasing.name') }}">{{ $row['item_name'] }}</td>
+                            <td data-label="{{ __('purchasing.name') }}">{{ $row['item_name'] }}@if($row['is_historical'] ?? false)<span class="hc-hint"> · {{ __('restored_editor.historical') }}</span>@endif</td>
                             <td data-label="{{ __('purchasing.brand') }}">{{ $row['brand'] ?: '—' }}</td>
                             <td data-label="{{ __('purchasing.category') }}">{{ $row['category_id'] !== '' ? $name($panel['categories']->firstWhere('id', (int) $row['category_id'])) : '—' }}</td>
                             <td data-label="{{ __('purchasing.quantity') }}" class="num">{{ $row['quantity'] }}</td>

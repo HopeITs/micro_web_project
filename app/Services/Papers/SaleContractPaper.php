@@ -138,7 +138,7 @@ final class SaleContractPaper
 
             return ['subject_text' => implode('، ', $parts)];
         }
-        $purchases = DB::table('purchases')->where('project_id', $projectId)->whereNull('deleted_at')->orderBy('id')->limit(20)->get();
+        $purchases = DB::table('purchases')->where('project_id', $projectId)->where('is_historical', false)->whereNull('deleted_at')->orderBy('id')->limit(20)->get();
         if ($purchases->isEmpty()) {
             return [];
         }

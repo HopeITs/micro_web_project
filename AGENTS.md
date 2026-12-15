@@ -1,5 +1,7 @@
 # Project delivery instructions
 
+- The user approved the Restored Items physical addendum v1.15 on 15 December 2026 ("موافق على الملحق، تابع التنفيذ"): `docs/planning/m1/unified-schema-v1.15.json`, SHA-256 `79790e65956cafa4dca0a71303748f86eaf023f549df5b65be17e4f5e67d3cc4`. It adds `restored_items`, `restored_dispositions` and `purchases.is_historical`; business decisions and scope are in `docs/planning/x14-restored-items/plan.md`. `database/schema/approved.php` declares v1.15. Amounts are tracking-only; all source/receiving projects must exist. Historical Excel import remains the final separate phase after mapping and dry-run acceptance.
+
 - This is the canonical Git checkout for Micro Projects web development. Remote: https://github.com/HopeITs/micro_web_project.git.
 - Working rules (user, 19 November 2026): test the site and every output through user scenarios for each role; show the results to the user in the browser; push changes as you go; ask the user whenever anything is unclear. The rebuild plan M0–M7 in `docs/planning/rebuild-plan-2026-11.md` is canonical.
 - The user explicitly requires commits and pushes for every task and phase worked on. Commit coherent task changes with clear messages and push the current branch after verification. Record incomplete work truthfully; do not claim phase acceptance for drafts. Do not force-push or overwrite unrelated changes.

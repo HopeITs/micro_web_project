@@ -170,6 +170,15 @@ file_put_contents(sprintf('%s/2026_11_20_%06d_add_unified_foreign_keys.php', $di
 uksort($additive, 'version_compare');
 $inlineCount = 0;
 foreach ($additive as $version => $tables) {
+    // X14 has a circular back-reference and an existing-table addition. Its additive migration creates both
+    // tables before adding that reference; generating another create migration would duplicate the tables.
+    if ($version === '1.15') {
+        if (! is_file($dir.'/2026_12_15_000115_create_restored_items_and_dispositions.php')) {
+            throw new RuntimeException('The approved v1.15 additive migration is missing.');
+        }
+
+        continue;
+    }
     [$major, $minor] = array_map('intval', explode('.', $version));
     $up = [];
     $down = [];

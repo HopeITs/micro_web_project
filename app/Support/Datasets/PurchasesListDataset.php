@@ -68,6 +68,7 @@ final class PurchasesListDataset extends SearchTypeDataset
             $number,
             $others[0], // beneficiary
             new Field('item', 'purchases_list.columns.item', 'text', 'purchases.item_name'),
+            new Field('historical', 'restored_editor.historical', 'bool', 'purchases.is_historical'),
             new Field('brand', 'purchases_list.columns.brand', 'text', 'purchases.brand'),
             $this->lookupField('category', 'purchases.purchasing_category_id', 'purchasing_categories', 'purchases_list.columns.category'),
             new Field('quantity', 'purchases_list.columns.quantity', 'number', 'purchases.quantity'),

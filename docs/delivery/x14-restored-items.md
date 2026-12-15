@@ -1,0 +1,38 @@
+# X14 — Restored Items delivery evidence
+
+## Behavior
+
+The Restored Items list is part of Micro Web. Staff search an existing project or beneficiary, select purchased materials or add missing historical purchases, and recover several materials in one transaction. Historical unknown prices stay null. Missing historical purchases are visibly marked and excluded from new financial/legal autofill.
+
+Recovery lots keep separate quantities for stock, sales, free handovers and destruction. Partial dispositions cannot exceed availability. Paid or free handover can reference an existing project in another permitted city; subsequent recovery links to that handover and the original purchase. Project pages show materials recovered from and received by the project. Original-city beneficiary/invoice details remain protected from other-city-only readers.
+
+Manager/administrator, data entry, financial and logistics use city-scoped restored permissions. Legal and guest are not granted them. Existing purchasing permissions are unchanged. Currency is SYP or USD; values remain tracking-only and do not write loans, instalments, disbursements or income.
+
+## Physical changes and implementation map
+
+- Approved schema v1.15: `restored_items`, `restored_dispositions`, `purchases.is_historical`; additive migration `2026_12_15_000115_create_restored_items_and_dispositions`. Earlier migrations are unchanged. Approval is in `docs/planning/m1/schema-approval.md`.
+- `app/Services/RestoredItems`: transactional business rules, reviewed-manifest import, and read-only XLSX candidate review.
+- `RestoredItemsController`, `RestoredItemsList`, `RestoredItemsEditor`, `ProjectRestoredItems`, `RestoredItemsDataset`, two city models and Blade views under `restored-items` implement the list, export, batch operations, creation and detail/project views.
+- Existing integrations: city capabilities/roles, audit event registry, navigation, project workspace, purchasing list/grid and purchase edit/delete guards, financial/legal autofill, and count-cache invalidation.
+- Arabic/English labels and the standard list components, filters, columns, pagination, sorting and export are reused. Natural-language Ask is deferred for this dataset; ordinary search and filters work.
+
+## Checks completed locally
+
+- Build passed; 188 JavaScript tests and the general PHP Unit suite (468 tests, 26,812 assertions) passed earlier in this session.
+- Restored scenario/import/schema + purchasing/list baselines: 45 tests passed, 743 assertions.
+- After live UI review and the cache-counter regression fix: restored scenarios + financial papers + finance + legal papers + count cache: 46 tests passed, 581 assertions. This includes actual XLSX stream/ZIP validation and the all-tab counter changing after a new recovery.
+- Workbook review tests: 2 passed, 12 assertions. Original Excel was read only. Private report accounts for 993 candidate source rows in 556 identity-occurrence groups, not a confirmed distinct-material count; all raw values/source references and conflicts remain available for review.
+- Fresh SQLite migration, populated recovery → handover → re-recovery chain, rollback and re-up smoke passed. The original purchase survived rollback.
+- PHP lint, targeted Pint and diff checks passed; Blade compilation passed.
+- Browser on an isolated synthetic SQLite preview: Arabic list/detail/create, actual missing-purchase recovery save, actual cross-city free handover and zero remaining balance, valuation save, English phone detail (390 px), English phone/tablet list (390/820 px), financial/logistics access and guest 403 checked. A browser download-event wait timed out; XLSX content is verified by the automated export scenario instead.
+- Browser review caught and fixed stale cached all-tab counts. Valuation fields now show an explicit currency choice for unknown historical currency; form labels are associated with their inputs. Unavailable purchase options cannot be selected.
+
+## Deployment and historical import
+
+Status: local implementation verified; commit/push/deployment/online acceptance in progress. This document does not yet claim online acceptance.
+
+Before deployment, a private database backup was made and `gzip -t` passed: `~/private/mp-before-x14-20261215-143029-33980d.sql.gz`, SHA-256 `a75d475c91e185b57eb196e28856ac7b2d28bbc13802a25b27288e6a43068e15`. Financial-table counts/hashes were captured privately for comparison after migration.
+
+Historical import is the final separate phase. `restored:review <xlsx>` writes a private candidate report only. `restored:import <reviewed-manifest.json> --account=<id>` is read-only by default; writing requires `--write --approval-sha=<exact approved file hash>`. It validates registered projects, quantities, currencies, chain references and stable provenance, and refuses duplicate/tampered identities. An import manifest must be reviewed; the raw candidate report is deliberately not an import manifest.
+
+No real historical rows have been imported. Quantity units, currency/price basis and conflicting source values are not invented. The deferred financial-integration reminder is separate from implementation and waits for online completion.

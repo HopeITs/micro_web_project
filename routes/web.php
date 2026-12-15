@@ -46,6 +46,7 @@ use App\Http\Controllers\PurchasingController;
 use App\Http\Controllers\QuickAddController;
 use App\Http\Controllers\ReportBuilderExportController;
 use App\Http\Controllers\ReportDocumentController;
+use App\Http\Controllers\RestoredItemsController;
 use App\Http\Controllers\SpecialCaseController;
 use App\Http\Controllers\StrengthController;
 use App\Http\Controllers\StrengthExportController;
@@ -136,6 +137,12 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/loans/export/{token}', LoansExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('loans.export');
             // X7 T12a: the list of all purchased items of the account's purchasing cities (applications.view + purchasing.view), with the add (+) button.
             Route::get('/purchases', PurchasesListController::class)->name('finance.purchases');
+            Route::get('/restored-items', [RestoredItemsController::class, 'index'])->name('restored.index');
+            Route::get('/projects/{project}/restored-items', [RestoredItemsController::class, 'project'])->whereNumber('project')->name('restored.project');
+            Route::get('/restored-items/add', [RestoredItemsController::class, 'create'])->name('restored.create');
+            Route::get('/restored-items/dispose', [RestoredItemsController::class, 'batch'])->name('restored.batch');
+            Route::get('/restored-items/export/{token}', [RestoredItemsController::class, 'export'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('restored.export');
+            Route::get('/restored-items/{item}', [RestoredItemsController::class, 'show'])->whereNumber('item')->name('restored.show');
             Route::get('/purchases/export/{token}', PurchasesExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('purchases.export');
             Route::get('/payments/export', [FinanceController::class, 'export'])->middleware('throttle:10,1')->name('finance.payments.export');
             // Smart-search phase 2: the payment schedule as shown (columns, filters, search, sort) from the list's single-use token; DatasetExport rechecks finance.export per city.

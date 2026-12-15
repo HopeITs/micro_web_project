@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Services\Website\StoryService;
 use App\Models\Project;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
@@ -15,6 +14,7 @@ use App\Services\Lifecycle\StageChecklist;
 use App\Services\Papers\ProjectPaper;
 use App\Services\People\PeopleService;
 use App\Services\Strength\StrengthScoring;
+use App\Services\Website\StoryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -325,6 +325,9 @@ final class ProjectWorkspace
             $count = $live('purchases')->count();
             $modules[] = $tile('purchasing', 'cart', __('purchasing.open'), $this->url('purchasing.show', ['project' => $id]),
                 [trans_choice('project_page.tile.purchases', $count, ['count' => $count])]);
+        }
+        if (app(AccountAccess::class)->check($this->account, (int) $project->city_id, 'restored.view')) {
+            $modules[] = $tile('restored', 'layers', __('restored.title'), $this->url('restored.project', ['project' => $id]), []);
         }
         if ($kind = $this->annexes->kind($project)) {
             $answered = $flags['tracks'] ? $live($kind === 'agriculture' ? 'project_agriculture_answers' : 'project_rehabilitations')->exists() : null;

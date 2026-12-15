@@ -543,7 +543,10 @@ final class Agenda
             }
         }
 
-        return ['id' => $id, 'step' => $ticked];
+        // X13.4: a contract signing, a lawyer's check or a hold puts a row in the lawyer's queue; a disbursement order or a handover one in the logistics queue.
+        $queue = app(\App\Services\Queues\LegalQueue::class)->fromActivity($id) ? 'legal' : (app(\App\Services\Queues\LogisticsQueue::class)->fromActivity($id) ? 'logistics' : null);
+
+        return ['id' => $id, 'step' => $ticked, 'queue' => $queue];
     }
 
     public function delete(WebAccount $account, int $id): void

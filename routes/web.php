@@ -37,6 +37,7 @@ use App\Http\Controllers\PaymentExportController;
 use App\Http\Controllers\PeopleController;
 use App\Http\Controllers\PeopleExportController;
 use App\Http\Controllers\PlanController;
+use App\Http\Controllers\QueueController;
 use App\Http\Controllers\ProfessionMeetingController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectExportController;
@@ -231,6 +232,11 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/agenda/export', [AgendaController::class, 'export'])->middleware('throttle:10,1')->name('agenda.export');
             // X13.3 the monthly plan and report (MonthlyReport rechecks tasks.view / lifecycle.manage / reports.export per city).
             Route::get('/plan', [PlanController::class, 'index'])->name('plan.index');
+            // X13.4: the queues; printing from a row records it, then opens the existing paper (which checks its own rights).
+            Route::get('/legal-queue', [QueueController::class, 'legal'])->name('legal-queue.index');
+            Route::get('/legal-queue/{item}/print/{paper}', [QueueController::class, 'printLegal'])->whereNumber('item')->where('paper', '[a-z-]+')->name('legal-queue.print');
+            Route::get('/logistics-queue', [QueueController::class, 'logistics'])->name('logistics-queue.index');
+            Route::get('/queues/export', [QueueController::class, 'export'])->middleware('throttle:10,1')->name('queues.export');
             Route::get('/plan/export', [PlanController::class, 'export'])->middleware('throttle:10,1')->name('plan.export');
             Route::get('/follow/export', [FollowBoardController::class, 'export'])->middleware('throttle:10,1')->name('follow.export');
             Route::get('/task-board', [TaskBoardController::class, 'index'])->name('tasks.board');

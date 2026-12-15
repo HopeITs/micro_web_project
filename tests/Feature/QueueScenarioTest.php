@@ -1,0 +1,145 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\AgendaPage;
+use App\Livewire\QueuePage;
+use App\Models\WebAccount;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** X13.4: the lawyer's queue and the logistics queue, through the people who use them. */
+class QueueScenarioTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        app()->setLocale('ar');
+    }
+
+    private function account(string $name): WebAccount
+    {
+        return WebAccount::query()->where('username', $name)->firstOrFail();
+    }
+
+    /** @return array{0: int, 1: string, 2: int} id, number as typed, city */
+    private function project(int $skip = 0): array
+    {
+        $p = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('c.code', 'ALP')->whereNull('p.deleted_at')->orderBy('p.id')->skip($skip)->first(['p.id', 'p.project_number', 'p.city_id']);
+        DB::table('partnership_contracts')->where('project_id', $p->id)->update(['deleted_at' => now()]);
+        DB::table('disbursement_requests')->where('project_id', $p->id)->update(['deleted_at' => now()]);
+
+        return [(int) $p->id, 'ALP-'.$p->project_number, (int) $p->city_id];
+    }
+
+    private function kind(string $name): int
+    {
+        return (int) DB::table('activity_kinds')->where('name_ar', $name)->value('id');
+    }
+
+    public function test_planning_a_contract_signing_puts_a_row_for_the_lawyer_who_prints_and_does_it(): void
+    {
+        [$project, $number, $city] = $this->project();
+        $volunteer = $this->account('role.data-entry');
+        $this->actingAs($volunteer);
+        $date = now()->addDays(3)->toDateString();
+        Livewire::test(AgendaPage::class)->call('add')
+            ->set('form.kind_id', (string) $this->kind('توقيع العقد'))->set('form.project', $number)->set('form.on_date', $date)->set('form.starts_at', '10:00')
+            ->set('form.team', [$volunteer->id])->call('save')->assertHasNoErrors()->assertSee(__('queues.legal.added_auto'));
+        $row = DB::table('legal_queue_items')->where('project_id', $project)->first();
+        $this->assertSame('contract', $row->kind);
+        $this->assertSame($date, substr((string) $row->scheduled_on, 0, 10));
+
+        // Data entry has no lawyer's queue; the menu does not show it.
+        $this->get('/ar/legal-queue')->assertForbidden();
+
+        $lawyer = $this->account('role.legal');
+        $this->actingAs($lawyer);
+        $this->get('/ar/legal-queue')->assertOk()->assertSee(__('hc.nav_legal_queue'))->assertSee($number);
+        $page = Livewire::test(QueuePage::class, ['queue' => 'legal'])->assertSee($number)->assertSee(__('queues.from_agenda'))
+            ->call('openPrint', $row->id)->assertSee(__('queues.papers.partnership-contract'))->assertSee(__('queues.papers.promissory-note'))->assertSee(__('queues.papers.deeds'));
+
+        // Printing from the row records it, then opens the existing paper.
+        $this->get('/ar/legal-queue/'.$row->id.'/print/promissory-note')->assertRedirect('/ar/applications/'.$project.'/finance-papers/promissory-note');
+        $this->assertNotNull(DB::table('legal_queue_items')->where('id', $row->id)->value('printed_at'));
+        $this->get('/ar/legal-queue/'.$row->id.'/print/clearance')->assertNotFound();
+
+        // Done needs the signed contract; printing is not doing.
+        $page->call('markDone', $row->id)->assertHasErrors('done');
+        $this->assertNull(DB::table('legal_queue_items')->where('id', $row->id)->value('done_on'));
+        DB::table('partnership_contracts')->insert(['city_id' => $city, 'project_id' => $project, 'signed_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        $page->call('markDone', $row->id)->assertHasNoErrors()->assertSee(__('queues.legal.done_saved'));
+        $this->assertNotNull(DB::table('legal_queue_items')->where('id', $row->id)->value('done_on'));
+        $this->assertSame('done', DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('توقيع العقد'))->value('status'));
+        $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'legal_queue.done')->exists());
+    }
+
+    public function test_the_lawyer_adds_a_clearance_and_a_check_by_hand(): void
+    {
+        [$project, $number] = $this->project(1);
+        $this->actingAs($this->account('role.legal'));
+        $page = Livewire::test(QueuePage::class, ['queue' => 'legal'])->call('openAdd')
+            ->set('add.project', 'XYZ-99999')->call('saveAdd')->assertHasErrors('add.project')
+            ->set('add.project', $number)->set('add.kind', 'clearance')->set('add.date', now()->toDateString())->call('saveAdd')->assertHasNoErrors()->assertSee($number);
+        $id = (int) DB::table('legal_queue_items')->where('project_id', $project)->value('id');
+        $page->call('openPrint', $id)->assertSee(__('queues.papers.clearance'));
+        $page->call('markDone', $id)->assertHasNoErrors();
+        $this->assertNotNull(DB::table('legal_queue_items')->where('id', $id)->value('done_on'));
+
+        // A check has no paper and no record: done is enough.
+        $page->call('openAdd')->set('add.project', $number)->set('add.kind', 'inspection')->call('saveAdd')->assertHasNoErrors();
+        $check = (int) DB::table('legal_queue_items')->where('project_id', $project)->where('kind', 'inspection')->value('id');
+        $page->call('openPrint', $check)->assertSee(__('queues.legal.no_paper'))->call('delete', $check)->assertSee(__('queues.deleted'));
+        $this->assertNotNull(DB::table('legal_queue_items')->where('id', $check)->value('deleted_at'));
+    }
+
+    public function test_logistics_and_the_team_give_the_two_ticks(): void
+    {
+        [$project, $number] = $this->project(2);
+        $volunteer = $this->account('role.data-entry');
+        $this->actingAs($volunteer);
+        Livewire::test(AgendaPage::class)->call('add')
+            ->set('form.kind_id', (string) $this->kind('أمر صرف'))->set('form.project', $number)->set('form.on_date', now()->toDateString())->set('form.starts_at', '09:00')
+            ->set('form.team', [$volunteer->id])->call('save')->assertHasNoErrors()->assertSee(__('queues.logistics.added_auto'));
+        $id = (int) DB::table('logistics_queue_items')->where('project_id', $project)->value('id');
+        $this->assertGreaterThan(0, $id);
+
+        // The team cannot tick before logistics, and has no first tick button.
+        $team = Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertSee($number)->assertDontSeeHtml('data-tick1');
+        $this->assertThrows(fn () => app(\App\Services\Queues\LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']),
+            \Illuminate\Validation\ValidationException::class);
+
+        $logistics = $this->account('role.logistics');
+        $this->actingAs($logistics);
+        $this->get('/ar/logistics-queue')->assertOk()->assertSee(__('hc.nav_logistics_queue'));
+        Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertSeeHtml('data-tick1')->call('tickLogistics', $id)->assertSee(__('queues.logistics.tick1_saved'))
+            ->assertDontSeeHtml('data-tick2');
+        $this->get('/ar/legal-queue')->assertForbidden();
+
+        $this->actingAs($volunteer);
+        Livewire::test(QueuePage::class, ['queue' => 'logistics'])->set('tab', 'team')->call('openTeam', $id)
+            ->set('team.final_amount', 'abc')->call('saveTeam')->assertHasErrors('team.final_amount')
+            ->set('team.final_amount', '1,250')->set('team.hold_amount', '150')->set('team.currency', 'USD')->call('saveTeam')->assertHasNoErrors()->assertSee(__('queues.logistics.tick2_saved'));
+        $row = DB::table('logistics_queue_items')->where('id', $id)->first();
+        $this->assertNotNull($row->team_done_on);
+        $this->assertEquals(1250, (float) $row->final_amount);
+        $this->assertEquals(150, (float) $row->hold_amount);
+    }
+
+    public function test_a_saved_disbursement_request_adds_a_row_and_says_so(): void
+    {
+        [$project, $number, $city] = $this->project(3);
+        DB::table('disbursement_requests')->insert(['city_id' => $city, 'project_id' => $project, 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->account('role.logistics'));
+        Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertSeeHtml('data-queue-synced')->assertSee($number);
+        $this->assertSame(1, DB::table('logistics_queue_items')->where('project_id', $project)->count());
+        // The second visit adds nothing.
+        Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertDontSeeHtml('data-queue-synced');
+    }
+}

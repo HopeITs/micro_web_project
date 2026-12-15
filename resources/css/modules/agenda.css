@@ -100,3 +100,6 @@
 .hc-follow-activity-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .hc-follow-activity-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hc-follow-activity-list a { display: inline-flex; gap: 8px; align-items: baseline; }
+
+/* X13.4 the queues: the actions of a row stay together and wrap on phones. */
+.hc-queue-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }

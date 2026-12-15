@@ -38,8 +38,8 @@ final class AccessRoles
             ...self::READ, 'attachments.download', 'attachments.financial', 'finance.view', 'finance.manage', 'finance.export', 'executive_files.view',
             'reports.export', 'restored.view', 'restored.manage', ...self::TASKS,
         ],
-        'legal' => [...self::READ, 'attachments.download', 'attachments.legal', 'finance.view', 'executive_files.view', 'executive_files.manage', 'purchasing.view', 'purchasing.manage', ...self::TASKS],
-        'logistics' => [...self::READ, 'restored.view', 'restored.manage', 'reports.export', ...self::TASKS],
+        'legal' => [...self::READ, 'attachments.download', 'attachments.legal', 'finance.view', 'executive_files.view', 'executive_files.manage', 'purchasing.view', 'purchasing.manage', ...self::TASKS, 'legal_queue.manage'],
+        'logistics' => [...self::READ, 'restored.view', 'restored.manage', 'reports.export', ...self::TASKS, 'logistics_queue.manage', 'purchasing.view', 'purchasing.manage'],
         'media' => [...self::READ, ...self::TASKS, 'papers.manage'],
         'guest' => self::READ,
         // Duties the desktop kept as flags on a user (IsME, IsCommunication); IsCashier maps to the financial role.

@@ -170,6 +170,7 @@ class AgendaPage extends Component
         abort_if($this->editing === null, 422);
         $saved = app(Agenda::class)->save(auth()->user(), $this->form, $this->editing === 0 ? null : $this->editing);
         $this->notice = $saved['step'] === null ? __('agenda.saved') : __('agenda.saved_step', ['step' => $saved['step']]);
+        $saved['queue'] !== null && $this->notice .= ' '.__('queues.'.$saved['queue'].'.added_auto');
         $day = (string) $this->form['on_date'];
         $this->month = substr($day, 0, 7);
         $this->day = $day;

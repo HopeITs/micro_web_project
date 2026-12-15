@@ -66,6 +66,9 @@ final class Navigation
             ['key' => 'agenda', 'icon' => 'calendar', 'route' => 'agenda.index', 'capability' => 'tasks.view'],
             // X13.3: the monthly plan and report.
             ['key' => 'plan', 'icon' => 'chart', 'route' => 'plan.index', 'capability' => 'tasks.view'],
+            // X13.4: the lawyer's queue and the logistics queue, each paper printed from its row.
+            ['key' => 'legal_queue', 'icon' => 'folder', 'route' => 'legal-queue.index', 'capability' => 'legal_queue.manage'],
+            ['key' => 'logistics_queue', 'icon' => 'cart', 'route' => 'logistics-queue.index', 'capability' => 'logistics_queue.manage'],
             ['key' => 'tasks', 'icon' => 'task', 'route' => 'tasks.board', 'capability' => 'tasks.view'],
             ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view'],
             ['key' => 'papers', 'icon' => 'printer', 'route' => 'papers.index', 'capability' => 'projects.view'],

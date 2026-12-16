@@ -112,9 +112,9 @@ class QueueScenarioTest extends TestCase
         $id = (int) DB::table('logistics_queue_items')->where('project_id', $project)->value('id');
         $this->assertGreaterThan(0, $id);
 
-        // The team cannot tick before logistics, and has no first tick button.
-        $team = Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertSee($number)->assertDontSeeHtml('data-tick1');
-        $this->assertThrows(fn () => app(LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']),
+        // The data team has no access to the queue; the city manager cannot tick before logistics.
+        $this->get('/ar/logistics-queue')->assertForbidden();
+        $this->assertThrows(fn () => app(LogisticsQueue::class)->tickTeam($this->account('role.administrator'), $id, ['final_amount' => '100', 'currency' => 'USD']),
             ValidationException::class);
 
         $logistics = $this->account('role.logistics');
@@ -124,7 +124,11 @@ class QueueScenarioTest extends TestCase
             ->assertDontSeeHtml('data-tick2');
         $this->get('/ar/legal-queue')->assertForbidden();
 
+        // The ordinary data team has no say in the final decision: it is the city manager's.
         $this->actingAs($volunteer);
+        $this->assertThrows(fn () => app(LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']), \Symfony\Component\HttpKernel\Exception\HttpException::class);
+
+        $this->actingAs($this->account('role.administrator'));
         Livewire::test(QueuePage::class, ['queue' => 'logistics'])->set('tab', 'team')->call('openTeam', $id)
             ->set('team.final_amount', 'abc')->call('saveTeam')->assertHasErrors('team.final_amount')
             ->set('team.final_amount', '1,250')->set('team.hold_amount', '150')->set('team.currency', 'USD')->call('saveTeam')->assertHasNoErrors()->assertSee(__('queues.logistics.tick2_saved'));

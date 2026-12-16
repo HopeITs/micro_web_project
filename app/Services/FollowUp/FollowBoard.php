@@ -105,7 +105,7 @@ final class FollowBoard
         $ids = $projects->pluck('id')->map(fn ($id) => (int) $id)->all();
         $paths = $this->path->paths($projects);
         $codes = DB::table('cities')->pluck('code', 'id');
-        $names = DB::table('web_accounts')->whereIn('id', $projects->pluck('responsible_account_id')->filter()->unique()->all())->pluck('username', 'id');
+        $names = \App\Support\AccountLabel::map($projects->pluck('responsible_account_id'));
         $people = collect();
         $lastStep = collect();
         foreach (array_chunk($ids, 900) as $chunk) {
@@ -213,6 +213,6 @@ final class FollowBoard
         $cities = $this->cities($account)->pluck('id')->all();
         $ids = DB::table('projects')->whereIn('city_id', $cities)->whereNotNull('responsible_account_id')->whereNull('deleted_at')->distinct()->pluck('responsible_account_id');
 
-        return ['0' => __('follow.no_responsible')] + DB::table('web_accounts')->whereIn('id', $ids)->orderBy('username')->pluck('username', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => $n])->all();
+        return ['0' => __('follow.no_responsible')] + \App\Support\AccountLabel::map($ids)->mapWithKeys(fn ($n, $id) => [(string) $id => $n])->all();
     }
 }

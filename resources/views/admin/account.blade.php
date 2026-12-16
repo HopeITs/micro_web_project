@@ -70,6 +70,16 @@
         </div>
 
         <div class="hc-grid">
+            <x-hc.card :title="__('admin.display_name_ar')" :subtitle="__('admin.display_name_hint')">
+                @if($canEmail || $self)
+                <form method="POST" action="{{ route('admin.accounts.name', $base) }}" class="hc-toolbar" style="padding:0">@csrf
+                    <x-hc.field :label="__('admin.display_name_ar')" for="display_name_ar" class="grow"><input class="hc-input" id="display_name_ar" name="display_name_ar" maxlength="255" value="{{ old('display_name_ar', $account->display_name_ar) }}" data-display-name></x-hc.field>
+                    <div class="hc-field" style="justify-content:flex-end"><x-hc.button type="submit" variant="secondary">{{ __('admin.save') }}</x-hc.button></div>
+                </form>
+                @else
+                <p>{{ $account->display_name_ar ?: __('admin.none_held') }}</p>
+                @endif
+            </x-hc.card>
             <x-hc.card :title="__('admin.email')" :subtitle="__('admin.email_hint')">
                 @if($canEmail)
                 <form method="POST" action="{{ route('admin.accounts.email', $base) }}" class="hc-toolbar" style="padding:0">@csrf

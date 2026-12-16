@@ -15,7 +15,7 @@
                 <label class="visually-hidden" for="fp-responsible">{{ __('follow.choose') }}</label>
                 <select class="hc-select" id="fp-responsible" wire:model="responsible">
                     <option value="">{{ __('follow.choose') }}</option>
-                    @foreach($card['candidates'] as $c)<option value="{{ $c->id }}">{{ $c->username }}</option>@endforeach
+                    @foreach($card['candidates'] as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach
                 </select>
                 <x-hc.button type="submit" size="sm" variant="secondary" wire:loading.attr="disabled" wire:target="assign">{{ __('follow.assign') }}</x-hc.button>
             </form>

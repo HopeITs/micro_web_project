@@ -17,6 +17,7 @@
                 <div class="hc-form-grid">
                     <x-hc.field :label="__('admin.username')" for="plain-username" :required="true"><input class="hc-input ltr" id="plain-username" name="username" maxlength="200" required value="{{ old('username') }}" autocomplete="off"></x-hc.field>
                     <x-hc.field :label="__('admin.email')" for="plain-email" :required="true" :hint="__('admin.email_hint')"><input class="hc-input ltr" id="plain-email" name="email" type="email" maxlength="190" required value="{{ old('email') }}" autocomplete="off"></x-hc.field>
+                    <x-hc.field :label="__('admin.display_name_ar')" for="plain-name" :hint="__('admin.display_name_hint')"><input class="hc-input" id="plain-name" name="display_name_ar" maxlength="255" value="{{ old('display_name_ar') }}" autocomplete="off"></x-hc.field>
                 </div>
                 <p class="hc-label" style="margin-block:16px 8px">{{ __('admin.role_per_city') }}</p>
                 <div class="hc-form-grid">
@@ -57,6 +58,7 @@
                 <div class="hc-form-grid">
                     <x-hc.field :label="__('admin.account_username')" for="username"><input class="hc-input ltr" id="username" name="username" maxlength="200" value="{{ old('username') }}" autocomplete="off"></x-hc.field>
                     <x-hc.field :label="__('admin.email')" for="email" :hint="__('admin.email_from_identity')"><input class="hc-input ltr" id="email" name="email" type="email" maxlength="190" value="{{ old('email') }}" autocomplete="off"></x-hc.field>
+                    <x-hc.field :label="__('admin.display_name_ar')" for="name" :hint="__('admin.display_name_hint')"><input class="hc-input" id="name" name="display_name_ar" maxlength="255" value="{{ old('display_name_ar') }}" autocomplete="off"></x-hc.field>
                 </div>
                 <p class="hc-label" style="margin-block:16px 8px">{{ __('admin.role_per_city') }}</p>
                 <div class="hc-form-grid">

@@ -39,7 +39,7 @@ return [
         'account_provisioned' => 'Account created', 'legacy_linked' => 'Desktop identity linked', 'legacy_revoked' => 'Desktop identity unlinked', 'legacy_restored' => 'Desktop identity restored',
         'capability_granted' => 'Permission granted', 'capability_revoked' => 'Permission removed', 'saved_views_created' => 'View saved', 'saved_views_deleted' => 'Saved view deleted',
         'reports_created' => 'Saved a new report', 'reports_updated' => 'Changed a saved report', 'reports_deleted' => 'Deleted a saved report', 'reports_shared' => 'Shared a report', 'reports_unshared' => 'Stopped sharing a report', 'reports_copied' => 'Copied a report', 'reports_downloaded' => 'Downloaded a report',
-        'accounts_role_assigned' => 'Role assigned', 'accounts_role_revoked' => 'Role removed', 'accounts_email_set' => 'E-mail changed',
+        'accounts_role_assigned' => 'Role assigned', 'accounts_role_revoked' => 'Role removed', 'accounts_email_set' => 'E-mail changed', 'accounts_name_set' => 'Arabic name changed',
         'accounts_disabled' => 'Account disabled', 'accounts_enabled' => 'Account enabled', 'accounts_tasks_saved' => 'Task responsibilities saved',
         'logs_listed' => 'Opened the audit log', 'reports_exported' => 'Exported a report', 'national_checked' => 'Checked a national number',
         'lifecycle_transitioned' => 'Changed the project state', 'lifecycle_reason_updated' => 'Changed the state reason', 'lifecycle_undone' => 'Undid a project state change',

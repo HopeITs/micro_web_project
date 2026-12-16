@@ -203,13 +203,13 @@
                             <input class="hc-input hc-agenda-team-search" type="search" x-model="q" placeholder="{{ __('agenda.smart.team_search') }}" aria-label="{{ __('agenda.smart.team_search') }}">
                         @endif
                         <div class="hc-agenda-people">
-                            @foreach($candidates->sortBy(fn ($c) => [! in_array((int) $c->id, $chosenTeam, true), (int) $c->id !== $responsibleId, mb_strtolower($c->username)]) as $c)
+                            @foreach($candidates->sortBy(fn ($c) => [! in_array((int) $c->id, $chosenTeam, true), (int) $c->id !== $responsibleId, mb_strtolower($c->name)]) as $c)
                                 @php($on = in_array((int) $c->id, $chosenTeam, true))
                                 @php($roleNames = collect($c->roles ?? [])->map(fn ($r) => __('admin.bundles.'.$r) === 'admin.bundles.'.$r ? $r : __('admin.bundles.'.$r))->implode('، '))
                                 <button type="button" wire:key="tm-{{ $c->id }}" wire:click="toggleMember({{ $c->id }})" @class(['hc-person', 'is-on' => $on])
-                                    aria-pressed="{{ $on ? 'true' : 'false' }}" data-member="{{ $c->id }}" x-show="q === '' || {{ json_encode(mb_strtolower($c->username.' '.$roleNames)) }}.includes(q.toLowerCase())">
-                                    <span class="hc-person-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($c->username, 0, 1)) }}</span>
-                                    <span class="hc-person-text"><span class="hc-person-name">{{ $c->username }}</span>
+                                    aria-pressed="{{ $on ? 'true' : 'false' }}" data-member="{{ $c->id }}" x-show="q === '' || {{ json_encode(mb_strtolower($c->username.' '.$c->name.' '.$roleNames)) }}.includes(q.toLowerCase())">
+                                    <span class="hc-person-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($c->name, 0, 1)) }}</span>
+                                    <span class="hc-person-text"><span class="hc-person-name">{{ $c->name }}</span>
                                         <span class="hc-person-role">@if((int) $c->id === $responsibleId){{ __('agenda.smart.responsible_short') }} · @endif{{ $roleNames }}</span></span>
                                     @if($on)<x-hc.icon name="check" class="hc-person-check"/>@endif
                                 </button>

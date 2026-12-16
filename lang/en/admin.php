@@ -31,6 +31,7 @@ return [
     'tasks_hint' => 'Only the responsibilities of :city are saved.', 'staff_counts' => ':accounts web accounts · :desktop desktop users', 'staff_web' => 'Web accounts', 'staff_desktop' => 'Desktop users',
     'bundles' => ['administrator' => 'Administrator', 'data-entry' => 'Data entry', 'financial' => 'Financial', 'logistics' => 'Logistics', 'legal' => 'Legal', 'media' => 'Media', 'guest' => 'Guest (read only)', 'monitoring' => 'Monitoring & evaluation', 'communication' => 'Communication', 'cashier' => 'Cashier'],
     'roles_title' => 'Roles in this city', 'no_roles' => 'No role yet.', 'revoke_role' => 'Remove the role', 'role_revoked' => 'Role removed (:count capabilities revoked).',
+    'display_name_ar' => 'Arabic name', 'display_name_hint' => 'Shown in the agenda and on printed papers instead of the user name. Write it as it should print.',
     'email' => 'E-mail', 'email_hint' => 'The institution e-mail (@hcsyria.org): the account signs in with it and receives the "forgot password" link there.', 'email_locked' => 'Only an administrator who holds every capability of this account can change its e-mail.', 'email_from_identity' => 'Empty: the e-mail stored for the password identity, when it is valid and unused.',
     'one_time_password' => 'One-time password', 'one_time_note' => 'Hand it to the user now. It is shown only once; the user must choose their own password at first login.',
     'plain_title' => 'New account without a desktop identity', 'plain_intro' => 'For staff who never had a desktop account. A one-time password is generated and shown once; they choose their own at first login.', 'create_plain' => 'Create account',
@@ -43,7 +44,7 @@ return [
         'identity' => 'Choose a valid, unlinked staff identity of a city you administer.', 'credential' => 'Choose, among the selected identities, the one whose password the account will use.',
         'username' => 'Enter a valid user name (up to 200 characters, no surrounding spaces).', 'username_taken' => 'This user name is already used by another account.', 'confirm' => 'Confirm that you reviewed these identities.',
         'credential_link' => 'This identity supplies the account\'s password, so it cannot be revoked.',
-        'email' => 'Enter a valid institution e-mail (ending in @hcsyria.org).', 'email_taken' => 'This e-mail is already used by another account.', 'role_needed' => 'Choose a role for at least one city.', 'role_not_held' => 'The account does not hold this role here.',
+        'name' => 'The name is too long or invalid (255 characters at most).', 'email' => 'Enter a valid institution e-mail (ending in @hcsyria.org).', 'email_taken' => 'This e-mail is already used by another account.', 'role_needed' => 'Choose a role for at least one city.', 'role_not_held' => 'The account does not hold this role here.',
         'task' => 'Choose only tasks of this city\'s board.', 'task_account' => 'Choose only accounts that may manage tasks in this city.', 'credential_hash' => 'The desktop password of this identity cannot be used; choose another identity or create a brand-new account.',
     ],
     'cap' => [

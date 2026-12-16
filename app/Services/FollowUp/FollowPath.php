@@ -244,7 +244,7 @@ final class FollowPath
         $candidates = $canAssign ? $this->candidates($city) : collect();
         $id = $project->responsible_account_id === null ? null : (int) $project->responsible_account_id;
         // The name usually comes from the list already loaded (the project page has a query budget).
-        $responsible = $id === null ? null : ($candidates->firstWhere('id', $id)->username ?? DB::table('web_accounts')->where('id', $id)->value('username'));
+        $responsible = $id === null ? null : ($candidates->firstWhere('id', $id)->name ?? \App\Support\AccountLabel::map([$id])->first());
 
         return $path + ['responsible' => $responsible, 'responsible_id' => $id, 'canAssign' => $canAssign, 'candidates' => $candidates];
     }
@@ -287,7 +287,7 @@ final class FollowPath
     {
         return DB::table('web_accounts as a')->join('account_city_roles as r', 'r.account_id', '=', 'a.id')
             ->where('r.city_id', $city)->whereNull('r.revoked_at')->where('r.role', '<>', 'guest')->whereNull('a.disabled_at')
-            ->distinct()->orderBy('a.username')->get(['a.id', 'a.username']);
+            ->distinct()->orderBy('a.username')->get(['a.id', 'a.username', 'a.display_name_ar'])->each(fn ($c) => $c->name = \App\Support\AccountLabel::of($c->username, $c->display_name_ar));
     }
 
     /** Sets a step done, open (not done, also over a record) or not needed. */
@@ -369,7 +369,7 @@ final class FollowPath
             ->get(['p.id', 'p.city_id', 'p.project_number', 'p.project_subtype_id', 'p.responsible_account_id']);
         $paths = $this->paths($projects);
         $codes = DB::table('cities')->pluck('code', 'id');
-        $names = DB::table('web_accounts')->whereIn('id', $projects->pluck('responsible_account_id')->filter()->unique()->all())->pluck('username', 'id');
+        $names = \App\Support\AccountLabel::map($projects->pluck('responsible_account_id'));
         $people = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereIn('a.project_id', $projects->pluck('id')->all())
             ->whereNull('a.deleted_at')->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->get(['a.project_id', 'pe.first_name', 'pe.last_name'])
             ->groupBy('project_id')->map(fn ($r) => trim($r->first()->first_name.' '.$r->first()->last_name));

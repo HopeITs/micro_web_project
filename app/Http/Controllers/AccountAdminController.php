@@ -55,7 +55,7 @@ final class AccountAdminController
     {
         $data = $request->validate([
             'identities' => ['required', 'array', 'min:1', 'max:20'], 'identities.*' => ['integer', 'min:1'], 'credential' => ['required', 'integer', 'min:1'],
-            'username' => ['nullable', 'string', 'max:200'], 'email' => ['nullable', 'string', 'max:190'], 'confirm' => ['nullable', 'in:1'], 'roles' => ['nullable', 'array', 'max:20'], 'roles.*' => ['nullable', 'string', 'max:40'],
+            'username' => ['nullable', 'string', 'max:200'], 'display_name_ar' => ['nullable', 'string', 'max:255'], 'email' => ['nullable', 'string', 'max:190'], 'confirm' => ['nullable', 'in:1'], 'roles' => ['nullable', 'array', 'max:20'], 'roles.*' => ['nullable', 'string', 'max:40'],
         ]);
         $id = $accounts->create($request->user(), $data);
 
@@ -109,7 +109,7 @@ final class AccountAdminController
 
     public function storePlain(Request $request, string $locale, AccountAdminService $accounts): RedirectResponse
     {
-        $data = $request->validate(['username' => ['required', 'string', 'max:200'], 'email' => ['required', 'string', 'max:190'], 'roles' => ['nullable', 'array', 'max:20'], 'roles.*' => ['nullable', 'string', 'max:40']]);
+        $data = $request->validate(['username' => ['required', 'string', 'max:200'], 'display_name_ar' => ['nullable', 'string', 'max:255'], 'email' => ['required', 'string', 'max:190'], 'roles' => ['nullable', 'array', 'max:20'], 'roles.*' => ['nullable', 'string', 'max:40']]);
         $created = $accounts->createPlain($request->user(), $data);
 
         return redirect()->route('admin.accounts.show', ['locale' => $locale, 'account' => $created['id']])->with('status', __('admin.created_msg'))->with('one_time_password', $created['password']);
@@ -127,6 +127,14 @@ final class AccountAdminController
     {
         $data = $request->validate(['email' => ['nullable', 'string', 'max:190']]);
         $accounts->setEmail($request->user(), $this->id($account), $data['email'] ?? null);
+
+        return $this->back($locale, $account)->with('status', __('admin.saved'));
+    }
+
+    public function displayName(Request $request, string $locale, string $account, AccountAdminService $accounts): RedirectResponse
+    {
+        $data = $request->validate(['display_name_ar' => ['nullable', 'string', 'max:255']]);
+        $accounts->setDisplayName($request->user(), $this->id($account), $data['display_name_ar'] ?? null);
 
         return $this->back($locale, $account)->with('status', __('admin.saved'));
     }

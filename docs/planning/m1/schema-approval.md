@@ -174,3 +174,10 @@
 - **SHA-256:** `79790e65956cafa4dca0a71303748f86eaf023f549df5b65be17e4f5e67d3cc4`, covering [unified-schema-v1.15.json](unified-schema-v1.15.json): 175 tables and 2,001 columns. The canonical schema builder reports no validation errors.
 - **Migration:** `2026_12_15_000115_create_restored_items_and_dispositions` adds the purchase column and both new tables, then installs the circular back-reference after both exist. Earlier deployed migrations are unchanged.
 - **What this allows:** implementation, migrations and checks for these two tables and this column. It does not approve any other schema change or the production import of historical Excel rows; that remains the final separate phase after mapping and dry-run acceptance.
+
+## Addendum v1.16 — Visitor mapping to accounts (X13.4)
+
+- **Requested by the user:** 16 December 2026, after the question whether to add `checklist_members.account_id`: "اعطني جدول اذا ماعرفت تربط الاشخاص ب checklist members ب web users مشان نعمل mapping وخلص بتصير بتستعمل web users ... لازم ننسخ الاسماء للويب يوزر ونضيف هالشي بصفحة انشاء اليوزرات" (names must not print in English).
+- **What it adds:** two nullable columns and no table: `checklist_members.account_id` (FK `web_accounts`: the account that matches this visitor) and `web_accounts.display_name_ar` (the person's Arabic name for printed papers; copied from the matched member and typed on the create-account and edit pages). Existing databases get them from `2026_12_16_000118_add_visitor_mapping_columns`.
+- **SHA-256:** `e41ed513eb3888b87fb39071e3562aab17575a7dcf0ae396b6af490bf795a7d4`, covering [unified-schema-v1.16.json](unified-schema-v1.16.json): 175 tables and 2,003 columns; the canonical builder reports no validation errors.
+- **What this allows:** these two columns and the reviewed mapping command only. Old `checklists.*_visitor_id` values keep pointing at `checklist_members`. Passwords are never read or changed.

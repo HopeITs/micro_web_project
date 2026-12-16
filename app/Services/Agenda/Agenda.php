@@ -142,7 +142,7 @@ final class Agenda
         }
         $en = app()->getLocale() === 'en';
         $people = DB::table('activity_assignees as aa')->join('web_accounts as w', 'w.id', '=', 'aa.account_id')->whereIn('aa.activity_id', $rows->pluck('id')->all())
-            ->orderBy('w.username')->get(['aa.activity_id', 'w.id', 'w.username'])->groupBy('activity_id');
+            ->orderBy('w.username')->get(['aa.activity_id', 'w.id', 'w.username', 'w.display_name_ar'])->groupBy('activity_id');
         $projects = $rows->whereNotNull('project_id')->unique('project_id')
             ->map(fn ($r) => (object) ['id' => $r->project_id, 'city_id' => $r->project_city, 'project_subtype_id' => $r->project_subtype_id, 'responsible_account_id' => $r->responsible_account_id])->values();
         $paths = $projects->isEmpty() ? [] : $this->path->paths($projects);
@@ -163,7 +163,7 @@ final class Agenda
             if ($statuses !== [] && ! in_array($status, $statuses, true)) {
                 continue;
             }
-            $team = ($people[$r->id] ?? collect())->map(fn ($p) => ['id' => (int) $p->id, 'name' => $p->username])->values()->all();
+            $team = ($people[$r->id] ?? collect())->map(fn ($p) => ['id' => (int) $p->id, 'name' => \App\Support\AccountLabel::of($p->username, $p->display_name_ar)])->values()->all();
             $city = (int) $r->city_id;
             $manages[$city] ??= $this->access->check($account, $city, 'lifecycle.manage');
             $canEdit = $this->access->check($account, $city, 'tasks.manage')
@@ -238,7 +238,7 @@ final class Agenda
         }
         $files = $this->path->files($account, $step !== null, 500)['rows'];
         $files = array_values(array_filter($files, fn ($f) => $step === null || (int) $f['next_id'] === (int) $step));
-        usort($files, fn ($a, $b) => [$a['responsible'] !== $account->username, (string) $a['since']] <=> [$b['responsible'] !== $account->username, (string) $b['since']]);
+        usort($files, fn ($a, $b) => [! $a['mine'], (string) $a['since']] <=> [! $b['mine'], (string) $b['since']]);
         $ids = array_column(array_slice($files, 0, $limit * 2), 'id');
         if ($ids === []) {
             return [];
@@ -261,7 +261,7 @@ final class Agenda
         $names = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereIn('a.project_id', $ids)->whereNull('a.deleted_at')
             ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->get(['a.project_id', 'pe.first_name', 'pe.last_name'])
             ->groupBy('project_id')->map(fn ($r) => trim($r->first()->first_name.' '.$r->first()->last_name));
-        $people = DB::table('web_accounts')->whereIn('id', $rows->pluck('responsible_account_id')->filter()->unique()->all())->pluck('username', 'id');
+        $people = \App\Support\AccountLabel::map($rows->pluck('responsible_account_id'));
         $en = app()->getLocale() === 'en';
         $closed = fn ($id) => in_array($paths[$id]['state'] ?? null, FollowPath::FINAL_STATES, true);
 

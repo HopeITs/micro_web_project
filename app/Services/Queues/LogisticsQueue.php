@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  * X13.4 the logistics queue (plan approved 14 Dec 2026): a row per project whose purchase is under way. It appears by itself when a
  * disbursement order or a handover is planned in the agenda, or when a disbursement request is saved (from 15 Dec 2026 on), and carries
  * the project's purchase request and disbursement request. Two ticks: first logistics (`logistics_queue.manage`), then the micro team
- * (`applications.manage`) with the final amount and the hold amount. The row is done only after both. The funding tranche and its balance
+ * (`lifecycle.accept`, the city manager who gives the final decision after legal and logistics) with the final amount and the hold amount. The row is done only after both. The funding tranche and its balance
  * come with X13.5. The purchasing papers and the disbursement request are printed from the row (each keeps its own rights).
  */
 final class LogisticsQueue
@@ -35,7 +35,7 @@ final class LogisticsQueue
     /** @return Collection<int, object> cities where the account sees the queue (logistics, or the team that gives the second tick) */
     public function cities(WebAccount $account): Collection
     {
-        return $this->access->cities($account, 'logistics_queue.manage')->concat($this->access->cities($account, 'applications.manage'))->unique('id')->values();
+        return $this->access->cities($account, 'logistics_queue.manage')->concat($this->access->cities($account, 'lifecycle.accept'))->unique('id')->values();
     }
 
     /**
@@ -92,7 +92,7 @@ final class LogisticsQueue
     public function add(WebAccount $account, int $projectId): int
     {
         $project = DB::table('projects')->where('id', $projectId)->whereNull('deleted_at')->first(['id', 'city_id']) ?? throw ValidationException::withMessages(['add.project' => __('queues.errors.project')]);
-        $this->allowed($account, (int) $project->city_id, 'logistics_queue.manage', 'applications.manage');
+        $this->allowed($account, (int) $project->city_id, 'logistics_queue.manage', 'lifecycle.accept');
         if (DB::table('logistics_queue_items')->where('project_id', $projectId)->whereNull('deleted_at')->whereNull('team_done_on')->exists()) {
             throw ValidationException::withMessages(['add.project' => __('queues.errors.open_row')]);
         }
@@ -128,7 +128,7 @@ final class LogisticsQueue
             }))
             ->orderByRaw('CASE WHEN i.team_done_on IS NULL THEN 0 ELSE 1 END')->orderBy('i.id')->limit(2000)
             ->get(['i.*', 'p.project_number', 'c.code', 'c.name_ar as city_ar', 'c.name_en as city_en', 'cr.name_ar as career_ar', 'cr.name_en as career_en',
-                'pe.first_name', 'pe.last_name', 'pe.father_name', 'lb.username as logistics_by', 'tb.username as team_by']);
+                'pe.first_name', 'pe.last_name', 'pe.father_name', 'lb.username as logistics_by', 'lb.display_name_ar as logistics_by_ar', 'tb.username as team_by', 'tb.display_name_ar as team_by_ar']);
         $en = app()->isLocale('en');
 
         return $rows->map(function ($r) use ($account, $en) {
@@ -140,11 +140,11 @@ final class LogisticsQueue
                 'beneficiary' => trim(implode(' ', array_filter([$r->first_name, $r->father_name, $r->last_name]))) ?: null,
                 'career' => $en && $r->career_en ? $r->career_en : $r->career_ar,
                 'has_request' => $r->purchase_request_id !== null, 'has_disbursement' => $r->disbursement_request_id !== null,
-                'logistics_on' => $r->logistics_done_on ? substr((string) $r->logistics_done_on, 0, 10) : null, 'logistics_by' => $r->logistics_by,
-                'team_on' => $r->team_done_on ? substr((string) $r->team_done_on, 0, 10) : null, 'team_by' => $r->team_by,
+                'logistics_on' => $r->logistics_done_on ? substr((string) $r->logistics_done_on, 0, 10) : null, 'logistics_by' => $r->logistics_by === null ? null : \App\Support\AccountLabel::of($r->logistics_by, $r->logistics_by_ar),
+                'team_on' => $r->team_done_on ? substr((string) $r->team_done_on, 0, 10) : null, 'team_by' => $r->team_by === null ? null : \App\Support\AccountLabel::of($r->team_by, $r->team_by_ar),
                 'final_amount' => $r->final_amount, 'hold_amount' => $r->hold_amount, 'currency' => $r->currency,
                 'can_logistics' => $this->access->check($account, (int) $r->city_id, 'logistics_queue.manage'),
-                'can_team' => $this->access->check($account, (int) $r->city_id, 'applications.manage'),
+                'can_team' => $this->access->check($account, (int) $r->city_id, 'lifecycle.accept'),
                 'can_finance_paper' => $this->access->check($account, (int) $r->city_id, 'finance.view'),
                 'can_purchase_paper' => $this->access->check($account, (int) $r->city_id, 'purchasing.view'),
             ];
@@ -177,7 +177,7 @@ final class LogisticsQueue
     /** The second tick: the micro team writes the final amount and the hold amount; the row is then done. */
     public function tickTeam(WebAccount $account, int $id, array $data): void
     {
-        $row = $this->row($account, $id, 'applications.manage');
+        $row = $this->row($account, $id, 'lifecycle.accept');
         $row->logistics_done_on === null && throw ValidationException::withMessages(['team' => __('queues.logistics.errors.first')]);
         abort_if($row->team_done_on !== null, 422);
         $amount = fn (string $f) => ($v = str_replace([',', ' '], '', (string) ($data[$f] ?? ''))) === '' ? null : $v;
@@ -197,7 +197,7 @@ final class LogisticsQueue
 
     public function delete(WebAccount $account, int $id): void
     {
-        $row = $this->row($account, $id, 'logistics_queue.manage', 'applications.manage');
+        $row = $this->row($account, $id, 'logistics_queue.manage', 'lifecycle.accept');
         DB::table('logistics_queue_items')->where('id', $id)->update(['deleted_at' => now(), 'updated_at' => now()]);
         $this->audit->record($account->id, 'logistics_queue.deleted', 'succeeded', (int) $row->city_id, subjectType: 'application_entity', subjectId: (int) $row->project_id);
     }

@@ -74,7 +74,7 @@ final class LegalQueue
             }))
             ->orderByRaw('CASE WHEN i.done_on IS NULL THEN 0 ELSE 1 END')->orderByRaw('COALESCE(i.scheduled_on, ?)', ['9999-12-31'])->orderBy('i.id')->limit(2000)
             ->get(['i.*', 'p.project_number', 'p.city_id as project_city', 'c.code', 'c.name_ar as city_ar', 'c.name_en as city_en', 'cr.name_ar as career_ar', 'cr.name_en as career_en',
-                'pe.first_name', 'pe.last_name', 'pe.father_name', 'pb.username as printed_by', 'db.username as done_by']);
+                'pe.first_name', 'pe.last_name', 'pe.father_name', 'pb.username as printed_by', 'pb.display_name_ar as printed_by_ar', 'db.username as done_by', 'db.display_name_ar as done_by_ar']);
         $en = app()->isLocale('en');
 
         return $rows->map(function ($r) use ($en) {
@@ -87,8 +87,8 @@ final class LegalQueue
                 'beneficiary' => trim(implode(' ', array_filter([$r->first_name, $r->father_name, $r->last_name]))) ?: null,
                 'career' => $en && $r->career_en ? $r->career_en : $r->career_ar,
                 'scheduled_on' => $r->scheduled_on ? substr((string) $r->scheduled_on, 0, 10) : null, 'time' => $r->scheduled_time,
-                'printed_at' => $r->printed_at ? substr((string) $r->printed_at, 0, 16) : null, 'printed_by' => $r->printed_by,
-                'done_on' => $r->done_on ? substr((string) $r->done_on, 0, 10) : null, 'done_by' => $r->done_by,
+                'printed_at' => $r->printed_at ? substr((string) $r->printed_at, 0, 16) : null, 'printed_by' => $r->printed_by === null ? null : \App\Support\AccountLabel::of($r->printed_by, $r->printed_by_ar),
+                'done_on' => $r->done_on ? substr((string) $r->done_on, 0, 10) : null, 'done_by' => $r->done_by === null ? null : \App\Support\AccountLabel::of($r->done_by, $r->done_by_ar),
                 'note' => $details['note'] ?? null, 'activity_id' => $details['activity_id'] ?? null, 'auto' => isset($details['activity_id']),
                 'papers' => array_keys(self::PAPERS[$r->kind] ?? []),
             ];

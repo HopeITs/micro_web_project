@@ -92,7 +92,7 @@ final class AccountAdminService
 
     private function account(int $id, array $managed): object
     {
-        $account = $this->visible($managed)->where('a.id', $id)->first(['a.id', 'a.username', 'a.email', 'a.password_hash', 'a.password_changed_at', 'a.credential_legacy_user_id', 'a.disabled_at', 'a.created_at']);
+        $account = $this->visible($managed)->where('a.id', $id)->first(['a.id', 'a.username', 'a.display_name_ar', 'a.email', 'a.password_hash', 'a.password_changed_at', 'a.credential_legacy_user_id', 'a.disabled_at', 'a.created_at']);
         abort_if($account === null, 404);
 
         return $account;
@@ -506,10 +506,12 @@ final class AccountAdminService
             }
         }
         $decision = $this->decision($admin);
+        $nameAr = $this->cleanName($input['display_name_ar'] ?? null);
 
         try {
-            return (int) DB::transaction(function () use ($admin, $ids, $credential, $username, $email, $assign, $decision) {
+            return (int) DB::transaction(function () use ($admin, $ids, $credential, $username, $email, $assign, $decision, $nameAr) {
                 $account = $this->provisioner->provision($username, $credential, $ids, [], $decision, $admin->id);
+                $nameAr !== null && DB::table('web_accounts')->where('id', $account->id)->update(['display_name_ar' => $nameAr]);
                 if ($email !== null) {
                     DB::table('web_accounts')->where('id', $account->id)->update(['email' => $email]);
                 }
@@ -553,9 +555,11 @@ final class AccountAdminService
         $assign !== [] || $fail('roles', 'role_needed');
         $password = AccountPasswords::generate();
         $decision = $this->decision($admin);
+        $nameAr = $this->cleanName($input['display_name_ar'] ?? null);
 
-        return DB::transaction(function () use ($admin, $username, $email, $password, $assign, $decision) {
+        return DB::transaction(function () use ($admin, $username, $email, $password, $assign, $decision, $nameAr) {
             $account = $this->provisioner->createPlain($username, $email, Hash::make($password), $decision, $admin->id);
+            $nameAr !== null && DB::table('web_accounts')->where('id', $account->id)->update(['display_name_ar' => $nameAr]);
             foreach ($assign as $city => $role) {
                 $this->roles->assign($account, $city, $role, $decision, $admin->id);
             }
@@ -580,6 +584,32 @@ final class AccountAdminService
         DB::table('web_accounts')->where('id', $accountId)->update(['email' => $value, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         $this->audit->record($admin->id, 'accounts.email_set', 'succeeded', subjectAccount: $accountId, subjectType: 'account', subjectId: $accountId,
             details: AccountAuditTrail::changes(['email' => $old], ['email' => $value]));
+    }
+
+    /** Sets or clears the Arabic name printed on papers and shown instead of the user name. Same reach as the e-mail. */
+    public function setDisplayName(WebAccount $admin, int $accountId, ?string $name): void
+    {
+        $managed = $this->managed($admin);
+        $this->account($accountId, $managed);
+        if ($accountId !== $admin->id && ! $this->outranks($admin, $accountId, $managed)) {
+            $this->deny($admin);
+        }
+        $value = $this->cleanName($name);
+        $old = DB::table('web_accounts')->where('id', $accountId)->value('display_name_ar');
+        DB::table('web_accounts')->where('id', $accountId)->update(['display_name_ar' => $value, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
+        $this->audit->record($admin->id, 'accounts.name_set', 'succeeded', subjectAccount: $accountId, subjectType: 'account', subjectId: $accountId,
+            details: AccountAuditTrail::changes(['display_name_ar' => $old], ['display_name_ar' => $value]));
+    }
+
+    private function cleanName(mixed $name): ?string
+    {
+        $value = trim(preg_replace('/\s+/u', ' ', (string) $name) ?? '');
+        if ($value === '') {
+            return null;
+        }
+        mb_strlen($value) <= 255 && preg_match('//u', $value) === 1 || throw ValidationException::withMessages(['display_name_ar' => __('admin.errors.name')]);
+
+        return $value;
     }
 
     private function validUsername(string $username): bool

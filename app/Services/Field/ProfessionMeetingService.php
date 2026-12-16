@@ -309,6 +309,7 @@ final class ProfessionMeetingService
             return collect();
         }
         $query = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.city_id', $city)->whereIn('p.career_id', array_map('intval', $careerIds))->whereNull('p.deleted_at');
+        $query->whereExists($this->eligibleProjectState(...));
         $this->searchBeneficiaries($query, trim($search));
         $projects = $query->orderByDesc('p.project_number')->limit(self::BENEFICIARY_LIMIT)->get(['p.id', 'p.project_number', 'c.code']);
         $ids = $projects->pluck('id')->all() ?: [0];
@@ -327,6 +328,16 @@ final class ProfessionMeetingService
                 'state' => isset($states[$p->id]) ? $this->name($states[$p->id]) : '—', 'funded' => isset($funded[$p->id]),
             ];
         });
+    }
+
+    private function eligibleProjectState(Builder $query): void
+    {
+        $query->selectRaw('1')->from('project_state_history as h')
+            ->join('project_states as s', 's.id', '=', 'h.project_state_id')
+            ->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')
+            ->where(function (Builder $states) {
+                $states->whereIn('s.name_en', ['Funded', 'Finished'])->orWhereIn('s.name_ar', ['ممول', 'منتهي']);
+            });
     }
 
     /** Narrows the eligibility list before it is cut: a project number, or every word in a name of one of the project's people. */
@@ -412,7 +423,7 @@ final class ProfessionMeetingService
                 abort_unless(hash_equals((string) $meeting->updated_at, $version), 409, 'The meeting changed. Reload before saving.');
                 $meeting->record_state === 'final' && $this->fail('state', 'locked');
             }
-            $plan = $this->plan($city, $state, $final);
+            $plan = $this->plan($city, $id, $state, $final);
             $now = now()->format('Y-m-d H:i:s');
             $header = $plan['header'] + ['record_state' => $final ? 'final' : 'draft', 'edited_by_account_id' => $account->id, 'updated_at' => $now];
             if ($meeting === null) {
@@ -436,7 +447,7 @@ final class ProfessionMeetingService
     }
 
     /** Validates the submission and builds the header and the child rows. Drafts may omit header fields. Final meetings require a complete header. */
-    private function plan(int $city, array $s, bool $final): array
+    private function plan(int $city, ?int $meetingId, array $s, bool $final): array
     {
         $errors = [];
         $reject = function (string $field, string $key, array $replace = []) use ($final, &$errors): void {
@@ -498,7 +509,7 @@ final class ProfessionMeetingService
             }
         }
 
-        $this->tables($city, $careerIds, $s, $final, $catalog, $c, $reject);
+        $this->tables($city, $meetingId, $careerIds, $s, $final, $catalog, $c, $reject);
         $minutes = is_array($s['minutes'] ?? null) ? $s['minutes'] : [];
         foreach ($catalog['sections'] as $section) {
             $text = $this->text($minutes[$section->id] ?? '');
@@ -519,7 +530,7 @@ final class ProfessionMeetingService
     }
 
     /** The table questions (6, 8, 10, 12, 16, 19-22) and the attendees. */
-    private function tables(int $city, array $careerIds, array $s, bool $final, array $catalog, array &$c, callable $reject): void
+    private function tables(int $city, ?int $meetingId, array $careerIds, array $s, bool $final, array $catalog, array &$c, callable $reject): void
     {
         $comp = is_array($s['comp'] ?? null) ? $s['comp'] : [];
         foreach (self::LEVELS as $order => $level) {
@@ -564,12 +575,12 @@ final class ProfessionMeetingService
             }
             foreach ($this->rows($s['part'][$question->id] ?? null, ['project', 'name', 'speciality']) as $i => $row) {
                 $c['profession_meeting_participants'][] = ['profession_question_id' => (int) $question->id, 'person_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'notes' => null, 'sort_order' => $i + 1]
-                    + $this->links($city, $careerIds, $row, $reject);
+                    + $this->links($city, $careerIds, $row, $reject, $meetingId, (int) $question->id);
             }
         }
         $rows = $this->rows($s['attendees'] ?? null, ['project', 'name', 'speciality']);
         foreach ($rows as $i => $row) {
-            $c['profession_meeting_attendees'][] = ['attendee_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'sort_order' => $i + 1] + $this->links($city, $careerIds, $row, $reject);
+            $c['profession_meeting_attendees'][] = ['attendee_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'sort_order' => $i + 1] + $this->links($city, $careerIds, $row, $reject, $meetingId);
         }
     }
 
@@ -579,7 +590,7 @@ final class ProfessionMeetingService
      *
      * @return array{project_id: ?int, person_id: ?int}
      */
-    private function links(int $city, array $careerIds, array $row, callable $reject): array
+    private function links(int $city, array $careerIds, array $row, callable $reject, ?int $meetingId, ?int $questionId = null): array
     {
         $links = ['project_id' => null, 'person_id' => null];
         if ($row['project'] === '') {
@@ -591,13 +602,28 @@ final class ProfessionMeetingService
 
             return $links;
         }
-        $query = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.city_id', $city)->where('p.project_number', $parsed[1])->whereIn('p.career_id', $careerIds)->whereNull('p.deleted_at');
+        $query = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.city_id', $city)->where('p.project_number', $parsed[1])->whereNull('p.deleted_at');
         $parsed[0] !== null && $query->where('c.code', $parsed[0]);
-        $project = $query->first(['p.id']);
+        $project = $query->first(['p.id', 'p.career_id']);
         if ($project === null) {
             $reject('project', 'project_unknown', ['n' => $row['project']]);
 
             return $links;
+        }
+        $eligible = in_array((int) $project->career_id, $careerIds, true)
+            && (clone $query)->where('p.id', $project->id)->whereExists($this->eligibleProjectState(...))->exists();
+        if (! $eligible) {
+            $saved = $meetingId === null ? null : DB::table($questionId === null ? 'profession_meeting_attendees' : 'profession_meeting_participants')
+                ->where('profession_meeting_id', $meetingId)->where('project_id', $project->id)->whereNull('deleted_at')
+                ->when($questionId !== null, fn (Builder $q) => $q->where('profession_question_id', $questionId))
+                ->get()->first(fn ($link) => (string) ($questionId === null ? $link->attendee_name : $link->person_name) === $row['name']);
+            if ($saved === null) {
+                $reject('project', 'project_ineligible', ['n' => $row['project']]);
+
+                return $links;
+            }
+
+            return ['project_id' => (int) $project->id, 'person_id' => $saved->person_id === null ? null : (int) $saved->person_id];
         }
         $links['project_id'] = (int) $project->id;
         $name = $row['name'];

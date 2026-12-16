@@ -117,6 +117,7 @@ return [
         'project' => 'Project number', 'name' => 'Name', 'speciality' => 'Speciality', 'brands_hint' => 'One brand per line', 'minutes' => 'Meeting minutes', 'attendees' => 'Attendees',
         'attendees_hint' => 'One row per person attending. A project number links the row to a project of this profession in the city.',
         'errors' => [
+            'project_ineligible' => 'Project :n is outside the selected professions or is no longer funded or finished.',
             'locked' => 'This meeting is final and locked.', 'not_final' => 'The meeting is not final.',
             'career' => 'Choose the profession.', 'date' => 'Enter a valid date.', 'place' => 'Enter the meeting place (up to 200 characters).', 'invited' => 'Enter the number invited.', 'attendance' => 'Enter the number attending.',
             'attendance_over' => 'The number attending cannot exceed the number invited.', 'number' => 'Enter whole numbers only.', 'other_text' => 'Question :n: specify the details of the chosen option.',

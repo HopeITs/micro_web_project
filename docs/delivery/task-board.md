@@ -5,6 +5,7 @@
 - Desktop parity 1. Survey answer counts and attendee rows can differ from headcount. Numeric formats and required-answer checks still apply. Verified locally.
 - Desktop parity 2. Incomplete drafts can be saved before choosing a profession or date. Unselected option details can be retained in drafts. Verified local blank-draft save.
 - Desktop parity 3. Survey and minutes have separate panels. Minutes are optional for finalization. Verified local panel switching preserves edits.
+- Desktop parity 4. New beneficiary links require a currently funded or finished project in a selected profession. Existing associations can be retained. Verified locally.
 
 - Language switching asks before discarding unsaved survey answers. Verified locally in the browser with the administrator account.
 - Final validation shows all errors in one submission. Verified on an incomplete local draft, which stayed a draft. Online verification is pending.

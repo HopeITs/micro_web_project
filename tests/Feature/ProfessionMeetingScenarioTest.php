@@ -41,7 +41,10 @@ class ProfessionMeetingScenarioTest extends TestCase
     /** A project that has a profession: its city, the profession and the display number. */
     private function project(): object
     {
-        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNotNull('p.career_id')->whereNull('p.deleted_at')->orderBy('p.id')
+        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNotNull('p.career_id')->whereNull('p.deleted_at')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+                ->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')->whereIn('s.name_en', ['Funded', 'Finished']))
+            ->orderBy('p.id')
             ->first(['p.id', 'p.city_id', 'p.career_id', 'p.project_number', 'c.code']);
         $this->assertNotNull($project, 'The synthetic data has projects with a profession.');
         $project->display = ProjectNumberAllocator::display((string) $project->code, (int) $project->project_number);
@@ -157,6 +160,15 @@ class ProfessionMeetingScenarioTest extends TestCase
         $state['attendees'][1]['project'] = 'ZZZ-9999';
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveFinal')->assertHasErrors('project');
         $this->assertSame(0, DB::table('profession_meetings')->count());
+
+        $state = $this->complete($project);
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasNoErrors();
+        $meetingId = DB::table('profession_meetings')->value('id');
+        DB::table('project_state_history')->where('project_id', $project->id)->update(['is_current' => false]);
+
+        $this->assertFalse($service->beneficiaries($account, (int) $project->city_id, [(int) $project->career_id])->contains('project', $project->display));
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meetingId])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasErrors('project');
     }
 
     public function test_monitoring_works_like_the_desktop_flag_and_others_are_refused(): void

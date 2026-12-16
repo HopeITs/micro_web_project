@@ -70,8 +70,9 @@ final class DeedPaper
         $vehicle = $this->row('project_vehicles', $projectId);
         $representative = PaperSettings::signatory((int) $city->id, 'legal_representative');
 
-        $grace = $terms?->grace_months ?? $this->derivedGrace($loan);
-        $rate = Money::canonical($terms?->recovery_rate ?? $loan?->rate ?? null);
+        $rule = $this->rules($project);
+        $grace = $terms?->grace_months ?? $rule['grace'] ?? $this->derivedGrace($loan);
+        $rate = Money::canonical($terms?->recovery_rate ?? $rule['ratio']);
         $month = (string) ($terms->delivery_month_year ?? '');
         $seasonal = str_ends_with($kind, '_agri');
         $values = [
@@ -104,7 +105,8 @@ final class DeedPaper
         $code = (string) DB::table('cities')->where('id', $project->city_id)->value('code');
         $loan = $this->finance->loan($projectId);
         $shared = ['solar' => $this->row('project_solar_systems', $projectId), 'vehicle' => $this->row('project_vehicles', $projectId)];
-        $hints = ['grace_months' => (string) ($this->derivedGrace($loan) ?? ''), 'recovery_rate' => (string) Money::canonical($loan->rate ?? null)];
+        $rule = $this->rules($project);
+        $hints = ['grace_months' => (string) ($rule['grace'] ?? $this->derivedGrace($loan) ?? ''), 'recovery_rate' => (string) Money::canonical($rule['ratio'])];
         $deeds = [];
         foreach (array_keys(self::KINDS) as $kind) {
             $terms = $this->row('project_deed_terms', $projectId, ['deed_kind' => $kind]);
@@ -151,6 +153,20 @@ final class DeedPaper
             }
             $this->audit->record($account->id, 'papers.data_saved', 'succeeded', $city, subjectType: 'application_entity', subjectId: $projectId, decision: 'paper-data:deed-'.$kind, details: $changes ?: null);
         });
+    }
+
+    /**
+     * The lawyer's rules (owner, 16 Dec 2026): recovery ratio 30% for agricultural projects and 50% for the rest; the first payment is one
+     * month after the purchase for an existing project (توسيع/تطوير) and four months for a new one. Typed values always win.
+     *
+     * @return array{ratio: string, grace: ?int}
+     */
+    public function rules(object $project): array
+    {
+        $type = (string) DB::table('project_types')->where('id', $project->project_type_id)->value('name_ar');
+        $sub = (string) DB::table('project_subtypes')->where('id', $project->project_subtype_id)->value('name_ar');
+
+        return ['ratio' => str_contains($type, 'زراع') ? '30' : '50', 'grace' => str_starts_with($sub, 'مشروع جديد') ? 4 : (str_starts_with($sub, 'توسيع') ? 1 : null)];
     }
 
     /** The short description a paper writes wherever it names the vehicle. */

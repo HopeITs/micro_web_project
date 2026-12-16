@@ -29,6 +29,9 @@ class ProjectLifecycle extends Component
 
     public string $notice = '';
 
+    /** The panel load() has just read, handed to the render of the same request so it is not read twice (page query budget). */
+    private ?array $loaded = null;
+
     public function mount(int $projectId): void
     {
         $this->projectId = $projectId;
@@ -37,7 +40,7 @@ class ProjectLifecycle extends Component
 
     private function load(): void
     {
-        $panel = app(LifecycleService::class)->panel(auth()->user(), $this->projectId);
+        $panel = $this->loaded = app(LifecycleService::class)->panel(auth()->user(), $this->projectId);
         $this->version = $panel['version'];
         $this->currentForm = ['reason_id' => (string) ($panel['current']->state_reason_id ?? ''), 'note' => (string) ($panel['current']->note ?? '')];
         $this->change['donor_id'] = (string) ($panel['project']->donor_id ?? '');
@@ -114,7 +117,8 @@ class ProjectLifecycle extends Component
 
     public function render(LifecycleService $service, FollowPath $follow): View
     {
-        $panel = $service->panel(auth()->user(), $this->projectId);
+        $panel = $this->loaded ?? $service->panel(auth()->user(), $this->projectId);
+        $this->loaded = null;
 
         return view('livewire.project-lifecycle', ['panel' => $panel, 'accepted' => ($ids = $this->stateIds())[LifecycleService::ACCEPTED] ?? null, 'underReview' => $ids[LifecycleService::UNDER_REVIEW] ?? null,
             // X13.1: Under Review asks for the responsible volunteer in the same step.

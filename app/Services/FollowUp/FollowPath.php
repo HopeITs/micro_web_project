@@ -77,7 +77,7 @@ final class FollowPath
         }
         $states = $this->states($ids);
         $kinds = $this->kinds($projects);
-        $proofs = $this->proofs($ids, $projects);
+        $proofs = $this->proofs($ids, $projects, $states);
         $rows = DB::table('project_follow_steps')->whereIn('project_id', $ids)->whereNull('deleted_at')
             ->get(['project_id', 'follow_step_id', 'status', 'done_on', 'done_by_account_id', 'source', 'note'])
             ->groupBy('project_id')->map(fn ($r) => $r->keyBy('follow_step_id'));
@@ -170,9 +170,10 @@ final class FollowPath
      * Which projects have the record that proves each step.
      *
      * @param  list<int>  $ids
+     * @param  array<int, object>|null  $states  the states paths() has already read, so they are not asked twice (page query budget)
      * @return array<string, array<int, true>>
      */
-    public function proofs(array $ids, ?Collection $projects = null): array
+    public function proofs(array $ids, ?Collection $projects = null, ?array $states = null): array
     {
         $out = [];
         $mark = function (string $proof, iterable $projectIds) use (&$out) {
@@ -218,7 +219,7 @@ final class FollowPath
             $mark('me_visit', DB::table('me_visits')->whereIn('project_id', $chunk)->whereNull('deleted_at')->distinct()->pluck('project_id'));
 
             $decided = [...self::ACCEPTED_STATES, ...self::STOPPED_STATES, LifecycleService::DELAYED];
-            $mark('decision', collect($this->states($chunk))->filter(fn ($s) => in_array($s->name_en, $decided, true))->keys());
+            $mark('decision', collect($states === null ? $this->states($chunk) : array_intersect_key($states, array_flip($chunk)))->filter(fn ($s) => in_array($s->name_en, $decided, true))->keys());
         }
 
         return $out;
@@ -272,6 +273,17 @@ final class FollowPath
 
     /** Accounts that may be made responsible in the city: an active role other than guest, not disabled. */
     public function candidates(int $city): Collection
+    {
+        // Kept for the rest of this request only: the project page asks for it from two cards (page query budget).
+        $key = 'follow_path.candidates.'.$city;
+        if (! request()->attributes->has($key)) {
+            request()->attributes->set($key, $this->readCandidates($city));
+        }
+
+        return request()->attributes->get($key);
+    }
+
+    private function readCandidates(int $city): Collection
     {
         return DB::table('web_accounts as a')->join('account_city_roles as r', 'r.account_id', '=', 'a.id')
             ->where('r.city_id', $city)->whereNull('r.revoked_at')->where('r.role', '<>', 'guest')->whereNull('a.disabled_at')

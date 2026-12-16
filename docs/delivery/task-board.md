@@ -2,7 +2,8 @@
 
 ## Profession Survey UX
 
-- Language switching asks before discarding unsaved survey answers. Browser acceptance and online verification are pending.
+- Language switching asks before discarding unsaved survey answers. Verified locally in the browser with the administrator account.
+- Final validation shows all errors in one submission. Verified on an incomplete local draft, which stayed a draft. Online verification is pending.
 
 - Save actions at narrow widths use the shared action bar offset above the bottom navigation. Browser acceptance and online verification are pending.
 

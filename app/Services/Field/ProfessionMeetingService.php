@@ -362,13 +362,17 @@ final class ProfessionMeetingService
     }
 
     /** A whole-number field: blank is null, anything but digits is refused. */
-    private function whole(mixed $value, string $field): ?int
+    private function whole(mixed $value, string $field, callable $reject): ?int
     {
         $text = $this->text($value);
         if ($text === '') {
             return null;
         }
-        (preg_match('/\A\d{1,6}\z/', $text) === 1) || $this->fail($field, 'number');
+        if (preg_match('/\A\d{1,6}\z/', $text) !== 1) {
+            $reject($field, 'number');
+
+            return null;
+        }
 
         return (int) $text;
     }
@@ -434,23 +438,32 @@ final class ProfessionMeetingService
     /** Validates the submission and builds the header and the child rows. Draft: profession, date and number formats; final: everything. */
     private function plan(int $city, array $s, bool $final): array
     {
+        $errors = [];
+        $reject = function (string $field, string $key, array $replace = []) use ($final, &$errors): void {
+            if (! $final) {
+                $this->fail($field, $key, $replace);
+            }
+
+            $errors[$field][] = __('field.meeting.errors.'.$key, $replace);
+        };
+
         $careerIds = array_values(array_unique(array_map('intval', is_array($s['careerIds'] ?? null) ? $s['careerIds'] : [])));
-        $careerIds !== [] || $this->fail('careerIds', 'career');
+        $careerIds !== [] || $reject('careerIds', 'career');
         $careers = DB::table('careers')->whereIn('id', $careerIds)->get()->keyBy('id');
-        count($careers) === count($careerIds) || $this->fail('careerIds', 'career');
+        count($careers) === count($careerIds) || $reject('careerIds', 'career');
         $date = $this->text($s['date'] ?? '') ?: now()->toDateString();
-        Fields::isDate($date) || $this->fail('date', 'date');
+        Fields::isDate($date) || $reject('date', 'date');
         $place = $this->text($s['place'] ?? '');
-        mb_strlen($place) <= 200 || $this->fail('place', 'place');
-        $invited = $this->whole($s['invited'] ?? null, 'invited');
-        $attendance = $this->whole($s['attendance'] ?? null, 'attendance');
-        ($invited === null || $attendance === null || $attendance <= $invited) || $this->fail('attendance', 'attendance_over');
+        mb_strlen($place) <= 200 || $reject('place', 'place');
+        $invited = $this->whole($s['invited'] ?? null, 'invited', $reject);
+        $attendance = $this->whole($s['attendance'] ?? null, 'attendance', $reject);
+        ($invited === null || $attendance === null || $attendance <= $invited) || $reject('attendance', 'attendance_over');
         if ($final) {
-            $place !== '' || $this->fail('place', 'place');
-            ($invited ?? 0) > 0 || $this->fail('invited', 'invited');
-            ($attendance ?? 0) > 0 || $this->fail('attendance', 'attendance');
+            $place !== '' || $reject('place', 'place');
+            ($invited ?? 0) > 0 || $reject('invited', 'invited');
+            ($attendance ?? 0) > 0 || $reject('attendance', 'attendance');
         }
-        $att = $attendance ?? 0;
+        $att = $attendance > 0 ? $attendance : null;
         $catalog = $this->catalog();
         $c = array_fill_keys(['profession_meeting_careers', 'profession_meeting_answers', 'profession_meeting_option_answers', 'profession_meeting_participants', 'profession_meeting_attendees',
             'profession_meeting_brands', 'profession_meeting_challenges', 'profession_meeting_competitions', 'profession_meeting_equipment', 'profession_meeting_seasons', 'profession_meeting_minutes'], []);
@@ -467,7 +480,7 @@ final class ProfessionMeetingService
                 $chosen = 0;
                 foreach ($q->options as $o) {
                     $row = is_array($opt[$o->id] ?? null) ? $opt[$o->id] : [];
-                    $count = $q->answer_type === 'option_number' ? ($this->whole($row['n'] ?? null, $field) ?? 0) : null;
+                    $count = $q->answer_type === 'option_number' ? ($this->whole($row['n'] ?? null, $field, $reject) ?? 0) : null;
                     $on = $q->answer_type === 'option_number' ? ($count ?? 0) > 0 : ! empty($row['on']);
                     if (! $on) {
                         continue;
@@ -475,26 +488,30 @@ final class ProfessionMeetingService
                     $chosen++;
                     $total += $count ?? 0;
                     $other = $this->nullable($row['text'] ?? null);
-                    mb_strlen((string) $other) <= 255 || $this->fail($field, 'long');
-                    ($other !== null || (! $o->has_details && ! $o->is_other) || ! $final) || $this->fail($field, 'other_text', ['n' => $n]);
+                    mb_strlen((string) $other) <= 255 || $reject($field, 'long');
+                    ($other !== null || (! $o->has_details && ! $o->is_other) || ! $final) || $reject($field, 'other_text', ['n' => $n]);
                     $c['profession_meeting_option_answers'][] = ['profession_option_id' => (int) $o->id, 'is_selected' => 1, 'rank_value' => $count, 'other_text' => $other];
                 }
                 if ($final) {
-                    $q->answer_type === 'option_number' ? ($total === $att || $this->fail($field, 'total', ['n' => $n])) : ($chosen > 0 || $this->fail($field, 'answer', ['n' => $n]));
+                    $q->answer_type === 'option_number' ? (($att === null || $total === $att) || $reject($field, 'total', ['n' => $n])) : ($chosen > 0 || $reject($field, 'answer', ['n' => $n]));
                 }
             } elseif ($q->answer_type === 'text') {
                 $value = $this->text($tx[$q->id] ?? '');
-                ($value !== '' || ! $final) || $this->fail($field, 'answer', ['n' => $n]);
+                ($value !== '' || ! $final) || $reject($field, 'answer', ['n' => $n]);
                 $value !== '' && $c['profession_meeting_answers'][] = ['profession_question_id' => (int) $q->id, 'value_text' => $value, 'value_number' => null];
             }
         }
 
-        $this->tables($city, $careerIds, $s, $att, $final, $catalog, $c);
+        $this->tables($city, $careerIds, $s, $att, $final, $catalog, $c, $reject);
         $minutes = is_array($s['minutes'] ?? null) ? $s['minutes'] : [];
         foreach ($catalog['sections'] as $section) {
             $text = $this->text($minutes[$section->id] ?? '');
-            ($text !== '' || ! $final) || $this->fail('minutes', 'minutes');
+            ($text !== '' || ! $final) || $reject('minutes', 'minutes');
             $text !== '' && $c['profession_meeting_minutes'][] = ['profession_section_id' => (int) $section->id, 'notes' => $text];
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages(array_map(array_unique(...), $errors));
         }
 
         return ['header' => [
@@ -505,53 +522,53 @@ final class ProfessionMeetingService
     }
 
     /** The table questions (6, 8, 10, 12, 16, 19-22) and the attendees. */
-    private function tables(int $city, array $careerIds, array $s, int $att, bool $final, array $catalog, array &$c): void
+    private function tables(int $city, array $careerIds, array $s, ?int $att, bool $final, array $catalog, array &$c, callable $reject): void
     {
         $comp = is_array($s['comp'] ?? null) ? $s['comp'] : [];
         $total = 0;
         $any = false;
         foreach (self::LEVELS as $order => $level) {
-            $count = $this->whole($comp[$order]['n'] ?? null, 'competition') ?? 0;
+            $count = $this->whole($comp[$order]['n'] ?? null, 'competition', $reject) ?? 0;
             $reason = $this->nullable($comp[$order]['reason'] ?? null);
-            ($count <= 0 || $reason !== null || ! $final) || $this->fail('competition', 'competition_reason');
+            ($count <= 0 || $reason !== null || ! $final) || $reject('competition', 'competition_reason');
             $total += $count;
             $any = $any || $count > 0 || $reason !== null;
             ($count > 0 || $reason !== null) && $c['profession_meeting_competitions'][] = ['competition_level' => $level, 'count_value' => $count, 'reason' => $reason, 'sort_order' => $order];
         }
-        ! $final || $total === $att || $this->fail('competition', 'total', ['n' => '6']);
+        ! $final || ($att === null || $total === $att) || $reject('competition', 'total', ['n' => '6']);
 
         $total = 0;
         foreach ($this->rows($s['seasons'] ?? null, ['n', 'from', 'to', 'reason']) as $i => $row) {
-            $count = $this->whole($row['n'], 'season');
+            $count = $this->whole($row['n'], 'season', $reject);
             if ($count !== null) {
-                ($row['from'] !== '' && $row['to'] !== '' && $row['reason'] !== '' || ! $final) || $this->fail('season', 'season_row');
+                ($row['from'] !== '' && $row['to'] !== '' && $row['reason'] !== '' || ! $final) || $reject('season', 'season_row');
                 $total += $count;
             }
             $c['profession_meeting_seasons'][] = ['season_count' => $count, 'from_period' => $this->nullable($row['from']), 'to_period' => $this->nullable($row['to']), 'reason' => $this->nullable($row['reason']), 'sort_order' => $i + 1];
         }
-        ! $final || $total === $att || $this->fail('season', 'total', ['n' => '8']);
+        ! $final || ($att === null || $total === $att) || $reject('season', 'total', ['n' => '8']);
 
         $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $this->text($s['brands'] ?? '')) ?: []), fn ($l) => $l !== ''));
-        (! $final || $lines !== []) || $this->fail('brands', 'answer', ['n' => '10']);
+        (! $final || $lines !== []) || $reject('brands', 'answer', ['n' => '10']);
         foreach (array_slice($lines, 0, self::MAX_ROWS) as $i => $line) {
-            mb_strlen($line) <= 200 || $this->fail('brands', 'long');
+            mb_strlen($line) <= 200 || $reject('brands', 'long');
             $c['profession_meeting_brands'][] = ['brand_name' => $line, 'sort_order' => $i + 1];
         }
 
         foreach ($this->rows($s['equipment'] ?? null, ['spec', 'items']) as $i => $row) {
-            ($row['spec'] !== '' && $row['items'] !== '' || ! $final) || $this->fail('equipment', 'equipment_row');
+            ($row['spec'] !== '' && $row['items'] !== '' || ! $final) || $reject('equipment', 'equipment_row');
             $c['profession_meeting_equipment'][] = ['specialization' => $row['spec'], 'equipment' => $row['items'], 'sort_order' => $i + 1];
         }
-        (! $final || $c['profession_meeting_equipment'] !== []) || $this->fail('equipment', 'answer', ['n' => '12']);
+        (! $final || $c['profession_meeting_equipment'] !== []) || $reject('equipment', 'answer', ['n' => '12']);
 
         $total = 0;
         foreach ($this->rows($s['challenges'] ?? null, ['name', 'n', 'solution']) as $i => $row) {
-            $count = $this->whole($row['n'], 'challenge');
-            ($count === null || $count <= 0 || $row['solution'] !== '' || ! $final) || $this->fail('challenge', 'challenge_solution');
+            $count = $this->whole($row['n'], 'challenge', $reject);
+            ($count === null || $count <= 0 || $row['solution'] !== '' || ! $final) || $reject('challenge', 'challenge_solution');
             $total += $count ?? 0;
             $c['profession_meeting_challenges'][] = ['challenge' => $this->nullable($row['name']), 'challenge_count' => $count, 'suggested_solution' => $this->nullable($row['solution']), 'sort_order' => $i + 1];
         }
-        ! $final || $total === $att || $this->fail('challenge', 'total', ['n' => '16']);
+        ! $final || ($att === null || $total === $att) || $reject('challenge', 'total', ['n' => '16']);
 
         $byNumber = $catalog['questions']->keyBy(fn ($q) => (int) $q->number);
         foreach (self::INTEREST_QUESTIONS as $number) {
@@ -561,14 +578,14 @@ final class ProfessionMeetingService
             }
             foreach ($this->rows($s['part'][$question->id] ?? null, ['project', 'name', 'speciality']) as $i => $row) {
                 $c['profession_meeting_participants'][] = ['profession_question_id' => (int) $question->id, 'person_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'notes' => null, 'sort_order' => $i + 1]
-                    + $this->links($city, $careerIds, $row);
+                    + $this->links($city, $careerIds, $row, $reject);
             }
         }
         $rows = $this->rows($s['attendees'] ?? null, ['project', 'name', 'speciality']);
         foreach ($rows as $i => $row) {
-            $c['profession_meeting_attendees'][] = ['attendee_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'sort_order' => $i + 1] + $this->links($city, $careerIds, $row);
+            $c['profession_meeting_attendees'][] = ['attendee_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'sort_order' => $i + 1] + $this->links($city, $careerIds, $row, $reject);
         }
-        ! $final || count($rows) === $att || $this->fail('attendees', 'attendees_total');
+        ! $final || ($att === null || count($rows) === $att) || $reject('attendees', 'attendees_total');
     }
 
     /**
@@ -577,18 +594,26 @@ final class ProfessionMeetingService
      *
      * @return array{project_id: ?int, person_id: ?int}
      */
-    private function links(int $city, array $careerIds, array $row): array
+    private function links(int $city, array $careerIds, array $row, callable $reject): array
     {
         $links = ['project_id' => null, 'person_id' => null];
         if ($row['project'] === '') {
             return $links;
         }
         $parsed = ProjectNumberAllocator::parse($row['project']);
-        $parsed !== null || $this->fail('project', 'project_unknown', ['n' => $row['project']]);
+        if ($parsed === null) {
+            $reject('project', 'project_unknown', ['n' => $row['project']]);
+
+            return $links;
+        }
         $query = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.city_id', $city)->where('p.project_number', $parsed[1])->whereIn('p.career_id', $careerIds)->whereNull('p.deleted_at');
         $parsed[0] !== null && $query->where('c.code', $parsed[0]);
         $project = $query->first(['p.id']);
-        $project !== null || $this->fail('project', 'project_unknown', ['n' => $row['project']]);
+        if ($project === null) {
+            $reject('project', 'project_unknown', ['n' => $row['project']]);
+
+            return $links;
+        }
         $links['project_id'] = (int) $project->id;
         $name = $row['name'];
         $matches = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $project->id)->whereNull('a.deleted_at')->get(['pe.id', 'pe.first_name', 'pe.last_name', 'pe.father_name'])

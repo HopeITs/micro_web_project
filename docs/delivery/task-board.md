@@ -2,6 +2,8 @@
 
 ## Profession Survey UX
 
+- Desktop parity 1. Survey answer counts and attendee rows can differ from headcount. Numeric formats and required-answer checks still apply. Verified locally.
+
 - Language switching asks before discarding unsaved survey answers. Verified locally in the browser with the administrator account.
 - Final validation shows all errors in one submission. Verified on an incomplete local draft, which stayed a draft. Online verification is pending.
 

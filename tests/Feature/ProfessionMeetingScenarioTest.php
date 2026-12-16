@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * M4.15 user scenarios: data entry saves a draft with only the profession and the date, then completes it and saves it final (every
- * answer, totals equal to the attendance); a final meeting is locked and only the administrator reopens it; participants link to the
+ * required answers); a final meeting is locked and only the administrator reopens it; participants link to the
  * projects of the profession (eligibility check); monitoring reads but cannot write; the report counts final meetings only and lists the
  * participants' interests; a stale page and a delete are handled; a meeting takes attachments.
  */
@@ -108,17 +108,21 @@ class ProfessionMeetingScenarioTest extends TestCase
         $page = Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->call('saveFinal')->assertHasErrors();
         $this->assertSame('draft', DB::table('profession_meetings')->where('id', $meeting->id)->value('record_state'));
 
-        // Totals that do not add up to the attendance are refused.
+        // Invalid numeric values are still refused.
         $bad = $this->complete($project);
-        $bad['challenges'][0]['n'] = '1';
+        $bad['challenges'][0]['n'] = '-1';
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->set('state', $bad)->call('saveFinal')->assertHasErrors('challenge');
 
         // A complete meeting saves as final and links the participant to the project.
-        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
+        $complete = $this->complete($project);
+        $complete['challenges'][0]['n'] = '1';
+        $complete['comp'][1]['n'] = '4';
+        array_pop($complete['attendees']);
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->set('state', $complete)->call('saveFinal')->assertHasNoErrors();
         $final = DB::table('profession_meetings')->where('id', $meeting->id)->first();
         $this->assertSame('final', $final->record_state);
         $this->assertSame([3, 2, 1], [(int) $final->invited_count, (int) $final->attendance_count, (int) $final->absence_count]);
-        $this->assertSame(2, DB::table('profession_meeting_attendees')->where('profession_meeting_id', $meeting->id)->count());
+        $this->assertSame(1, DB::table('profession_meeting_attendees')->where('profession_meeting_id', $meeting->id)->count());
         $this->assertSame((int) $project->id, (int) DB::table('profession_meeting_participants')->where('profession_meeting_id', $meeting->id)->value('project_id'));
         $this->assertSame(2, DB::table('profession_meeting_brands')->where('profession_meeting_id', $meeting->id)->count());
         $this->assertSame(5, DB::table('profession_meeting_minutes')->where('profession_meeting_id', $meeting->id)->count());

@@ -10,6 +10,8 @@ use App\Services\AccountAuditTrail;
 use App\Services\FollowUp\FollowPath;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\ProjectNumberAllocator;
+use App\Services\Queues\LegalQueue;
+use App\Services\Queues\LogisticsQueue;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -544,7 +546,7 @@ final class Agenda
         }
 
         // X13.4: a contract signing, a lawyer's check or a hold puts a row in the lawyer's queue; a disbursement order or a handover one in the logistics queue.
-        $queue = app(\App\Services\Queues\LegalQueue::class)->fromActivity($id) ? 'legal' : (app(\App\Services\Queues\LogisticsQueue::class)->fromActivity($id) ? 'logistics' : null);
+        $queue = app(LegalQueue::class)->fromActivity($id) ? 'legal' : (app(LogisticsQueue::class)->fromActivity($id) ? 'logistics' : null);
 
         return ['id' => $id, 'step' => $ticked, 'queue' => $queue];
     }

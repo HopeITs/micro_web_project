@@ -253,9 +253,13 @@ class QueuePage extends Component
         $rows = array_values(array_filter($all, fn ($r) => match ($this->tab) {
             'open' => $r['status'] !== 'done', 'all' => true, default => $r['status'] === $this->tab,
         }));
-        $count = fn (string $t) => count(array_filter($all, fn ($r) => match ($t) { 'open' => $r['status'] !== 'done', 'all' => true, default => $r['status'] === $t }));
+        $count = fn (string $t) => count(array_filter($all, fn ($r) => match ($t) {
+            'open' => $r['status'] !== 'done', 'all' => true, default => $r['status'] === $t
+        }));
         $tabs = array_map(fn ($t) => ['key' => $t, 'label' => __('queues.tabs.'.$t), 'count' => $count($t), 'active' => $t === $this->tab,
-            'tone' => match ($t) { 'done' => 'ok', 'open', 'logistics', 'team' => 'warn', default => null }], $this->tabKeys());
+            'tone' => match ($t) {
+                'done' => 'ok', 'open', 'logistics', 'team' => 'warn', default => null
+            }], $this->tabKeys());
         $en = app()->isLocale('en');
         $cityList = $service->cities($account);
         $cityMenu = $cityList->mapWithKeys(fn ($c) => [(int) $c->id => ($en && $c->name_en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();

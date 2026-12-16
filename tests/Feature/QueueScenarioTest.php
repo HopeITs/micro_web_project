@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Livewire\AgendaPage;
 use App\Livewire\QueuePage;
 use App\Models\WebAccount;
+use App\Services\Queues\LogisticsQueue;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -112,8 +114,8 @@ class QueueScenarioTest extends TestCase
 
         // The team cannot tick before logistics, and has no first tick button.
         $team = Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertSee($number)->assertDontSeeHtml('data-tick1');
-        $this->assertThrows(fn () => app(\App\Services\Queues\LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']),
-            \Illuminate\Validation\ValidationException::class);
+        $this->assertThrows(fn () => app(LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']),
+            ValidationException::class);
 
         $logistics = $this->account('role.logistics');
         $this->actingAs($logistics);

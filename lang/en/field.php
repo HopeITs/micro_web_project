@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'language_unsaved' => 'You have unsaved survey changes. Switch language and discard them? Choose Cancel to stay and save your draft.',
         'absent' => 'Absent',
         'add_career' => 'Add a profession…',
         'scope' => 'A meeting is a draft until it is marked final: a draft needs only the profession and the date; a final meeting needs every answer, adds up to the number attending and is then locked (an administrator can reopen it).',

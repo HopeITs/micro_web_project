@@ -2,6 +2,8 @@
 
 ## Profession Survey UX
 
+- Language switching asks before discarding unsaved survey answers. Browser acceptance and online verification are pending.
+
 - Save actions at narrow widths use the shared action bar offset above the bottom navigation. Browser acceptance and online verification are pending.
 
 ## X14: Restored Items — 14 December 2026

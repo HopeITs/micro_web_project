@@ -3,7 +3,18 @@
     $dis = ! $canManage;
     $number = fn ($q) => $q->number;
 @endphp
-<div>
+<div
+    @if($canManage)
+        x-data="{ savedState: JSON.stringify($wire.state) }"
+        x-on:click.window.capture="
+            if ($event.target.closest('[data-language-switch]')
+                && JSON.stringify($wire.state) !== savedState
+                && !window.confirm(@js(__('field.meeting.language_unsaved')))) {
+                $event.preventDefault()
+            }
+        "
+    @endif
+>
     @if($notice)<x-hc.alert type="success" style="margin-block-end:16px">{{ $notice }}</x-hc.alert>@endif
     @if($locked && $meetingId)
         <div class="hc-toolbar" style="margin-block-end:12px;gap:8px">

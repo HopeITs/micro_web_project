@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\FollowUp\FollowBoard;
 use App\Services\Lifecycle\LifecycleService;
+use App\Support\AccountLabel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -305,7 +306,7 @@ final class MonthlyReport
         return DB::table('monthly_report_notes as n')->join('cities as c', 'c.id', '=', 'n.city_id')->leftJoin('web_accounts as w', 'w.id', '=', 'n.account_id')
             ->whereIn('n.city_id', $cities)->where('n.month', $month)->whereNull('n.deleted_at')->orderBy('c.id')
             ->get(['n.city_id', 'c.name_ar', 'c.name_en', 'n.body', 'w.username', 'w.display_name_ar', 'n.updated_at'])
-            ->map(fn ($n) => ['city_id' => (int) $n->city_id, 'city' => $en ? $n->name_en : $n->name_ar, 'body' => (string) $n->body, 'by' => $n->username === null ? null : \App\Support\AccountLabel::of($n->username, $n->display_name_ar),
+            ->map(fn ($n) => ['city_id' => (int) $n->city_id, 'city' => $en ? $n->name_en : $n->name_ar, 'body' => (string) $n->body, 'by' => $n->username === null ? null : AccountLabel::of($n->username, $n->display_name_ar),
                 'on' => $n->updated_at === null ? null : substr((string) $n->updated_at, 0, 10)])->all();
     }
 

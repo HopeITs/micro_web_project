@@ -7,6 +7,7 @@ namespace App\Services\FollowUp;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Lifecycle\LifecycleService;
+use App\Support\AccountLabel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -105,7 +106,7 @@ final class FollowBoard
         $ids = $projects->pluck('id')->map(fn ($id) => (int) $id)->all();
         $paths = $this->path->paths($projects);
         $codes = DB::table('cities')->pluck('code', 'id');
-        $names = \App\Support\AccountLabel::map($projects->pluck('responsible_account_id'));
+        $names = AccountLabel::map($projects->pluck('responsible_account_id'));
         $people = collect();
         $lastStep = collect();
         foreach (array_chunk($ids, 900) as $chunk) {
@@ -213,6 +214,6 @@ final class FollowBoard
         $cities = $this->cities($account)->pluck('id')->all();
         $ids = DB::table('projects')->whereIn('city_id', $cities)->whereNotNull('responsible_account_id')->whereNull('deleted_at')->distinct()->pluck('responsible_account_id');
 
-        return ['0' => __('follow.no_responsible')] + \App\Support\AccountLabel::map($ids)->mapWithKeys(fn ($n, $id) => [(string) $id => $n])->all();
+        return ['0' => __('follow.no_responsible')] + AccountLabel::map($ids)->mapWithKeys(fn ($n, $id) => [(string) $id => $n])->all();
     }
 }

@@ -12,6 +12,7 @@ use App\Services\Agenda\Agenda;
 use App\Services\Applications\ApplicationService;
 use App\Services\FollowUp\FollowPath;
 use App\Services\ProjectNumberAllocator;
+use App\Support\AccountLabel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -87,8 +88,8 @@ final class LegalQueue
                 'beneficiary' => trim(implode(' ', array_filter([$r->first_name, $r->father_name, $r->last_name]))) ?: null,
                 'career' => $en && $r->career_en ? $r->career_en : $r->career_ar,
                 'scheduled_on' => $r->scheduled_on ? substr((string) $r->scheduled_on, 0, 10) : null, 'time' => $r->scheduled_time,
-                'printed_at' => $r->printed_at ? substr((string) $r->printed_at, 0, 16) : null, 'printed_by' => $r->printed_by === null ? null : \App\Support\AccountLabel::of($r->printed_by, $r->printed_by_ar),
-                'done_on' => $r->done_on ? substr((string) $r->done_on, 0, 10) : null, 'done_by' => $r->done_by === null ? null : \App\Support\AccountLabel::of($r->done_by, $r->done_by_ar),
+                'printed_at' => $r->printed_at ? substr((string) $r->printed_at, 0, 16) : null, 'printed_by' => $r->printed_by === null ? null : AccountLabel::of($r->printed_by, $r->printed_by_ar),
+                'done_on' => $r->done_on ? substr((string) $r->done_on, 0, 10) : null, 'done_by' => $r->done_by === null ? null : AccountLabel::of($r->done_by, $r->done_by_ar),
                 'note' => $details['note'] ?? null, 'activity_id' => $details['activity_id'] ?? null, 'auto' => isset($details['activity_id']),
                 'papers' => array_keys(self::PAPERS[$r->kind] ?? []),
             ];

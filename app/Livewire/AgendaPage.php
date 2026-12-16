@@ -9,6 +9,7 @@ use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
 use App\Services\Agenda\ActivityProof;
 use App\Services\Agenda\Agenda;
+use App\Support\AccountLabel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -397,7 +398,7 @@ class AgendaPage extends Component
         $cities = $agenda->cities(auth()->user())->pluck('id')->all();
         $people = DB::table('activity_assignees as aa')->join('activities as a', 'a.id', '=', 'aa.activity_id')->join('web_accounts as w', 'w.id', '=', 'aa.account_id')
             ->whereIn('a.city_id', $cities)->whereNull('a.deleted_at')->distinct()->orderBy('w.username')->get(['w.id', 'w.username', 'w.display_name_ar'])
-            ->mapWithKeys(fn ($w) => [$w->id => \App\Support\AccountLabel::of($w->username, $w->display_name_ar)]);
+            ->mapWithKeys(fn ($w) => [$w->id => AccountLabel::of($w->username, $w->display_name_ar)]);
 
         return [
             'kind' => ['label' => __('agenda.kind'), 'options' => $agenda->kinds()->mapWithKeys(fn ($k) => [(string) $k->id => $k->name])->all()],

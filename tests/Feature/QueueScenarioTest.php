@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /** X13.4: the lawyer's queue and the logistics queue, through the people who use them. */
@@ -126,7 +127,7 @@ class QueueScenarioTest extends TestCase
 
         // The ordinary data team has no say in the final decision: it is the city manager's.
         $this->actingAs($volunteer);
-        $this->assertThrows(fn () => app(LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']), \Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $this->assertThrows(fn () => app(LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']), HttpException::class);
 
         $this->actingAs($this->account('role.administrator'));
         Livewire::test(QueuePage::class, ['queue' => 'logistics'])->set('tab', 'team')->call('openTeam', $id)

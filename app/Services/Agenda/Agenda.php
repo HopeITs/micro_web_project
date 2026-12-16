@@ -12,6 +12,7 @@ use App\Services\Lifecycle\LifecycleService;
 use App\Services\ProjectNumberAllocator;
 use App\Services\Queues\LegalQueue;
 use App\Services\Queues\LogisticsQueue;
+use App\Support\AccountLabel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -163,7 +164,7 @@ final class Agenda
             if ($statuses !== [] && ! in_array($status, $statuses, true)) {
                 continue;
             }
-            $team = ($people[$r->id] ?? collect())->map(fn ($p) => ['id' => (int) $p->id, 'name' => \App\Support\AccountLabel::of($p->username, $p->display_name_ar)])->values()->all();
+            $team = ($people[$r->id] ?? collect())->map(fn ($p) => ['id' => (int) $p->id, 'name' => AccountLabel::of($p->username, $p->display_name_ar)])->values()->all();
             $city = (int) $r->city_id;
             $manages[$city] ??= $this->access->check($account, $city, 'lifecycle.manage');
             $canEdit = $this->access->check($account, $city, 'tasks.manage')
@@ -261,7 +262,7 @@ final class Agenda
         $names = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->whereIn('a.project_id', $ids)->whereNull('a.deleted_at')
             ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->get(['a.project_id', 'pe.first_name', 'pe.last_name'])
             ->groupBy('project_id')->map(fn ($r) => trim($r->first()->first_name.' '.$r->first()->last_name));
-        $people = \App\Support\AccountLabel::map($rows->pluck('responsible_account_id'));
+        $people = AccountLabel::map($rows->pluck('responsible_account_id'));
         $en = app()->getLocale() === 'en';
         $closed = fn ($id) => in_array($paths[$id]['state'] ?? null, FollowPath::FINAL_STATES, true);
 

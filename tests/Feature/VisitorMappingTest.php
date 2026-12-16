@@ -37,7 +37,7 @@ class VisitorMappingTest extends TestCase
         $other = WebAccount::where('username', 'role.data-entry')->firstOrFail();
         $this->post('/ar/login', ['login' => RoleAccountsSeeder::email('super.admin'), 'password' => 'password'])->assertRedirect();
         $this->get('/ar/admin/accounts/'.$other->id)->assertOk()->assertSee(__('admin.display_name_ar'))->assertSeeHtml('data-display-name');
-        $this->post('/ar/admin/accounts/'.$other->id.'/name', ['display_name_ar' => "  سيلين   خوري "])->assertRedirect();
+        $this->post('/ar/admin/accounts/'.$other->id.'/name', ['display_name_ar' => '  سيلين   خوري '])->assertRedirect();
         $this->assertSame('سيلين خوري', DB::table('web_accounts')->where('id', $other->id)->value('display_name_ar'));
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'accounts.name_set')->where('subject_account_id', $other->id)->exists());
         $this->post('/ar/admin/accounts/'.$other->id.'/name', ['display_name_ar' => ''])->assertRedirect();

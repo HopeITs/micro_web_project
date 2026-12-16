@@ -18,6 +18,7 @@ return [
     'dispose_selected' => 'Use selected materials',
     'states' => ['stock' => 'In storage', 'sale' => 'Sold', 'free' => 'Delivered free', 'destroy' => 'Destroyed'],
     'columns' => [
+        'city' => 'City',
         'item' => 'Item', 'number' => 'Recovered from project', 'origin_number' => 'Original purchasing project',
         'category' => 'Item category', 'description' => 'Description', 'quantity' => 'Recovered quantity', 'available' => 'In storage',
         'sold' => 'Quantity sold', 'free' => 'Quantity delivered free', 'destroyed' => 'Quantity destroyed',

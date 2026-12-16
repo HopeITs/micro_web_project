@@ -58,8 +58,9 @@ final class QueueController
         } else {
             $rows = $logistics->rows($account, $chosen, $filters);
             $headings = array_map(fn ($k) => __('queues.'.$k), ['project', 'beneficiary', 'career', 'city', 'state', 'logistics.tick1', 'logistics.tick2', 'logistics.final_amount', 'logistics.hold_amount', 'logistics.currency']);
+            $headings[] = __('funding.tranche');
             $lines = array_map(fn ($r) => [$r['project'], $r['beneficiary'], $r['career'], $r['city'], __('queues.logistics.status.'.$r['status']),
-                trim(($r['logistics_on'] ?? '').' '.($r['logistics_by'] ?? '')), trim(($r['team_on'] ?? '').' '.($r['team_by'] ?? '')), $r['final_amount'], $r['hold_amount'], $r['currency']], $rows);
+                trim(($r['logistics_on'] ?? '').' '.($r['logistics_by'] ?? '')), trim(($r['team_on'] ?? '').' '.($r['team_by'] ?? '')), $r['final_amount'], $r['hold_amount'], $r['currency'], $r['tranche']], $rows);
         }
 
         return $export->stream(TableExport::format($request->query('format')), $which.'-queue-'.now()->format('Y-m-d'), $headings, $lines, [], app()->isLocale('ar'));

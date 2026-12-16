@@ -10,6 +10,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\Agenda\ActivityProof;
 use App\Services\Applications\ApplicationService;
 use App\Services\ProjectNumberAllocator;
+use App\Support\AccountLabel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,8 +19,7 @@ use Illuminate\Validation\ValidationException;
  * X13.4 the logistics queue (plan approved 14 Dec 2026): a row per project whose purchase is under way. It appears by itself when a
  * disbursement order or a handover is planned in the agenda, or when a disbursement request is saved (from 15 Dec 2026 on), and carries
  * the project's purchase request and disbursement request. Two ticks: first logistics (`logistics_queue.manage`), then the micro team
- * (`lifecycle.accept`, the city manager who gives the final decision after legal and logistics) with the final amount and the hold amount. The row is done only after both. The funding tranche and its balance
- * come with X13.5. The purchasing papers and the disbursement request are printed from the row (each keeps its own rights).
+ * (`lifecycle.accept`, the city manager who gives the final decision after legal and logistics) with the final amount and the hold amount. The row is done only after both. The final tick also links the project to a funding tranche of the city (X13.5): the amount must fit the tranche's balance, in the same currency. The purchasing papers and the disbursement request are printed from the row (each keeps its own rights).
  */
 final class LogisticsQueue
 {
@@ -30,7 +30,7 @@ final class LogisticsQueue
     /** Papers printed from the row: key => [route, paper]. */
     public const PAPERS = ['purchase-request' => 'purchase', 'price-quote' => 'purchase', 'equipment-receipt' => 'purchase', 'disbursement-request' => 'finance'];
 
-    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit) {}
+    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private FundingTranches $tranches) {}
 
     /** @return Collection<int, object> cities where the account sees the queue (logistics, or the team that gives the second tick) */
     public function cities(WebAccount $account): Collection
@@ -117,6 +117,7 @@ final class LogisticsQueue
             ->leftJoin('careers as cr', 'cr.id', '=', 'p.career_id')
             ->leftJoin('project_applicants as pa', fn ($j) => $j->on('pa.project_id', '=', 'p.id')->where('pa.role', ApplicationService::BENEFICIARY)->whereNull('pa.deleted_at'))
             ->leftJoin('people as pe', 'pe.id', '=', 'pa.person_id')
+            ->leftJoin('funding_tranches as ft', 'ft.id', '=', 'i.funding_tranche_id')->leftJoin('donors as fd', 'fd.id', '=', 'ft.donor_id')
             ->leftJoin('web_accounts as lb', 'lb.id', '=', 'i.logistics_done_by_account_id')->leftJoin('web_accounts as tb', 'tb.id', '=', 'i.team_done_by_account_id')
             ->whereNull('i.deleted_at')->whereIn('i.city_id', $cities)
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
@@ -128,7 +129,7 @@ final class LogisticsQueue
             }))
             ->orderByRaw('CASE WHEN i.team_done_on IS NULL THEN 0 ELSE 1 END')->orderBy('i.id')->limit(2000)
             ->get(['i.*', 'p.project_number', 'c.code', 'c.name_ar as city_ar', 'c.name_en as city_en', 'cr.name_ar as career_ar', 'cr.name_en as career_en',
-                'pe.first_name', 'pe.last_name', 'pe.father_name', 'lb.username as logistics_by', 'lb.display_name_ar as logistics_by_ar', 'tb.username as team_by', 'tb.display_name_ar as team_by_ar']);
+                'pe.first_name', 'pe.last_name', 'pe.father_name', 'lb.username as logistics_by', 'lb.display_name_ar as logistics_by_ar', 'tb.username as team_by', 'tb.display_name_ar as team_by_ar', 'ft.tranche_number as tranche_number', 'fd.name_ar as tranche_donor_ar', 'fd.name_en as tranche_donor_en']);
         $en = app()->isLocale('en');
 
         return $rows->map(function ($r) use ($account, $en) {
@@ -140,8 +141,10 @@ final class LogisticsQueue
                 'beneficiary' => trim(implode(' ', array_filter([$r->first_name, $r->father_name, $r->last_name]))) ?: null,
                 'career' => $en && $r->career_en ? $r->career_en : $r->career_ar,
                 'has_request' => $r->purchase_request_id !== null, 'has_disbursement' => $r->disbursement_request_id !== null,
-                'logistics_on' => $r->logistics_done_on ? substr((string) $r->logistics_done_on, 0, 10) : null, 'logistics_by' => $r->logistics_by === null ? null : \App\Support\AccountLabel::of($r->logistics_by, $r->logistics_by_ar),
-                'team_on' => $r->team_done_on ? substr((string) $r->team_done_on, 0, 10) : null, 'team_by' => $r->team_by === null ? null : \App\Support\AccountLabel::of($r->team_by, $r->team_by_ar),
+                'logistics_on' => $r->logistics_done_on ? substr((string) $r->logistics_done_on, 0, 10) : null, 'logistics_by' => $r->logistics_by === null ? null : AccountLabel::of($r->logistics_by, $r->logistics_by_ar),
+                'team_on' => $r->team_done_on ? substr((string) $r->team_done_on, 0, 10) : null, 'team_by' => $r->team_by === null ? null : AccountLabel::of($r->team_by, $r->team_by_ar),
+                'tranche_id' => $r->funding_tranche_id === null ? null : (int) $r->funding_tranche_id,
+                'tranche' => $r->tranche_number === null ? null : ($en && $r->tranche_donor_en ? $r->tranche_donor_en : $r->tranche_donor_ar).' · '.$r->tranche_number,
                 'final_amount' => $r->final_amount, 'hold_amount' => $r->hold_amount, 'currency' => $r->currency,
                 'can_logistics' => $this->access->check($account, (int) $r->city_id, 'logistics_queue.manage'),
                 'can_team' => $this->access->check($account, (int) $r->city_id, 'lifecycle.accept'),
@@ -174,8 +177,14 @@ final class LogisticsQueue
             details: [['field' => 'logistics', 'before' => null, 'after' => now()->toDateString()]]);
     }
 
-    /** The second tick: the micro team writes the final amount and the hold amount; the row is then done. */
-    public function tickTeam(WebAccount $account, int $id, array $data): void
+    /**
+     * The second tick: the city manager writes the final amount and the hold amount and chooses the funding tranche; the row is then done.
+     * The tranche must be the city's, in the same currency, with enough balance (refused otherwise). A city that has no tranche in that
+     * currency yet may still tick without one (said on the page), so the queue is not stopped before the project manager enters them.
+     *
+     * @return array{tranche: ?string, after: ?float, currency: string, near: bool, warned: int} what the page says after the tick
+     */
+    public function tickTeam(WebAccount $account, int $id, array $data): array
     {
         $row = $this->row($account, $id, 'lifecycle.accept');
         $row->logistics_done_on === null && throw ValidationException::withMessages(['team' => __('queues.logistics.errors.first')]);
@@ -189,10 +198,35 @@ final class LogisticsQueue
         $currency = (string) ($data['currency'] ?? '');
         in_array($currency, self::CURRENCIES, true) || $errors['team.currency'] = __('queues.logistics.errors.currency');
         $errors !== [] && throw ValidationException::withMessages($errors);
-        DB::table('logistics_queue_items')->where('id', $id)->update(['final_amount' => $final, 'hold_amount' => $hold ?? 0, 'currency' => $currency,
-            'team_done_on' => now()->toDateString(), 'team_done_by_account_id' => $account->id, 'updated_at' => now()]);
+
+        $tranche = (int) ($data['tranche'] ?? 0);
+        $available = $this->tranches->options((int) $row->city_id, $currency);
+        $tranche === 0 && $available !== [] && throw ValidationException::withMessages(['team.tranche' => __('funding.errors.tranche_needed')]);
+
+        $result = DB::transaction(function () use ($row, $id, $account, $final, $hold, $currency, $tranche) {
+            $fit = null;
+            if ($tranche > 0) {
+                // Two ticks at once must not both pass the balance check.
+                DB::table('funding_tranches')->where('id', $tranche)->lockForUpdate()->value('id');
+                $fit = $this->tranches->assertFits($tranche, (int) $row->city_id, $currency, (float) $final, (int) $row->project_id, $id);
+            }
+            DB::table('logistics_queue_items')->where('id', $id)->update(['final_amount' => $final, 'hold_amount' => $hold ?? 0, 'currency' => $currency, 'funding_tranche_id' => $tranche > 0 ? $tranche : null,
+                'team_done_on' => now()->toDateString(), 'team_done_by_account_id' => $account->id, 'updated_at' => now()]);
+
+            return $fit;
+        });
+        $label = null;
+        $warned = 0;
+        if ($tranche > 0) {
+            $label = collect($this->tranches->options((int) $row->city_id))->firstWhere('id', $tranche)['label'] ?? null;
+            $project = DB::table('projects')->where('id', $row->project_id)->first(['id', 'project_number', 'city_id']);
+            $warned = $this->tranches->warn($tranche, $project, $account->id);
+        }
         $this->audit->record($account->id, 'logistics_queue.ticked', 'succeeded', (int) $row->city_id, subjectType: 'application_entity', subjectId: (int) $row->project_id,
-            details: [['field' => 'final_amount', 'before' => null, 'after' => $final.' '.$currency], ['field' => 'hold_amount', 'before' => null, 'after' => ($hold ?? '0').' '.$currency]]);
+            details: [['field' => 'final_amount', 'before' => null, 'after' => $final.' '.$currency], ['field' => 'hold_amount', 'before' => null, 'after' => ($hold ?? '0').' '.$currency],
+                ['field' => 'funding_tranche', 'before' => null, 'after' => $label ?? '—']]);
+
+        return ['tranche' => $label, 'after' => $result['after'] ?? null, 'currency' => $currency, 'near' => $tranche > 0 && $this->tranches->balance($tranche)['near'], 'warned' => $warned];
     }
 
     public function delete(WebAccount $account, int $id): void

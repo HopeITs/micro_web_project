@@ -19,6 +19,7 @@ use App\Http\Controllers\FamiliesController;
 use App\Http\Controllers\FamiliesExportController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\FollowBoardController;
+use App\Http\Controllers\FundingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KoboController;
 use App\Http\Controllers\LegalPaperController;
@@ -236,6 +237,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/legal-queue', [QueueController::class, 'legal'])->name('legal-queue.index');
             Route::get('/legal-queue/{item}/print/{paper}', [QueueController::class, 'printLegal'])->whereNumber('item')->where('paper', '[a-z-]+')->name('legal-queue.print');
             Route::get('/logistics-queue', [QueueController::class, 'logistics'])->name('logistics-queue.index');
+            // X13.5: the funding tranches (FundingPage rechecks funding.manage per city); the balance check is at the logistics queue's final tick.
+            Route::get('/funding', [FundingController::class, 'index'])->name('funding.index');
+            Route::get('/funding/export', [FundingController::class, 'export'])->middleware('throttle:10,1')->name('funding.export');
             Route::get('/queues/export', [QueueController::class, 'export'])->middleware('throttle:10,1')->name('queues.export');
             Route::get('/plan/export', [PlanController::class, 'export'])->middleware('throttle:10,1')->name('plan.export');
             Route::get('/follow/export', [FollowBoardController::class, 'export'])->middleware('throttle:10,1')->name('follow.export');

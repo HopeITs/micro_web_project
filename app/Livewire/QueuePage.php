@@ -9,6 +9,7 @@ use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
 use App\Services\Papers\PaperSettings;
 use App\Services\ProjectNumberAllocator;
+use App\Services\Queues\FundingTranches;
 use App\Services\Queues\LegalQueue;
 use App\Services\Queues\LogisticsQueue;
 use Illuminate\Contracts\View\View;
@@ -51,8 +52,8 @@ class QueuePage extends Component
     /** The row whose second tick (micro team) is being filled. */
     public ?int $ticking = null;
 
-    /** @var array{final_amount: string, hold_amount: string, currency: string} */
-    public array $team = ['final_amount' => '', 'hold_amount' => '', 'currency' => 'USD'];
+    /** @var array{final_amount: string, hold_amount: string, currency: string, tranche: string} */
+    public array $team = ['final_amount' => '', 'hold_amount' => '', 'currency' => 'USD', 'tranche' => ''];
 
     public bool $adding = false;
 
@@ -179,14 +180,21 @@ class QueuePage extends Component
         $this->resetErrorBag();
         $this->ticking = $id;
         $this->printing = null;
-        $this->team = ['final_amount' => '', 'hold_amount' => '', 'currency' => 'USD'];
+        $this->team = ['final_amount' => '', 'hold_amount' => '', 'currency' => 'USD', 'tranche' => ''];
     }
 
     public function saveTeam(): void
     {
         $this->resetErrorBag();
-        app(LogisticsQueue::class)->tickTeam(auth()->user(), (int) $this->ticking, $this->team);
+        $done = app(LogisticsQueue::class)->tickTeam(auth()->user(), (int) $this->ticking, $this->team);
         $this->notice = __('queues.logistics.tick2_saved');
+        if ($done['tranche'] !== null) {
+            // Safety notice: the link and the balance left are said, and a balance near zero is flagged (the project manager is told too).
+            $this->notice .= ' '.__('funding.linked', ['tranche' => $done['tranche'], 'balance' => app(FundingTranches::class)->money((float) $done['after']), 'currency' => $done['currency']]);
+            $done['near'] && $this->notice .= ' '.__('funding.near_said', ['n' => $done['warned']]);
+        } else {
+            $this->notice .= ' '.__('funding.unlinked');
+        }
         $this->ticking = null;
     }
 
@@ -284,7 +292,8 @@ class QueuePage extends Component
         }
 
         return view('livewire.queue-page', ['rows' => $rows, 'listBar' => $listBar, 'window' => $window,
-            'ticked' => $this->ticking === null ? null : collect($all)->firstWhere('id', $this->ticking),
+            'ticked' => $ticked = $this->ticking === null ? null : collect($all)->firstWhere('id', $this->ticking),
+            'trancheOptions' => $ticked === null ? [] : app(FundingTranches::class)->options((int) $ticked['city_id'], $this->team['currency']),
             'noLawyer' => $this->queue === 'legal' ? $cityList->filter(fn ($c) => PaperSettings::signatory((int) $c->id, 'legal_representative') === null)
                 ->map(fn ($c) => $en && $c->name_en ? $c->name_en : $c->name_ar)->values()->all() : []]);
     }

@@ -63,7 +63,8 @@
                         @else
                             <td data-label="{{ __('queues.logistics.tick1') }}">@if($r['logistics_on'])✓ <span class="ltr num">{{ $r['logistics_on'] }}</span> · {{ $r['logistics_by'] }}@else — @endif</td>
                             <td data-label="{{ __('queues.logistics.tick2') }}">@if($r['team_on'])✓ <span class="ltr num">{{ $r['team_on'] }}</span> · {{ $r['team_by'] }}
-                                <div class="muted"><span class="num">{{ $r['final_amount'] }}</span> + <span class="num">{{ $r['hold_amount'] }}</span> {{ $r['currency'] }}</div>@else — @endif</td>
+                                <div class="muted"><span class="num">{{ $r['final_amount'] }}</span> + <span class="num">{{ $r['hold_amount'] }}</span> {{ $r['currency'] }}</div>
+                                @if($r['tranche'])<div class="muted" data-row-tranche>{{ __('funding.tranche') }}: {{ $r['tranche'] }}</div>@endif @else — @endif</td>
                         @endif
                         <td data-label="{{ __('queues.state') }}"><x-hc.badge :tone="$tone[$r['status']]">{{ __($statusKey.$r['status']) }}</x-hc.badge>
                             @if($legal && $r['printed_at'])<div class="muted" data-printed>{{ __('queues.legal.printed_by', ['at' => $r['printed_at'], 'by' => $r['printed_by']]) }}</div>@endif
@@ -128,8 +129,23 @@
                     <input id="qt-hold" class="hc-input num" inputmode="decimal" wire:model="team.hold_amount" data-hold>
                 </x-hc.field>
                 <x-hc.field :label="__('queues.logistics.currency')" for="qt-cur" :error="$errors->first('team.currency')">
-                    <select id="qt-cur" class="hc-select" wire:model="team.currency">@foreach(\App\Services\Queues\LogisticsQueue::CURRENCIES as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach</select>
+                    <select id="qt-cur" class="hc-select" wire:model.live="team.currency">@foreach(\App\Services\Queues\LogisticsQueue::CURRENCIES as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach</select>
                 </x-hc.field>
+                <x-hc.field :label="__('funding.tranche')" for="qt-tranche" :error="$errors->first('team.tranche')" :hint="__('funding.tranche_hint')">
+                    <select id="qt-tranche" class="hc-select" wire:model="team.tranche" data-tranche>
+                        <option value="">{{ __('funding.none_chosen') }}</option>
+                        @foreach($trancheOptions as $o)
+                            <option value="{{ $o['id'] }}" @disabled($o['empty'])>{{ $o['label'] }} — {{ __('funding.balance') }}: {{ number_format($o['balance'], 2) }} {{ $o['currency'] }}@if($o['expired']) ({{ __('funding.expired') }})@endif</option>
+                        @endforeach
+                    </select>
+                </x-hc.field>
+                @if($trancheOptions === [])
+                    <x-hc.alert type="warning" data-no-tranche>{{ __('funding.no_tranche_in_currency', ['currency' => $this->team['currency']]) }}</x-hc.alert>
+                @else
+                    @php($chosen = collect($trancheOptions)->firstWhere('id', (int) $this->team['tranche']))
+                    @if($chosen && $chosen['near'])<x-hc.alert type="warning" data-tranche-near>{{ __('funding.near_warning', ['balance' => number_format($chosen['balance'], 2), 'currency' => $chosen['currency']]) }}</x-hc.alert>@endif
+                    @if($chosen && $chosen['expired'])<x-hc.alert type="warning" data-tranche-expired>{{ __('funding.expired_warning') }}</x-hc.alert>@endif
+                @endif
                 @error('team')<x-hc.alert type="danger">{{ $message }}</x-hc.alert>@enderror
                 <div class="hc-form-actions">
                     <x-hc.button type="submit" wire:loading.attr="disabled" data-team-save>{{ __('queues.logistics.tick2_do') }}</x-hc.button>

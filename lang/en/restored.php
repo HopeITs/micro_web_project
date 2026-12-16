@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'preview_title' => 'Preview Excel materials', 'preview_hint' => 'Materials from the source workbook for preview. Differing source values remain visible; preview rows do not count as warehouse stock or recorded transactions until the import is approved.',
+    'preview_state' => 'Source status', 'preview_prices' => 'Original price values', 'preview_state_conflict' => 'The sources differ; no status was selected automatically.',
+    'preview_unit_review' => 'Unit needs review', 'preview_search' => 'Search', 'preview_clear' => 'Clear search',
+    'preview_empty' => 'No matching rows, or the private preview has not been uploaded yet.',
+    'preview_unknown_name' => 'Name missing in source',
     'title' => 'Restored items',
     'intro' => 'Track recovered materials, available quantities and their reuse.',
     'add' => 'Add restored items',

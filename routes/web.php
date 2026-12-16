@@ -144,6 +144,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/restored-items', [RestoredItemsController::class, 'index'])->name('restored.index');
             Route::get('/projects/{project}/restored-items', [RestoredItemsController::class, 'project'])->whereNumber('project')->name('restored.project');
             Route::get('/restored-items/add', [RestoredItemsController::class, 'create'])->name('restored.create');
+            Route::get('/restored-items/preview', [RestoredItemsController::class, 'preview'])->name('restored.preview');
             Route::get('/restored-items/dispose', [RestoredItemsController::class, 'batch'])->name('restored.batch');
             Route::get('/restored-items/export/{token}', [RestoredItemsController::class, 'export'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('restored.export');
             Route::get('/restored-items/{item}', [RestoredItemsController::class, 'show'])->whereNumber('item')->name('restored.show');

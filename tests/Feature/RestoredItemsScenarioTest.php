@@ -13,11 +13,14 @@ use App\Services\Lifecycle\LifecycleService;
 use App\Services\Papers\FinancePaper;
 use App\Services\Papers\SaleContractPaper;
 use App\Services\RestoredItems\RestoredItemsService;
+use App\Services\RestoredItems\RestoredWorkbookPreview;
 use App\Support\CityContext;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\RestoredMaterialCategoriesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -539,6 +542,70 @@ class RestoredItemsScenarioTest extends TestCase
         $this->assertSame(1, Livewire::test(RestoredItemsList::class)->viewData('listBar')['tabs'][0]['count']);
         $service->recover($account, $project->id, [$this->recovery($this->purchase($project, 1), 1)], $this->operation());
         $this->assertSame(2, Livewire::test(RestoredItemsList::class)->viewData('listBar')['tabs'][0]['count']);
+    }
+
+    public function test_project_selection_starts_one_row_closes_results_and_saves_back_to_the_list(): void
+    {
+        $this->account();
+        $project = $this->project();
+        $page = Livewire::test(RestoredItemsEditor::class)->set('search', '1000')->call('chooseProject', (int) $project->id)
+            ->assertSet('search', '')->assertSet('projectId', (int) $project->id);
+        $this->assertCount(1, $page->get('rows'));
+        $this->assertSame([], $page->viewData('projectResults'));
+        $page->set('rows.0.item_name', 'مادة إدخال سريع')->set('rows.0.quantity', '3')->call('saveRecovery')->assertHasNoErrors()
+            ->assertRedirect(route('restored.index', ['locale' => app()->getLocale()]));
+        $purchase = DB::table('purchases')->where('project_id', $project->id)->where('item_name', 'مادة إدخال سريع')->first();
+        $this->assertSame(3, (int) $purchase->quantity);
+        $this->assertTrue((bool) $purchase->is_historical);
+        $this->assertNull($purchase->price);
+    }
+
+    public function test_changing_project_discards_previous_unsaved_rows_and_target_selection_closes_results(): void
+    {
+        $this->account('administrator');
+        $source = $this->project();
+        $target = $this->project('ALP');
+        $page = Livewire::test(RestoredItemsEditor::class)->call('chooseProject', (int) $source->id)
+            ->set('rows.0.item_name', 'مسودة للمشروع الأول')->call('changeProject')
+            ->assertSet('projectId', null)->assertSet('rows', []);
+        $page->call('chooseProject', (int) $target->id)->assertSet('rows.0.item_name', '');
+        $page->set('targetSearch', '1000')->call('chooseTarget', (int) $source->id)->assertSet('targetSearch', '');
+        $this->assertSame([], $page->viewData('targetResults'));
+    }
+
+    public function test_workbook_reference_categories_are_added_once_without_overwriting_existing_choices(): void
+    {
+        DB::table('purchasing_categories')->insert(['name_ar' => 'مفروشات', 'name_en' => 'Existing label', 'is_active' => false, 'sort_order' => 100]);
+        $this->seed(RestoredMaterialCategoriesSeeder::class);
+        $count = DB::table('purchasing_categories')->count();
+        $this->seed(RestoredMaterialCategoriesSeeder::class);
+        $this->assertSame($count, DB::table('purchasing_categories')->count());
+        $this->assertSame(10, DB::table('purchasing_categories')->whereIn('name_ar', array_keys(RestoredMaterialCategoriesSeeder::CATEGORIES))->count());
+        $this->assertDatabaseHas('purchasing_categories', ['name_ar' => 'مفروشات', 'name_en' => 'Existing label', 'is_active' => false]);
+    }
+
+    public function test_workbook_preview_is_read_only_scoped_and_rejects_stale_project_mapping(): void
+    {
+        Storage::fake('local');
+        $admin = $this->account('administrator');
+        $dam = $this->project('DAM');
+        $alp = $this->project('ALP');
+        $rows = [];
+        foreach ([$dam, $alp] as $project) {
+            $rows[] = ['project_id' => (int) $project->id, 'project_number' => (string) $project->project_number,
+                'city_code' => DB::table('cities')->where('id', $project->city_id)->value('code'),
+                'item_name' => 'معاينة اختبار', 'description' => '', 'category' => '', 'quantity' => 1, 'states' => ['بالمستودع'], 'prices' => []];
+        }
+        $rows[] = array_replace($rows[0], ['project_number' => '99999999']);
+        Storage::disk('local')->put('restored-items-preview/current.json', json_encode(['preview_only' => true, 'rows' => $rows], JSON_THROW_ON_ERROR));
+        $counts = [DB::table('purchases')->count(), DB::table('restored_items')->count(), DB::table('restored_dispositions')->count()];
+        $preview = app(RestoredWorkbookPreview::class);
+        $this->assertCount(2, $preview->rows($admin));
+        $reader = app(AccountProvisioner::class)->createPlain('preview.dam', 'preview.dam@hcsyria.org', Hash::make('synthetic-preview-password'), 'test:preview');
+        app(AccessRoles::class)->assign($reader, (int) $dam->city_id, 'data-entry', 'test:preview');
+        $visible = $preview->rows($reader);
+        $this->assertSame([(int) $dam->id], $visible->pluck('project_id')->all());
+        $this->assertSame($counts, [DB::table('purchases')->count(), DB::table('restored_items')->count(), DB::table('restored_dispositions')->count()]);
     }
 
     public function test_excel_download_is_a_valid_workbook_of_the_filtered_materials(): void

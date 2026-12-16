@@ -1,0 +1,48 @@
+.ri-editor { display: grid; gap: 20px; }
+.ri-editor .hc-field { min-width: 0; align-self: start; }
+.ri-editor .hc-label { display: block; margin-block-end: 8px; line-height: 1.5; }
+.ri-editor .hc-input, .ri-editor .hc-select { width: 100%; min-width: 0; }
+.ri-project-results { display: grid; gap: 0; max-height: 320px; overflow-y: auto; margin-block-start: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ri-project-option { display: grid; gap: 4px; width: 100%; min-width: 0; padding: 12px 14px; border: 0; border-block-end: 1px solid var(--line); background: transparent; color: var(--ink); text-align: start; cursor: pointer; white-space: normal; overflow-wrap: anywhere; font: inherit; }
+.ri-project-option:last-child { border-block-end: 0; }
+.ri-project-option:hover, .ri-project-option:focus-visible { background: var(--surface-2); outline: 2px solid var(--brand); outline-offset: -2px; }
+.ri-project-option small { color: var(--muted); line-height: 1.5; }
+.ri-selected-project { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ri-selected-project p { margin: 4px 0 0; color: var(--muted); }
+.ri-entry-row { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.ri-entry-row + .ri-entry-row { margin-block-start: 12px; }
+.ri-row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
+.ri-row-head h2 { margin: 0; font-size: 1rem; }
+.ri-entry-core { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(140px, 1fr) minmax(90px, .6fr) minmax(150px, 1fr); gap: 16px; align-items: start; }
+.ri-entry-description { grid-column: 1 / -1; }
+.ri-entry-source { margin-block-end: 16px; }
+.ri-entry-extra { margin-block-start: 16px; border-block-start: 1px solid var(--line); padding-block-start: 12px; }
+.ri-entry-extra summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.ri-entry-extra[open] summary { margin-block-end: 16px; }
+.ri-detail-grid, .ri-dispose-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.ri-target-picker, .ri-full-field { grid-column: 1 / -1; min-width: 0; }
+.ri-dispose-material { display: grid; grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) minmax(140px, 1fr); gap: 18px; align-items: start; padding: 16px; margin-block: 16px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.ri-dispose-material p { margin: 0; overflow-wrap: anywhere; }
+.ri-dispose-material small { display: block; color: var(--muted); margin-block-start: 6px; }
+.ri-entry-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 16px; }
+.ri-preview-bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; padding: 16px; }
+.ri-preview-bar .hc-field { flex: 1 1 220px; }
+.ri-preview-table { min-width: 1000px; }
+.ri-preview-table td, .ri-preview-table th { white-space: normal; }
+.ri-preview-table td:first-child { min-width: 280px; max-width: 420px; overflow-wrap: anywhere; }
+.ri-preview-table td p { margin: 4px 0; }
+.ri-list .hc-table { min-width: 1380px; table-layout: auto; }
+.ri-list .hc-table td:has(a[href*="/restored-items/"]), .ri-list .hc-table th[wire\:key="th-item"] { min-width: 300px; width: 26%; max-width: 440px; }
+.ri-list .hc-table td:has(a[href*="/restored-items/"]) .row-link, .ri-list .hc-table td:has(a[href*="/restored-items/"]) span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.6; }
+@media (max-width: 1000px) { .ri-entry-core { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+    .ri-entry-core, .ri-detail-grid, .ri-dispose-grid, .ri-dispose-material { grid-template-columns: minmax(0, 1fr); }
+    .ri-selected-project { align-items: start; }
+    .ri-entry-row { padding: 14px; }
+    .ri-entry-actions { align-items: stretch; }
+    .ri-entry-actions .hc-btn { flex: 1 1 180px; }
+    .ri-list .hc-table { min-width: 0; }
+    .ri-preview-table { min-width: 0; }
+    .ri-preview-table td:first-child { min-width: 0; max-width: none; }
+    .ri-list .hc-table td:has(a[href*="/restored-items/"]) { min-width: 0; max-width: none; width: auto; }
+}

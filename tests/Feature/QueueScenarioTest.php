@@ -99,6 +99,27 @@ class QueueScenarioTest extends TestCase
         }
     }
 
+    public function test_suggestions_are_only_from_the_cities_the_account_holds_the_queue_in(): void
+    {
+        [$project, $number, $city] = $this->project(1);
+        $digits = (string) DB::table('projects')->where('id', $project)->value('project_number');
+        // The same number exists in another city: the lawyer of one city never sees it.
+        $other = (int) DB::table('cities')->where('id', '<>', $city)->value('id');
+        $twin = (int) DB::table('projects')->where('id', $project)->first()->id;
+        $clone = (array) DB::table('projects')->where('id', $project)->first();
+        unset($clone['id']);
+        $clone['city_id'] = $other;
+        DB::table('projects')->where('city_id', $other)->where('project_number', $clone['project_number'])->doesntExist() && DB::table('projects')->insert($clone);
+        $lawyer = $this->account('role.legal');
+        DB::table('account_city_capabilities')->where('account_id', $lawyer->id)->where('capability', 'legal_queue.manage')->where('city_id', '<>', $city)->delete();
+        $this->actingAs($lawyer->fresh());
+        $page = Livewire::test(QueuePage::class, ['queue' => 'legal'])->call('openAdd')->set('projectQ', $digits);
+        $page->assertSeeHtml('data-pick="'.$twin.'"');
+        $foreign = DB::table('projects')->where('city_id', $other)->where('project_number', $digits)->value('id');
+        $foreign !== null && $page->assertDontSeeHtml('data-pick="'.$foreign.'"');
+        $foreign !== null && $page->call('pickProjectResult', (int) $foreign)->assertHasErrors('projectPick');
+    }
+
     public function test_the_lawyer_adds_a_clearance_and_a_check_by_hand(): void
     {
         [$project, $number] = $this->project(1);

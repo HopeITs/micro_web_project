@@ -96,6 +96,28 @@ class ProfessionMeetingForm extends Component
         $this->state['attendees'][] = ['project' => $project, 'name' => $name, 'speciality' => ''];
     }
 
+    /** The attendee row whose project box is being typed in (a path under `state`, e.g. `attendees.2` or `part.14.0`). */
+    public ?string $activeRow = null;
+
+    public function focusRow(string $path): void
+    {
+        abort_unless(preg_match('/\A(attendees\.\d{1,3}|part\.\d{1,4}\.\d{1,3})\z/', $path) === 1, 422);
+        $this->activeRow = $path;
+    }
+
+    /** A suggestion was clicked: the row takes the project and, when its name is empty, the beneficiary's name. */
+    public function pickRow(string $path, string $project): void
+    {
+        abort_if($this->locked, 422);
+        $this->focusRow($path);
+        $careerIds = array_map('intval', $this->state['careerIds'] ?? []);
+        $hit = app(ProfessionMeetingService::class)->beneficiaries(auth()->user(), $this->city, $careerIds, $project)->firstWhere('project', $project);
+        abort_if($hit === null, 422);
+        data_set($this->state, $path.'.project', $hit->project);
+        trim((string) data_get($this->state, $path.'.name', '')) === '' && data_set($this->state, $path.'.name', $hit->name);
+        $this->activeRow = null;
+    }
+
     public function saveDraft(): void
     {
         $this->persist(false);
@@ -144,6 +166,9 @@ class ProfessionMeetingForm extends Component
             'canDelete' => $this->meetingId !== null && $access->check($account, $this->city, 'profession_meetings.delete') && (! $this->locked || $access->check($account, $this->city, 'accounts.manage')),
             'canReopen' => $this->locked && $access->check($account, $this->city, 'accounts.manage'),
             'beneficiaries' => $beneficiaries,
+            'activeRow' => $this->activeRow,
+            'rowHits' => $this->activeRow === null || trim((string) data_get($this->state, $this->activeRow.'.project', '')) === '' ? collect()
+                : $service->beneficiaries($account, $this->city, $careerIds, mb_substr((string) data_get($this->state, $this->activeRow.'.project'), 0, 60))->take(6),
             // The table follows its search box; the project-number suggestions above keep the unsearched list.
             'eligible' => trim($this->beneficiarySearch) === '' ? $beneficiaries : $service->beneficiaries($account, $this->city, $careerIds, mb_substr($this->beneficiarySearch, 0, 100)),
         ]);

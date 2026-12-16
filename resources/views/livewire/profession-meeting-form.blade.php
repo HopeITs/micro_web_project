@@ -119,7 +119,7 @@
                 @elseif($q->answer_type === 'participant_table')
                     @foreach($state['part'][$q->id] ?? [] as $i => $row)
                         <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
-                            <input class="hc-input ltr" style="width:9rem" list="meeting-projects" placeholder="{{ __('field.meeting.project') }}" wire:model="state.part.{{ $q->id }}.{{ $i }}.project" @disabled($dis)>
+                            @include('livewire.partials.meeting-project-input', ['path' => 'part.'.$q->id.'.'.$i])
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model="state.part.{{ $q->id }}.{{ $i }}.name" @disabled($dis)>
                             <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model="state.part.{{ $q->id }}.{{ $i }}.speciality" @disabled($dis)>
                             @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" wire:click="removeRow('part', {{ $i }}, {{ $q->id }})" wire:confirm="{{ __('people.confirm_delete_row') }}" aria-label="{{ __('field.meeting.remove') }}"/>@endif
@@ -139,7 +139,7 @@
         <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong> / <span class="num">{{ $att }}</span></p>
         @foreach($state['attendees'] ?? [] as $i => $row)
             <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="att-{{ $i }}">
-                <input class="hc-input ltr" style="width:9rem" list="meeting-projects" placeholder="{{ __('field.meeting.project') }}" wire:model="state.attendees.{{ $i }}.project" @disabled($dis)>
+                @include('livewire.partials.meeting-project-input', ['path' => 'attendees.'.$i])
                 <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model="state.attendees.{{ $i }}.name" @disabled($dis)>
                 <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model="state.attendees.{{ $i }}.speciality" @disabled($dis)>
                 @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" wire:click="removeRow('attendees', {{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}" aria-label="{{ __('field.meeting.remove') }}"/>@endif
@@ -149,7 +149,6 @@
         <div class="hc-field" style="margin-block-start:16px"><label class="hc-label" for="m-notes">{{ __('field.meeting.notes') }}</label><textarea id="m-notes" class="hc-input" rows="3" wire:model="state.notes" @disabled($dis)></textarea></div>
     </x-hc.card>
 
-    <datalist id="meeting-projects">@foreach($beneficiaries as $b)<option value="{{ $b->project }}">{{ $b->name }}</option>@endforeach</datalist>
     <x-hc.card style="margin-block-end:16px">
         <h2 class="hc-h2">{{ __('field.meeting.eligibility') }}</h2>
         <p class="muted">{{ __('field.meeting.eligibility_hint') }}</p>

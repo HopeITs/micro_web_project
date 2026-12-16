@@ -148,6 +148,12 @@ class ProfessionMeetingScenarioTest extends TestCase
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->assertSee($project->display)
             ->call('addAttendee', $project->display, 'مستفيد')->assertSet('state.attendees.0.project', $project->display);
 
+        // The row's project box suggests by a bare number and picks with a click (the shared way to choose a project).
+        $bare = preg_replace('/\\D/', '', $project->display);
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('addRow', 'attendees')
+            ->call('focusRow', 'attendees.0')->set('state.attendees.0.project', $bare)->assertSeeHtml('data-pick-row="'.$project->display.'"')
+            ->call('pickRow', 'attendees.0', $project->display)->assertSet('state.attendees.0.project', $project->display);
+
         $state = $this->complete($project);
         $state['attendees'][1]['project'] = 'ZZZ-9999';
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveFinal')->assertHasErrors('project');

@@ -42,6 +42,13 @@ final class AccessRoles
         'logistics' => [...self::READ, 'restored.view', 'restored.manage', 'reports.export', ...self::TASKS, 'logistics_queue.manage', 'purchasing.view', 'purchasing.manage', 'complaints.manage', 'complaints.reply'],
         'media' => [...self::READ, ...self::TASKS, 'papers.manage'],
         'guest' => self::READ,
+        // X13 (owner, 16 Dec 2026): sees everything in a city and pulls any report or search, changes nothing. Assigned in every city to the general viewers.
+        // No `people.manage`, so the national number and mobile stay hidden from it (rule of 30 Nov 2026).
+        'national_viewer' => [
+            'projects.view', 'attachments.download', 'people.view', 'applications.view', 'assessments.view', 'finance.view', 'executive_files.view', 'purchasing.view', 'special_cases.view',
+            'visits.view', 'me_visits.view', 'profession_meetings.view', 'tasks.view', 'notifications.view', 'restored.view', 'reports.export', 'finance.export', 'visits.statistics',
+            'attachments.personal', 'attachments.legal', 'attachments.financial',
+        ],
         // Duties the desktop kept as flags on a user (IsME, IsCommunication); IsCashier maps to the financial role.
         'monitoring' => [
             'projects.view', 'applications.view', 'visits.view', 'visits.manage', 'me_visits.view', 'me_visits.manage', 'special_cases.view',

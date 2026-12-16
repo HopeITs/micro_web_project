@@ -22,3 +22,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-16 | Claude | dedaaa0 | start — project-first agenda form, project step guide, registrations; no migration |
 | 2026-12-16 | Claude | 1ff9727 | end — online: project page guide + activities, form from project with date and guessed activity, record window saved a test church opinion (ALP-444, activity 8), log clean |
 | 2026-12-16 | Claude | 8d9a0a5 | start — X13.4 lawyer and logistics queues; no migration; then staff:sync-export-roles and CSS build |
+| 2026-12-16 | Claude | 05903b8 | end — online: lawyer queue (row, print window, paper opens, done refused without contract) and logistics queue (two ticks) checked as administrator, Arabic and English; capabilities granted (119 grants); log clean |

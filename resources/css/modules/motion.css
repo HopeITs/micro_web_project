@@ -8,6 +8,9 @@
     .hc-sidebar { view-transition-name: hc-sidebar; }
     .hc-bottombar { view-transition-name: hc-bottombar; }
     .hc-main { view-transition-name: hc-page; }
+    /* A named element is its own stacking layer: while a side window or dialog is open (it lives inside the page), the page must not
+     * be one, or the window sits UNDER the header and the bottom bar and its title and close button are hidden (found 16 Dec 2026). */
+    body:has(.hc-drawer-root, .hc-modal-root, .fam-drawer-root) .hc-main { view-transition-name: none; }
     ::view-transition-old(hc-page) { animation: hc-page-out .12s ease-in both; }
     ::view-transition-new(hc-page) { animation: hc-page-in .22s var(--ease) .06s both; }
 

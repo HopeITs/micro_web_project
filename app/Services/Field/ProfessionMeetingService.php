@@ -502,7 +502,6 @@ final class ProfessionMeetingService
         $minutes = is_array($s['minutes'] ?? null) ? $s['minutes'] : [];
         foreach ($catalog['sections'] as $section) {
             $text = $this->text($minutes[$section->id] ?? '');
-            ($text !== '' || ! $final) || $reject('minutes', 'minutes');
             $text !== '' && $c['profession_meeting_minutes'][] = ['profession_section_id' => (int) $section->id, 'notes' => $text];
         }
 

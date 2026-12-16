@@ -118,6 +118,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         $complete['challenges'][0]['n'] = '1';
         $complete['comp'][1]['n'] = '4';
         array_pop($complete['attendees']);
+        array_pop($complete['minutes']);
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->set('state', $complete)->call('saveFinal')->assertHasNoErrors();
         $final = DB::table('profession_meetings')->where('id', $meeting->id)->first();
         $this->assertSame('final', $final->record_state);
@@ -125,7 +126,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertSame(1, DB::table('profession_meeting_attendees')->where('profession_meeting_id', $meeting->id)->count());
         $this->assertSame((int) $project->id, (int) DB::table('profession_meeting_participants')->where('profession_meeting_id', $meeting->id)->value('project_id'));
         $this->assertSame(2, DB::table('profession_meeting_brands')->where('profession_meeting_id', $meeting->id)->count());
-        $this->assertSame(5, DB::table('profession_meeting_minutes')->where('profession_meeting_id', $meeting->id)->count());
+        $this->assertSame(4, DB::table('profession_meeting_minutes')->where('profession_meeting_id', $meeting->id)->count());
         $this->assertGreaterThan(8, DB::table('profession_meeting_option_answers')->where('profession_meeting_id', $meeting->id)->count());
 
         // Locked: data entry cannot change it, cannot reopen it; the page says so.

@@ -59,6 +59,12 @@
         <p class="muted" style="margin-block:8px 0">{{ __('field.meeting.absent') }}: <strong class="num">{{ $inv >= $att ? $inv - $att : '—' }}</strong> · {{ __('field.meeting.totals_hint') }}</p>
     </x-hc.card>
 
+    <div x-data="{ panel: 'survey' }">
+        <div class="hc-toolbar" style="gap:8px;margin-block-end:16px" role="group" aria-label="{{ __('field.meeting.title') }}">
+            <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-survey" :aria-pressed="panel === 'survey'" x-on:click="panel = 'survey'">{{ __('field.meeting.survey_tab') }}</button>
+            <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-minutes" :aria-pressed="panel === 'minutes'" x-on:click="panel = 'minutes'">{{ __('field.meeting.minutes') }}</button>
+        </div>
+        <div id="meeting-survey" x-show="panel === 'survey'">
     @foreach($catalog['sections'] as $section)
     <x-hc.card style="margin-block-end:16px">
         <h2 class="hc-h2">{{ $section->label }}</h2>
@@ -140,8 +146,6 @@
                 @endif
             </fieldset>
         @endforeach
-        <div class="hc-field"><label class="hc-label" for="min-{{ $section->id }}">{{ __('field.meeting.minutes') }} — {{ $section->label }}</label>
-            <textarea id="min-{{ $section->id }}" class="hc-input" rows="3" wire:model="state.minutes.{{ $section->id }}" @disabled($dis)></textarea></div>
     </x-hc.card>
     @endforeach
 
@@ -157,7 +161,7 @@
             </div>
         @endforeach
         @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('attendees')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
-        <div class="hc-field" style="margin-block-start:16px"><label class="hc-label" for="m-notes">{{ __('field.meeting.notes') }}</label><textarea id="m-notes" class="hc-input" rows="3" wire:model="state.notes" @disabled($dis)></textarea></div>
+
     </x-hc.card>
 
     <datalist id="meeting-projects">@foreach($beneficiaries as $b)<option value="{{ $b->project }}">{{ $b->name }}</option>@endforeach</datalist>
@@ -182,6 +186,18 @@
             </table></div>
         @endif
     </x-hc.card>
+
+    </div>
+    <div id="meeting-minutes" x-show="panel === 'minutes'" x-cloak>
+        <x-hc.card style="margin-block-end:16px">
+            @foreach($catalog['sections'] as $section)
+        <div class="hc-field"><label class="hc-label" for="min-{{ $section->id }}">{{ __('field.meeting.minutes') }} — {{ $section->label }}</label>
+            <textarea id="min-{{ $section->id }}" class="hc-input" rows="3" wire:model="state.minutes.{{ $section->id }}" @disabled($dis)></textarea></div>
+            @endforeach
+        <div class="hc-field" style="margin-block-start:16px"><label class="hc-label" for="m-notes">{{ __('field.meeting.notes') }}</label><textarea id="m-notes" class="hc-input" rows="3" wire:model="state.notes" @disabled($dis)></textarea></div>
+        </x-hc.card>
+    </div>
+    </div>
 
     @if($canManage || $canDelete)
     <div class="hc-action-bar">

@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'survey_tab' => 'Survey',
         'language_unsaved' => 'You have unsaved survey changes. Switch language and discard them? Choose Cancel to stay and save your draft.',
         'absent' => 'Absent',
         'add_career' => 'Add a profession…',

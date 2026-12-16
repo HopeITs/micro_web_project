@@ -196,7 +196,7 @@ final class ProfessionMeetingService
     public function blank(): array
     {
         return [
-            'careerIds' => [], 'date' => now()->toDateString(), 'place' => '', 'invited' => '', 'attendance' => '', 'opt' => [], 'tx' => [],
+            'careerIds' => [], 'date' => '', 'place' => '', 'invited' => '', 'attendance' => '', 'opt' => [], 'tx' => [],
             'comp' => [1 => ['n' => '', 'reason' => ''], 2 => ['n' => '', 'reason' => ''], 3 => ['n' => '', 'reason' => '']], 'seasons' => [['n' => '', 'from' => '', 'to' => '', 'reason' => '']],
             'equipment' => [['spec' => '', 'items' => '']], 'challenges' => array_map(fn ($c) => ['name' => $c, 'n' => '', 'solution' => ''], self::DEFAULT_CHALLENGES),
             'brands' => '', 'part' => [], 'attendees' => [], 'minutes' => [], 'notes' => '',
@@ -435,7 +435,7 @@ final class ProfessionMeetingService
         });
     }
 
-    /** Validates the submission and builds the header and the child rows. Draft: profession, date and number formats; final: everything. */
+    /** Validates the submission and builds the header and the child rows. Drafts may omit header fields. Final meetings require a complete header. */
     private function plan(int $city, array $s, bool $final): array
     {
         $errors = [];
@@ -448,11 +448,11 @@ final class ProfessionMeetingService
         };
 
         $careerIds = array_values(array_unique(array_map('intval', is_array($s['careerIds'] ?? null) ? $s['careerIds'] : [])));
-        $careerIds !== [] || $reject('careerIds', 'career');
+        ! $final || $careerIds !== [] || $reject('careerIds', 'career');
         $careers = DB::table('careers')->whereIn('id', $careerIds)->get()->keyBy('id');
         count($careers) === count($careerIds) || $reject('careerIds', 'career');
-        $date = $this->text($s['date'] ?? '') ?: now()->toDateString();
-        Fields::isDate($date) || $reject('date', 'date');
+        $date = $this->nullable($s['date'] ?? '');
+        ($date === null && ! $final || $date !== null && Fields::isDate($date)) || $reject('date', 'date');
         $place = $this->text($s['place'] ?? '');
         mb_strlen($place) <= 200 || $reject('place', 'place');
         $invited = $this->whole($s['invited'] ?? null, 'invited', $reject);
@@ -480,14 +480,14 @@ final class ProfessionMeetingService
                     $row = is_array($opt[$o->id] ?? null) ? $opt[$o->id] : [];
                     $count = $q->answer_type === 'option_number' ? ($this->whole($row['n'] ?? null, $field, $reject) ?? 0) : null;
                     $on = $q->answer_type === 'option_number' ? ($count ?? 0) > 0 : ! empty($row['on']);
-                    if (! $on) {
+                    $other = ($o->has_details || $o->is_other) ? $this->nullable($row['text'] ?? null) : null;
+                    if (! $on && ($final || $other === null)) {
                         continue;
                     }
-                    $chosen++;
-                    $other = $this->nullable($row['text'] ?? null);
+                    $chosen += (int) $on;
                     mb_strlen((string) $other) <= 255 || $reject($field, 'long');
                     ($other !== null || (! $o->has_details && ! $o->is_other) || ! $final) || $reject($field, 'other_text', ['n' => $n]);
-                    $c['profession_meeting_option_answers'][] = ['profession_option_id' => (int) $o->id, 'is_selected' => 1, 'rank_value' => $count, 'other_text' => $other];
+                    $c['profession_meeting_option_answers'][] = ['profession_option_id' => (int) $o->id, 'is_selected' => (int) $on, 'rank_value' => $count, 'other_text' => $other];
                 }
                 if ($final) {
                 }
@@ -510,8 +510,10 @@ final class ProfessionMeetingService
             throw ValidationException::withMessages(array_map(array_unique(...), $errors));
         }
 
+        $primaryCareer = $careers->get($careerIds[0] ?? null);
+
         return ['header' => [
-            'career_id' => $careerIds[0], 'project_subcategory_id' => $careers[$careerIds[0]]->project_subcategory_id, 'meeting_date' => $date, 'place' => $place === '' ? null : $place,
+            'career_id' => $primaryCareer?->id, 'project_subcategory_id' => $primaryCareer?->project_subcategory_id, 'meeting_date' => $date, 'place' => $place === '' ? null : $place,
             'invited_count' => $invited, 'attendance_count' => $attendance, 'absence_count' => $invited !== null && $attendance !== null ? $invited - $attendance : null,
             'minutes_notes' => $this->nullable($s['notes'] ?? null),
         ], 'children' => $c];

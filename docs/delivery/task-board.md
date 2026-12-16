@@ -3,6 +3,7 @@
 ## Profession Survey UX
 
 - Desktop parity 1. Survey answer counts and attendee rows can differ from headcount. Numeric formats and required-answer checks still apply. Verified locally.
+- Desktop parity 2. Incomplete drafts can be saved before choosing a profession or date. Unselected option details can be retained in drafts. Verified local blank-draft save.
 
 - Language switching asks before discarding unsaved survey answers. Verified locally in the browser with the administrator account.
 - Final validation shows all errors in one submission. Verified on an incomplete local draft, which stayed a draft. Online verification is pending.

@@ -152,13 +152,30 @@ class FundingScenarioTest extends TestCase
         $this->assertNull(DB::table('funding_tranches')->where('id', $tranche)->value('deleted_at'));
     }
 
-    public function test_a_city_without_tranches_still_ticks_and_says_so_and_english_works(): void
+    public function test_without_a_tranche_the_tick_is_refused_the_managers_are_asked_and_it_works_once_added(): void
     {
-        [$a] = $this->row(4);
+        [$a, $project] = $this->row(4);
         app()->setLocale('en');
         $this->actingAs($this->account('role.administrator'));
-        $this->tick($a, '50', 0)->assertHasNoErrors()->assertSee(__('funding.unlinked'));
-        $this->assertNull(DB::table('logistics_queue_items')->where('id', $a)->value('funding_tranche_id'));
+        $before = DB::table('web_notices')->where('kind', 'message')->count();
+        $this->tick($a, '50', 0)->assertHasErrors('team.tranche')->assertSee(__('funding.errors.none_in_currency', ['currency' => 'USD']));
+        $this->assertNull(DB::table('logistics_queue_items')->where('id', $a)->value('team_done_on'));
+        // The project managers of the city got one notice each, asking for the tranche.
+        $managers = DB::table('account_city_capabilities')->where('city_id', $this->city())->where('capability', 'funding.manage')->whereNull('revoked_at')->distinct()->count('account_id');
+        $this->assertGreaterThan(0, $managers);
+        $this->assertSame($before + $managers, DB::table('web_notices')->where('kind', 'message')->count());
+        $this->assertTrue(DB::table('web_notices')->where('project_id', $project)->where('title', __('funding.notice.request_title', ['currency' => 'USD'], 'ar'))->exists());
+        // Trying again does not send the same unread request twice.
+        $this->tick($a, '50', 0)->assertHasErrors('team.tranche');
+        $this->assertSame($before + $managers, DB::table('web_notices')->where('kind', 'message')->count());
+        // The page says why before the manager tries.
+        Livewire::test(QueuePage::class, ['queue' => 'logistics'])->set('tab', 'team')->call('openTeam', $a)->assertSeeHtml('data-no-tranche');
+
+        // Once a tranche exists, the tick needs it and then works.
+        $tranche = $this->tranche('T-40', '100');
+        $this->tick($a, '50', 0)->assertHasErrors('team.tranche');
+        $this->tick($a, '50', $tranche)->assertHasNoErrors();
+        $this->assertSame($tranche, (int) DB::table('logistics_queue_items')->where('id', $a)->value('funding_tranche_id'));
         $this->get('/en/funding')->assertOk()->assertSee('Funding tranches');
     }
 

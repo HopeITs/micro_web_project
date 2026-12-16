@@ -191,10 +191,10 @@ final class Agenda
      *
      * @return list<array<string, mixed>>
      */
-    public function searchProjects(WebAccount $account, string $q, int $limit = 8): array
+    public function searchProjects(WebAccount $account, string $q, int $limit = 8, ?array $cities = null): array
     {
         $q = trim(mb_substr($q, 0, 60));
-        $cities = $this->access->cities($account, 'tasks.manage')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $cities ??= $this->access->cities($account, 'tasks.manage')->pluck('id')->map(fn ($id) => (int) $id)->all();
         if ($q === '' || $cities === []) {
             return [];
         }

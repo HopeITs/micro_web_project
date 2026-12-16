@@ -83,20 +83,36 @@ class QueueScenarioTest extends TestCase
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'legal_queue.done')->exists());
     }
 
+    public function test_a_project_is_chosen_by_bare_number_or_name_and_picked_from_the_list(): void
+    {
+        [$project, $number] = $this->project(1);
+        $bare = (string) DB::table('projects')->where('id', $project)->value('project_number');
+        $first = (string) DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $project)->value('pe.first_name');
+        $this->actingAs($this->account('role.legal'));
+        $page = Livewire::test(QueuePage::class, ['queue' => 'legal'])->call('openAdd')->set('projectQ', $bare);
+        $page->assertSeeHtml('data-pick="'.$project.'"')->assertDontSeeHtml('placeholder="ALP-444"');
+        $page->call('pickProjectResult', $project)->assertSeeHtml('data-picked-project')->assertSee($number)
+            ->set('add.kind', 'clearance')->call('saveAdd')->assertHasNoErrors();
+        $this->assertSame(1, DB::table('legal_queue_items')->where('project_id', $project)->count());
+        if ($first !== '') {
+            Livewire::test(QueuePage::class, ['queue' => 'legal'])->call('openAdd')->set('projectQ', $first)->assertSeeHtml('data-pick=');
+        }
+    }
+
     public function test_the_lawyer_adds_a_clearance_and_a_check_by_hand(): void
     {
         [$project, $number] = $this->project(1);
         $this->actingAs($this->account('role.legal'));
         $page = Livewire::test(QueuePage::class, ['queue' => 'legal'])->call('openAdd')
-            ->set('add.project', 'XYZ-99999')->call('saveAdd')->assertHasErrors('add.project')
-            ->set('add.project', $number)->set('add.kind', 'clearance')->set('add.date', now()->toDateString())->call('saveAdd')->assertHasNoErrors()->assertSee($number);
+            ->set('projectQ', 'XYZ-99999')->call('saveAdd')->assertHasErrors('projectPick')
+            ->set('projectQ', $number)->set('add.kind', 'clearance')->set('add.date', now()->toDateString())->call('saveAdd')->assertHasNoErrors()->assertSee($number);
         $id = (int) DB::table('legal_queue_items')->where('project_id', $project)->value('id');
         $page->call('openPrint', $id)->assertSee(__('queues.papers.clearance'));
         $page->call('markDone', $id)->assertHasNoErrors();
         $this->assertNotNull(DB::table('legal_queue_items')->where('id', $id)->value('done_on'));
 
         // A check has no paper and no record: done is enough.
-        $page->call('openAdd')->set('add.project', $number)->set('add.kind', 'inspection')->call('saveAdd')->assertHasNoErrors();
+        $page->call('openAdd')->set('projectQ', $number)->set('add.kind', 'inspection')->call('saveAdd')->assertHasNoErrors();
         $check = (int) DB::table('legal_queue_items')->where('project_id', $project)->where('kind', 'inspection')->value('id');
         $page->call('openPrint', $check)->assertSee(__('queues.legal.no_paper'))->call('delete', $check)->assertSee(__('queues.deleted'));
         $this->assertNotNull(DB::table('legal_queue_items')->where('id', $check)->value('deleted_at'));
@@ -129,10 +145,14 @@ class QueueScenarioTest extends TestCase
         $this->actingAs($volunteer);
         $this->assertThrows(fn () => app(LogisticsQueue::class)->tickTeam($volunteer, $id, ['final_amount' => '100', 'currency' => 'USD']), HttpException::class);
 
+        // X13.5: the final tick needs a funding tranche of the city, in the amount's currency.
+        $tranche = (int) DB::table('funding_tranches')->insertGetId(['city_id' => DB::table('logistics_queue_items')->where('id', $id)->value('city_id'), 'donor_id' => DB::table('donors')->value('id'),
+            'tranche_number' => 'QT-1', 'amount' => '5000', 'currency' => 'USD', 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($this->account('role.administrator'));
         Livewire::test(QueuePage::class, ['queue' => 'logistics'])->set('tab', 'team')->call('openTeam', $id)
             ->set('team.final_amount', 'abc')->call('saveTeam')->assertHasErrors('team.final_amount')
-            ->set('team.final_amount', '1,250')->set('team.hold_amount', '150')->set('team.currency', 'USD')->call('saveTeam')->assertHasNoErrors()->assertSee(__('queues.logistics.tick2_saved'));
+            ->set('team.final_amount', '1,250')->set('team.hold_amount', '150')->set('team.currency', 'USD')->call('saveTeam')->assertHasErrors('team.tranche')
+            ->set('team.tranche', (string) $tranche)->call('saveTeam')->assertHasNoErrors()->assertSee(__('queues.logistics.tick2_saved'));
         $row = DB::table('logistics_queue_items')->where('id', $id)->first();
         $this->assertNotNull($row->team_done_on);
         $this->assertEquals(1250, (float) $row->final_amount);

@@ -6,15 +6,13 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\PicksProject;
 use App\Services\AccountAccess;
 use App\Services\Papers\PaperSettings;
-use App\Services\ProjectNumberAllocator;
 use App\Services\Queues\FundingTranches;
 use App\Services\Queues\LegalQueue;
 use App\Services\Queues\LogisticsQueue;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -28,6 +26,7 @@ class QueuePage extends Component
 {
     use ExportsPrivately;
     use HasPlainListBar;
+    use PicksProject;
 
     #[Locked]
     public string $queue = 'legal';
@@ -57,8 +56,8 @@ class QueuePage extends Component
 
     public bool $adding = false;
 
-    /** @var array{project: string, kind: string, date: string, time: string, note: string} */
-    public array $add = ['project' => '', 'kind' => 'clearance', 'date' => '', 'time' => '', 'note' => ''];
+    /** @var array{kind: string, date: string, time: string, note: string} */
+    public array $add = ['kind' => 'clearance', 'date' => '', 'time' => '', 'note' => ''];
 
     /** Rows added from saved disbursement requests on this visit (said on the page). */
     public array $synced = [];
@@ -110,6 +109,7 @@ class QueuePage extends Component
     public function openAdd(): void
     {
         $this->resetErrorBag();
+        $this->resetProjectPick();
         $this->adding = true;
         $this->printing = $this->ticking = null;
     }
@@ -117,7 +117,11 @@ class QueuePage extends Component
     public function saveAdd(): void
     {
         $this->resetErrorBag();
-        $project = $this->project($this->add['project']);
+        $projectId = $this->chosenProject();
+        if ($projectId === null) {
+            return;
+        }
+        $project = (object) ['id' => $projectId, 'label' => $this->pickedProjectLabel];
         $account = auth()->user();
         if ($this->queue === 'legal') {
             app(LegalQueue::class)->add($account, $project->id, $this->add['kind'], $this->add['date'] ?: null, $this->add['time'] ?: null, $this->add['note']);
@@ -126,23 +130,14 @@ class QueuePage extends Component
         }
         $this->notice = __('queues.added', ['project' => $project->label]);
         $this->adding = false;
-        $this->add = ['project' => '', 'kind' => 'clearance', 'date' => '', 'time' => '', 'note' => ''];
+        $this->add = ['kind' => 'clearance', 'date' => '', 'time' => '', 'note' => ''];
+        $this->resetProjectPick();
     }
 
-    /** "ALP-444" or "444" (when the account works in one city only, or the number is in one city only). */
-    private function project(string $input): object
+    /** @return list<int> */
+    protected function projectCities(): array
     {
-        $parsed = ProjectNumberAllocator::parse($input);
-        $cities = $this->service()->cities(auth()->user());
-        $found = $parsed === null ? collect() : DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNull('p.deleted_at')
-            ->whereIn('p.city_id', $cities->pluck('id'))->where('p.project_number', $parsed[1])->when($parsed[0] !== null, fn ($w) => $w->where('c.code', $parsed[0]))
-            ->get(['p.id', 'p.project_number', 'c.code']);
-        if ($found->count() !== 1) {
-            throw ValidationException::withMessages(['add.project' => __($found->isEmpty() ? 'queues.errors.project' : 'queues.errors.which_city')]);
-        }
-        $p = $found->first();
-
-        return (object) ['id' => (int) $p->id, 'label' => ProjectNumberAllocator::display((string) $p->code, (int) $p->project_number)];
+        return $this->service()->cities(auth()->user())->pluck('id')->map(fn ($i) => (int) $i)->all();
     }
 
     // ---------------------------------------------------------------- the rows
@@ -291,7 +286,7 @@ class QueuePage extends Component
             }
         }
 
-        return view('livewire.queue-page', ['rows' => $rows, 'listBar' => $listBar, 'window' => $window,
+        return view('livewire.queue-page', ['rows' => $rows, 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
             'ticked' => $ticked = $this->ticking === null ? null : collect($all)->firstWhere('id', $this->ticking),
             'trancheOptions' => $ticked === null ? [] : app(FundingTranches::class)->options((int) $ticked['city_id'], $this->team['currency']),
             'noLawyer' => $this->queue === 'legal' ? $cityList->filter(fn ($c) => PaperSettings::signatory((int) $c->id, 'legal_representative') === null)

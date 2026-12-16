@@ -22,12 +22,10 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::table('projects', function (Blueprint $table) {
-            $table->dropForeign('projects_responsible_account_id_fk');
-            $table->dropIndex('projects_responsible_account_id_ix');
-            $table->dropColumn('responsible_account_id');
-        });
-    }
+    /**
+     * Nothing to undo here: the column, its index and its key belong to the v1.14 base migrations, which drop them on their
+     * way down (000099 the key, 000004 the table). Dropping them here as well made 000099's rollback fail on MySQL
+     * ("Can't DROP 'projects_responsible_account_id_fk'"), on a fresh database and on one built before v1.14 alike.
+     */
+    public function down(): void {}
 };

@@ -31,7 +31,8 @@ final class CountCache
 
     public static function bump(): void
     {
-        Cache::forever(self::VERSION, (string) microtime(true));
+        // A random mark, not the time: two writes within the same tenth of a millisecond gave the same version (seen in CI).
+        Cache::forever(self::VERSION, bin2hex(random_bytes(8)));
     }
 
     private static function version(): string

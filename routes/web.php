@@ -11,6 +11,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ChecklistListController;
 use App\Http\Controllers\ChecklistsExportController;
+use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\DataDownloadController;
 use App\Http\Controllers\ExecutiveFileController;
 use App\Http\Controllers\ExecutiveFilesExportController;
@@ -240,6 +241,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // X13.5: the funding tranches (FundingPage rechecks funding.manage per city); the balance check is at the logistics queue's final tick.
             Route::get('/funding', [FundingController::class, 'index'])->name('funding.index');
             Route::get('/funding/export', [FundingController::class, 'export'])->middleware('throttle:10,1')->name('funding.export');
+            // X13.6: complaints (ComplaintsPage rechecks complaints.manage / reply / confirm per city).
+            Route::get('/complaints', [ComplaintController::class, 'index'])->name('complaints.index');
+            Route::get('/complaints/export', [ComplaintController::class, 'export'])->middleware('throttle:10,1')->name('complaints.export');
             Route::get('/queues/export', [QueueController::class, 'export'])->middleware('throttle:10,1')->name('queues.export');
             Route::get('/plan/export', [PlanController::class, 'export'])->middleware('throttle:10,1')->name('plan.export');
             Route::get('/follow/export', [FollowBoardController::class, 'export'])->middleware('throttle:10,1')->name('follow.export');

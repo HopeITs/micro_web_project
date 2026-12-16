@@ -49,7 +49,7 @@ return [
     ],
     'cap' => [
         'restored' => ['view' => 'View restored materials', 'manage' => 'Manage material recovery and dispositions'],
-        'funding' => ['manage' => 'Manage the funding tranches'], 'legal_queue' => ['manage' => 'Work the lawyer\'s queue'], 'logistics_queue' => ['manage' => 'Work the logistics queue'],
+        'complaints' => ['manage' => 'Enter complaints', 'reply' => 'Answer complaints', 'confirm' => 'Confirm the answer and close a complaint'], 'funding' => ['manage' => 'Manage the funding tranches'], 'legal_queue' => ['manage' => 'Work the lawyer\'s queue'], 'logistics_queue' => ['manage' => 'Work the logistics queue'],
         'projects' => ['view' => 'View projects'], 'attachments' => ['download' => 'Download attachments', 'personal' => 'Personal attachments', 'legal' => 'Legal attachments', 'financial' => 'Financial attachments'], 'people' => ['view' => 'View people', 'manage' => 'Create and edit people'],
         'applications' => ['view' => 'View applications', 'manage' => 'Create and edit applications'], 'lifecycle' => ['manage' => 'Change project state', 'accept' => 'Accept applications'],
         'assessments' => ['view' => 'View assessments', 'manage' => 'Edit assessments'], 'finance' => ['view' => 'View loans and instalments', 'manage' => 'Edit loans and instalments', 'export' => 'Export payments'],

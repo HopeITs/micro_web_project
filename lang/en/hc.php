@@ -2,7 +2,7 @@
 
 return [
     'nav_restored' => 'Restored materials',
-    'nav_legal_queue' => 'Lawyer\'s queue', 'nav_logistics_queue' => 'Logistics queue', 'nav_funding' => 'Funding tranches',
+    'nav_legal_queue' => 'Lawyer\'s queue', 'nav_logistics_queue' => 'Logistics queue', 'nav_funding' => 'Funding tranches', 'nav_complaints' => 'Complaints',
     'brand' => 'Micro Projects', 'organization' => 'Hope Center', 'skip' => 'Skip to content', 'menu' => 'Menu', 'close_menu' => 'Close menu',
     'navigation' => 'Main navigation', 'theme' => 'Appearance', 'theme_light' => 'Light', 'theme_dark' => 'Dark', 'theme_auto' => 'Device setting',
     'account' => 'Account', 'signed_in' => 'Signed in', 'logout' => 'Sign out', 'yes' => 'Yes', 'no' => 'No',

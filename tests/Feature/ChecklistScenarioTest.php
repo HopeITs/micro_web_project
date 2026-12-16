@@ -38,7 +38,11 @@ class ChecklistScenarioTest extends TestCase
 
     private function member(int $city, string $type): string
     {
-        return (string) DB::table('checklist_members as m')->join('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')->where('m.city_id', $city)->where('p.type', $type)->value('m.id');
+        $id = (string) DB::table('checklist_members as m')->join('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')->where('m.city_id', $city)->where('p.type', $type)->value('m.id');
+        // The visitor list is the city's accounts (16 Dec 2026): a visitor entry must belong to an account.
+        $type === 't' && DB::table('checklist_members')->where('id', $id)->update(['account_id' => DB::table('web_accounts')->where('username', 'role.monitoring')->value('id')]);
+
+        return $id;
     }
 
     public function test_checklist_with_visits_members_need_assessment_and_print(): void

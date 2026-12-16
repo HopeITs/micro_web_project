@@ -11,6 +11,7 @@ use App\Services\Applications\ApplicationService;
 use App\Services\Applications\ProjectScores;
 use App\Services\People\PeopleService;
 use App\Services\Strength\StrengthService;
+use App\Support\AccountLabel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -170,6 +171,9 @@ final class ChecklistService
      */
     public function members(int $city, ?string $location, array $keep = []): Collection
     {
+        if ($location === 't') {
+            return $this->teamMembers($city, $keep);
+        }
         $en = app()->getLocale() === 'en';
 
         return DB::table('checklist_members as m')->leftJoin('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')->where('m.city_id', $city)
@@ -177,6 +181,64 @@ final class ChecklistService
             ->when($location !== null, fn ($q) => $q->where('p.type', $location))
             ->orderBy('m.sort_order')->orderBy('m.name_ar')->get(['m.id', 'm.name_ar', 'm.name_en', 'p.name_ar as position_ar', 'p.name_en as position_en'])
             ->map(fn ($m) => (object) ['id' => (int) $m->id, 'label' => $en && $m->name_en ? $m->name_en : $m->name_ar, 'group' => $en && $m->position_en ? $m->position_en : $m->position_ar]);
+    }
+
+    /**
+     * The team/visitor list is the city's site accounts (owner decision, 16 Dec 2026): each account that may be a visitor in the city
+     * (`visits.visitor`) or was matched to a desktop visitor has ONE entry, named as the account is named (its Arabic name on Arabic pages).
+     * The stored value stays a `checklist_members` id, so older checklists and the printed papers are unchanged. Desktop visitors that no
+     * account was matched to disappear from the choice (they stay on the checklists that already hold them, through `$keep`).
+     *
+     * @return Collection<int, object{id: int, label: string, group: ?string}>
+     */
+    private function teamMembers(int $city, array $keep): Collection
+    {
+        $this->ensureTeamMembers($city);
+        $keep = array_map('intval', $keep);
+        $rows = DB::table('checklist_members as m')->join('web_accounts as a', 'a.id', '=', 'm.account_id')->leftJoin('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')
+            ->where('m.city_id', $city)->where('p.type', 't')
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('m.is_active', true)->whereNull('a.disabled_at'))->when($keep !== [], fn ($k) => $k->orWhereIn('m.id', $keep)))
+            ->orderBy('m.id')->get(['m.id', 'm.account_id', 'a.username', 'a.display_name_ar', 'p.name_ar as position_ar', 'p.name_en as position_en']);
+        $en = app()->getLocale() === 'en';
+
+        // One entry per account: the one already chosen on this checklist, else the oldest.
+        return $rows->groupBy('account_id')->map(fn ($g) => $g->first(fn ($r) => in_array((int) $r->id, $keep, true)) ?? $g->first())
+            ->map(fn ($r) => (object) ['id' => (int) $r->id, 'label' => AccountLabel::of($r->username, $r->display_name_ar), 'group' => $en && $r->position_en ? $r->position_en : $r->position_ar])
+            ->sortBy('label')->values();
+    }
+
+    /** Gives every eligible account of the city that has no visitor entry yet one (said on the checklist page and audited). */
+    private function ensureTeamMembers(int $city): void
+    {
+        $key = 'checklist.team_ensured.'.$city;
+        if (request()->attributes->has($key)) {
+            return;
+        }
+        request()->attributes->set($key, true);
+        $missing = DB::table('web_accounts as a')->join('account_city_capabilities as c', fn ($j) => $j->on('c.account_id', '=', 'a.id')->where('c.city_id', $city)->where('c.capability', 'visits.visitor'))
+            ->whereNull('a.disabled_at')
+            ->whereNotExists(fn ($e) => $e->selectRaw('1')->from('checklist_members as m')->whereColumn('m.account_id', 'a.id')->where('m.city_id', $city))
+            ->get(['a.id', 'a.username', 'a.display_name_ar']);
+        if ($missing->isEmpty()) {
+            return;
+        }
+        $position = DB::table('checklist_positions')->where('type', 't')->where('is_active', true)->orderBy('sort_order')->orderBy('id')->value('id');
+        $next = (int) DB::table('checklist_members')->where('city_id', $city)->max('sort_order');
+        $added = [];
+        foreach ($missing as $a) {
+            $name = trim((string) $a->display_name_ar) !== '' ? trim((string) $a->display_name_ar) : (string) $a->username;
+            DB::table('checklist_members')->insert(['city_id' => $city, 'name_ar' => $name, 'checklist_position_id' => $position, 'account_id' => $a->id, 'sort_order' => ++$next,
+                'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+            $added[] = $name;
+        }
+        $this->audit->record(auth()->id(), 'checklists.team_added', 'succeeded', $city, details: [['field' => 'team', 'before' => null, 'after' => implode('، ', $added)]]);
+        request()->attributes->set('checklist.team_added', array_merge(request()->attributes->get('checklist.team_added', []), $added));
+    }
+
+    /** Names of the accounts added to a visitor list during this request (to tell the user). @return list<string> */
+    public function teamAdded(): array
+    {
+        return request()->attributes->get('checklist.team_added', []);
     }
 
     /** Enabled accounts holding a role in the city: who may have sent a rejection message. */

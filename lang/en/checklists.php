@@ -10,6 +10,7 @@ return [
         'home_visit' => 'Home visit', 'project_visit' => 'Shop visit', 'team' => 'Team meeting', 'committee' => 'Committee meeting',
     ],
     'sections' => ['visits' => 'Visits', 'experience' => 'Experience and training', 'need' => 'Need assessment', 'decision' => 'Notes and decision'],
+    'team_added' => 'Added automatically to the visitor list: :names. (city accounts allowed to visit)',
     'lists' => ['key_people' => 'Key persons', 'team' => 'Team opinion', 'committee' => 'Committee opinion'],
     'fields' => [
         'has_social_media_training' => 'Had social media training', 'social_media_trainer' => 'Trainer', 'social_media_training_place' => 'Place', 'social_media_training_date' => 'Date', 'social_media_training_result' => 'Result',

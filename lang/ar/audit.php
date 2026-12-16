@@ -39,7 +39,7 @@ return [
         'account_provisioned' => 'إنشاء حساب', 'legacy_linked' => 'ربط هوية البرنامج', 'legacy_revoked' => 'فك ربط هوية البرنامج', 'legacy_restored' => 'إعادة ربط هوية البرنامج',
         'capability_granted' => 'منح صلاحية', 'capability_revoked' => 'سحب صلاحية', 'saved_views_created' => 'حفظ عرض', 'saved_views_deleted' => 'حذف عرض محفوظ',
         'reports_created' => 'حفظ تقرير جديد', 'reports_updated' => 'تعديل تقرير محفوظ', 'reports_deleted' => 'حذف تقرير محفوظ', 'reports_shared' => 'مشاركة تقرير', 'reports_unshared' => 'إيقاف مشاركة تقرير', 'reports_copied' => 'نسخ تقرير', 'reports_downloaded' => 'تنزيل تقرير',
-        'accounts_role_assigned' => 'تعيين دور', 'accounts_role_revoked' => 'سحب دور', 'accounts_email_set' => 'تغيير البريد', 'accounts_name_set' => 'تغيير الاسم العربي',
+        'accounts_role_assigned' => 'تعيين دور', 'accounts_role_revoked' => 'سحب دور', 'accounts_email_set' => 'تغيير البريد', 'accounts_name_set' => 'تغيير الاسم العربي', 'checklists_team_added' => 'إضافة حسابات لقائمة الزوار',
         'accounts_disabled' => 'تعطيل حساب', 'accounts_enabled' => 'تفعيل حساب', 'accounts_tasks_saved' => 'حفظ مسؤوليات المهام',
         'logs_listed' => 'فتح سجل الأحداث', 'reports_exported' => 'تصدير تقرير', 'national_checked' => 'فحص رقم وطني',
         'lifecycle_transitioned' => 'تغيير حالة المشروع', 'lifecycle_reason_updated' => 'تعديل سبب الحالة', 'lifecycle_undone' => 'تراجع عن تغيير حالة المشروع',

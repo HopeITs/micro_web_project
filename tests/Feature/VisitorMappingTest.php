@@ -66,4 +66,24 @@ class VisitorMappingTest extends TestCase
         $this->assertSame($b->id, (int) DB::table('checklist_members')->where('id', $m2)->value('account_id'));
         unlink($file);
     }
+
+    public function test_the_stable_file_survives_a_fresh_transfer_and_is_written_back_from_the_mapping(): void
+    {
+        $city = (int) DB::table('cities')->value('id');
+        $code = (string) DB::table('cities')->where('id', $city)->value('code');
+        $a = WebAccount::where('username', 'role.legal')->firstOrFail();
+        $m = DB::table('checklist_members')->insertGetId(['city_id' => $city, 'name_ar' => 'زائر ثابت', 'sort_order' => 1, 'is_active' => 1, 'account_id' => $a->id, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('lookup_legacy_map')->insert(['city_id' => $city, 'lookup_table' => 'checklist_members', 'legacy_id' => 77, 'lookup_id' => $m, 'created_at' => now(), 'updated_at' => now()]);
+        $file = tempnam(sys_get_temp_dir(), 'stable');
+        $this->artisan('visitors:map', ['--export' => $file])->assertSuccessful();
+        $this->assertStringContainsString("{$code},77,role.legal", (string) file_get_contents($file));
+
+        // A fresh transfer: the member gets a new database id and no account.
+        DB::table('checklist_members')->where('id', $m)->delete();
+        $new = DB::table('checklist_members')->insertGetId(['city_id' => $city, 'name_ar' => 'زائر ثابت', 'sort_order' => 1, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('lookup_legacy_map')->where('legacy_id', 77)->update(['lookup_id' => $new]);
+        $this->artisan('visitors:map', ['file' => $file, '--apply' => true, '--decision' => 'visitor-map:stable'])->assertSuccessful();
+        $this->assertSame($a->id, (int) DB::table('checklist_members')->where('id', $new)->value('account_id'));
+        unlink($file);
+    }
 }

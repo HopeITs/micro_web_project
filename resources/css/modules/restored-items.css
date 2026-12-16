@@ -34,7 +34,7 @@
 .ri-list .hc-table { min-width: 1380px; table-layout: auto; }
 .ri-list .hc-table td:has(a[href*="/restored-items/"]), .ri-list .hc-table th[wire\:key="th-item"] { min-width: 300px; width: 26%; max-width: 440px; }
 .ri-list .hc-table td:has(a[href*="/restored-items/"]) .row-link, .ri-list .hc-table td:has(a[href*="/restored-items/"]) span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.6; }
-@media (max-width: 1000px) { .ri-entry-core { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) { .ri-entry-core { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
     .ri-entry-core, .ri-detail-grid, .ri-dispose-grid, .ri-dispose-material { grid-template-columns: minmax(0, 1fr); }
     .ri-selected-project { align-items: start; }

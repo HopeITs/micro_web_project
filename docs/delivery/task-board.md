@@ -1,5 +1,9 @@
 # Delivery task board
 
+## Profession Survey UX
+
+- Save actions at narrow widths use the shared action bar offset above the bottom navigation. Browser acceptance and online verification are pending.
+
 ## X14: Restored Items — 14 December 2026
 
 Plan: [x14-restored-items](../planning/x14-restored-items/plan.md). The owner corrected the implementation path to `MicroProjects-Web`; `micro-projects-website` is not the target.

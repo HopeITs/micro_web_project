@@ -173,7 +173,7 @@
     </x-hc.card>
 
     @if($canManage || $canDelete)
-    <div class="hc-action-bar" style="display:flex;gap:8px;flex-wrap:wrap;position:sticky;inset-block-end:0;padding:12px 0;background:var(--surface,transparent)">
+    <div class="hc-action-bar">
         @if($canManage)
             <x-hc.button type="button" variant="secondary" icon="check" wire:click="saveDraft" wire:loading.attr="disabled">{{ __('field.meeting.save_draft') }}</x-hc.button>
             <x-hc.button type="button" icon="check" wire:click="saveFinal" wire:confirm="{{ __('field.meeting.final_confirm') }}" wire:loading.attr="disabled">{{ __('field.meeting.save_final') }}</x-hc.button>

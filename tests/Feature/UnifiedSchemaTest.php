@@ -22,13 +22,13 @@ class UnifiedSchemaTest extends TestCase
     public function test_the_schema_file_is_the_approved_version(): void
     {
         $this->assertSame(UnifiedSchema::approved()['sha256'], $this->schema()['sha256']);
-        $this->assertSame('17a1916717a3a26d1ff5d93148e7a68ec23de3b22be185f20980327383746c06', UnifiedSchema::approved()['sha256'], 'approved.php changed: record the new approval first');
+        $this->assertSame('b0efdaaa886955d8541bef0d329ae479dc0a747d48433fe095934cd6dc753aa2', UnifiedSchema::approved()['sha256'], 'approved.php changed: record the new approval first');
     }
 
     public function test_every_approved_table_and_column_exists(): void
     {
         $tables = $this->schema()['tables'];
-        $this->assertCount(175, $tables);
+        $this->assertCount(176, $tables);
 
         foreach ($tables as $name => $table) {
             $this->assertTrue(Schema::hasTable($name), "missing table {$name}");

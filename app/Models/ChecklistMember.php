@@ -20,6 +20,7 @@ class ChecklistMember extends CityLookupModel
         return [
             'city_id' => 'integer',
             'checklist_position_id' => 'integer',
+            'account_id' => 'integer',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];
@@ -28,6 +29,11 @@ class ChecklistMember extends CityLookupModel
     public function checklistPosition(): BelongsTo
     {
         return $this->belongsTo(ChecklistPosition::class, 'checklist_position_id');
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(WebAccount::class, 'account_id');
     }
 
     public function checklistMemberOpinions(): HasMany

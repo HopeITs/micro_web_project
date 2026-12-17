@@ -189,3 +189,10 @@
 - **Data rule decided with it:** the story and the hardship are one field. The migration joins `website_stories.suffering` to the story and empties it; the column stays.
 - **SHA-256:** `17a1916717a3a26d1ff5d93148e7a68ec23de3b22be185f20980327383746c06`, covering [unified-schema-v1.17.json](unified-schema-v1.17.json): 175 tables and 2,003 columns; the canonical builder reports no validation errors.
 - **What this allows:** the view and its migration `2026_12_17_000119_create_website_story_export_view`. The dashboard's database user gets `SELECT` on the view only, granted by the operator; the micro application never writes to the website database.
+
+## Addendum v1.18 — Dynamic instalments and collective waivers (X15)
+
+- **Requested and approved by the user:** 17 December 2026, after the proposal in [x15-installments/plan.md](../x15-installments/plan.md): "غير ذلك موافق على الخطة. نفذ". Decided with it: no message table; beneficiaries' mobile numbers are exported to Excel (leading zero kept, one number per row) and the file is e-mailed to an address typed in the waiver (IT, who forward it to the external message service).
+- **What it adds:** five optional columns on `loan_installments` (`adjustment`, `kind`, `origin_id`, `original_due_on`, `waiver_id`) and one table `installment_waivers` (city). No mobile or national number is stored in either. Existing databases get them from `2026_12_17_000121_add_installment_adjustments`.
+- **SHA-256:** `b0efdaaa886955d8541bef0d329ae479dc0a747d48433fe095934cd6dc753aa2`, covering [unified-schema-v1.18.json](unified-schema-v1.18.json): 176 tables and 2,027 columns; the canonical builder reports no validation errors.
+- **What this allows:** these columns, this table, their migration and the services and screens of X15. It does not approve a message-sending provider.

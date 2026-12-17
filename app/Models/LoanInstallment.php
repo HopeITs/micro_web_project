@@ -25,12 +25,25 @@ class LoanInstallment extends CityModel
             'due_on' => 'date',
             'is_paid' => 'boolean',
             'received_on' => 'date',
+            'origin_id' => 'integer',
+            'original_due_on' => 'date',
+            'waiver_id' => 'integer',
         ];
     }
 
     public function loan(): BelongsTo
     {
         return $this->belongsTo(Loan::class, 'loan_id');
+    }
+
+    public function origin(): BelongsTo
+    {
+        return $this->belongsTo(LoanInstallment::class, 'origin_id');
+    }
+
+    public function waiver(): BelongsTo
+    {
+        return $this->belongsTo(InstallmentWaiver::class, 'waiver_id');
     }
 
     public function webNotices(): HasMany

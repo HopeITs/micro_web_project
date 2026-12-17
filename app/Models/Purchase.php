@@ -25,6 +25,7 @@ class Purchase extends CityModel
             'quantity' => 'integer',
             'price' => 'decimal:2',
             'invoice_date' => 'date',
+            'is_historical' => 'boolean',
         ];
     }
 
@@ -56,5 +57,10 @@ class Purchase extends CityModel
     public function saleContracts(): HasMany
     {
         return $this->hasMany(SaleContract::class, 'purchase_id');
+    }
+
+    public function restoredItems(): HasMany
+    {
+        return $this->hasMany(RestoredItem::class, 'purchase_id');
     }
 }

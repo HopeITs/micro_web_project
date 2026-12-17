@@ -6,7 +6,7 @@
  * other SHA. Change it only after the user approves a new version.
  */
 return [
-    'version' => 'v1.17',
-    'file' => 'docs/planning/m1/unified-schema-v1.17.json',
-    'sha256' => '17a1916717a3a26d1ff5d93148e7a68ec23de3b22be185f20980327383746c06',
+    'version' => 'v1.18',
+    'file' => 'docs/planning/m1/unified-schema-v1.18.json',
+    'sha256' => 'b0efdaaa886955d8541bef0d329ae479dc0a747d48433fe095934cd6dc753aa2',
 ];

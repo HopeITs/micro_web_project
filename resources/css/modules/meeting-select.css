@@ -124,8 +124,15 @@
 }
 
 @media (min-width: 640px) {
+    .hc-meeting-choices {
+        display: grid;
+        grid-template-columns: fit-content(22rem) minmax(0, 1fr);
+        column-gap: 8px;
+    }
+
     .hc-meeting-choice-row {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
     }
 }
 

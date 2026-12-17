@@ -173,7 +173,7 @@
                     <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['comp'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong> / <span class="num">{{ $att }}</span></p>
                 @elseif($q->answer_type === 'season_table')
                     @foreach($state['seasons'] ?? [] as $i => $row)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="season-{{ $i }}">
+                        <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="season-{{ $i }}">
                             <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" aria-label="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.seasons.{{ $i }}.n" @disabled($dis)>
                             <input class="hc-input" style="width:9rem" placeholder="{{ __('field.meeting.from') }}" wire:model.blur="state.seasons.{{ $i }}.from" @disabled($dis)>
                             <input class="hc-input" style="width:9rem" placeholder="{{ __('field.meeting.to') }}" wire:model.blur="state.seasons.{{ $i }}.to" @disabled($dis)>
@@ -187,7 +187,7 @@
                     <textarea class="hc-input" rows="4" wire:model.blur="state.brands" placeholder="{{ __('field.meeting.brands_hint') }}" @disabled($dis)></textarea>
                 @elseif($q->answer_type === 'equipment_table')
                     @foreach($state['equipment'] ?? [] as $i => $row)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center" wire:key="equip-{{ $i }}">
+                        <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center" wire:key="equip-{{ $i }}">
                             <input class="hc-input" style="width:12rem" placeholder="{{ __('field.meeting.spec') }}" wire:model.blur="state.equipment.{{ $i }}.spec" @disabled($dis)>
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.items') }}" wire:model.blur="state.equipment.{{ $i }}.items" @disabled($dis)>
                             @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" wire:click="removeRow('equipment', {{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}" aria-label="{{ __('field.meeting.remove') }}"/>@endif
@@ -196,7 +196,7 @@
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('equipment')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
                 @elseif($q->answer_type === 'challenge_table')
                     @foreach($state['challenges'] ?? [] as $i => $row)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="chal-{{ $i }}">
+                        <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="chal-{{ $i }}">
                             <input class="hc-input" style="width:14rem" placeholder="{{ __('field.meeting.challenge') }}" wire:model.blur="state.challenges.{{ $i }}.name" @disabled($dis)>
                             <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" aria-label="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.challenges.{{ $i }}.n" @disabled($dis)>
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.solution') }}" wire:model.blur="state.challenges.{{ $i }}.solution" @disabled($dis)>
@@ -207,7 +207,7 @@
                     <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['challenges'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong> / <span class="num">{{ $att }}</span></p>
                 @elseif($q->answer_type === 'participant_table')
                     @foreach($state['part'][$q->id] ?? [] as $i => $row)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
+                        <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
                             <input class="hc-input ltr" style="width:9rem" list="meeting-projects" placeholder="{{ __('field.meeting.project') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.project" @disabled($dis)>
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.name" @disabled($dis)>
                             <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.speciality" @disabled($dis)>

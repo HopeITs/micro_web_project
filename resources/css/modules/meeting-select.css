@@ -108,6 +108,10 @@
     border-block-end: 0;
 }
 
+.hc-meeting-table-row + .hc-meeting-table-row {
+    border-block-start: 1px solid var(--line);
+}
+
 .hc-meeting-section-heading {
     margin-block-end: 14px;
 }

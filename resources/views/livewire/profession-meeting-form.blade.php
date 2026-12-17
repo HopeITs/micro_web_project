@@ -248,7 +248,7 @@
                 @elseif($q->answer_type === 'participant_table')
                     @foreach($state['part'][$q->id] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
-                            <input class="hc-input ltr" style="width:9rem" list="meeting-projects" placeholder="{{ __('field.meeting.project') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.project" @disabled($dis)>
+                            @include('livewire.partials.meeting-project-picker', ['projectField' => "state.part.{$q->id}.{$i}.project"])
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.name" @disabled($dis)>
                             <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.speciality" @disabled($dis)>
                             @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('part', {{ $i }}, {{ $q->id }}))" aria-label="{{ __('field.meeting.remove') }}"/>@endif
@@ -278,7 +278,7 @@
         <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong></p>
         @foreach($state['attendees'] ?? [] as $i => $row)
             <div class="hc-toolbar hc-meeting-attendee-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="att-{{ $i }}">
-                <input class="hc-input ltr" style="width:9rem" list="meeting-projects" placeholder="{{ __('field.meeting.project') }}" wire:model.blur="state.attendees.{{ $i }}.project" @disabled($dis)>
+                @include('livewire.partials.meeting-project-picker', ['projectField' => "state.attendees.{$i}.project"])
                 <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.attendees.{{ $i }}.name" @disabled($dis)>
                 <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.attendees.{{ $i }}.speciality" @disabled($dis)>
                 @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('attendees', {{ $i }}))" aria-label="{{ __('field.meeting.remove') }}"/>@endif

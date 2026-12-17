@@ -349,3 +349,44 @@
     }
 }
 
+.hc-meeting-project-picker {
+    position: relative;
+    width: 9rem;
+    max-width: 100%;
+}
+
+.hc-meeting-project-results {
+    position: absolute;
+    z-index: 22;
+    inset-block-start: calc(100% + 4px);
+    inset-inline-start: 0;
+    width: min(20rem, calc(100vw - 64px));
+    max-height: 240px;
+    overflow: auto;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+}
+
+.hc-meeting-project-results > li {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.hc-meeting-project-results > li[aria-selected="true"] {
+    background: var(--brand-soft);
+}
+
+.hc-meeting-project-results > li > span {
+    color: var(--muted);
+}
+

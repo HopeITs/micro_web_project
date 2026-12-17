@@ -45,7 +45,9 @@
                 <ul>
                     @foreach($files as $file)<li dir="auto">{{ $file->getClientOriginalName() }}</li>@endforeach
                 </ul>
-                <x-hc.button type="submit" size="sm" wire:loading.attr="disabled" wire:target="files,saveFiles">{{ __('attachments.upload') }}</x-hc.button>
+                <div class="hc-meeting-upload-actions">
+                    <x-hc.button type="submit" variant="secondary" icon="upload" wire:loading.attr="disabled" wire:target="files,saveFiles">{{ __('attachments.upload') }}</x-hc.button>
+                </div>
             @endif
         </form>
     @endif

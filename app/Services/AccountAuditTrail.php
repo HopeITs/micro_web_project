@@ -36,7 +36,7 @@ final class AccountAuditTrail
         'account.provisioned' => ['account'], 'legacy.linked' => ['legacy_link'], 'legacy.revoked' => ['legacy_link'],
         'attachments.download.started' => ['attachment_record'], 'attachments.download.succeeded' => ['attachment_record'],
         'attachments.download.failed' => ['attachment_record'], 'attachments.download.denied' => [],
-        'attachments.uploaded' => ['application_entity', 'person_entity'], 'attachments.deleted' => ['application_entity', 'person_entity'], 'attachments.view' => ['application_entity', 'person_entity'],
+        'attachments.uploaded' => ['application_entity', 'person_entity', 'meeting_entity'], 'attachments.deleted' => ['application_entity', 'person_entity', 'meeting_entity'], 'attachments.view' => ['application_entity', 'person_entity', 'meeting_entity'],
         'legacy.restored' => ['legacy_link'], 'capability.granted' => ['capability_grant'], 'capability.revoked' => ['capability_grant'],
         'saved_views.created' => [], 'saved_views.deleted' => [], 'projects.exported' => [], 'people.exported' => [], 'installments.exported' => [], 'search_loans.exported' => [], 'purchases_list.exported' => [], 'search_checklists.exported' => [], 'search_meetings.exported' => [], 'family_members.exported' => [], 'families.exported' => [],
         'identity.read' => ['person_entity'],

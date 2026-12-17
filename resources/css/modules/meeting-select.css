@@ -29,6 +29,11 @@
     border-block-start: 1px solid var(--line);
 }
 
+.hc-meeting-upload-actions {
+    display: flex;
+    justify-content: flex-start;
+}
+
 [dir="rtl"] .hc-meeting-details #m-date {
     text-align: right;
 }

@@ -47,6 +47,7 @@
                             data-placeholder="{{ __('field.meeting.add_career') }}" data-no-results="{{ __('hc.no_results') }}">
                             <option value="">{{ __('field.meeting.add_career') }}</option>
                             @foreach($careers->whereNotIn('id', $chosenIds) as $c)
+                                @continue(in_array(trim($c->label), ['-', '–', '—'], true))
                                 <option value="{{ $c->id }}" data-search="{{ implode(' ', [$c->name_ar, $c->name_en, $c->sub_ar, $c->sub_en]) }}">{{ $c->label }}</option>
                             @endforeach
                         </select>

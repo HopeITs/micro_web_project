@@ -347,6 +347,13 @@ final class AttachmentService
         return config('attachments.upload.types')[strtolower((string) $row->extension)] ?? null;
     }
 
+    public static function uploadFormats(string $owner): array
+    {
+        $formats = config('attachments.upload.types');
+
+        return $owner === 'meeting' ? $formats + config('attachments.upload.meeting_document_types', []) : $formats;
+    }
+
     public function audit(WebAccount $account, object $row, string $event): void
     {
         $this->audit->record($account->id, $event, 'succeeded', (int) $row->city_id, subjectType: self::OWNERS[$row->owner_kind]['subject'],
@@ -405,7 +412,7 @@ final class AttachmentService
     /** @param list<UploadedFile> $files */
     private function store(WebAccount $account, string $kind, object $owner, int $type, array $files, string $field = 'files'): array
     {
-        $types = config('attachments.upload.types');
+        $types = self::uploadFormats($kind);
         $max = (int) config('attachments.upload.max_kb') * 1024;
         $files = array_values(array_filter($files, fn ($f) => $f instanceof UploadedFile));
         if ($files === []) {
@@ -424,7 +431,7 @@ final class AttachmentService
                 throw ValidationException::withMessages([$field => __('attachments.errors.size', ['name' => $name, 'max' => (int) config('attachments.upload.max_kb') / 1024])]);
             }
             // The content must be what the name says (a renamed program is refused).
-            if ((new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath()) !== $types[$ext]) {
+            if (! in_array((new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath()), (array) $types[$ext], true)) {
                 throw ValidationException::withMessages([$field => __('attachments.errors.content', ['name' => $name])]);
             }
         }

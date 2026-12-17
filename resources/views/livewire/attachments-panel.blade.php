@@ -4,7 +4,8 @@
         $en = app()->getLocale() === 'en';
         $locale = app()->getLocale();
         $name = fn ($t) => $en && $t->name_en ? $t->name_en : $t->name_ar;
-        $kinds = implode(', ', array_keys(config('attachments.upload.types')));
+        $extensions = array_keys(\App\Services\Attachments\AttachmentService::uploadFormats($owner));
+        $kinds = implode(', ', $extensions);
         $maxMb = (int) config('attachments.upload.max_kb') / 1024;
         $size = fn (?int $b) => $b === null ? '—' : ($b >= 1048576 ? number_format($b / 1048576, 1).' MB' : max(1, (int) round($b / 1024)).' KB');
     @endphp

@@ -7,7 +7,7 @@
         <label class="hc-btn hc-btn-secondary hc-btn-sm hc-drop-button">
             <x-hc.icon name="plus" :size="16"/>{{ $chooseFilesLabel ?? __('attachments.choose_files') }}
             <input id="att-files-{{ $owner }}" x-ref="input" class="hc-drop-input" type="file" multiple wire:model="files"
-                accept="{{ collect(array_keys(config('attachments.upload.types')))->map(fn ($k) => '.'.$k)->implode(',') }}"
+                accept="{{ collect($extensions)->map(fn ($extension) => '.'.$extension)->implode(',') }}"
                 aria-describedby="att-files-{{ $owner }}-hint att-files-{{ $owner }}-error" aria-invalid="{{ $filesError !== '' ? 'true' : 'false' }}">
         </label>
         {{-- The kinds are Latin: isolated so their order survives a right-to-left sentence. --}}

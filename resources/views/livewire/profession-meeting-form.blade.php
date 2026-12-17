@@ -65,11 +65,11 @@
                 @endif
             </div>
             <div class="hc-field" @if($errors->has('careerIds')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-careerIds" @endif>
-                <label class="hc-label" for="meeting-career">{{ __('field.meeting.career') }} *</label>
+                <label class="hc-label" for="meeting-career">{{ __('field.meeting.career') }}<span class="req" aria-hidden="true">*</span></label>
                 @if(! $dis)
                 <div wire:key="meeting-professions-{{ $professionCategory }}-{{ implode('-', $chosenIds) }}">
                     <div wire:ignore x-data="meetingProfessionSelect">
-                        <select id="meeting-career" class="hc-select" x-ref="profession" aria-label="{{ __('field.meeting.add_career') }}"
+                        <select id="meeting-career" aria-required="true" class="hc-select" x-ref="profession" aria-label="{{ __('field.meeting.add_career') }}"
                             data-placeholder="{{ __('field.meeting.add_career') }}" data-no-results="{{ __('hc.no_results') }}">
                             <option value="">{{ __('field.meeting.add_career') }}</option>
                             @foreach($selectableCareers->whereNotIn('id', $chosenIds) as $c)
@@ -91,8 +91,8 @@
                 @endif
                 @include('livewire.partials.meeting-field-error', ['field' => 'careerIds'])
             </div>
-            <div class="hc-field" @if($errors->has('date')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-date" @endif><label class="hc-label" for="m-date">{{ __('field.meeting.date') }} *</label><input id="m-date" class="hc-input num ltr" type="date" wire:model.live="state.date" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'date'])</div>
-            <div class="hc-field grow" @if($errors->has('place')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-place" @endif><label class="hc-label" for="m-place">{{ __('field.meeting.place') }} *</label><input id="m-place" class="hc-input" maxlength="200" wire:model.live.debounce.300ms="state.place" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'place'])</div>
+            <div class="hc-field" @if($errors->has('date')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-date" @endif><label class="hc-label" for="m-date">{{ __('field.meeting.date') }}<span class="req" aria-hidden="true">*</span></label><input id="m-date" aria-required="true" class="hc-input num ltr" type="date" wire:model.live="state.date" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'date'])</div>
+            <div class="hc-field grow" @if($errors->has('place')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-place" @endif><label class="hc-label" for="m-place">{{ __('field.meeting.place') }}<span class="req" aria-hidden="true">*</span></label><input id="m-place" aria-required="true" class="hc-input" maxlength="200" wire:model.live.debounce.300ms="state.place" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'place'])</div>
             <div class="hc-field" @if($errors->has('invited')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-invited" @endif><label class="hc-label" for="m-inv">{{ __('field.meeting.invited') }}</label><input id="m-inv" class="hc-input num ltr" inputmode="numeric" wire:model.live.debounce.300ms="state.invited" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'invited'])</div>
             <div class="hc-field" @if($errors->has('attendance')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-attendance" @endif><label class="hc-label" for="m-att">{{ __('field.meeting.attendance') }}</label><input id="m-att" class="hc-input num ltr" inputmode="numeric" wire:model.live.debounce.300ms="state.attendance" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'attendance'])</div>
         </div>

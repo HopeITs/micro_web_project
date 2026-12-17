@@ -192,9 +192,17 @@ final class ProfessionMeetingService
 
     // ---------------------------------------------------------------- form
 
+    public function paperRegistrars(int $city): Builder
+    {
+        return DB::table('web_accounts as a')->whereNull('a.disabled_at')
+            ->whereExists(fn (Builder $roles) => $roles->selectRaw('1')->from('account_city_roles as r')
+                ->whereColumn('r.account_id', 'a.id')->where('r.city_id', $city)->whereNull('r.revoked_at'));
+    }
+
     public function blank(): array
     {
         return [
+            'paperRegistrar' => '',
             'careerIds' => [], 'date' => '', 'place' => '', 'invited' => '', 'attendance' => '', 'opt' => [], 'tx' => [],
             'comp' => [1 => ['n' => '', 'reason' => ''], 2 => ['n' => '', 'reason' => ''], 3 => ['n' => '', 'reason' => '']], 'seasons' => [['n' => '', 'from' => '', 'to' => '', 'reason' => '']],
             'equipment' => [['spec' => '', 'items' => '']], 'challenges' => array_map(fn ($c) => ['name' => $c, 'n' => '', 'solution' => ''], self::DEFAULT_CHALLENGES),
@@ -244,6 +252,7 @@ final class ProfessionMeetingService
         $id = (int) $meeting->id;
         $rows = fn (string $table) => DB::table($table)->where('profession_meeting_id', $id)->whereNull('deleted_at')->orderBy('id')->get();
         $state = $this->blank();
+        $state['paperRegistrar'] = (string) $meeting->paper_registrar_account_id;
         $careerIds = DB::table('profession_meeting_careers')->where('profession_meeting_id', $id)->whereNull('deleted_at')->orderBy('id')->pluck('career_id')->map(fn ($c) => (int) $c)->all();
         $state['careerIds'] = $careerIds !== [] ? $careerIds : ($meeting->career_id ? [(int) $meeting->career_id] : []);
         $state['date'] = Fields::day($meeting->meeting_date);
@@ -422,7 +431,7 @@ final class ProfessionMeetingService
                 abort_unless(hash_equals((string) $meeting->updated_at, $version), 409, 'The meeting changed. Reload before saving.');
                 $meeting->record_state === 'final' && ! $final && $this->fail('state', 'locked');
             }
-            $plan = $this->plan($city, $id, $state, $final);
+            $plan = $this->plan($city, $id, $state, $final, $meeting?->paper_registrar_account_id);
             $now = now()->format('Y-m-d H:i:s');
             $header = $plan['header'] + ['record_state' => $final ? 'final' : 'draft', 'edited_by_account_id' => $account->id, 'updated_at' => $now];
             if ($meeting === null) {
@@ -446,7 +455,7 @@ final class ProfessionMeetingService
     }
 
     /** Validates the submission and builds the header and the child rows. Drafts may omit header fields. Final meetings require a complete header. */
-    private function plan(int $city, ?int $meetingId, array $s, bool $final): array
+    private function plan(int $city, ?int $meetingId, array $s, bool $final, ?int $existingPaperRegistrar): array
     {
         $errors = [];
         $reject = function (string $field, string $key, array $replace = []) use ($final, &$errors): void {
@@ -456,6 +465,13 @@ final class ProfessionMeetingService
 
             $errors[$field][] = __('field.meeting.errors.'.$key, $replace);
         };
+
+        $paperRegistrarValue = $this->nullable($s['paperRegistrar'] ?? null);
+        $paperRegistrar = $paperRegistrarValue === null ? null : filter_var($paperRegistrarValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($paperRegistrar === false || ($paperRegistrar !== null && $paperRegistrar !== $existingPaperRegistrar
+            && ! $this->paperRegistrars($city)->where('a.id', $paperRegistrar)->exists())) {
+            $reject('paperRegistrar', 'paper_registrar');
+        }
 
         $careerIds = array_values(array_unique(array_map('intval', is_array($s['careerIds'] ?? null) ? $s['careerIds'] : [])));
         ! $final || $careerIds !== [] || $reject('careerIds', 'career');
@@ -524,7 +540,7 @@ final class ProfessionMeetingService
         return ['header' => [
             'career_id' => $primaryCareer?->id, 'project_subcategory_id' => $primaryCareer?->project_subcategory_id, 'meeting_date' => $date, 'place' => $place === '' ? null : $place,
             'invited_count' => $invited, 'attendance_count' => $attendance, 'absence_count' => $invited !== null && $attendance !== null ? $invited - $attendance : null,
-            'minutes_notes' => $this->nullable($s['notes'] ?? null),
+            'minutes_notes' => $this->nullable($s['notes'] ?? null), 'paper_registrar_account_id' => $paperRegistrar,
         ], 'children' => $c];
     }
 

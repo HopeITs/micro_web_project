@@ -77,20 +77,35 @@
         </div>
         @php($inv = (int) ($state['invited'] ?: 0))@php($att = (int) ($state['attendance'] ?: 0))
         <p class="muted" style="margin-block:8px 0">{{ __('field.meeting.absent') }}: <strong class="num">{{ $inv >= $att ? $inv - $att : '—' }}</strong> · {{ __('field.meeting.totals_hint') }}</p>
-        <dl class="hc-meeting-header-grid hc-meeting-recorders">
+        <div class="hc-meeting-header-grid hc-meeting-recorders">
             <div class="hc-field">
-                <dt class="hc-label">{{ __('paper_meeting.paper_registrar') }}</dt>
-                <dd>{{ $paperRegistrar ?? '—' }}</dd>
+                <label class="hc-label" for="meeting-paper-registrar">{{ __('paper_meeting.paper_registrar') }}</label>
+                @if($canManage)
+                    @php($registrarId = (string) ($state['paperRegistrar'] ?? ''))
+                    <div wire:ignore x-data="meetingProfessionSelect">
+                        <select id="meeting-paper-registrar" class="hc-select" x-ref="profession" data-paper-registrar-picker data-no-results="{{ __('hc.no_results') }}">
+                            <option value="none">—</option>
+                            @if($registrarId !== '' && ! $paperRegistrars->has((int) $registrarId) && $paperRegistrar !== null)
+                                <option value="{{ $registrarId }}" selected>{{ $paperRegistrar }}</option>
+                            @endif
+                            @foreach($paperRegistrars as $id => $username)
+                                <option value="{{ $id }}" @selected($registrarId === (string) $id)>{{ $username }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @else
+                    <input id="meeting-paper-registrar" class="hc-input" value="{{ $paperRegistrar ?? '—' }}" readonly>
+                @endif
             </div>
             <div class="hc-field">
-                <dt class="hc-label">{{ __('paper_meeting.program_registrar') }}</dt>
-                <dd>{{ $programRegistrar ?? '—' }}</dd>
+                <label class="hc-label" for="meeting-program-registrar">{{ __('paper_meeting.program_registrar') }}</label>
+                <input id="meeting-program-registrar" class="hc-input" value="{{ $programRegistrar ?? '—' }}" readonly>
             </div>
             <div class="hc-field">
-                <dt class="hc-label">{{ __('field.meeting.last_editor') }}</dt>
-                <dd>{{ $lastEditor ?? '—' }}</dd>
+                <label class="hc-label" for="meeting-last-editor">{{ __($canManage ? 'field.meeting.current_editor' : 'field.meeting.last_editor') }}</label>
+                <input id="meeting-last-editor" class="hc-input" value="{{ $lastEditor ?? '—' }}" readonly>
             </div>
-        </dl>
+        </div>
     </x-hc.card>
 
     <div x-data="{ panel: 'survey' }">

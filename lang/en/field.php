@@ -94,7 +94,7 @@ return [
         ],
     ],
     'meeting' => [
-        'last_editor' => 'Last edited by',
+        'last_editor' => 'Last edited by', 'current_editor' => 'Editing as',
         'career_category' => 'Profession category', 'all_career_categories' => 'All categories',
         'save_changes' => 'Save changes', 'final_edit_hint' => 'Changes to this meeting will keep its final status.',
         'survey_tab' => 'Survey',
@@ -121,6 +121,7 @@ return [
         'attendees_hint' => 'One row per person attending. A project number links the row to a project of this profession in the city.',
         'errors' => [
             'project_ineligible' => 'Project :n is outside the selected professions or is no longer funded or finished.',
+            'paper_registrar' => 'Choose an active paper registrar assigned to this city.',
             'locked' => 'This meeting is final and locked.', 'not_final' => 'The meeting is not final.',
             'career' => 'Choose the profession.', 'date' => 'Enter a valid date.', 'place' => 'Enter the meeting place (up to 200 characters).', 'invited' => 'Enter the number invited.', 'attendance' => 'Enter the number attending.',
             'attendance_over' => 'The number attending cannot exceed the number invited.', 'number' => 'Enter whole numbers only.', 'other_text' => 'Question :n: specify the details of the chosen option.',

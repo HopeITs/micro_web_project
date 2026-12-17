@@ -153,9 +153,9 @@
                     @endforeach
                 @elseif($q->answer_type === 'multi_option')
                     @foreach($q->options as $o)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center">
+                        <div class="hc-meeting-choice-row">
                             <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" wire:model.live="state.opt.{{ $o->id }}.on" @disabled($dis) style="width:20px;height:20px"> {{ $en && $o->name_en ? $o->name_en : $o->name_ar }}</label>
-                            @if(($o->has_details || $o->is_other))<input class="hc-input" style="flex:1;min-width:10rem" maxlength="255" placeholder="{{ __('field.meeting.details') }}" wire:model.blur="state.opt.{{ $o->id }}.text" @disabled($dis)>@endif
+                            @if($o->has_details || $o->is_other)<input class="hc-input" maxlength="255" placeholder="{{ __('field.meeting.details') }}" wire:model.blur="state.opt.{{ $o->id }}.text" @disabled($dis)>@endif
                         </div>
                     @endforeach
                 @elseif($q->answer_type === 'text')

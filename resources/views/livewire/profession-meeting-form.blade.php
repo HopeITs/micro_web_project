@@ -33,29 +33,43 @@
     <x-hc.card style="margin-block-end:16px">
         <h2 class="hc-h2">{{ __('field.meeting.header') }} · {{ $en ? $cityRow->name_en : $cityRow->name_ar }}
             @if($meetingId)<x-hc.badge>{{ $locked ? __('field.meeting.state_final') : __('field.meeting.state_draft') }}</x-hc.badge>@endif</h2>
-        <div class="hc-field" style="margin-block-end:12px"><span class="hc-label">{{ __('field.meeting.career') }} *</span>
-            @php($chosenIds = array_map('intval', $state['careerIds'] ?? []))
-            <div class="hc-chips" role="group" aria-label="{{ __('field.meeting.career') }}" style="margin-block-end:8px">
-                @foreach($careers->whereIn('id', $chosenIds) as $c)
-                    <button type="button" class="hc-chip" @disabled($dis) wire:click="toggleCareer({{ $c->id }})" aria-pressed="true" title="{{ __('field.meeting.remove') }}">{{ $c->label }} <x-hc.icon name="x" :size="14"/></button>
-                @endforeach
-            </div>
-            @if(! $dis)
-                <div wire:key="meeting-professions-{{ implode('-', $chosenIds) }}">
-                    <div wire:ignore x-data="meetingProfessionSelect">
-                        <select class="hc-select" x-ref="profession" aria-label="{{ __('field.meeting.add_career') }}"
-                            data-placeholder="{{ __('field.meeting.add_career') }}" data-no-results="{{ __('hc.no_results') }}">
-                            <option value="">{{ __('field.meeting.add_career') }}</option>
-                            @foreach($careers->whereNotIn('id', $chosenIds) as $c)
-                                @continue(in_array(trim($c->label), ['-', '–', '—'], true))
-                                <option value="{{ $c->id }}" data-search="{{ implode(' ', [$c->name_ar, $c->name_en, $c->sub_ar, $c->sub_en]) }}">{{ $c->label }}</option>
-                            @endforeach
-                        </select>
+        <div class="hc-meeting-header-grid">
+            <div class="hc-field">
+                <span class="hc-label">{{ __('field.meeting.career') }} *</span>
+                @php($chosenIds = array_map('intval', $state['careerIds'] ?? []))
+                @php($selectableCareers = $careers->reject(fn ($career) => in_array(trim($career->label), ['-', '–', '—'], true)))
+                @if(! $dis)
+                    <div class="hc-meeting-career-pickers">
+                        <div wire:ignore x-data="meetingProfessionSelect">
+                            <select class="hc-select" x-ref="profession" data-category-picker
+                                aria-label="{{ __('field.meeting.career_category') }}"
+                                data-no-results="{{ __('hc.no_results') }}">
+                                <option value="all">{{ __('field.meeting.all_career_categories') }}</option>
+                                @foreach($selectableCareers->whereNotNull('category_id')->unique('category_id')->sortBy('sub') as $category)
+                                    <option value="{{ $category->category_id }}" @selected($professionCategory === (string) $category->category_id)>{{ $category->sub }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div wire:key="meeting-professions-{{ $professionCategory }}-{{ implode('-', $chosenIds) }}">
+                            <div wire:ignore x-data="meetingProfessionSelect">
+                                <select class="hc-select" x-ref="profession" aria-label="{{ __('field.meeting.add_career') }}"
+                                    data-placeholder="{{ __('field.meeting.add_career') }}" data-no-results="{{ __('hc.no_results') }}">
+                                    <option value="">{{ __('field.meeting.add_career') }}</option>
+                                    @foreach($selectableCareers->whereNotIn('id', $chosenIds) as $c)
+                                        @continue(! in_array($professionCategory, ['', 'all'], true) && (string) $c->category_id !== $professionCategory)
+                                        <option value="{{ $c->id }}" data-search="{{ implode(' ', [$c->name_ar, $c->name_en, $c->sub_ar, $c->sub_en]) }}">{{ $c->label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                     </div>
+                @endif
+                <div class="hc-chips" role="group" aria-label="{{ __('field.meeting.career') }}" style="margin-block-end:8px">
+                    @foreach($careers->whereIn('id', $chosenIds) as $c)
+                        <button type="button" class="hc-chip" @disabled($dis) wire:click="toggleCareer({{ $c->id }})" aria-pressed="true" title="{{ __('field.meeting.remove') }}">{{ $c->label }} <x-hc.icon name="x" :size="14"/></button>
+                    @endforeach
                 </div>
-            @endif
-        </div>
-        <div class="hc-filters-grid" style="--cols:4">
+            </div>
             <div class="hc-field"><label class="hc-label" for="m-date">{{ __('field.meeting.date') }} *</label><input id="m-date" class="hc-input num ltr" type="date" wire:model="state.date" @disabled($dis)></div>
             <div class="hc-field grow"><label class="hc-label" for="m-place">{{ __('field.meeting.place') }}</label><input id="m-place" class="hc-input" maxlength="200" wire:model="state.place" @disabled($dis)></div>
             <div class="hc-field"><label class="hc-label" for="m-inv">{{ __('field.meeting.invited') }}</label><input id="m-inv" class="hc-input num ltr" inputmode="numeric" wire:model.live.debounce.300ms="state.invited" @disabled($dis)></div>

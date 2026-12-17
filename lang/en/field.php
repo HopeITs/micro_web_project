@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'career_category' => 'Profession category', 'all_career_categories' => 'All categories',
         'save_changes' => 'Save changes', 'final_edit_hint' => 'Changes to this meeting will keep its final status.',
         'survey_tab' => 'Survey',
         'language_unsaved' => 'You have unsaved survey changes. Switch language and discard them? Choose Cancel to stay and save your draft.',

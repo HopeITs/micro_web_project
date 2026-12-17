@@ -25,6 +25,10 @@ document.addEventListener('alpine:init', () => {
                 },
             });
             this.select.on('select2:select.meeting', ({ params }) => {
+                if (field.hasAttribute('data-category-picker')) {
+                    this.$wire.$set('professionCategory', String(params.data.id));
+                    return;
+                }
                 this.select.val('').trigger('change.select2');
                 this.$wire.toggleCareer(Number(params.data.id));
             });

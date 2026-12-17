@@ -32,6 +32,8 @@ class ProfessionMeetingForm extends Component
 
     public ?string $notice = null;
 
+    public string $professionCategory = '';
+
     /** Search of the eligibility list; never part of the saved meeting. */
     public string $beneficiarySearch = '';
 

@@ -182,7 +182,7 @@ final class ProfessionMeetingService
     public function careers(): Collection
     {
         return DB::table('careers as c')->leftJoin('project_subcategories as s', 's.id', '=', 'c.project_subcategory_id')->where('c.is_active', 1)->orderBy('c.sort_order')->orderBy('c.id')
-            ->get(['c.id', 'c.name_ar', 'c.name_en', 's.name_ar as sub_ar', 's.name_en as sub_en'])->map(function ($c) {
+            ->get(['c.id', 'c.name_ar', 'c.name_en', 's.id as category_id', 's.name_ar as sub_ar', 's.name_en as sub_en'])->map(function ($c) {
                 $c->label = $this->name($c);
                 $c->sub = app()->isLocale('en') && $c->sub_en ? $c->sub_en : $c->sub_ar;
 

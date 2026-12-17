@@ -156,6 +156,25 @@ final class DeedPaper
     }
 
     /**
+     * The deed a project signs, from its type: agricultural (with solar when its subtype says so), solar, vehicles (category) or tools.
+     */
+    public static function kindFor(object $project): string
+    {
+        $type = (string) DB::table('project_types')->where('id', $project->project_type_id)->value('name_ar');
+        $sub = (string) DB::table('project_subtypes')->where('id', $project->project_subtype_id)->value('name_ar');
+        $category = (string) DB::table('project_categories')->where('id', $project->project_category_id)->value('name_ar');
+        $agri = str_contains($type, 'زراع');
+        $solar = str_contains($sub, 'طاقة شمسية') || str_contains($type, 'طاقة شمسية');
+
+        return match (true) {
+            $solar => $agri ? 'solar_agri' : 'solar',
+            $agri => 'tools_agri',
+            (strcasecmp($category, 'Vehicles') === 0 || str_contains($category, 'مركب') || str_contains($category, 'سيار')) => 'vehicles',
+            default => 'tools',
+        };
+    }
+
+    /**
      * The lawyer's rules (owner, 16 Dec 2026): recovery ratio 30% for agricultural projects and 50% for the rest; the first payment is one
      * month after the purchase for an existing project (توسيع/تطوير) and four months for a new one. Typed values always win.
      *

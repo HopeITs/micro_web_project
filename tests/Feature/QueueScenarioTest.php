@@ -71,6 +71,14 @@ class QueueScenarioTest extends TestCase
         // Printing from the row records it, then opens the existing paper.
         $this->get('/ar/legal-queue/'.$row->id.'/print/promissory-note')->assertRedirect('/ar/applications/'.$project.'/finance-papers/promissory-note');
         $this->assertNotNull(DB::table('legal_queue_items')->where('id', $row->id)->value('printed_at'));
+        // The deed opens straight on the kind its project signs: tools, then agricultural, solar and vehicles.
+        foreach ([['مشاريع صغيرة', 'مشروع جديد', 'tools'], ['مشاريع زراعية', 'مشروع جديد', 'tools_agri'], ['مشاريع صغيرة', 'مشروع جديد مع طاقة شمسية', 'solar'], ['مشاريع زراعية', 'مشروع جديد مع طاقة شمسية', 'solar_agri']] as [$type, $sub, $kind]) {
+            DB::table('projects')->where('id', $project)->update(['project_type_id' => DB::table('project_types')->where('name_ar', $type)->value('id'),
+                'project_subtype_id' => DB::table('project_subtypes')->where('name_ar', $sub)->where('project_type_id', DB::table('project_types')->where('name_ar', $type)->value('id'))->value('id')]);
+            $this->get('/ar/legal-queue/'.$row->id.'/print/deeds')->assertRedirect('/ar/applications/'.$project.'/deeds/'.$kind.'/print');
+        }
+        DB::table('projects')->where('id', $project)->update(['project_category_id' => DB::table('project_categories')->where('name_ar', 'Vehicles')->value('id'), 'project_type_id' => DB::table('project_types')->where('name_ar', 'مشاريع صغيرة')->value('id'), 'project_subtype_id' => null]);
+        $this->get('/ar/legal-queue/'.$row->id.'/print/deeds')->assertRedirect('/ar/applications/'.$project.'/deeds/vehicles/print');
         $this->get('/ar/legal-queue/'.$row->id.'/print/clearance')->assertNotFound();
 
         // Done needs the signed contract; printing is not doing.

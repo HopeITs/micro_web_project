@@ -11,6 +11,7 @@ use App\Services\Agenda\ActivityProof;
 use App\Services\Agenda\Agenda;
 use App\Services\Applications\ApplicationService;
 use App\Services\FollowUp\FollowPath;
+use App\Services\Papers\DeedPaper;
 use App\Services\ProjectNumberAllocator;
 use App\Support\AccountLabel;
 use Illuminate\Support\Collection;
@@ -164,7 +165,8 @@ final class LegalQueue
         $this->audit->record($account->id, 'legal_queue.printed', 'succeeded', (int) $row->city_id, subjectType: 'application_entity', subjectId: (int) $row->project_id, decision: 'paper:'.$paper);
         $locale = app()->getLocale();
 
-        return $where === 'deeds' ? route('applications.deeds', ['locale' => $locale, 'project' => $row->project_id])
+        return $where === 'deeds' ? route('applications.deeds.print', ['locale' => $locale, 'project' => $row->project_id,
+            'kind' => DeedPaper::kindFor(DB::table('projects')->where('id', $row->project_id)->first())])
             : route('applications.finance-paper', ['locale' => $locale, 'project' => $row->project_id, 'paper' => $paper]);
     }
 

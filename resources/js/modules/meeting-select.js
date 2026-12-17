@@ -1,6 +1,7 @@
 import $ from 'jquery';
 import installSelect2 from 'select2';
 import 'select2/dist/css/select2.css';
+import '../../css/modules/meeting-select.css';
 
 if (!$.fn.select2) installSelect2(window, $);
 
@@ -13,6 +14,8 @@ document.addEventListener('alpine:init', () => {
             this.select.select2({
                 width: '100%',
                 dir: document.documentElement.dir,
+                selectionCssClass: 'hc-select hc-meeting-select',
+                dropdownCssClass: 'hc-meeting-select-menu',
                 placeholder: field.dataset.placeholder,
                 language: { noResults: () => field.dataset.noResults },
             });

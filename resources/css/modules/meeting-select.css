@@ -1,0 +1,62 @@
+.select2-container--default .hc-meeting-select {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    min-height: 40px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.select2-container--default .hc-meeting-select .select2-selection__rendered {
+    flex: 1;
+    padding: 0;
+    color: inherit;
+    line-height: inherit;
+}
+
+.select2-container--default .hc-meeting-select :is(.select2-selection__placeholder, .select2-selection__arrow) {
+    color: inherit;
+}
+
+.select2-container--default .hc-meeting-select .select2-selection__arrow {
+    position: relative;
+    inset: auto;
+    flex: 0 0 12px;
+    height: 16px;
+}
+
+.select2-container--default .hc-meeting-select .select2-selection__arrow b {
+    border-top-color: currentColor;
+}
+
+.select2-container--default .hc-meeting-select:hover {
+    border-color: color-mix(in srgb, var(--ink) 28%, var(--line-strong));
+}
+
+.select2-container--default .hc-meeting-select:focus,
+.select2-container--default.select2-container--open .hc-meeting-select {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
+.select2-dropdown.hc-meeting-select-menu {
+    border-color: var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.hc-meeting-select-menu .select2-search .select2-search__field {
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.hc-meeting-select-menu .select2-results .select2-results__option--highlighted {
+    background: var(--brand-soft);
+    color: var(--ink);
+}

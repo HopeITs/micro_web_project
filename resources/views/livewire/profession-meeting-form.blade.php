@@ -290,7 +290,7 @@
         </div>
     </x-hc.card>
 
-    <datalist id="meeting-projects">@foreach($beneficiaries as $b)<option value="{{ $b->project }}">{{ $b->name }}</option>@endforeach</datalist>
+    <datalist id="meeting-projects">@foreach($beneficiaries as $b)<option value="{{ $b->project }}" data-speciality="{{ $b->speciality }}">{{ $b->name }}</option>@endforeach</datalist>
     <x-hc.card style="margin-block-end:16px">
         <h2 class="hc-h2">{{ __('field.meeting.eligibility') }}</h2>
         <p class="muted">{{ __('field.meeting.eligibility_hint') }}</p>
@@ -314,8 +314,8 @@
                                 <x-hc.badge icon="check">{{ __('field.meeting.attendee_added') }}</x-hc.badge>
                             @elseif(! $dis)
                                 <x-hc.button type="button" variant="ghost" size="sm" icon="plus"
-                                    :data-project="$b->project" :data-name="$b->name"
-                                    x-on:click="$wire.addAttendee($el.dataset.project, $el.dataset.name)">
+                                    :data-project="$b->project" :data-name="$b->name" :data-speciality="$b->speciality"
+                                    x-on:click="$wire.addAttendee($el.dataset.project, $el.dataset.name, $el.dataset.speciality)">
                                     {{ __('field.meeting.add_attendee') }}
                                 </x-hc.button>
                             @endif

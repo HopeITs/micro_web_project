@@ -5,7 +5,7 @@
             const query = this.$refs.number.value.trim().toLocaleLowerCase();
             this.matches = Array.from(document.getElementById('meeting-projects').options)
                 .filter(option => (option.value + ' ' + option.label).toLocaleLowerCase().includes(query))
-                .slice(0, 12).map(option => ({ number: option.value, name: option.label }));
+                .slice(0, 12).map(option => ({ number: option.value, name: option.label, speciality: option.dataset.speciality ?? '' }));
             this.active = -1;
             this.open = this.matches.length > 0;
         },
@@ -18,7 +18,11 @@
             this.$nextTick(() => this.$refs.results.children[this.active]?.scrollIntoView({ block: 'nearest' }));
         },
         choose(match) {
-            this.$wire.$set(this.$refs.number.dataset.projectField, match.number, this.$wire.validateAsFinal !== null);
+            const projectField = this.$refs.number.dataset.projectField;
+            const rowField = projectField.slice(0, -'.project'.length);
+            this.$wire.$set(rowField + '.name', match.name, false);
+            this.$wire.$set(rowField + '.speciality', match.speciality, false);
+            this.$wire.$set(projectField, match.number, this.$wire.validateAsFinal !== null);
             this.open = false;
         }
     }"

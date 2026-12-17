@@ -326,7 +326,7 @@ final class ProfessionMeetingService
         $query = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.city_id', $city)->whereIn('p.career_id', array_map('intval', $careerIds))->whereNull('p.deleted_at');
         $query->whereExists($this->eligibleProjectState(...));
         $this->searchBeneficiaries($query, trim($search));
-        $projects = $query->orderByDesc('p.project_number')->limit(self::BENEFICIARY_LIMIT)->get(['p.id', 'p.project_number', 'c.code']);
+        $projects = $query->orderByDesc('p.project_number')->limit(self::BENEFICIARY_LIMIT)->get(['p.id', 'p.project_number', 'p.speciality', 'c.code']);
         $ids = $projects->pluck('id')->all() ?: [0];
         $states = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->whereIn('h.project_id', $ids)->where('h.is_current', true)->whereNull('h.deleted_at')
             ->get(['h.project_id', 's.name_ar', 's.name_en'])->keyBy('project_id');
@@ -339,6 +339,7 @@ final class ProfessionMeetingService
 
             return (object) [
                 'project' => ProjectNumberAllocator::display((string) $p->code, (int) $p->project_number),
+                'speciality' => (string) $p->speciality,
                 'name' => $who === null ? '' : trim(($who->first_name ?? '').' '.($who->last_name ?? '').' '.__('staff.tasks.son_of').' '.($who->father_name ?? '')),
                 'state' => isset($states[$p->id]) ? $this->name($states[$p->id]) : '—', 'funded' => isset($funded[$p->id]),
             ];

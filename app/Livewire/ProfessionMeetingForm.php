@@ -93,14 +93,14 @@ class ProfessionMeetingForm extends Component
     }
 
     /** Eligibility check: adds a beneficiary of the meeting's professions to the attendees. */
-    public function addAttendee(string $project, string $name): void
+    public function addAttendee(string $project, string $name, string $speciality = ''): void
     {
         foreach ($this->state['attendees'] ?? [] as $row) {
             if (($row['project'] ?? '') === $project) {
                 return;
             }
         }
-        $this->state['attendees'][] = ['project' => $project, 'name' => $name, 'speciality' => ''];
+        $this->state['attendees'][] = ['project' => $project, 'name' => $name, 'speciality' => $speciality];
         $this->recheckValidation();
     }
 

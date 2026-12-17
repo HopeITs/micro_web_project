@@ -172,13 +172,15 @@
                 @elseif($q->answer_type === 'text')
                     <textarea class="hc-input" rows="3" wire:model.blur="state.tx.{{ $q->id }}" @disabled($dis)></textarea>
                 @elseif($q->answer_type === 'competition')
-                    @foreach($levels as $order => $level)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center">
-                            <span style="min-width:9rem">{{ __('field.meeting.level.'.$order) }}</span>
-                            <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" aria-label="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.comp.{{ $order }}.n" @disabled($dis)>
-                            <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.reason') }}" wire:model.blur="state.comp.{{ $order }}.reason" @disabled($dis)>
-                        </div>
-                    @endforeach
+                    <div class="hc-meeting-competition">
+                        @foreach($levels as $order => $level)
+                            <div class="hc-meeting-competition-row">
+                                <span>{{ __('field.meeting.level.'.$order) }}</span>
+                                <input class="hc-input num ltr" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" aria-label="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.comp.{{ $order }}.n" @disabled($dis)>
+                                <input class="hc-input" placeholder="{{ __('field.meeting.reason') }}" wire:model.blur="state.comp.{{ $order }}.reason" @disabled($dis)>
+                            </div>
+                        @endforeach
+                    </div>
                 @elseif($q->answer_type === 'season_table')
                     @foreach($state['seasons'] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="season-{{ $i }}">

@@ -324,3 +324,27 @@
     .hc-meeting-scroll-controls { display: none; }
 }
 
+.hc-meeting-competition {
+    display: grid;
+    grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+    gap: 8px;
+}
+
+.hc-meeting-competition-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    row-gap: 4px;
+}
+
+@media (max-width: 639px) {
+    .hc-meeting-competition-row > span { grid-column: 1 / -1; }
+}
+
+@media (min-width: 640px) {
+    .hc-meeting-competition {
+        grid-template-columns: fit-content(14rem) minmax(0, 6rem) minmax(0, 1fr);
+    }
+}
+

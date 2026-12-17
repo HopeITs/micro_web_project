@@ -42,7 +42,7 @@
         x-on:close="fileToDelete = null">
             <x-hc.button type="button" variant="secondary" autofocus x-bind:disabled="deleting"
                 x-on:click="$refs.deleteDialog.close()">{{ __('people.cancel') }}</x-hc.button>
-            <x-hc.button type="button" variant="danger" x-bind:disabled="deleting" x-on:click="
+            <x-hc.button type="button" variant="primary" x-bind:disabled="deleting" x-on:click="
                 if (deleting || fileToDelete === null) return;
                 deleting = true;
                 try {

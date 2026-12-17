@@ -58,11 +58,6 @@
     box-shadow: var(--shadow);
 }
 
-.hc-meeting-delete-dialog::backdrop {
-    background: color-mix(in srgb, var(--ink) 32%, var(--canvas));
-    opacity: .58;
-}
-
 .hc-meeting-delete-heading {
     display: flex;
     align-items: flex-start;
@@ -81,8 +76,8 @@
     width: 44px;
     height: 44px;
     border-radius: var(--radius-sm);
-    background: var(--danger-soft);
-    color: var(--danger);
+    background: var(--brand-soft);
+    color: var(--brand);
 }
 
 .hc-meeting-delete-actions {

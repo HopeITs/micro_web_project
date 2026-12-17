@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'last_editor' => 'Last edited by',
         'career_category' => 'Profession category', 'all_career_categories' => 'All categories',
         'save_changes' => 'Save changes', 'final_edit_hint' => 'Changes to this meeting will keep its final status.',
         'survey_tab' => 'Survey',

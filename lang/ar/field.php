@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'last_editor' => 'آخر تعديل بواسطة',
         'career_category' => 'فئة المهنة', 'all_career_categories' => 'كل الفئات',
         'save_changes' => 'حفظ التعديلات', 'final_edit_hint' => 'تبقى حالة اللقاء نهائية بعد حفظ التعديلات.',
         'survey_tab' => 'الاستبيان',

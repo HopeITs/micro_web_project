@@ -137,8 +137,19 @@ class ProfessionMeetingForm extends Component
         $access = app(AccountAccess::class);
         $careerIds = array_map('intval', $this->state['careerIds'] ?? []);
         $beneficiaries = $service->beneficiaries($account, $this->city, $careerIds);
+        $meeting = $this->meetingId === null ? null : DB::table('profession_meetings')
+            ->where('id', $this->meetingId)->where('city_id', $this->city)->whereNull('deleted_at')
+            ->first(['paper_registrar_account_id', 'program_registrar_account_id', 'edited_by_account_id']);
+        $recorders = DB::table('web_accounts')->whereIn('id', array_filter([
+            $meeting?->paper_registrar_account_id,
+            $meeting?->program_registrar_account_id,
+            $meeting?->edited_by_account_id,
+        ]))->pluck('username', 'id');
 
         return view('livewire.profession-meeting-form', [
+            'paperRegistrar' => $recorders->get($meeting?->paper_registrar_account_id),
+            'programRegistrar' => $meeting === null ? $account->username : $recorders->get($meeting->program_registrar_account_id),
+            'lastEditor' => $recorders->get($meeting?->edited_by_account_id),
             'catalog' => $service->catalog(), 'careers' => $service->careers(), 'levels' => ProfessionMeetingService::LEVELS,
             'cityRow' => DB::table('cities')->where('id', $this->city)->first(),
             'canManage' => $access->check($account, $this->city, 'profession_meetings.manage'),

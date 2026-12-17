@@ -77,6 +77,20 @@
         </div>
         @php($inv = (int) ($state['invited'] ?: 0))@php($att = (int) ($state['attendance'] ?: 0))
         <p class="muted" style="margin-block:8px 0">{{ __('field.meeting.absent') }}: <strong class="num">{{ $inv >= $att ? $inv - $att : '—' }}</strong> · {{ __('field.meeting.totals_hint') }}</p>
+        <dl class="hc-meeting-header-grid hc-meeting-recorders">
+            <div class="hc-field">
+                <dt class="hc-label">{{ __('paper_meeting.paper_registrar') }}</dt>
+                <dd>{{ $paperRegistrar ?? '—' }}</dd>
+            </div>
+            <div class="hc-field">
+                <dt class="hc-label">{{ __('paper_meeting.program_registrar') }}</dt>
+                <dd>{{ $programRegistrar ?? '—' }}</dd>
+            </div>
+            <div class="hc-field">
+                <dt class="hc-label">{{ __('field.meeting.last_editor') }}</dt>
+                <dd>{{ $lastEditor ?? '—' }}</dd>
+            </div>
+        </dl>
     </x-hc.card>
 
     <div x-data="{ panel: 'survey' }">

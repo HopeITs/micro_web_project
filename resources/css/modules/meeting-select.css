@@ -56,7 +56,17 @@
     color: var(--ink);
 }
 
-.hc-meeting-select-menu .select2-results .select2-results__option--highlighted {
+.hc-meeting-select-menu .select2-results__option--selectable {
+    transition: none;
+}
+
+.hc-meeting-select-menu .select2-results .select2-results__option--selectable:hover,
+.hc-meeting-select-menu .select2-results:not(:has(.select2-results__option--selectable:hover)) .select2-results__option--highlighted {
     background: var(--brand-soft);
+    color: var(--ink);
+}
+
+.hc-meeting-select-menu .select2-results:has(.select2-results__option--selectable:hover) .select2-results__option--highlighted:not(:hover) {
+    background: transparent;
     color: var(--ink);
 }

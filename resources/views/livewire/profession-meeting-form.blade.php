@@ -46,10 +46,8 @@
                         <select class="hc-select" x-ref="profession" aria-label="{{ __('field.meeting.add_career') }}"
                             data-placeholder="{{ __('field.meeting.add_career') }}" data-no-results="{{ __('hc.no_results') }}">
                             <option value="">{{ __('field.meeting.add_career') }}</option>
-                            @foreach($careers->whereNotIn('id', $chosenIds)->groupBy('sub') as $sub => $group)
-                                <optgroup label="{{ $sub ?: '—' }}">
-                                    @foreach($group as $c)<option value="{{ $c->id }}">{{ $c->label }}</option>@endforeach
-                                </optgroup>
+                            @foreach($careers->whereNotIn('id', $chosenIds) as $c)
+                                <option value="{{ $c->id }}" data-search="{{ implode(' ', [$c->name_ar, $c->name_en, $c->sub_ar, $c->sub_en]) }}">{{ $c->label }}</option>
                             @endforeach
                         </select>
                     </div>

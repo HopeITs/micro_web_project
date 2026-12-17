@@ -18,6 +18,11 @@ document.addEventListener('alpine:init', () => {
                 dropdownCssClass: 'hc-meeting-select-menu',
                 placeholder: field.dataset.placeholder,
                 language: { noResults: () => field.dataset.noResults },
+                matcher: ({ term = '' }, option) => {
+                    const query = term.trim().toLocaleLowerCase();
+                    const searchable = option.element?.dataset.search ?? option.text;
+                    return !query || searchable.toLocaleLowerCase().includes(query) ? option : null;
+                },
             });
             this.select.on('select2:select.meeting', ({ params }) => {
                 this.select.val('').trigger('change.select2');

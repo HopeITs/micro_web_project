@@ -247,7 +247,7 @@
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('challenges')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
                 @elseif($q->answer_type === 'participant_table')
                     @foreach($state['part'][$q->id] ?? [] as $i => $row)
-                        <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
+                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
                             @include('livewire.partials.meeting-project-picker', ['projectField' => "state.part.{$q->id}.{$i}.project"])
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.name" @disabled($dis)>
                             <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.speciality" @disabled($dis)>

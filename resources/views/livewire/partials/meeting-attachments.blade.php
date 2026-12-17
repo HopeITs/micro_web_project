@@ -36,16 +36,13 @@
     @endif
     @if($hidden)<p class="hc-hint">{{ trans_choice('attachments.hidden_note', $hidden, ['count' => $hidden]) }}</p>@endif
 
-    <dialog class="hc-install-dialog hc-meeting-delete-dialog" x-ref="deleteDialog" wire:ignore.self
+    <x-hc.delete-dialog id="meeting-file-delete" :title="__('attachments.delete')" :message="__('attachments.confirm_delete')"
+        x-ref="deleteDialog" wire:ignore.self
         x-on:cancel="if (deleting) $event.preventDefault()"
-        x-on:close="fileToDelete = null"
-        aria-labelledby="meeting-file-delete-title" aria-describedby="meeting-file-delete-message">
-        <h3 class="hc-h2" id="meeting-file-delete-title">{{ __('attachments.delete') }}</h3>
-        <p id="meeting-file-delete-message">{{ __('attachments.confirm_delete') }}</p>
-        <div class="hc-meeting-delete-actions">
+        x-on:close="fileToDelete = null">
             <x-hc.button type="button" variant="secondary" autofocus x-bind:disabled="deleting"
                 x-on:click="$refs.deleteDialog.close()">{{ __('people.cancel') }}</x-hc.button>
-            <x-hc.button type="button" x-bind:disabled="deleting" x-on:click="
+            <x-hc.button type="button" variant="danger" x-bind:disabled="deleting" x-on:click="
                 if (deleting || fileToDelete === null) return;
                 deleting = true;
                 try {
@@ -55,8 +52,7 @@
                     deleting = false;
                 }
             ">{{ __('attachments.delete') }}</x-hc.button>
-        </div>
-    </dialog>
+    </x-hc.delete-dialog>
 
     @if($canUploadMinutes)
         @php($filesError = $errors->first('files') ?: $errors->first('files.*'))

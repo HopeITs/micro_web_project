@@ -307,7 +307,28 @@
                 <x-hc.button type="button" icon="check" wire:click="saveFinal" wire:confirm="{{ __('field.meeting.final_confirm') }}" wire:loading.attr="disabled">{{ __('field.meeting.save_final') }}</x-hc.button>
             @endif
         @endif
-        @if($canDelete)<x-hc.button type="button" variant="ghost" icon="x" wire:click="delete" wire:confirm="{{ __('field.meeting.delete_confirm') }}" style="margin-inline-start:auto">{{ __('field.meeting.delete') }}</x-hc.button>@endif
+        @if($canDelete)
+            <div style="margin-inline-start:auto" x-data="{ deleting: false }">
+                <x-hc.button type="button" variant="ghost" icon="x"
+                    x-on:click="$refs.deleteMeeting.showModal()">{{ __('field.meeting.delete') }}</x-hc.button>
+                <x-hc.delete-dialog id="meeting-delete" :title="__('field.meeting.delete')"
+                    :message="__('field.meeting.delete_confirm')" x-ref="deleteMeeting" wire:ignore.self
+                    x-on:cancel="if (deleting) $event.preventDefault()">
+                    <x-hc.button type="button" variant="secondary" autofocus x-bind:disabled="deleting"
+                        x-on:click="$refs.deleteMeeting.close()">{{ __('people.cancel') }}</x-hc.button>
+                    <x-hc.button type="button" variant="danger" x-bind:disabled="deleting" x-on:click="
+                        if (deleting) return;
+                        deleting = true;
+                        try {
+                            await $wire.delete();
+                            $refs.deleteMeeting.close();
+                        } finally {
+                            deleting = false;
+                        }
+                    ">{{ __('field.meeting.delete') }}</x-hc.button>
+                </x-hc.delete-dialog>
+            </div>
+        @endif
     </div>
     @endif
 </div>

@@ -205,9 +205,16 @@ final class ProfessionMeetingService
             'paperRegistrar' => '',
             'careerIds' => [], 'date' => '', 'place' => '', 'invited' => '', 'attendance' => '', 'opt' => [], 'tx' => [],
             'comp' => [1 => ['n' => '', 'reason' => ''], 2 => ['n' => '', 'reason' => ''], 3 => ['n' => '', 'reason' => '']], 'seasons' => [['n' => '', 'from' => '', 'to' => '', 'reason' => '']],
-            'equipment' => [['spec' => '', 'items' => '']], 'challenges' => array_map(fn ($c) => ['name' => $c, 'n' => '', 'solution' => ''], self::DEFAULT_CHALLENGES),
+            'equipment' => [['spec' => '', 'items' => '']], 'challenges' => array_map(fn ($c) => ['name' => $this->challengeLabel($c), 'n' => '', 'solution' => ''], self::DEFAULT_CHALLENGES),
             'brands' => '', 'part' => [], 'attendees' => [], 'minutes' => [], 'notes' => '',
         ];
+    }
+
+    private function challengeLabel(string $name): string
+    {
+        $index = array_search($name, self::DEFAULT_CHALLENGES, true);
+
+        return app()->isLocale('en') && $index !== false ? __('field.meeting.default_challenges.'.$index) : $name;
     }
 
     private function load(int $id): object
@@ -275,7 +282,7 @@ final class ProfessionMeetingService
         $equipment = DB::table('profession_meeting_equipment')->where('profession_meeting_id', $id)->whereNull('deleted_at')->orderBy('sort_order')->orderBy('id')->get();
         $equipment->isNotEmpty() && $state['equipment'] = $equipment->map(fn ($r) => ['spec' => (string) $r->specialization, 'items' => (string) $r->equipment])->all();
         $challenges = DB::table('profession_meeting_challenges')->where('profession_meeting_id', $id)->whereNull('deleted_at')->orderBy('sort_order')->orderBy('id')->get();
-        $challenges->isNotEmpty() && $state['challenges'] = $challenges->map(fn ($r) => ['name' => (string) $r->challenge, 'n' => $r->challenge_count === null ? '' : (string) $r->challenge_count, 'solution' => (string) $r->suggested_solution])->all();
+        $challenges->isNotEmpty() && $state['challenges'] = $challenges->map(fn ($r) => ['name' => $this->challengeLabel((string) $r->challenge), 'n' => $r->challenge_count === null ? '' : (string) $r->challenge_count, 'solution' => (string) $r->suggested_solution])->all();
         $state['brands'] = DB::table('profession_meeting_brands')->where('profession_meeting_id', $id)->whereNull('deleted_at')->orderBy('sort_order')->orderBy('id')->pluck('brand_name')->implode("\n");
         $numbers = $this->numbers(DB::table('profession_meeting_participants')->where('profession_meeting_id', $id)->whereNull('deleted_at')->pluck('project_id')
             ->merge(DB::table('profession_meeting_attendees')->where('profession_meeting_id', $id)->whereNull('deleted_at')->pluck('project_id')));
@@ -584,7 +591,9 @@ final class ProfessionMeetingService
         foreach ($this->rows($s['challenges'] ?? null, ['name', 'n', 'solution']) as $i => $row) {
             $count = $this->whole($row['n'], 'challenge', $reject);
             ($count === null || $count <= 0 || $row['solution'] !== '' || ! $final) || $reject('challenge', 'challenge_solution');
-            $c['profession_meeting_challenges'][] = ['challenge' => $this->nullable($row['name']), 'challenge_count' => $count, 'suggested_solution' => $this->nullable($row['solution']), 'sort_order' => $i + 1];
+            $default = array_search($row['name'], __('field.meeting.default_challenges', [], 'en'), true);
+            $name = $default === false ? $this->nullable($row['name']) : self::DEFAULT_CHALLENGES[$default];
+            $c['profession_meeting_challenges'][] = ['challenge' => $name, 'challenge_count' => $count, 'suggested_solution' => $this->nullable($row['solution']), 'sort_order' => $i + 1];
         }
 
         $byNumber = $catalog['questions']->keyBy(fn ($q) => (int) $q->number);

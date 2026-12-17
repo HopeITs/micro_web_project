@@ -94,6 +94,14 @@ return [
         ],
     ],
     'meeting' => [
+        'default_challenges' => [
+            'Economic conditions',
+            'Workforce',
+            'Marketing',
+            'Project location',
+            'Lack of equipment',
+            'Carrying out a stage of the work off-site',
+        ],
         'scroll_top' => 'Scroll to top',
         'scroll_bottom' => 'Scroll to bottom',
         'attendee_added' => 'Added to attendees',

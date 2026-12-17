@@ -275,7 +275,15 @@
                 <thead><tr><th>{{ __('field.meeting.project') }}</th><th>{{ __('field.meeting.name') }}</th><th>{{ __('staff.tasks.state') }}</th><th>{{ __('field.meeting.funded') }}</th><th></th></tr></thead>
                 <tbody>@foreach($eligible as $b)
                     <tr wire:key="ben-{{ $b->project }}"><td class="num ltr">{{ $b->project }}</td><td>{{ $b->name ?: '—' }}</td><td>{{ $b->state }}</td><td>{{ $b->funded ? __('field.meeting.yes') : __('field.meeting.no') }}</td>
-                        <td>@if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addAttendee(@js($b->project), @js($b->name))">{{ __('field.meeting.add_attendee') }}</x-hc.button>@endif</td></tr>
+                        <td>
+                            @if(! $dis)
+                                <x-hc.button type="button" variant="ghost" size="sm" icon="plus"
+                                    :data-project="$b->project" :data-name="$b->name"
+                                    x-on:click="$wire.addAttendee($el.dataset.project, $el.dataset.name)">
+                                    {{ __('field.meeting.add_attendee') }}
+                                </x-hc.button>
+                            @endif
+                        </td></tr>
                 @endforeach</tbody>
             </table></div>
         @endif

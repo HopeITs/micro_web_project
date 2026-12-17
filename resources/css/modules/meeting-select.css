@@ -17,6 +17,15 @@
     margin-block-start: 20px;
 }
 
+[dir="rtl"] .hc-meeting-details #m-date {
+    text-align: right;
+}
+
+[dir="rtl"] .hc-meeting-details #m-date::-webkit-datetime-edit {
+    flex: none;
+    margin-left: auto;
+}
+
 .hc-meeting-question {
     border: 0;
     padding: 0;

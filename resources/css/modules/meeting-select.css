@@ -26,19 +26,22 @@
 
 .hc-meeting-field-errors {
     color: var(--danger);
-    margin-block: 4px 0;
-    padding-inline-start: 1.25em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: start;
 }
 
-[data-meeting-error] {
-    outline: 1px solid var(--danger);
-    outline-offset: 4px;
-    border-radius: var(--radius-sm);
+.hc-field > .hc-meeting-field-errors {
+    margin-block-start: -3px;
 }
 
-[data-meeting-error] > .hc-input,
-[data-meeting-error] .hc-meeting-select {
-    border-color: var(--danger);
+[data-meeting-error]:focus {
+    outline: none;
+}
+
+[data-meeting-error] :is(.hc-input, .hc-textarea, .hc-meeting-select) {
+    border-color: var(--brand);
 }
 
 @media (min-width: 720px) {

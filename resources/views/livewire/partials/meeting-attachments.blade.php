@@ -15,7 +15,7 @@
                     <td data-label="{{ __('attachments.name') }}"><span dir="auto">{{ $file->original_name ?: '#'.$file->id }}</span></td>
                     <td data-label="{{ __('attachments.uploaded') }}">{{ $file->uploaded_at ? substr((string) $file->uploaded_at, 0, 10) : '—' }}</td>
                     <td>
-                    <div class="hc-toolbar">
+                    <div class="hc-meeting-file-actions">
                         @if($file->available)
                             <x-hc.button size="sm" variant="ghost" :href="$url.'?download=1'">{{ __('attachments.download') }}</x-hc.button>
                         @else

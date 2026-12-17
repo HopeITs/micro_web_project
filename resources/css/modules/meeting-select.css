@@ -34,6 +34,18 @@
     justify-content: flex-start;
 }
 
+.hc-meeting-file-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: left;
+    gap: 8px;
+}
+
+.hc-meeting-file-actions .hc-btn {
+    text-decoration: none;
+}
+
 [dir="rtl"] .hc-meeting-details #m-date {
     text-align: right;
 }

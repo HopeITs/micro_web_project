@@ -94,6 +94,9 @@ return [
         ],
     ],
     'meeting' => [
+        'scroll_controls' => 'Page scrolling',
+        'scroll_top' => 'Scroll to top',
+        'scroll_bottom' => 'Scroll to bottom',
         'attendee_added' => 'Added to attendees',
         'minutes_attachment_upload_date' => 'Upload date',
         'minutes_attachments' => 'Minutes attachments',

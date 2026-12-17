@@ -351,4 +351,16 @@
         @endif
     </div>
     @endif
+    <div class="hc-meeting-scroll-controls" role="group" aria-label="{{ __('field.meeting.scroll_controls') }}">
+        <button type="button" class="hc-icon-btn hc-meeting-scroll-up"
+            title="{{ __('field.meeting.scroll_top') }}" aria-label="{{ __('field.meeting.scroll_top') }}"
+            x-on:click="window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })">
+            <x-hc.icon name="chevron"/>
+        </button>
+        <button type="button" class="hc-icon-btn"
+            title="{{ __('field.meeting.scroll_bottom') }}" aria-label="{{ __('field.meeting.scroll_bottom') }}"
+            x-on:click="window.scrollTo({ top: document.documentElement.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })">
+            <x-hc.icon name="chevron"/>
+        </button>
+    </div>
 </div>

@@ -260,3 +260,26 @@
     background: var(--surface-3);
 }
 
+.hc-meeting-scroll-controls {
+    position: fixed;
+    inset-inline-end: 16px;
+    inset-block-end: calc(var(--bottombar-h, 0px) + 112px);
+    z-index: 19;
+    display: grid;
+    gap: 6px;
+}
+
+.hc-meeting-scroll-controls > button {
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow);
+}
+
+.hc-meeting-scroll-up svg {
+    transform: rotate(180deg);
+}
+
+@media print {
+    .hc-meeting-scroll-controls { display: none; }
+}
+

@@ -110,6 +110,11 @@ final class InstallmentActions
     /** Waives one unpaid instalment: it is no longer due or late, and a compensating instalment is added at the end. */
     public function waive(WebAccount $account, int $projectId, int $id, ?string $note, string $version): void
     {
+        $project = $this->finance->writable($account, $projectId);
+        if (! $this->finance->canWaive($account, (int) $project->city_id)) {
+            $this->audit->record($account->id, 'access.denied', 'denied', (int) $project->city_id);
+            abort(403);
+        }
         $this->run($account, $projectId, $version, function ($project, $loan, Collection $rows) use ($account, $id, $note) {
             $row = $this->open($rows, $id);
             $label = $this->label($rows, $row);

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\ProjectFinance;
 use App\Models\WebAccount;
+use App\Services\AccountAccess;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\InstallmentActions;
 use App\Services\Finance\PaymentScheduleService;
@@ -96,6 +97,22 @@ class InstallmentActionsScenarioTest extends TestCase
         $this->assertSame($rows->whereNull('adjustment')->max('due_on'), $makeup->due_on);
         $this->assertSame('1000', $this->payable());
         $this->assertSame(0, DB::table('web_notices')->where('loan_installment_id', $id)->count());
+    }
+
+    public function test_without_the_waive_capability_the_button_is_hidden_and_a_direct_call_is_refused(): void
+    {
+        $account = auth()->user();
+        DB::table('account_city_capabilities')->where('account_id', $account->id)->where('capability', 'finance.waive')->update(['revoked_at' => now()]);
+        app(AccountAccess::class)->forget();
+        $id = $this->rows()[1]->id;
+        Livewire::test(ProjectFinance::class, ['projectId' => $this->project->id])->assertDontSee(__('finance.installments.act_waive', [], 'ar'))->assertSee(__('finance.installments.act_postpone', [], 'ar'));
+        try {
+            $this->actions()->waive($account, $this->project->id, $id, null, $this->version());
+            $this->fail('The waiver was allowed');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $this->assertNull($this->rows()->firstWhere('id', $id)->adjustment);
     }
 
     public function test_a_waived_row_is_not_late_and_not_counted(): void

@@ -68,6 +68,12 @@ final class FinanceService
     }
 
     /** Refuses (and records the refusal) before any transaction, so the audit row is not rolled back. */
+    /** Waiving instalments (X15, owner: the managers and the financial role) is its own capability, checked on top of the right to write. */
+    public function canWaive(WebAccount $account, int $city): bool
+    {
+        return $this->access->check($account, $city, 'finance.waive');
+    }
+
     public function writable(WebAccount $account, int $projectId, bool $deleteLoan = false): object
     {
         $project = $this->project($account, $projectId);
@@ -144,7 +150,7 @@ final class FinanceService
         return [
             'project' => $project, 'current' => $current, 'funded' => $funded, 'donor' => $donor, 'group' => $group,
             'ineligible' => $this->ineligible($current, $project->donor_id),
-            'canManage' => $canManage, 'canDeleteLoan' => $this->canDeleteLoan($account, $city),
+            'canManage' => $canManage, 'canWaive' => $canManage && $this->canWaive($account, $city), 'canDeleteLoan' => $this->canDeleteLoan($account, $city),
             'loan' => $loan, 'installments' => $installments, 'model' => $loan === null ? null : $this->model($loan, $installments),
             'version' => $this->version($project, $history, $loan, $installments),
             'visitNoticesMissing' => $loan !== null && ! $this->projectNotices->hasVisitNotices($project),

@@ -229,7 +229,7 @@
                                     <details class="hc-fin-menu"><summary>{{ __('finance.installments.actions') }}</summary>
                                         <div>
                                             <button type="button" wire:click="startAction({{ $row['id'] }}, 'postpone')">{{ __('finance.installments.act_postpone') }}</button>
-                                            <button type="button" wire:click="startAction({{ $row['id'] }}, 'waive')">{{ __('finance.installments.act_waive') }}</button>
+                                            @if($panel['canWaive'])<button type="button" wire:click="startAction({{ $row['id'] }}, 'waive')">{{ __('finance.installments.act_waive') }}</button>@endif
                                             <button type="button" wire:click="startAction({{ $row['id'] }}, 'cancel')">{{ __('finance.installments.act_cancel') }}</button>
                                             <button type="button" wire:click="startAction({{ $row['id'] }}, 'split')">{{ __('finance.installments.act_split') }}</button>
                                             <button type="button" class="danger" wire:click="deleteInstallment({{ $row['id'] }})" wire:confirm="{{ __('finance.installments.delete_confirm') }}">{{ __('finance.installments.delete') }}</button>

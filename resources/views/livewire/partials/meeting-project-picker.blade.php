@@ -1,4 +1,4 @@
-<div class="hc-meeting-project-picker" data-project-field="{{ $projectField }}"
+<div class="hc-meeting-project-picker"
     x-data="{
         open: false, matches: [], active: -1,
         search() {
@@ -18,13 +18,13 @@
             this.$nextTick(() => this.$refs.results.children[this.active]?.scrollIntoView({ block: 'nearest' }));
         },
         choose(match) {
-            this.$wire.$set(this.$el.dataset.projectField, match.number, this.$wire.validateAsFinal !== null);
+            this.$wire.$set(this.$refs.number.dataset.projectField, match.number, this.$wire.validateAsFinal !== null);
             this.open = false;
         }
     }"
     x-on:click.outside="open = false" x-on:focusout="if (!$el.contains($event.relatedTarget)) open = false"
     x-id="['meeting-project-results']">
-    <input class="hc-input ltr" x-ref="number" autocomplete="off"
+    <input class="hc-input ltr" x-ref="number" data-project-field="{{ $projectField }}" autocomplete="off"
         placeholder="{{ __('field.meeting.project') }}" aria-label="{{ __('field.meeting.project') }}"
         role="combobox" aria-autocomplete="list" x-bind:aria-expanded="open"
         x-bind:aria-controls="$id('meeting-project-results')"

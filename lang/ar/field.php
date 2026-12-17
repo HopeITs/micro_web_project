@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'confirm_action' => 'تأكيد الإجراء', 'confirm_continue' => 'متابعة',
         'scroll_top' => 'الانتقال إلى أعلى الصفحة',
         'scroll_bottom' => 'الانتقال إلى أسفل الصفحة',
         'attendee_added' => 'تمت الإضافة إلى الحضور',

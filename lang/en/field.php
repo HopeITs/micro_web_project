@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'confirm_action' => 'Confirm action', 'confirm_continue' => 'Continue',
         'default_challenges' => [
             'Economic conditions',
             'Workforce',

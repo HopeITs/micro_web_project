@@ -526,3 +526,19 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/strength.css';
 @import './modules/motion.css';
 @import './modules/restored-items.css';
+
+/* Finance page: header strip, summary, sectioned loan form; every block wraps by available width, no fixed columns. */
+.hc-fin-head { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.hc-fin-head-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hc-fin-head-item > span { color: var(--muted); font-size: .85rem; }
+.hc-fin-head-item strong { font-weight: 600; overflow-wrap: anywhere; }
+.hc-fin-title { margin: 0 0 12px; font-size: 1rem; }
+.hc-fin-progress { margin-block-start: 14px; display: grid; gap: 6px; }
+.hc-fin-progress > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: .85rem; color: var(--muted); }
+.hc-fin-sections { display: grid; gap: 20px; }
+.hc-fin-sec { border: 0; padding: 0; margin: 0; min-width: 0; }
+.hc-fin-sec legend { padding: 0; margin-block-end: 10px; font-weight: 600; font-size: .9rem; }
+.hc-fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px 16px; align-items: start; }
+.hc-fin-wide { grid-column: 1 / -1; }
+.hc-fin-auto { min-height: 2.5rem; display: flex; align-items: center; padding: 0 12px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius); background: var(--surface-2); color: var(--muted); }
+.hc-fin-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 14px; border-block-start: 1px solid var(--line); }

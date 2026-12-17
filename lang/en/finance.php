@@ -9,10 +9,11 @@ return [
     'currencies' => ['USD' => 'US dollar (USD)', 'SYP' => 'Syrian pound (SYP)'],
     'donor' => [
         'title' => 'Donor', 'donor' => 'Donor', 'group' => 'Donor group', 'no_group' => 'No group', 'save' => 'Save the donor',
-        'group_hint' => 'Choosing a group sets the donor to the group\'s donor.',
+        'group_hint' => "Groups of this project's donor.",
         'rules' => 'A funded project (Accepted, Financed, Finished, Canceled or Closed) must have a donor; any other project cannot have one.',
     ],
     'loan' => [
+        'summary' => 'Loan summary', 'progress' => 'Repayment progress', 'progress_of' => ':paid of :all instalments', 'rate_note' => ':rate% of the loan', 'sec_donor' => 'Funding', 'sec_amount' => 'Amount', 'sec_repay' => 'Repayment', 'sec_docs' => 'Documents', 'auto' => 'Calculated automatically', 'auto_value' => ':count instalments · :rate%',
         'title' => 'Loan', 'receipt_number' => 'Receipt number', 'amount' => 'Loan amount', 'opposite' => 'Amount in :currency', 'returned_amount' => 'Amount to be returned',
         'installment_amount' => 'Instalment amount', 'count' => 'Number of instalments', 'rate' => 'Repayment rate %', 'paid' => 'Paid so far', 'remaining' => 'Remaining to return',
         'near_end' => 'less than one and a half instalments left', 'remaining_count' => 'Instalments remaining', 'paid_count' => 'Instalments paid',
@@ -49,7 +50,7 @@ return [
         'ineligible_state' => 'Finance applies to projects that are Accepted, Financed, Finished, Canceled or Closed.',
         'ineligible_donor' => 'Choose the project donor before recording the loan.',
         'donor_required' => 'A funded project must keep its donor.', 'donor_not_allowed' => 'A donor can only be chosen for a funded project.', 'donor_missing' => 'Select a donor from the list.',
-        'group_missing' => 'Select a group from the list.',
+        'group_missing' => 'Select a group from the list.', 'group_other_donor' => "This group belongs to a different donor than the project's.",
         'currency' => 'Choose USD or SYP.', 'exchange_rate' => 'Enter the exchange rate with at most four decimals.', 'amount' => 'Enter an amount above zero with at most two decimals.',
         'returned_amount' => 'Enter the amount to be returned with at most two decimals.', 'installment_amount' => 'Enter the instalment amount with at most two decimals.',
         'ratio' => 'These amounts give too many instalments or too high a rate; check the amounts.', 'date' => 'Enter a valid date (YYYY-MM-DD).',

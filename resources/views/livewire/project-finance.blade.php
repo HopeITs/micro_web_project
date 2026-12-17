@@ -16,111 +16,135 @@
     @if($panel['visitNoticesMissing'])<x-hc.alert type="warning">{{ __('finance.visit_notices_missing') }}</x-hc.alert>@endif
     @foreach($panel['completionNotes'] as $note)<x-hc.alert type="warning">{{ __('finance.completion.'.$note) }}</x-hc.alert>@endforeach
 
-    <div class="hc-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items:start">
-        {{-- Donor --}}
-        <x-hc.card :title="__('finance.donor.title')">
-            <p style="margin:0 0 12px">{{ __('finance.state') }}:
-                @if($current)<x-hc.badge :tone="$status::tone($current->state_en)" :icon="$status::icon($current->state_en)">{{ $en && $current->state_en ? $current->state_en : $current->state_ar }}</x-hc.badge>
-                @else<span class="muted">{{ __('hc.not_set') }}</span>@endif
-            </p>
-            @if($manage && $panel['funded'])
-                <form wire:submit="saveDonor" class="hc-grid" style="gap:12px">
-                    <x-hc.field :label="__('finance.donor.donor')" for="fin-donor" :error="$errors->first('donorForm.donor_id')" required>
-                        <select class="hc-select" id="fin-donor" wire:model="donorForm.donor_id">
-                            <option value="">—</option>
-                            @foreach($panel['donors'] as $d)<option value="{{ $d->id }}">{{ $name($d) }}</option>@endforeach
-                        </select>
-                    </x-hc.field>
-                    <x-hc.field :label="__('finance.donor.group')" for="fin-group" :error="$errors->first('donorForm.group_id')" :hint="__('finance.donor.group_hint')">
-                        <select class="hc-select" id="fin-group" wire:model="donorForm.group_id">
-                            <option value="">{{ __('finance.donor.no_group') }}</option>
-                            @foreach($panel['groups'] as $g)<option value="{{ $g->id }}">{{ $name($g) }} · {{ $name($panel['donors']->firstWhere('id', $g->donor_id)) }}</option>@endforeach
-                        </select>
-                    </x-hc.field>
-                    <div><x-hc.button type="submit" variant="secondary" icon="check" wire:loading.attr="disabled" wire:target="saveDonor">{{ __('finance.donor.save') }}</x-hc.button></div>
-                </form>
-            @else
-                <dl class="hc-dl">
-                    <div><dt>{{ __('finance.donor.donor') }}</dt><dd>{{ $name($panel['donor']) }}</dd></div>
-                    <div><dt>{{ __('finance.donor.group') }}</dt><dd>{{ $panel['group'] ? $name($panel['group']) : __('finance.donor.no_group') }}</dd></div>
-                </dl>
-            @endif
-            <p class="hc-hint" style="margin:12px 0 0">{{ __('finance.donor.rules') }}</p>
-        </x-hc.card>
+    @php
+        $cur = $loan->currency ?? '';
+        $rate = $model ? \App\Services\Finance\Money::canonical($loan->rate) : null;
+        $allCount = $model ? ($model['summary']['all_count'] ?? null) : null;
+        $pct = ($model && ! \App\Services\Finance\Money::isZero($model['values']['returned'])) ? min(100, max(0, round((float) $model['summary']['paid_amount'] / (float) $model['values']['returned'] * 100, 1))) : 0;
+        $groups = $panel['groups']->where('donor_id', $panel['project']->donor_id);
+    @endphp
 
-        {{-- Loan --}}
-        <x-hc.card :title="__('finance.loan.title')">
-            @error('loan')<x-hc.alert type="danger" style="margin-block-end:12px">{{ $message }}</x-hc.alert>@enderror
-            @if($model)
-                <div class="hc-fin-totals">
-                    <x-hc.stat :label="__('finance.loan.amount')" :value="$money($model['values']['amount']).' '.$loan->currency" :note="$model['opposite'] !== null ? __('finance.loan.opposite', ['currency' => $loan->currency === 'USD' ? 'SYP' : 'USD']).': '.$money($model['opposite']) : null"/>
-                    <x-hc.stat :label="__('finance.loan.paid')" :value="$money($model['summary']['paid_amount'])" :note="__('finance.loan.paid_count').': '.$model['summary']['paid_count']"/>
-                    <x-hc.stat :label="__('finance.loan.remaining')" :value="$money($model['summary']['remaining_clamped'])" :note="$model['summary']['near_end'] ? __('finance.loan.near_end') : ($model['summary']['remaining_count'] !== null ? __('finance.loan.remaining_count').': '.$model['summary']['remaining_count'] : null)"/>
-                </div>
-            @elseif(! $manage)
-                <p class="muted">{{ __('finance.loan.none') }}</p>
-            @endif
-            @if($manage)
-                @if(! $loan)<p class="muted" style="margin-block-end:12px">{{ __('finance.loan.none_yet') }}</p>@endif
-                @if($panel['ineligible'] && ! $loan)
-                    <x-hc.alert type="warning">{{ __('finance.errors.ineligible_'.$panel['ineligible']) }}</x-hc.alert>
-                @else
-                <form wire:submit="saveLoan" class="hc-fin-form" style="margin-block-start:12px">
-                    <x-hc.field :label="__('finance.loan.currency')" for="fin-currency" :error="$errors->first('loanForm.currency')" required>
-                        <select class="hc-select" id="fin-currency" wire:model="loanForm.currency">
-                            @foreach(\App\Services\Finance\FinanceService::CURRENCIES as $c)<option value="{{ $c }}">{{ __('finance.currencies.'.$c) }}</option>@endforeach
-                        </select>
-                    </x-hc.field>
-                    <x-hc.field :label="__('finance.loan.taken_on')" for="fin-date" :error="$errors->first('loanForm.taken_on')" required>
-                        <input class="hc-input num ltr" type="date" id="fin-date" wire:model="loanForm.taken_on">
-                    </x-hc.field>
-                    <x-hc.field :label="__('finance.loan.amount')" for="fin-amount" :error="$errors->first('loanForm.amount')" required>
-                        <input class="hc-input num ltr" inputmode="decimal" id="fin-amount" wire:model="loanForm.amount" autocomplete="off">
-                    </x-hc.field>
-                    <x-hc.field :label="__('finance.loan.exchange_rate')" for="fin-rate" :error="$errors->first('loanForm.exchange_rate')">
-                        <input class="hc-input num ltr" inputmode="decimal" id="fin-rate" wire:model="loanForm.exchange_rate" autocomplete="off">
-                    </x-hc.field>
-                    <x-hc.field :label="__('finance.loan.returned_amount')" for="fin-returned" :error="$errors->first('loanForm.returned_amount')">
-                        <input class="hc-input num ltr" inputmode="decimal" id="fin-returned" wire:model="loanForm.returned_amount" autocomplete="off">
-                    </x-hc.field>
-                    <x-hc.field :label="__('finance.loan.installment_amount')" for="fin-payment" :error="$errors->first('loanForm.installment_amount')">
-                        <input class="hc-input num ltr" inputmode="decimal" id="fin-payment" wire:model="loanForm.installment_amount" autocomplete="off">
-                    </x-hc.field>
-                    <x-hc.field :label="__('finance.loan.receipt_number')" for="fin-receipt" :error="$errors->first('loanForm.receipt_number')">
-                        <input class="hc-input ltr" id="fin-receipt" wire:model="loanForm.receipt_number" maxlength="50" autocomplete="off">
-                    </x-hc.field>
-                    <x-hc.field class="wide" :label="__('finance.loan.note')" for="fin-note" :error="$errors->first('loanForm.note')">
-                        <textarea class="hc-textarea" id="fin-note" wire:model="loanForm.note" rows="2"></textarea>
-                    </x-hc.field>
-                    @if($loan)
-                        <dl class="hc-dl wide">
-                            <div><dt>{{ __('finance.loan.count') }}</dt><dd class="num">{{ \App\Services\Finance\Money::canonical($loan->installments_count) ?? '—' }}</dd></div>
-                            <div><dt>{{ __('finance.loan.rate') }}</dt><dd class="num">{{ \App\Services\Finance\Money::canonical($loan->rate) ?? '—' }}</dd></div>
-                        </dl>
-                    @endif
-                    <p class="hc-hint wide" style="margin:0">{{ __('finance.loan.derived') }}</p>
-                    <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap">
-                        <x-hc.button type="submit" icon="check" wire:loading.attr="disabled" wire:target="saveLoan">{{ __('finance.loan.save') }}</x-hc.button>
-                        @if($loan && $panel['canDeleteLoan'])
-                            <x-hc.button variant="ghost" icon="x" wire:click="deleteLoan" wire:confirm="{{ __('finance.loan.delete_confirm') }}" wire:loading.attr="disabled" wire:target="deleteLoan"
-                                :disabled="$panel['installments']->contains(fn ($r) => $r->is_paid)">{{ __('finance.loan.delete') }}</x-hc.button>
+    {{-- Header: state and donor, read-only (the donor is chosen when the project is accepted) --}}
+    <div class="hc-fin-head">
+        <div class="hc-fin-head-item"><span>{{ __('finance.state') }}</span>
+            @if($current)<x-hc.badge :tone="$status::tone($current->state_en)" :icon="$status::icon($current->state_en)">{{ $en && $current->state_en ? $current->state_en : $current->state_ar }}</x-hc.badge>@else<strong class="muted">{{ __('hc.not_set') }}</strong>@endif
+        </div>
+        <div class="hc-fin-head-item"><span>{{ __('finance.donor.donor') }}</span><strong>{{ $name($panel['donor']) }}</strong></div>
+        @if(! $manage || ! $panel['funded'])
+            <div class="hc-fin-head-item"><span>{{ __('finance.donor.group') }}</span><strong>{{ $panel['group'] ? $name($panel['group']) : __('finance.donor.no_group') }}</strong></div>
+        @endif
+    </div>
+
+    {{-- Summary --}}
+    @if($model)
+    <div class="hc-card"><div class="hc-card-body">
+        <h2 class="hc-fin-title">{{ __('finance.loan.summary') }}</h2>
+        <div class="hc-fin-totals">
+            <x-hc.stat :label="__('finance.loan.amount')" :value="$money($model['values']['amount']).' '.$cur" :note="$model['opposite'] !== null ? __('finance.loan.opposite', ['currency' => $cur === 'USD' ? 'SYP' : 'USD']).': '.$money($model['opposite']) : null"/>
+            <x-hc.stat :label="__('finance.loan.returned_amount')" :value="$money($model['values']['returned']).' '.$cur" :note="$rate !== null ? __('finance.loan.rate_note', ['rate' => $rate]) : null"/>
+            <x-hc.stat :label="__('finance.loan.paid')" :value="$money($model['summary']['paid_amount']).' '.$cur" :note="__('finance.loan.paid_count').': '.$model['summary']['paid_count']"/>
+            <x-hc.stat :label="__('finance.loan.remaining')" :value="$money($model['summary']['remaining_clamped']).' '.$cur" :note="$model['summary']['near_end'] ? __('finance.loan.near_end') : ($model['summary']['remaining_count'] !== null ? __('finance.loan.remaining_count').': '.$model['summary']['remaining_count'] : null)"/>
+        </div>
+        <div class="hc-fin-progress">
+            <div><span>{{ __('finance.loan.progress') }}</span><span class="num">{{ $pct }}%@if($allCount !== null) · {{ __('finance.loan.progress_of', ['paid' => $model['summary']['paid_count'], 'all' => (int) round((float) $allCount)]) }}@endif</span></div>
+            <div class="hc-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $pct }}"><span style="width: {{ $pct }}%"></span></div>
+        </div>
+    </div></div>
+    @endif
+
+    {{-- Loan: one card, one save --}}
+    <x-hc.card :title="__('finance.loan.title')">
+        @error('loan')<x-hc.alert type="danger" style="margin-block-end:12px">{{ $message }}</x-hc.alert>@enderror
+        @if($manage)
+            @if(! $loan)<p class="muted" style="margin-block-end:12px">{{ __('finance.loan.none_yet') }}</p>@endif
+            @if($panel['ineligible'] && ! $loan)
+                <x-hc.alert type="warning">{{ __('finance.errors.ineligible_'.$panel['ineligible']) }}</x-hc.alert>
+            @else
+            <form wire:submit="saveLoan" class="hc-fin-sections">
+                @if($panel['funded'])
+                <fieldset class="hc-fin-sec">
+                    <legend>{{ __('finance.loan.sec_donor') }}</legend>
+                    <div class="hc-fin-grid">
+                        <x-hc.field :label="__('finance.donor.group')" for="fin-group" :error="$errors->first('loanForm.donor_group_id') ?: $errors->first('donorForm.group_id')" :hint="__('finance.donor.group_hint')">
+                            <select class="hc-select" id="fin-group" wire:model="donorForm.group_id">
+                                <option value="">{{ __('finance.donor.no_group') }}</option>
+                                @foreach($groups as $g)<option value="{{ $g->id }}">{{ $name($g) }}</option>@endforeach
+                            </select>
+                        </x-hc.field>
+                    </div>
+                </fieldset>
+                @endif
+                <fieldset class="hc-fin-sec">
+                    <legend>{{ __('finance.loan.sec_amount') }}</legend>
+                    <div class="hc-fin-grid">
+                        <x-hc.field :label="__('finance.loan.currency')" for="fin-currency" :error="$errors->first('loanForm.currency')" required>
+                            <select class="hc-select" id="fin-currency" wire:model="loanForm.currency">
+                                @foreach(\App\Services\Finance\FinanceService::CURRENCIES as $c)<option value="{{ $c }}">{{ __('finance.currencies.'.$c) }}</option>@endforeach
+                            </select>
+                        </x-hc.field>
+                        <x-hc.field :label="__('finance.loan.amount')" for="fin-amount" :error="$errors->first('loanForm.amount')" required>
+                            <input class="hc-input num ltr" inputmode="decimal" id="fin-amount" wire:model="loanForm.amount" autocomplete="off">
+                        </x-hc.field>
+                        <x-hc.field :label="__('finance.loan.exchange_rate')" for="fin-rate" :error="$errors->first('loanForm.exchange_rate')">
+                            <input class="hc-input num ltr" inputmode="decimal" id="fin-rate" wire:model="loanForm.exchange_rate" autocomplete="off">
+                        </x-hc.field>
+                    </div>
+                </fieldset>
+                <fieldset class="hc-fin-sec">
+                    <legend>{{ __('finance.loan.sec_repay') }}</legend>
+                    <div class="hc-fin-grid">
+                        <x-hc.field :label="__('finance.loan.returned_amount')" for="fin-returned" :error="$errors->first('loanForm.returned_amount')">
+                            <input class="hc-input num ltr" inputmode="decimal" id="fin-returned" wire:model="loanForm.returned_amount" autocomplete="off">
+                        </x-hc.field>
+                        <x-hc.field :label="__('finance.loan.installment_amount')" for="fin-payment" :error="$errors->first('loanForm.installment_amount')">
+                            <input class="hc-input num ltr" inputmode="decimal" id="fin-payment" wire:model="loanForm.installment_amount" autocomplete="off">
+                        </x-hc.field>
+                        @if($loan)
+                        <div class="hc-field"><span class="hc-label">{{ __('finance.loan.auto') }}</span>
+                            <div class="hc-fin-auto num">{{ __('finance.loan.auto_value', ['count' => \App\Services\Finance\Money::canonical($loan->installments_count) ?? '—', 'rate' => \App\Services\Finance\Money::canonical($loan->rate) ?? '—']) }}</div>
+                        </div>
                         @endif
                     </div>
-                    @if($loan && $panel['canDeleteLoan'])<p class="hc-hint wide" style="margin:0">{{ __('finance.loan.delete_hint') }}</p>@endif
-                </form>
-                @endif
-            @elseif($loan)
-                <dl class="hc-dl" style="margin-block-start:12px">
-                    <div><dt>{{ __('finance.loan.taken_on') }}</dt><dd class="num">{{ \App\Services\Finance\Fields::day($loan->taken_on) ?: '—' }}</dd></div>
-                    <div><dt>{{ __('finance.loan.returned_amount') }}</dt><dd class="num">{{ $money($model['values']['returned']) }}</dd></div>
-                    <div><dt>{{ __('finance.loan.installment_amount') }}</dt><dd class="num">{{ $money($model['values']['payment']) }}</dd></div>
-                    <div><dt>{{ __('finance.loan.count') }}</dt><dd class="num">{{ \App\Services\Finance\Money::canonical($loan->installments_count) ?? '—' }}</dd></div>
-                    <div><dt>{{ __('finance.loan.receipt_number') }}</dt><dd class="ltr">{{ $loan->receipt_number ?: '—' }}</dd></div>
-                    @if($loan->note)<div><dt>{{ __('finance.loan.note') }}</dt><dd>{{ $loan->note }}</dd></div>@endif
-                </dl>
+                    <p class="hc-hint" style="margin:8px 0 0">{{ __('finance.loan.derived') }}</p>
+                </fieldset>
+                <fieldset class="hc-fin-sec">
+                    <legend>{{ __('finance.loan.sec_docs') }}</legend>
+                    <div class="hc-fin-grid">
+                        <x-hc.field :label="__('finance.loan.taken_on')" for="fin-date" :error="$errors->first('loanForm.taken_on')" required>
+                            <input class="hc-input num ltr" type="date" id="fin-date" wire:model="loanForm.taken_on">
+                        </x-hc.field>
+                        <x-hc.field :label="__('finance.loan.receipt_number')" for="fin-receipt" :error="$errors->first('loanForm.receipt_number')">
+                            <input class="hc-input ltr" id="fin-receipt" wire:model="loanForm.receipt_number" maxlength="50" autocomplete="off">
+                        </x-hc.field>
+                        <x-hc.field class="hc-fin-wide" :label="__('finance.loan.note')" for="fin-note" :error="$errors->first('loanForm.note')">
+                            <textarea class="hc-textarea" id="fin-note" wire:model="loanForm.note" rows="2"></textarea>
+                        </x-hc.field>
+                    </div>
+                </fieldset>
+                <div class="hc-fin-actions">
+                    <x-hc.button type="submit" icon="check" wire:loading.attr="disabled" wire:target="saveLoan">{{ __('finance.loan.save') }}</x-hc.button>
+                    @if($loan && $panel['canDeleteLoan'])
+                        <x-hc.button variant="ghost" icon="x" wire:click="deleteLoan" wire:confirm="{{ __('finance.loan.delete_confirm') }}" wire:loading.attr="disabled" wire:target="deleteLoan"
+                            :disabled="$panel['installments']->contains(fn ($r) => $r->is_paid)">{{ __('finance.loan.delete') }}</x-hc.button>
+                    @endif
+                </div>
+                @if($loan && $panel['canDeleteLoan'])<p class="hc-hint" style="margin:0">{{ __('finance.loan.delete_hint') }}</p>@endif
+                <p class="hc-hint" style="margin:0">{{ __('finance.donor.rules') }}</p>
+            </form>
             @endif
-        </x-hc.card>
-    </div>
+        @elseif($loan)
+            <dl class="hc-dl">
+                <div><dt>{{ __('finance.loan.taken_on') }}</dt><dd class="num">{{ \App\Services\Finance\Fields::day($loan->taken_on) ?: '—' }}</dd></div>
+                <div><dt>{{ __('finance.loan.returned_amount') }}</dt><dd class="num">{{ $money($model['values']['returned']) }}</dd></div>
+                <div><dt>{{ __('finance.loan.installment_amount') }}</dt><dd class="num">{{ $money($model['values']['payment']) }}</dd></div>
+                <div><dt>{{ __('finance.loan.count') }}</dt><dd class="num">{{ \App\Services\Finance\Money::canonical($loan->installments_count) ?? '—' }}</dd></div>
+                <div><dt>{{ __('finance.loan.receipt_number') }}</dt><dd class="ltr">{{ $loan->receipt_number ?: '—' }}</dd></div>
+                @if($loan->note)<div><dt>{{ __('finance.loan.note') }}</dt><dd>{{ $loan->note }}</dd></div>@endif
+            </dl>
+        @else
+            <p class="muted">{{ __('finance.loan.none') }}</p>
+        @endif
+    </x-hc.card>
 
     {{-- Instalments --}}
     @if($loan)

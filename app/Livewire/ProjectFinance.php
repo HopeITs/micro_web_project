@@ -93,16 +93,11 @@ class ProjectFinance extends Component
         return true;
     }
 
-    public function saveDonor(): void
-    {
-        $this->validate(['donorForm.donor_id' => ['nullable', 'integer', 'min:1'], 'donorForm.group_id' => ['nullable', 'integer', 'min:1']]);
-        $this->save(fn (FinanceService $s) => $s->saveDonor(auth()->user(), $this->projectId, $this->optionalId($this->donorForm['donor_id']), $this->optionalId($this->donorForm['group_id']), $this->version), 'donorForm', 'saved');
-    }
-
+    /** One save for the loan card: the loan figures and the donor group (the donor itself is chosen when the project is accepted). */
     public function saveLoan(): void
     {
-        $this->validate(['loanForm.*' => ['nullable', 'string', 'max:65535']]);
-        $this->save(fn (FinanceService $s) => $s->saveLoan(auth()->user(), $this->projectId, $this->loanForm, $this->version), 'loanForm', 'loan.saved');
+        $this->validate(['loanForm.*' => ['nullable', 'string', 'max:65535'], 'donorForm.group_id' => ['nullable', 'integer', 'min:1']]);
+        $this->save(fn (FinanceService $s) => $s->saveLoan(auth()->user(), $this->projectId, $this->loanForm + ['donor_group_id' => $this->donorForm['group_id']], $this->version), 'loanForm', 'loan.saved');
     }
 
     /** Owner decision 1: fills the grid monthly from the instalment amount, the count and the first due date; nothing is stored yet. */

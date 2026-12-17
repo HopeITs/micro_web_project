@@ -185,16 +185,22 @@ class FinanceScenarioTest extends TestCase
         $this->assertSame(0, DB::table('loans')->where('project_id', $project->id)->count());
     }
 
-    public function test_choosing_a_group_sets_its_donor(): void
+    public function test_the_group_is_saved_with_the_loan_in_one_save(): void
     {
         $this->as('role.financial');
         $project = $this->project();
-        $group = DB::table('donor_groups')->where('donor_id', '<>', $project->donor_id)->first();
-        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('donorForm.group_id', (string) $group->id)->call('saveDonor')->assertHasNoErrors();
-        $row = DB::table('projects')->where('id', $project->id)->first();
-        $this->assertSame((int) $group->donor_id, (int) $row->donor_id);
-        $this->assertSame((int) $group->id, (int) $row->donor_group_id);
-        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('donorForm.donor_id', '')->set('donorForm.group_id', '')->call('saveDonor')->assertHasErrors('donorForm.donor_id');
+        $group = DB::table('donor_groups')->where('donor_id', $project->donor_id)->first();
+        $other = DB::table('donor_groups')->where('donor_id', '<>', $project->donor_id)->first();
+        $page = fn () => Livewire::test(ProjectFinance::class, ['projectId' => $project->id])
+            ->set('loanForm.amount', '1000')->set('loanForm.returned_amount', '1000')->set('loanForm.installment_amount', '300')->set('loanForm.taken_on', '2026-01-10');
+        $page()->set('donorForm.group_id', (string) $other->id)->call('saveLoan')->assertHasErrors('loanForm.donor_group_id');
+        $this->assertSame(0, DB::table('loans')->where('project_id', $project->id)->count());
+        if ($group !== null) {
+            $page()->set('donorForm.group_id', (string) $group->id)->call('saveLoan')->assertHasNoErrors();
+            $row = DB::table('projects')->where('id', $project->id)->first();
+            $this->assertSame((int) $group->id, (int) $row->donor_group_id);
+            $this->assertSame((int) $project->donor_id, (int) $row->donor_id);
+        }
     }
 
     public function test_data_entry_and_guest_are_refused_and_legal_only_reads(): void

@@ -296,6 +296,20 @@ final class FinanceService
             $payload = $this->loanPayload($input);
             $now = now();
             $details = AccountAuditTrail::changes($loan ?? [], $payload) ?? [];
+            // One save for the page: the donor group (of the donor chosen when the project was accepted) is stored with the loan.
+            if (array_key_exists('donor_group_id', $input)) {
+                $groupId = Fields::blank($input['donor_group_id']) ? null : (int) $input['donor_group_id'];
+                if ($groupId !== null) {
+                    $group = DB::table('donor_groups')->where('id', $groupId)->first(['id', 'donor_id']);
+                    $group === null && $this->fail('donor_group_id', 'group_missing');
+                    (int) $group->donor_id === (int) $project->donor_id || $this->fail('donor_group_id', 'group_other_donor');
+                }
+                $groupChange = AccountAuditTrail::changes(['donor_group' => $this->name('donor_groups', $project->donor_group_id)], ['donor_group' => $this->name('donor_groups', $groupId)]);
+                if ($groupChange !== null) {
+                    DB::table('projects')->where('id', $projectId)->update(['donor_group_id' => $groupId, 'updated_at' => $now]);
+                    $details = array_merge($details, $groupChange);
+                }
+            }
             if ($loan === null) {
                 $loanId = (int) DB::table('loans')->insertGetId($payload + ['city_id' => $project->city_id, 'project_id' => $projectId, 'created_at' => $now, 'updated_at' => $now]);
                 if ($current->state_en === LifecycleService::ACCEPTED && $this->lifecycle->enterNamed($project, LifecycleService::FINANCED)) {

@@ -140,7 +140,7 @@
     </x-hc.card>
 
     <div>
-        <div class="hc-toolbar" style="gap:8px;margin-block-end:16px" role="group" aria-label="{{ __('field.meeting.title') }}">
+        <div class="hc-meeting-tabs" role="group" aria-label="{{ __('field.meeting.title') }}">
             <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-survey" :aria-pressed="panel === 'survey'" x-on:click="panel = 'survey'">{{ __('field.meeting.survey_tab') }}</button>
             <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-minutes" :aria-pressed="panel === 'minutes'" x-on:click="panel = 'minutes'">{{ __('field.meeting.minutes') }}</button>
         </div>
@@ -179,7 +179,6 @@
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.reason') }}" wire:model.blur="state.comp.{{ $order }}.reason" @disabled($dis)>
                         </div>
                     @endforeach
-                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['comp'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong></p>
                 @elseif($q->answer_type === 'season_table')
                     @foreach($state['seasons'] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="season-{{ $i }}">
@@ -191,7 +190,6 @@
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('seasons')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
-                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['seasons'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong></p>
                 @elseif($q->answer_type === 'brand_table')
                     <textarea class="hc-input" rows="4" wire:model.blur="state.brands" placeholder="{{ __('field.meeting.brands_hint') }}" @disabled($dis)></textarea>
                 @elseif($q->answer_type === 'equipment_table')

@@ -17,6 +17,13 @@
     margin-block-start: 20px;
 }
 
+.hc-meeting-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block-end: 16px;
+}
+
 .hc-meeting-minutes-review {
     display: grid;
     gap: 16px;

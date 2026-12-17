@@ -7,13 +7,13 @@
     @else
         <div class="hc-table-wrap">
         <table class="hc-table stack">
-            <thead><tr><th>{{ __('attachments.name') }}</th><th>{{ __('attachments.uploaded') }}</th><th></th></tr></thead>
+            <thead><tr><th>{{ __('attachments.name') }}</th><th>{{ __('field.meeting.minutes_attachment_upload_date') }}</th><th></th></tr></thead>
             <tbody>
             @foreach($rows as $file)
                 @php($url = route('attachments.file', ['locale' => $locale, 'attachment' => $file->id]))
                 <tr wire:key="meeting-file-{{ $file->id }}">
                     <td data-label="{{ __('attachments.name') }}"><span dir="auto">{{ $file->original_name ?: '#'.$file->id }}</span></td>
-                    <td data-label="{{ __('attachments.uploaded') }}">{{ $file->uploaded_at ? substr((string) $file->uploaded_at, 0, 10) : '—' }}</td>
+                    <td data-label="{{ __('field.meeting.minutes_attachment_upload_date') }}">{{ $file->uploaded_at ? substr((string) $file->uploaded_at, 0, 10) : '—' }}</td>
                     <td>
                     <div class="hc-meeting-file-actions">
                         @if($file->available)

@@ -15,7 +15,22 @@
         <details><summary>{{ __('story.loss_story') }}</summary><p dir="auto" style="white-space:pre-line">{{ $story['loss_story'] }}</p></details>
     @endif
 
-    @foreach(['story' => 8, 'suffering' => 4, 'skills' => 3] as $key => $rows)
+    @if($story['progress'] !== null)
+        @php($progress = $story['progress'])
+        <section data-story-progress style="display:grid;gap:6px;border:1px solid var(--hc-line, #d8dde6);border-radius:8px;padding:10px">
+            <p style="margin:0"><strong>{{ __('story.progress.title') }}:</strong>
+                <span data-stage="{{ $progress['stage'] }}">{{ __('story.progress.'.$progress['stage']) }}</span></p>
+            @if($progress['story'] || $progress['name'] || $progress['skills'])
+                <details><summary>{{ __('story.progress.english') }}</summary>
+                    @foreach(['name' => 'name', 'story' => 'story', 'skills' => 'skills'] as $key => $label)
+                        @if($progress[$key])<p style="margin:6px 0 0"><span class="muted">{{ __('story.progress.'.$label) }}:</span><br><span dir="auto" style="white-space:pre-line">{{ strip_tags($progress[$key]) }}</span></p>@endif
+                    @endforeach
+                </details>
+            @endif
+        </section>
+    @endif
+
+    @foreach(['story' => 10, 'skills' => 3] as $key => $rows)
         <label style="display:grid;gap:4px"><span>{{ __('story.fields.'.$key) }}</span>
             <textarea class="hc-input" rows="{{ $rows }}" dir="auto" maxlength="5000" wire:model="form.{{ $key }}" @disabled($locked)></textarea>
             @error('form.'.$key)<span class="hc-error">{{ $message }}</span>@enderror

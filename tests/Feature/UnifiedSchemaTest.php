@@ -22,7 +22,7 @@ class UnifiedSchemaTest extends TestCase
     public function test_the_schema_file_is_the_approved_version(): void
     {
         $this->assertSame(UnifiedSchema::approved()['sha256'], $this->schema()['sha256']);
-        $this->assertSame('e41ed513eb3888b87fb39071e3562aab17575a7dcf0ae396b6af490bf795a7d4', UnifiedSchema::approved()['sha256'], 'approved.php changed: record the new approval first');
+        $this->assertSame('17a1916717a3a26d1ff5d93148e7a68ec23de3b22be185f20980327383746c06', UnifiedSchema::approved()['sha256'], 'approved.php changed: record the new approval first');
     }
 
     public function test_every_approved_table_and_column_exists(): void

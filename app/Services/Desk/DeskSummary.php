@@ -13,6 +13,7 @@ use App\Services\Lifecycle\ProjectTaskService;
 use App\Services\Reports\ReportQuery;
 use App\Services\Staff\NotificationInboxService;
 use App\Services\Staff\TaskBoardService;
+use App\Services\Website\StoryService;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\InvalidQuerySpec;
@@ -21,6 +22,7 @@ use App\Support\Datasets\ReportSpec;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,7 +45,7 @@ final class DeskSummary
     public const EXPIRY_DAYS = 30;
 
     /** X6.2: the order in which the home page looks for the kind whose items it lists. */
-    public const ORDER = ['decisions', 'no_loan', 'tasks', 'visits', 'executive', 'installments', 'notices'];
+    public const ORDER = ['story_returns', 'decisions', 'no_loan', 'tasks', 'visits', 'executive', 'installments', 'notices'];
 
     /** X6.2: the kinds that may take the one alert of the home page, the most pressing first. */
     public const URGENT = ['installments', 'executive'];
@@ -141,6 +143,14 @@ final class DeskSummary
             $add('executive', $this->expiringFiles($cities), 'danger', 'file', $this->executiveHref($account));
         }
 
+        // 8. Website stories the dashboard returned with a note (applications.manage). The dashboard's returns are taken in at most every 5 minutes.
+        if (($cities = $this->ids($account, ['applications.manage'])) !== []) {
+            Cache::add('story-returns-sync', 1, 300) && app(StoryService::class)->syncReturns();
+            $count = DB::table('website_stories as s')->join('projects as p', 'p.id', '=', 's.project_id')->whereNull('s.deleted_at')->whereNull('p.deleted_at')
+                ->where('s.status', 'returned')->whereIn('p.city_id', $cities)->count();
+            $add('story_returns', $count, 'warn', 'file', null);
+        }
+
         return $tiles;
     }
 
@@ -218,6 +228,15 @@ final class DeskSummary
                 ->where('i.is_paid', false)->where('i.due_on', '<', now()->addDays(self::WEEK)->toDateString());
 
             return $this->itemRows($query, ['i.id as item_id', 'i.due_on as on_date', 'i.amount', 'l.currency'], 'i.due_on', $limit, fn (object $row) => $show('finance.show', $row));
+        }
+        if ($key === 'story_returns') {
+            if (($cities = $this->ids($account, ['applications.manage'])) === []) {
+                return [];
+            }
+            $query = DB::table('projects as p')->join('website_stories as s', 's.project_id', '=', 'p.id')->whereNull('s.deleted_at')->whereNull('p.deleted_at')
+                ->where('s.status', 'returned')->whereIn('p.city_id', $cities);
+
+            return $this->itemRows($query, ['s.id as item_id', 's.updated_at as on_date', 's.return_note as caption'], 's.updated_at', $limit, fn (object $row) => $show('projects.show', $row));
         }
         if ($key === 'visits') {
             if (($cities = $this->ids($account, ['applications.view', 'visits.view', 'visits.manage'])) === []) {

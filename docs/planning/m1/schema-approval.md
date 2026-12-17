@@ -181,3 +181,11 @@
 - **What it adds:** two nullable columns and no table: `checklist_members.account_id` (FK `web_accounts`: the account that matches this visitor) and `web_accounts.display_name_ar` (the person's Arabic name for printed papers; copied from the matched member and typed on the create-account and edit pages). Existing databases get them from `2026_12_16_000118_add_visitor_mapping_columns`.
 - **SHA-256:** `e41ed513eb3888b87fb39071e3562aab17575a7dcf0ae396b6af490bf795a7d4`, covering [unified-schema-v1.16.json](unified-schema-v1.16.json): 175 tables and 2,003 columns; the canonical builder reports no validation errors.
 - **What this allows:** these two columns and the reviewed mapping command only. Old `checklists.*_visitor_id` values keep pointing at `checklist_members`. Passwords are never read or changed.
+
+## Addendum v1.17 — Website story export view (X12)
+
+- **Requested by the user:** 17 December 2026, answering the question whether to build the view for the dashboard: "ابنيه للفيو" (build it for the view).
+- **What it adds:** no table and no column. One read-only database view, `website_story_export`: one row per website story in the state `sent`, with the project's city code, number and website governorate, project name, the beneficiary's name parts, birth year and family size, category and donor (Arabic and English), the project state and whether it is funded, the funding date, the story and skills (Arabic), the coordinates, and the sent and last-change dates. No national number, mobile, address or attachment is in it.
+- **Data rule decided with it:** the story and the hardship are one field. The migration joins `website_stories.suffering` to the story and empties it; the column stays.
+- **SHA-256:** `17a1916717a3a26d1ff5d93148e7a68ec23de3b22be185f20980327383746c06`, covering [unified-schema-v1.17.json](unified-schema-v1.17.json): 175 tables and 2,003 columns; the canonical builder reports no validation errors.
+- **What this allows:** the view and its migration `2026_12_17_000119_create_website_story_export_view`. The dashboard's database user gets `SELECT` on the view only, granted by the operator; the micro application never writes to the website database.

@@ -7,6 +7,7 @@ return [
     'tile' => [
         'tasks' => 'Open tasks assigned to me', 'notices' => 'Unread notices', 'decisions' => 'Applications waiting for a decision', 'no_loan' => 'Accepted projects without a loan',
         'installments' => 'Instalments overdue or due this week', 'visits' => 'Visits due this week', 'executive' => 'Executive files expiring within 30 days',
+        'story_returns' => 'Website stories returned for correction',
     ],
     'actions' => 'Quick actions',
     'action' => [
@@ -14,7 +15,7 @@ return [
         'task_board' => 'Task board', 'send_message' => 'Send a message', 'reports' => 'Reports', 'payments' => 'Payment schedule',
     ],
     'show_all' => 'Show all', 'open_first' => 'Open the oldest', 'today' => 'Today', 'nothing_in' => 'Nothing now in:',     'first' => ['installments' => 'Oldest due date', 'executive' => 'First expiry'],
-    'item' => ['requested' => 'Requested :date', 'due' => 'Due :date', 'visit' => 'Visit on :date', 'expires' => 'Expires :date'],
+    'item' => ['requested' => 'Requested :date', 'due' => 'Due :date', 'visit' => 'Visit on :date', 'expires' => 'Expires :date', 'returned' => 'Returned :date'],
     'views' => 'My views and reports', 'loading' => 'Loading your views…', 'views_none' => 'No saved views or reports yet',
     'views_none_hint' => 'Filter a list or build a report, then save it: it will show here with its live numbers.',
     'views_more' => ':count more saved item(s) are not shown.', 'views_all' => 'All views (projects)', 'reports_all' => 'All reports',

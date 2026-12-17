@@ -94,6 +94,9 @@ return [
         ],
     ],
     'meeting' => [
+        'minutes_attachments' => 'مرفقات المحضر',
+        'minutes_attachments_save_first' => 'احفظ المسودة أولًا لإضافة ملفات. كتابة المحضر اختيارية.',
+        'minutes_attachments_add' => 'إضافة مرفقات المحضر',
         'section_minutes' => 'محضر المحور :number',
         'section_minutes_ordinals' => [
             1 => 'محضر المحور الأول',

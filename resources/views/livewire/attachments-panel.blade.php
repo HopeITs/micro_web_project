@@ -8,6 +8,9 @@
         $maxMb = (int) config('attachments.upload.max_kb') / 1024;
         $size = fn (?int $b) => $b === null ? '—' : ($b >= 1048576 ? number_format($b / 1048576, 1).' MB' : max(1, (int) round($b / 1024)).' KB');
     @endphp
+    @if($owner === 'meeting')
+        @include('livewire.partials.meeting-attachments')
+    @else
     <x-hc.card :title="__('attachments.panel')" :subtitle="$counted ? trans_choice('attachments.count', $total, ['count' => $total]) : null" :flush="true" id="attachments">
         @if($message !== '')<div style="padding:12px 20px 0"><x-hc.alert type="success">{{ $message }}</x-hc.alert></div>@endif
 
@@ -165,5 +168,6 @@
         </x-slot:footer>
         @endif
     </x-hc.card>
+    @endif
 @endif
 </div>

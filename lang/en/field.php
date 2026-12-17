@@ -94,6 +94,9 @@ return [
         ],
     ],
     'meeting' => [
+        'minutes_attachments' => 'Minutes attachments',
+        'minutes_attachments_save_first' => 'Save a draft to attach files. Written notes are optional.',
+        'minutes_attachments_add' => 'Add minutes files',
         'section_minutes' => 'Section :number minutes',
         'last_editor' => 'Last edited by', 'current_editor' => 'Editing as',
         'career_category' => 'Profession category', 'all_career_categories' => 'All categories',

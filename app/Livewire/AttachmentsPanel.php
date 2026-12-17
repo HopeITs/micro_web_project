@@ -96,7 +96,15 @@ class AttachmentsPanel extends Component
     {
         $ids = [];
         $ok = $this->attempt(function () use (&$ids) {
-            $ids = app(AttachmentService::class)->upload(auth()->user(), $this->owner, $this->ownerId, $this->uploadType === '' ? null : (int) $this->uploadType, $this->files);
+            $service = app(AttachmentService::class);
+            $account = auth()->user();
+            $type = $this->uploadType === '' ? null : (int) $this->uploadType;
+            if ($this->owner === 'meeting' && $type === null) {
+                $owner = $service->owner($account, $this->owner, $this->ownerId);
+                $types = $service->uploadTypes($account, (int) $owner->city_id);
+                $type = $types->count() === 1 ? (int) $types->first()->id : null;
+            }
+            $ids = $service->upload($account, $this->owner, $this->ownerId, $type, $this->files);
         }, 'files');
         if ($ok) {
             $this->files = [];
@@ -141,7 +149,7 @@ class AttachmentsPanel extends Component
 
         // "Read the identity document": for staff who may change the person (the beneficiary of a project, or the person themselves).
         $identityPerson = null;
-        if ($visible && app(PeopleService::class)->canManage($account, $city)) {
+        if ($visible && $this->owner !== 'meeting' && app(PeopleService::class)->canManage($account, $city)) {
             $identityPerson = $person ? $this->ownerId : DB::table('project_applicants')->where('project_id', $this->ownerId)->whereNull('deleted_at')
                 ->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [ApplicationService::BENEFICIARY])->orderBy('id')->value('person_id');
         }

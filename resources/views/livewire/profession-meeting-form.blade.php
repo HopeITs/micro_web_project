@@ -284,6 +284,14 @@
                     <label class="hc-label" for="m-notes">{{ __('field.meeting.notes') }}</label>
                     <textarea id="m-notes" class="hc-input" rows="3" wire:model="state.notes" @disabled($dis)></textarea>
                 </div>
+                @if($meetingId)
+                    <livewire:attachments-panel owner="meeting" :owner-id="$meetingId" :key="'meeting-attachments-'.$meetingId" />
+                @elseif($canManage)
+                    <section>
+                        <h3 class="hc-h2">{{ __('field.meeting.minutes_attachments') }}</h3>
+                        <p class="hc-hint">{{ __('field.meeting.minutes_attachments_save_first') }}</p>
+                    </section>
+                @endif
             </div>
         </x-hc.card>
     </div>

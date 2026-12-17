@@ -154,7 +154,7 @@
                 @elseif($q->answer_type === 'multi_option')
                     <div class="hc-meeting-choices">
                     @foreach($q->options as $o)
-                        <div class="hc-meeting-choice-row">
+                        <div @class(['hc-meeting-choice-row', 'hc-meeting-choice-other' => (int) $q->number === 4 && $o->is_other])>
                             <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" wire:model.live="state.opt.{{ $o->id }}.on" @disabled($dis) style="width:20px;height:20px"> {{ $en && $o->name_en ? $o->name_en : $o->name_ar }}</label>
                             @if($o->has_details || $o->is_other)<input class="hc-input" maxlength="255" placeholder="{{ __('field.meeting.details') }}" wire:model.blur="state.opt.{{ $o->id }}.text" @disabled($dis)>@endif
                         </div>

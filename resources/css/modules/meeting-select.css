@@ -134,6 +134,10 @@
         grid-column: 1 / -1;
         grid-template-columns: subgrid;
     }
+
+    .hc-meeting-choice-other {
+        grid-template-columns: max-content minmax(0, 1fr);
+    }
 }
 
 .hc-meeting-section-heading {

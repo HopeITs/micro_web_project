@@ -2,6 +2,8 @@
 
 ## Profession Survey UX
 
+- The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
+
 - Desktop parity 1. Survey answer counts and attendee rows can differ from headcount. Numeric formats and required-answer checks still apply. Verified locally.
 - Desktop parity 2. Incomplete drafts can be saved before choosing a profession or date. Unselected option details can be retained in drafts. Verified local blank-draft save.
 - Desktop parity 3. Survey and minutes have separate panels. Minutes are optional for finalization. Verified local panel switching preserves edits.

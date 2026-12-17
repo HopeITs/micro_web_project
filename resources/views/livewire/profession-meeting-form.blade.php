@@ -41,12 +41,19 @@
                 @endforeach
             </div>
             @if(! $dis)
-            <select class="hc-select" aria-label="{{ __('field.meeting.add_career') }}" x-data x-on:change="if ($event.target.value) { $wire.toggleCareer(Number($event.target.value)); $event.target.value = '' }">
-                <option value="">{{ __('field.meeting.add_career') }}</option>
-                @foreach($careers->groupBy('sub') as $sub => $group)
-                    <optgroup label="{{ $sub ?: '—' }}">@foreach($group as $c)@continue(in_array($c->id, $chosenIds, true))<option value="{{ $c->id }}">{{ $c->label }}</option>@endforeach</optgroup>
-                @endforeach
-            </select>
+                <div wire:key="meeting-professions-{{ implode('-', $chosenIds) }}">
+                    <div wire:ignore x-data="meetingProfessionSelect">
+                        <select class="hc-select" x-ref="profession" aria-label="{{ __('field.meeting.add_career') }}"
+                            data-placeholder="{{ __('field.meeting.add_career') }}" data-no-results="{{ __('hc.no_results') }}">
+                            <option value="">{{ __('field.meeting.add_career') }}</option>
+                            @foreach($careers->whereNotIn('id', $chosenIds)->groupBy('sub') as $sub => $group)
+                                <optgroup label="{{ $sub ?: '—' }}">
+                                    @foreach($group as $c)<option value="{{ $c->id }}">{{ $c->label }}</option>@endforeach
+                                </optgroup>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
             @endif
         </div>
         <div class="hc-filters-grid" style="--cols:4">

@@ -8,9 +8,11 @@
         panel: 'survey',
         savedState: JSON.stringify($wire.state),
         confirmationMessage: '',
+        confirmationLabel: '',
         confirmationAction: null,
-        confirmAction(message, action) {
+        confirmAction(message, action, label = null) {
             this.confirmationMessage = message;
+            this.confirmationLabel = label ?? this.$refs.surveyConfirmation.dataset.defaultLabel;
             this.confirmationAction = action;
             this.$refs.surveyConfirmation.showModal();
         },
@@ -51,7 +53,7 @@
         "
     @endif
 >
-    <dialog class="hc-meeting-delete-dialog" x-ref="surveyConfirmation" wire:ignore.self
+    <dialog class="hc-meeting-delete-dialog" x-ref="surveyConfirmation" data-default-label="{{ __('field.meeting.confirm_continue') }}" wire:ignore.self
         x-on:close="confirmationAction = null"
         aria-labelledby="survey-confirmation-title" aria-describedby="survey-confirmation-message">
         <div class="hc-meeting-delete-heading">
@@ -63,7 +65,7 @@
         </div>
         <div class="hc-meeting-delete-actions">
             <x-hc.button type="button" variant="secondary" autofocus x-on:click="$refs.surveyConfirmation.close()">{{ __('people.cancel') }}</x-hc.button>
-            <x-hc.button type="button" x-on:click="proceed()">{{ __('field.meeting.confirm_continue') }}</x-hc.button>
+            <x-hc.button type="button" x-on:click="proceed()"><span x-text="confirmationLabel"></span></x-hc.button>
         </div>
     </dialog>
     @if($notice)<x-hc.alert type="success" style="margin-block-end:16px">{{ $notice }}</x-hc.alert>@endif
@@ -220,7 +222,7 @@
                             <input class="hc-input" style="width:9rem" placeholder="{{ __('field.meeting.from') }}" wire:model.blur="state.seasons.{{ $i }}.from" @disabled($dis)>
                             <input class="hc-input" style="width:9rem" placeholder="{{ __('field.meeting.to') }}" wire:model.blur="state.seasons.{{ $i }}.to" @disabled($dis)>
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.reason') }}" wire:model.blur="state.seasons.{{ $i }}.reason" @disabled($dis)>
-                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('seasons', {{ $i }}))" aria-label="{{ __('field.meeting.remove') }}"/>@endif
+                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('seasons', {{ $i }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('seasons')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
@@ -231,7 +233,7 @@
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center" wire:key="equip-{{ $i }}">
                             <input class="hc-input" style="width:12rem" placeholder="{{ __('field.meeting.spec') }}" wire:model.blur="state.equipment.{{ $i }}.spec" @disabled($dis)>
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.items') }}" wire:model.blur="state.equipment.{{ $i }}.items" @disabled($dis)>
-                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('equipment', {{ $i }}))" aria-label="{{ __('field.meeting.remove') }}"/>@endif
+                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('equipment', {{ $i }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('equipment')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
@@ -241,7 +243,7 @@
                             <input class="hc-input" style="width:14rem" placeholder="{{ __('field.meeting.challenge') }}" wire:model.blur="state.challenges.{{ $i }}.name" @disabled($dis)>
                             <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" aria-label="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.challenges.{{ $i }}.n" @disabled($dis)>
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.solution') }}" wire:model.blur="state.challenges.{{ $i }}.solution" @disabled($dis)>
-                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('challenges', {{ $i }}))" aria-label="{{ __('field.meeting.remove') }}"/>@endif
+                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('challenges', {{ $i }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('challenges')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
@@ -251,7 +253,7 @@
                             @include('livewire.partials.meeting-project-picker', ['projectField' => "state.part.{$q->id}.{$i}.project"])
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.name" @disabled($dis)>
                             <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.speciality" @disabled($dis)>
-                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('part', {{ $i }}, {{ $q->id }}))" aria-label="{{ __('field.meeting.remove') }}"/>@endif
+                            @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('part', {{ $i }}, {{ $q->id }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('part', {{ $q->id }})">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
@@ -281,7 +283,7 @@
                 @include('livewire.partials.meeting-project-picker', ['projectField' => "state.attendees.{$i}.project"])
                 <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.attendees.{{ $i }}.name" @disabled($dis)>
                 <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.attendees.{{ $i }}.speciality" @disabled($dis)>
-                @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('attendees', {{ $i }}))" aria-label="{{ __('field.meeting.remove') }}"/>@endif
+                @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('attendees', {{ $i }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
             </div>
         @endforeach
         @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('attendees')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif

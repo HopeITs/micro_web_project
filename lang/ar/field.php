@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'confirm_delete_row_action' => 'حذف السطر',
         'confirm_action' => 'تأكيد الإجراء', 'confirm_continue' => 'متابعة',
         'scroll_top' => 'الانتقال إلى أعلى الصفحة',
         'scroll_bottom' => 'الانتقال إلى أسفل الصفحة',

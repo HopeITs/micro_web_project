@@ -290,6 +290,14 @@
     [dir="ltr"] .hc-meeting-scroll-controls {
         left: calc(100% + 52px);
     }
+
+    [dir="rtl"] .hc-meeting-action-bar {
+        margin-left: 0;
+    }
+
+    [dir="rtl"] .hc-meeting-scroll-controls {
+        right: calc(100% + 52px);
+    }
 }
 
 .hc-meeting-scroll-controls > button {

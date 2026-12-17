@@ -255,3 +255,8 @@
     background: var(--meeting-option-background, transparent);
     color: var(--ink);
 }
+.hc-table tbody .hc-meeting-beneficiary-added,
+.hc-table tbody .hc-meeting-beneficiary-added:hover {
+    background: var(--ok-soft);
+}
+

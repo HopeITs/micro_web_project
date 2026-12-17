@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'attendee_added' => 'Added to attendees',
         'minutes_attachment_upload_date' => 'Upload date',
         'minutes_attachments' => 'Minutes attachments',
         'minutes_attachments_save_first' => 'Save a draft to attach files. Written notes are optional.',

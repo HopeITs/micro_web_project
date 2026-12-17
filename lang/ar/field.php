@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'attendee_added' => 'تمت الإضافة إلى الحضور',
         'minutes_attachment_upload_date' => 'تاريخ الرفع',
         'minutes_attachments' => 'مرفقات المحضر',
         'minutes_attachments_save_first' => 'احفظ المسودة أولًا لإضافة ملفات. كتابة المحضر اختيارية.',

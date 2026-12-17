@@ -271,12 +271,16 @@
             @if($cut)<p class="hc-hint" style="margin-block-end:8px">{{ __('tables.beneficiaries_limit', ['count' => $eligible->count()]) }}</p>@endif
             @if($eligible->isEmpty())<p class="muted">{{ __('hc.no_results') }}</p>@endif
             {{-- Sorting in the browser only while every match is on the page. --}}
+            @php($attendeeProjects = collect($state['attendees'] ?? [])->pluck('project')->map(fn ($project) => strtoupper(trim((string) $project)))->flip())
             <div class="hc-table-wrap" @if($eligible->isEmpty()) hidden @endif><table class="hc-table" data-smart="{{ $cut ? 'off' : 'sort' }}">
                 <thead><tr><th>{{ __('field.meeting.project') }}</th><th>{{ __('field.meeting.name') }}</th><th>{{ __('staff.tasks.state') }}</th><th>{{ __('field.meeting.funded') }}</th><th></th></tr></thead>
                 <tbody>@foreach($eligible as $b)
-                    <tr wire:key="ben-{{ $b->project }}"><td class="num ltr">{{ $b->project }}</td><td>{{ $b->name ?: '—' }}</td><td>{{ $b->state }}</td><td>{{ $b->funded ? __('field.meeting.yes') : __('field.meeting.no') }}</td>
+                    @php($added = $attendeeProjects->has(strtoupper($b->project)))
+                    <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="num ltr">{{ $b->project }}</td><td>{{ $b->name ?: '—' }}</td><td>{{ $b->state }}</td><td>{{ $b->funded ? __('field.meeting.yes') : __('field.meeting.no') }}</td>
                         <td>
-                            @if(! $dis)
+                            @if($added)
+                                <x-hc.badge tone="ok">{{ __('field.meeting.attendee_added') }}</x-hc.badge>
+                            @elseif(! $dis)
                                 <x-hc.button type="button" variant="ghost" size="sm" icon="plus"
                                     :data-project="$b->project" :data-name="$b->name"
                                     x-on:click="$wire.addAttendee($el.dataset.project, $el.dataset.name)">

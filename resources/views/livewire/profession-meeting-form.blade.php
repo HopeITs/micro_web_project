@@ -213,7 +213,6 @@
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('challenges')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
-                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['challenges'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong></p>
                 @elseif($q->answer_type === 'participant_table')
                     @foreach($state['part'][$q->id] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">

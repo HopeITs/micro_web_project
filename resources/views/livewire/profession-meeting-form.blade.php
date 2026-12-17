@@ -4,8 +4,18 @@
     $number = fn ($q) => $q->number;
 @endphp
 <div
+    x-data="{ panel: 'survey', savedState: JSON.stringify($wire.state) }"
     @if($canManage)
-        x-data="{ savedState: JSON.stringify($wire.state) }"
+        x-on:meeting-validation-failed="$nextTick(() => {
+            const error = $el.querySelector('[data-meeting-error]');
+            if (error) {
+                if (error.closest('#meeting-survey')) panel = 'survey';
+                $nextTick(() => {
+                    error.focus({ preventScroll: true });
+                    error.scrollIntoView({ block: 'center' });
+                });
+            }
+        })"
         x-on:click.window.capture="
             if ($event.target.closest('[data-language-switch]')
                 && JSON.stringify($wire.state) !== savedState
@@ -26,8 +36,8 @@
     @endif
     @if($locked)<x-hc.alert type="info" style="margin-block-end:16px">{{ __($canManage ? 'field.meeting.final_edit_hint' : 'field.meeting.state_final') }}
         @if($canReopen)<x-hc.button size="sm" variant="secondary" wire:click="reopen" wire:confirm="{{ __('field.meeting.reopen_confirm') }}">{{ __('field.meeting.reopen') }}</x-hc.button>@endif</x-hc.alert>@endif
-    @if($errors->any())
-        <x-hc.alert type="danger" style="margin-block-end:16px"><ul style="margin:0;padding-inline-start:20px">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></x-hc.alert>
+    @if($errors->has('state'))
+        <x-hc.alert type="danger" data-meeting-error tabindex="-1">{{ $errors->first('state') }}</x-hc.alert>
     @endif
 
     <x-hc.card style="margin-block-end:16px">
@@ -54,7 +64,7 @@
                     <input id="meeting-career-category" class="hc-input" value="{{ $selectedCareers->pluck('sub')->filter()->unique()->implode('، ') ?: '—' }}" readonly>
                 @endif
             </div>
-            <div class="hc-field">
+            <div class="hc-field" @if($errors->has('careerIds')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-careerIds" @endif>
                 <label class="hc-label" for="meeting-career">{{ __('field.meeting.career') }} *</label>
                 @if(! $dis)
                 <div wire:key="meeting-professions-{{ $professionCategory }}-{{ implode('-', $chosenIds) }}">
@@ -79,16 +89,17 @@
                 @else
                     <input id="meeting-career" class="hc-input" value="{{ $selectedCareers->pluck('label')->implode('، ') ?: '—' }}" readonly>
                 @endif
+                @include('livewire.partials.meeting-field-error', ['field' => 'careerIds'])
             </div>
-            <div class="hc-field"><label class="hc-label" for="m-date">{{ __('field.meeting.date') }} *</label><input id="m-date" class="hc-input num ltr" type="date" wire:model="state.date" @disabled($dis)></div>
-            <div class="hc-field grow"><label class="hc-label" for="m-place">{{ __('field.meeting.place') }}</label><input id="m-place" class="hc-input" maxlength="200" wire:model="state.place" @disabled($dis)></div>
-            <div class="hc-field"><label class="hc-label" for="m-inv">{{ __('field.meeting.invited') }}</label><input id="m-inv" class="hc-input num ltr" inputmode="numeric" wire:model.live.debounce.300ms="state.invited" @disabled($dis)></div>
-            <div class="hc-field"><label class="hc-label" for="m-att">{{ __('field.meeting.attendance') }}</label><input id="m-att" class="hc-input num ltr" inputmode="numeric" wire:model.live.debounce.300ms="state.attendance" @disabled($dis)></div>
+            <div class="hc-field" @if($errors->has('date')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-date" @endif><label class="hc-label" for="m-date">{{ __('field.meeting.date') }} *</label><input id="m-date" class="hc-input num ltr" type="date" wire:model="state.date" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'date'])</div>
+            <div class="hc-field grow" @if($errors->has('place')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-place" @endif><label class="hc-label" for="m-place">{{ __('field.meeting.place') }} *</label><input id="m-place" class="hc-input" maxlength="200" wire:model="state.place" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'place'])</div>
+            <div class="hc-field" @if($errors->has('invited')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-invited" @endif><label class="hc-label" for="m-inv">{{ __('field.meeting.invited') }}</label><input id="m-inv" class="hc-input num ltr" inputmode="numeric" wire:model.live.debounce.300ms="state.invited" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'invited'])</div>
+            <div class="hc-field" @if($errors->has('attendance')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-attendance" @endif><label class="hc-label" for="m-att">{{ __('field.meeting.attendance') }}</label><input id="m-att" class="hc-input num ltr" inputmode="numeric" wire:model.live.debounce.300ms="state.attendance" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'attendance'])</div>
         </div>
         @php($inv = (int) ($state['invited'] ?: 0))@php($att = (int) ($state['attendance'] ?: 0))
         <p class="muted" style="margin-block:8px 0">{{ __('field.meeting.absent') }}: <strong class="num">{{ $inv >= $att ? $inv - $att : '—' }}</strong> · {{ __('field.meeting.totals_hint') }}</p>
         <div class="hc-meeting-header-grid hc-meeting-recorders">
-            <div class="hc-field">
+            <div class="hc-field" @if($errors->has('paperRegistrar')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-paperRegistrar" @endif>
                 <label class="hc-label" for="meeting-paper-registrar">{{ __('paper_meeting.paper_registrar') }}</label>
                 @if($canManage)
                     @php($registrarId = (string) ($state['paperRegistrar'] ?? ''))
@@ -106,6 +117,7 @@
                 @else
                     <input id="meeting-paper-registrar" class="hc-input" value="{{ $paperRegistrar ?? '—' }}" readonly>
                 @endif
+                @include('livewire.partials.meeting-field-error', ['field' => 'paperRegistrar'])
             </div>
             <div class="hc-field">
                 <label class="hc-label" for="meeting-program-registrar">{{ __('paper_meeting.program_registrar') }}</label>
@@ -118,7 +130,7 @@
         </div>
     </x-hc.card>
 
-    <div x-data="{ panel: 'survey' }">
+    <div>
         <div class="hc-toolbar" style="gap:8px;margin-block-end:16px" role="group" aria-label="{{ __('field.meeting.title') }}">
             <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-survey" :aria-pressed="panel === 'survey'" x-on:click="panel = 'survey'">{{ __('field.meeting.survey_tab') }}</button>
             <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-minutes" :aria-pressed="panel === 'minutes'" x-on:click="panel = 'minutes'">{{ __('field.meeting.minutes') }}</button>
@@ -128,7 +140,8 @@
     <x-hc.card style="margin-block-end:16px">
         <h2 class="hc-h2">{{ $section->label }}</h2>
         @foreach($section->questions as $q)
-            <fieldset style="border:0;padding:0;margin:0 0 20px">
+            @php($questionError = match ((int) $q->number) { 6 => 'competition', 8 => 'season', 10 => 'brands', 12 => 'equipment', 16 => 'challenge', default => 'question'.$q->id })
+            <fieldset class="hc-meeting-question" @if($errors->has($questionError)) data-meeting-error tabindex="-1" aria-describedby="meeting-error-{{ $questionError }}" @endif>
                 <legend class="hc-label" style="font-weight:600">{{ $q->number }}. {{ $q->label }}</legend>
                 @if($q->answer_type === 'option_number')
                     @foreach($q->options as $o)
@@ -203,12 +216,14 @@
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('part', {{ $q->id }})">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
                 @endif
+                @include('livewire.partials.meeting-field-error', ['field' => $questionError])
             </fieldset>
         @endforeach
     </x-hc.card>
     @endforeach
 
     <x-hc.card style="margin-block-end:16px">
+        <div @if($errors->has('attendees')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-attendees" @endif>
         <h2 class="hc-h2">{{ __('field.meeting.attendees') }}</h2>
         <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong> / <span class="num">{{ $att }}</span></p>
         @foreach($state['attendees'] ?? [] as $i => $row)
@@ -221,6 +236,8 @@
         @endforeach
         @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('attendees')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
 
+        @include('livewire.partials.meeting-field-error', ['field' => 'attendees'])
+        </div>
     </x-hc.card>
 
     <datalist id="meeting-projects">@foreach($beneficiaries as $b)<option value="{{ $b->project }}">{{ $b->name }}</option>@endforeach</datalist>

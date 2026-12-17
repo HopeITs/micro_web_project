@@ -6,6 +6,7 @@ use App\Services\AccountAccess;
 use App\Services\Field\ProfessionMeetingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -110,7 +111,13 @@ class ProfessionMeetingForm extends Component
     private function persist(bool $final): void
     {
         $this->resetErrorBag();
-        $id = app(ProfessionMeetingService::class)->save(auth()->user(), $this->meetingId, $this->meetingId === null ? $this->city : null, $this->state, $final, $this->version);
+        try {
+            $id = app(ProfessionMeetingService::class)->save(auth()->user(), $this->meetingId, $this->meetingId === null ? $this->city : null, $this->state, $final, $this->version);
+        } catch (ValidationException $error) {
+            $this->dispatch('meeting-validation-failed');
+
+            throw $error;
+        }
         session()->flash('status', __($final ? 'field.meeting.saved_final' : 'field.meeting.saved_draft'));
         $this->redirectRoute('meetings.show', ['locale' => app()->getLocale(), 'meeting' => $id], navigate: false);
     }

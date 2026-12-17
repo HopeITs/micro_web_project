@@ -454,15 +454,11 @@ final class ProfessionMeetingService
         });
     }
 
-    /** Validates the submission and builds the header and the child rows. Drafts may omit header fields. Final meetings require a complete header. */
+    /** Validates the submission and builds the header and the child rows. Drafts require a profession, date and place. */
     private function plan(int $city, ?int $meetingId, array $s, bool $final, ?int $existingPaperRegistrar): array
     {
         $errors = [];
-        $reject = function (string $field, string $key, array $replace = []) use ($final, &$errors): void {
-            if (! $final) {
-                $this->fail($field, $key, $replace);
-            }
-
+        $reject = function (string $field, string $key, array $replace = []) use (&$errors): void {
             $errors[$field][] = __('field.meeting.errors.'.$key, $replace);
         };
 
@@ -474,18 +470,17 @@ final class ProfessionMeetingService
         }
 
         $careerIds = array_values(array_unique(array_map('intval', is_array($s['careerIds'] ?? null) ? $s['careerIds'] : [])));
-        ! $final || $careerIds !== [] || $reject('careerIds', 'career');
+        $careerIds !== [] || $reject('careerIds', 'career');
         $careers = DB::table('careers')->whereIn('id', $careerIds)->get()->keyBy('id');
         count($careers) === count($careerIds) || $reject('careerIds', 'career');
         $date = $this->nullable($s['date'] ?? '');
-        ($date === null && ! $final || $date !== null && Fields::isDate($date)) || $reject('date', 'date');
+        ($date !== null && Fields::isDate($date)) || $reject('date', 'date');
         $place = $this->text($s['place'] ?? '');
-        mb_strlen($place) <= 200 || $reject('place', 'place');
+        ($place !== '' && mb_strlen($place) <= 200) || $reject('place', 'place');
         $invited = $this->whole($s['invited'] ?? null, 'invited', $reject);
         $attendance = $this->whole($s['attendance'] ?? null, 'attendance', $reject);
         ($invited === null || $attendance === null || $attendance <= $invited) || $reject('attendance', 'attendance_over');
         if ($final) {
-            $place !== '' || $reject('place', 'place');
             ($invited ?? 0) > 0 || $reject('invited', 'invited');
             ($attendance ?? 0) > 0 || $reject('attendance', 'attendance');
         }
@@ -613,7 +608,7 @@ final class ProfessionMeetingService
         }
         $parsed = ProjectNumberAllocator::parse($row['project']);
         if ($parsed === null) {
-            $reject('project', 'project_unknown', ['n' => $row['project']]);
+            $reject($questionId === null ? 'attendees' : 'question'.$questionId, 'project_unknown', ['n' => $row['project']]);
 
             return $links;
         }
@@ -621,7 +616,7 @@ final class ProfessionMeetingService
         $parsed[0] !== null && $query->where('c.code', $parsed[0]);
         $project = $query->first(['p.id', 'p.career_id']);
         if ($project === null) {
-            $reject('project', 'project_unknown', ['n' => $row['project']]);
+            $reject($questionId === null ? 'attendees' : 'question'.$questionId, 'project_unknown', ['n' => $row['project']]);
 
             return $links;
         }
@@ -633,7 +628,7 @@ final class ProfessionMeetingService
                 ->when($questionId !== null, fn (Builder $q) => $q->where('profession_question_id', $questionId))
                 ->get()->first(fn ($link) => (string) ($questionId === null ? $link->attendee_name : $link->person_name) === $row['name']);
             if ($saved === null) {
-                $reject('project', 'project_ineligible', ['n' => $row['project']]);
+                $reject($questionId === null ? 'attendees' : 'question'.$questionId, 'project_ineligible', ['n' => $row['project']]);
 
                 return $links;
             }

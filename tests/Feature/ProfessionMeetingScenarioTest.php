@@ -99,11 +99,17 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->get('/ar/profession-meetings')->assertOk()->assertSee(__('field.meeting.title', [], 'ar'));
         $this->get('/ar/profession-meetings/new?city='.$project->city_id)->assertOk()->assertSeeLivewire(ProfessionMeetingForm::class);
 
-        $page = Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])
+            ->call('saveDraft')->assertHasErrors(['careerIds', 'date', 'place'])
+            ->assertDispatched('meeting-validation-failed');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])
+            ->set('state.careerIds', [(int) $project->career_id])
+            ->set('state.date', now()->toDateString())
+            ->set('state.place', 'Test venue')
+            ->call('saveDraft')->assertHasNoErrors();
         $meeting = DB::table('profession_meetings')->first();
         $this->assertSame('draft', $meeting->record_state);
-        $this->assertNull($meeting->career_id);
-        $this->assertNull($meeting->meeting_date);
+        $this->assertSame('Test venue', $meeting->place);
         $this->assertSame($me->id, (int) $meeting->program_registrar_account_id);
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'profession_meetings.saved')->where('subject_id', $meeting->id)->exists());
 
@@ -164,7 +170,7 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         $state = $this->complete($project);
         $state['attendees'][1]['project'] = 'ZZZ-9999';
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveFinal')->assertHasErrors('project');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveFinal')->assertHasErrors('attendees');
         $this->assertSame(0, DB::table('profession_meetings')->count());
 
         $state = $this->complete($project);
@@ -174,7 +180,7 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         $this->assertFalse($service->beneficiaries($account, (int) $project->city_id, [(int) $project->career_id])->contains('project', $project->display));
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meetingId])->call('saveDraft')->assertHasNoErrors();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasErrors('project');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasErrors('attendees');
     }
 
     public function test_monitoring_works_like_the_desktop_flag_and_others_are_refused(): void
@@ -206,7 +212,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->as('role.data-entry');
         $project = $this->project();
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project, 3))->call('saveFinal')->assertHasNoErrors();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
 
         $this->as('role.administrator');
         $page = $this->get('/ar/profession-meetings/report')->assertOk();
@@ -274,7 +280,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         $project = $this->project();
         $service = app(ProfessionMeetingService::class);
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
         $final = DB::table('profession_meetings')->where('record_state', 'final')->first();
         $other = (int) DB::table('careers')->where('id', '<>', $project->career_id)->value('id');
         $this->assertGreaterThan(0, $other);
@@ -318,7 +324,7 @@ class ProfessionMeetingScenarioTest extends TestCase
     {
         $me = $this->as('role.data-entry');
         $project = $this->project();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
         $id = (int) DB::table('profession_meetings')->value('id');
 
         // Two editors: the second save is refused because the page is older than the stored meeting.

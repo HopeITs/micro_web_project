@@ -17,6 +17,30 @@
     margin-block-start: 20px;
 }
 
+.hc-meeting-question {
+    border: 0;
+    padding: 0;
+    margin: 0 0 20px;
+    min-width: 0;
+}
+
+.hc-meeting-field-errors {
+    color: var(--danger);
+    margin-block: 4px 0;
+    padding-inline-start: 1.25em;
+}
+
+[data-meeting-error] {
+    outline: 1px solid var(--danger);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+}
+
+[data-meeting-error] > .hc-input,
+[data-meeting-error] .hc-meeting-select {
+    border-color: var(--danger);
+}
+
 @media (min-width: 720px) {
     .hc-meeting-header-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

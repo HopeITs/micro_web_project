@@ -101,7 +101,7 @@ return [
         'language_unsaved' => 'You have unsaved survey changes. Switch language and discard them? Choose Cancel to stay and save your draft.',
         'absent' => 'Absent',
         'add_career' => 'Add a profession…',
-        'scope' => 'A meeting is a draft until it is marked final: you can save an incomplete draft; a final meeting needs every answer and can be edited after finalization.',
+        'scope' => 'A meeting is a draft until it is marked final: a draft requires a profession, meeting date and place; a final meeting needs every answer and can be edited after finalization.',
         'back' => 'Back to meetings', 'report' => 'Statistics and interests', 'year' => 'Year', 'state' => 'Status', 'state_draft' => 'Draft', 'state_final' => 'Final',
         'count_label' => ':count meeting(s)', 'locked' => 'This meeting is final and locked. An administrator can reopen it as a draft.', 'reopen' => 'Reopen as draft',
         'reopen_confirm' => 'Reopen this final meeting as a draft?', 'saved_draft' => 'Draft saved.', 'saved_final' => 'Meeting saved as final.', 'reopened' => 'Meeting reopened as a draft.',

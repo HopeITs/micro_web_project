@@ -5,6 +5,7 @@
 - The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
 - The Select2 picker uses the shared form control height and color tokens. Verification is paused at the user's request.
 - The meeting header groups fields side by side on wider screens and includes a searchable profession subcategory filter. The absent count remains calculated.
+- Draft saves require a profession, meeting date and place. Validation messages appear with their fields, and a failed save moves focus to the first error. Verification remains paused.
 
 - Desktop parity 1. Survey answer counts and attendee rows can differ from headcount. Numeric formats and required-answer checks still apply. Verified locally.
 - Desktop parity 2. Incomplete drafts can be saved before choosing a profession or date. Unselected option details can be retained in drafts. Verified local blank-draft save.

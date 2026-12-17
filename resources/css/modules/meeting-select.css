@@ -261,12 +261,12 @@
 }
 
 .hc-meeting-scroll-controls {
-    position: fixed;
-    inset-inline-end: 16px;
-    inset-block-end: calc(var(--bottombar-h, 0px) + 16px);
-    z-index: 19;
     display: grid;
-    gap: 6px;
+    flex: none;
+}
+
+.hc-meeting-scroll-trailing {
+    margin-inline-start: auto;
 }
 
 .hc-meeting-scroll-controls > button {

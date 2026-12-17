@@ -317,7 +317,6 @@
     </div>
     </div>
 
-    @if($canManage || $canDelete)
     <div class="hc-action-bar">
         @if($canManage)
             @if(! $locked)<x-hc.button type="button" variant="secondary" icon="check" wire:click="saveDraft" wire:loading.attr="disabled">{{ __('field.meeting.save_draft') }}</x-hc.button>@endif
@@ -349,9 +348,7 @@
                 </x-hc.delete-dialog>
             </div>
         @endif
-    </div>
-    @endif
-    <div class="hc-meeting-scroll-controls"
+    <div @class(['hc-meeting-scroll-controls', 'hc-meeting-scroll-trailing' => ! $canDelete])
         x-data="{
             up: false,
             updateDirection() {
@@ -373,5 +370,6 @@
             x-on:click="jump()">
             <x-hc.icon name="chevron"/>
         </button>
+    </div>
     </div>
 </div>

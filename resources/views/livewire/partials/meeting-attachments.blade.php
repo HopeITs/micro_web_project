@@ -1,4 +1,5 @@
-<section class="hc-meeting-attachments" id="attachments" aria-labelledby="meeting-attachments-title">
+<section class="hc-meeting-attachments" id="attachments" aria-labelledby="meeting-attachments-title"
+    x-data="{ fileToDelete: null, deleting: false }">
     <h3 class="hc-h2" id="meeting-attachments-title">{{ __('field.meeting.minutes_attachments') }}</h3>
     @if($message !== '')<x-hc.alert type="success">{{ $message }}</x-hc.alert>@endif
 
@@ -22,7 +23,8 @@
                             <x-hc.badge tone="warn">{{ __('attachments.not_moved') }}</x-hc.badge>
                         @endif
                         @if($types->isNotEmpty())
-                            <x-hc.button type="button" size="sm" variant="ghost" wire:click="delete({{ $file->id }})" wire:confirm="{{ __('attachments.confirm_delete') }}">{{ __('attachments.delete') }}</x-hc.button>
+                            <x-hc.button type="button" size="sm" variant="ghost"
+                                x-on:click="fileToDelete = {{ $file->id }}; $refs.deleteDialog.showModal()">{{ __('attachments.delete') }}</x-hc.button>
                         @endif
                     </div>
                     </td>
@@ -33,6 +35,28 @@
         </div>
     @endif
     @if($hidden)<p class="hc-hint">{{ trans_choice('attachments.hidden_note', $hidden, ['count' => $hidden]) }}</p>@endif
+
+    <dialog class="hc-install-dialog hc-meeting-delete-dialog" x-ref="deleteDialog" wire:ignore.self
+        x-on:cancel="if (deleting) $event.preventDefault()"
+        x-on:close="fileToDelete = null"
+        aria-labelledby="meeting-file-delete-title" aria-describedby="meeting-file-delete-message">
+        <h3 class="hc-h2" id="meeting-file-delete-title">{{ __('attachments.delete') }}</h3>
+        <p id="meeting-file-delete-message">{{ __('attachments.confirm_delete') }}</p>
+        <div class="hc-meeting-delete-actions">
+            <x-hc.button type="button" variant="secondary" autofocus x-bind:disabled="deleting"
+                x-on:click="$refs.deleteDialog.close()">{{ __('people.cancel') }}</x-hc.button>
+            <x-hc.button type="button" x-bind:disabled="deleting" x-on:click="
+                if (deleting || fileToDelete === null) return;
+                deleting = true;
+                try {
+                    await $wire.delete(fileToDelete);
+                    $refs.deleteDialog.close();
+                } finally {
+                    deleting = false;
+                }
+            ">{{ __('attachments.delete') }}</x-hc.button>
+        </div>
+    </dialog>
 
     @if($canUploadMinutes)
         @php($filesError = $errors->first('files') ?: $errors->first('files.*'))

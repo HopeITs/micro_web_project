@@ -94,7 +94,14 @@ return [
         ],
     ],
     'meeting' => [
-        'section_minutes' => 'محضر المحور',
+        'section_minutes' => 'محضر المحور :number',
+        'section_minutes_ordinals' => [
+            1 => 'محضر المحور الأول',
+            2 => 'محضر المحور الثاني',
+            3 => 'محضر المحور الثالث',
+            4 => 'محضر المحور الرابع',
+            5 => 'محضر المحور الخامس',
+        ],
         'last_editor' => 'آخر تعديل بواسطة', 'current_editor' => 'المستخدم الذي يعدّل الآن',
         'career_category' => 'فئة المهنة', 'all_career_categories' => 'كل الفئات',
         'save_changes' => 'حفظ التعديلات', 'final_edit_hint' => 'تبقى حالة اللقاء نهائية بعد حفظ التعديلات.',

@@ -221,7 +221,8 @@
         @endforeach
         <details class="hc-section" wire:key="section-minutes-{{ $section->id }}" wire:ignore.self>
             <summary>
-                {{ __('field.meeting.section_minutes') }}
+                @php($sectionMinuteLabel = __('field.meeting.section_minutes_ordinals.'.$loop->iteration))
+                {{ $sectionMinuteLabel === 'field.meeting.section_minutes_ordinals.'.$loop->iteration ? __('field.meeting.section_minutes', ['number' => $loop->iteration]) : $sectionMinuteLabel }}
                 <span class="chev" aria-hidden="true">⌄</span>
             </summary>
             <div class="hc-section-body">

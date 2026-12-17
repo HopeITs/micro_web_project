@@ -8,6 +8,7 @@
 - Draft saves require a profession, meeting date and place. Validation messages appear with their fields, and a failed save moves focus to the first error. Verification remains paused.
 - After a failed save, edits recheck the same draft or final rules and clear corrected errors without saving or scrolling again.
 - Minutes attachments appear below general notes in the meeting minutes tab. Files can be uploaded after saving the meeting with no written minutes. Verification remains paused.
+- Minutes attachments use the shared drag-and-drop uploader and a file table. The automatic minutes type is a lookup added by a migration and uses existing legal attachment access.
 
 - Desktop parity 1. Survey answer counts and attendee rows can differ from headcount. Numeric formats and required-answer checks still apply. Verified locally.
 - Desktop parity 2. Incomplete drafts can be saved before choosing a profession or date. Unselected option details can be retained in drafts. Verified local blank-draft save.

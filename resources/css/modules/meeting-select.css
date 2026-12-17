@@ -29,38 +29,6 @@
     border-block-start: 1px solid var(--line);
 }
 
-.hc-meeting-attachment-list {
-    padding: 0;
-    margin: 0;
-    list-style: none;
-}
-
-.hc-meeting-attachment-list > li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-block: 4px;
-    overflow-wrap: anywhere;
-}
-
-.hc-meeting-attachment-upload {
-    display: grid;
-    justify-items: start;
-    gap: 8px;
-}
-
-.hc-meeting-file-picker {
-    position: relative;
-    cursor: pointer;
-}
-
-.hc-meeting-file-picker:focus-within {
-    outline: 2px solid var(--brand);
-    outline-offset: 2px;
-}
-
 [dir="rtl"] .hc-meeting-details #m-date {
     text-align: right;
 }

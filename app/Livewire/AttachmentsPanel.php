@@ -98,12 +98,7 @@ class AttachmentsPanel extends Component
         $ok = $this->attempt(function () use (&$ids) {
             $service = app(AttachmentService::class);
             $account = auth()->user();
-            $type = $this->uploadType === '' ? null : (int) $this->uploadType;
-            if ($this->owner === 'meeting' && $type === null) {
-                $owner = $service->owner($account, $this->owner, $this->ownerId);
-                $types = $service->uploadTypes($account, (int) $owner->city_id);
-                $type = $types->count() === 1 ? (int) $types->first()->id : null;
-            }
+            $type = $this->owner === 'meeting' || $this->uploadType === '' ? null : (int) $this->uploadType;
             $ids = $service->upload($account, $this->owner, $this->ownerId, $type, $this->files);
         }, 'files');
         if ($ok) {
@@ -158,6 +153,7 @@ class AttachmentsPanel extends Component
             'identityPerson' => $identityPerson ? (int) $identityPerson : null,
             'visible' => $visible, 'rows' => $list['rows'], 'counts' => $list['counts'], 'hidden' => $list['hidden'],
             'total' => array_sum($list['counts']), 'types' => $types,
+            'canUploadMinutes' => $this->owner === 'meeting' && $visible && $service->meetingMinutesType($account, $city) !== null,
             // Filter chips: only the types that hold files the account may see (an empty type would be noise, especially on a phone).
             'chips' => $visible ? DB::table('attachment_types')
                 ->whereIn('id', array_keys($list['counts']))->orderBy('sort_order')->orderBy('id')->get() : collect(),

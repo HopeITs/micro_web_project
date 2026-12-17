@@ -40,6 +40,8 @@ final class AttachmentService
     /** The desktop's personal photo type (`imagetype.Name_en` "Profile"): set from the person page only, never from the list. */
     public const PHOTO = 'Profile';
 
+    public const MEETING_MINUTES = 'Meeting minutes';
+
     /** The clearance paper ("براءة ذمة"): adding it to a Financed project moves the project to Finished (owner decision, 1 Dec 2026). */
     public const CLEARANCE = 'Clearance';
 
@@ -91,8 +93,17 @@ final class AttachmentService
         $categories = $this->categories($account, $city);
 
         return DB::table('attachment_types')->where('is_active', true)->whereIn('category', $categories ?: ['-'])
-            ->where(fn ($q) => $q->whereNull('name_en')->orWhere('name_en', '!=', self::PHOTO))
+            ->where(fn ($q) => $q->whereNull('name_en')->orWhereNotIn('name_en', [self::PHOTO, self::MEETING_MINUTES]))
             ->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en', 'category']);
+    }
+
+    public function meetingMinutesType(WebAccount $account, int $city): ?int
+    {
+        $id = DB::table('attachment_types')->where('is_active', true)
+            ->where('name_en', self::MEETING_MINUTES)->whereIn('category', $this->categories($account, $city))
+            ->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     /** An attachment the account may open (404 for anything else, including other cities and hidden categories). */
@@ -355,6 +366,10 @@ final class AttachmentService
         $owner = $this->owner($account, $kind, $id);
         $city = (int) $owner->city_id;
         $this->canSee($account, $city) || $this->deny($account);
+        $minutesType = $kind === 'meeting' && $typeId === null ? $this->meetingMinutesType($account, $city) : null;
+        if ($minutesType !== null) {
+            return $this->store($account, $kind, $owner, $minutesType, $files);
+        }
         $type = $this->uploadTypes($account, $city)->firstWhere('id', $typeId);
         if ($type === null) {
             throw ValidationException::withMessages(['type' => __('attachments.errors.type')]);

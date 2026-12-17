@@ -42,8 +42,8 @@
                     <p>{{ __('finance.waivers.preview_none') }}</p>
                 @else
                     <p><strong>{{ __('finance.waivers.preview_summary', ['projects' => $summary['projects'], 'installments' => $summary['installments']]) }}</strong>
-                        @foreach($summary['totals'] as $cur => $sum) · <span class="num">{{ $money($sum) }} {{ $cur }}</span>@endforeach</p>
-                    <ul>@foreach($summary['rows'] as $r)<li class="num"><span>{{ $r['project'] }} · {{ $r['count'] }}</span><strong>{{ $money($r['amount']) }} {{ $r['currency'] }}</strong></li>@endforeach</ul>
+                        @foreach($summary['totals'] as $cur => $sum) · <bdi class="num">{{ $money($sum) }} {{ $cur }}</bdi>@endforeach</p>
+                    <ul>@foreach($summary['rows'] as $r)<li class="num"><span><bdi>{{ $r['project'] }}</bdi> × {{ $r['count'] }}</span><strong><bdi>{{ $money($r['amount']) }} {{ $r['currency'] }}</bdi></strong></li>@endforeach</ul>
                 @endif
             </div>
             @endif

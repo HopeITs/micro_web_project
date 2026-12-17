@@ -111,7 +111,8 @@
     min-width: 0;
 }
 
-.hc-meeting-question > .hc-toolbar {
+.hc-meeting-question > .hc-toolbar,
+.hc-toolbar.hc-meeting-attendee-row {
     border-block-end: 0;
 }
 

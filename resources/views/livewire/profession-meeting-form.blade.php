@@ -277,7 +277,7 @@
         <h2 class="hc-h2">{{ __('field.meeting.attendees') }}</h2>
         <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong></p>
         @foreach($state['attendees'] ?? [] as $i => $row)
-            <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="att-{{ $i }}">
+            <div class="hc-toolbar hc-meeting-attendee-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="att-{{ $i }}">
                 <input class="hc-input ltr" style="width:9rem" list="meeting-projects" placeholder="{{ __('field.meeting.project') }}" wire:model.blur="state.attendees.{{ $i }}.project" @disabled($dis)>
                 <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.attendees.{{ $i }}.name" @disabled($dis)>
                 <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.attendees.{{ $i }}.speciality" @disabled($dis)>

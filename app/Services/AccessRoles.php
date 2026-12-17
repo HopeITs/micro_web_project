@@ -35,7 +35,7 @@ final class AccessRoles
         ],
         // The desktop's Financial role and its cashier duty are one role in the web (owner decision, 27 Oct 2026).
         'financial' => [
-            ...self::READ, 'attachments.download', 'attachments.financial', 'finance.view', 'finance.manage', 'finance.export', 'executive_files.view',
+            ...self::READ, 'attachments.download', 'attachments.financial', 'finance.view', 'finance.manage', 'finance.waive', 'finance.export', 'executive_files.view',
             'reports.export', 'restored.view', 'restored.manage', ...self::TASKS,
         ],
         'legal' => [...self::READ, 'attachments.download', 'attachments.legal', 'finance.view', 'executive_files.view', 'executive_files.manage', 'purchasing.view', 'purchasing.manage', ...self::TASKS, 'legal_queue.manage'],

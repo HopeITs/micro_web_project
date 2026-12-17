@@ -77,7 +77,7 @@ final class InstallmentsDataset extends Dataset
             ->leftJoin('project_applicants as pb', 'pb.id', '=', 'ap.applicant_id')
             ->leftJoin('people as pe', 'pe.id', '=', 'pb.person_id')
             ->leftJoinSub($current, 'cs', 'cs.project_id', '=', 'p.id')
-            ->whereNull('l.deleted_at')->whereNull('p.deleted_at');
+            ->whereNull('l.deleted_at')->whereNull('p.deleted_at')->whereNull('loan_installments.adjustment');
     }
 
     protected function define(): array
@@ -93,7 +93,7 @@ final class InstallmentsDataset extends Dataset
         $daysLate = $mysql ? "DATEDIFF('{$today}', loan_installments.due_on)" : "CAST(julianday('{$today}') - julianday(loan_installments.due_on) AS INTEGER)";
         $overdue = "CASE WHEN loan_installments.is_paid = 0 AND loan_installments.due_on < '{$today}' THEN {$daysLate} END";
         // The instalment's position in its loan: earlier due dates first, ties by id.
-        $position = '(SELECT COUNT(*) FROM loan_installments li2 WHERE li2.loan_id = loan_installments.loan_id AND li2.deleted_at IS NULL'
+        $position = '(SELECT COUNT(*) FROM loan_installments li2 WHERE li2.loan_id = loan_installments.loan_id AND li2.deleted_at IS NULL AND li2.adjustment IS NULL'
             .' AND (li2.due_on < loan_installments.due_on OR (li2.due_on = loan_installments.due_on AND li2.id <= loan_installments.id)))';
 
         // X7 T9a: the year and the month of the due date as multi-select filters (text, so the chosen values compare as written).

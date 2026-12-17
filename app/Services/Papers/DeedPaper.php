@@ -223,7 +223,7 @@ final class DeedPaper
         if ($loan === null || empty($loan->taken_on)) {
             return null;
         }
-        $first = DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNotNull('due_on')->orderBy('due_on')->value('due_on');
+        $first = DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNull('adjustment')->whereNotNull('due_on')->orderBy('due_on')->value('due_on');
         if ($first === null) {
             return null;
         }

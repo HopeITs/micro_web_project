@@ -81,7 +81,7 @@ final class ProjectsDataset extends Dataset
         // (valid under MariaDB ONLY_FULL_GROUP_BY), usable in a select, a where and an order by.
         $loanAmount = '(SELECT SUM(l.amount) FROM loans l WHERE l.project_id = projects.id AND l.deleted_at IS NULL)';
         $overdue = '(SELECT COUNT(*) FROM loan_installments li JOIN loans lo ON lo.id = li.loan_id WHERE lo.project_id = projects.id'
-            .' AND lo.deleted_at IS NULL AND li.deleted_at IS NULL AND li.is_paid = 0 AND li.due_on < CURRENT_DATE)';
+            .' AND lo.deleted_at IS NULL AND li.deleted_at IS NULL AND li.adjustment IS NULL AND li.is_paid = 0 AND li.due_on < CURRENT_DATE)';
 
         return [
             new Field('number', 'hc.number', 'number', 'projects.project_number', groupable: false,

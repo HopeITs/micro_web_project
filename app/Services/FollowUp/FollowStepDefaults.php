@@ -40,6 +40,8 @@ final class FollowStepDefaults
         ['الزيارة M1', 'Visit M1', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_1', null],
         ['الزيارة M2', 'Visit M2', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_2', null],
         ['الزيارة M3', 'Visit M3', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_3', null],
+        ['الزيارة النهائية MFinal', 'Final visit (MFinal)', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_4', null],
+        ['الزيارة M5 (زراعية)', 'Visit M5 (agricultural)', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_5', null],
         ['القصة بالعربي', 'Story in Arabic', 'financed', 'all', 'accepted', 'data-entry', 'website_story', 'Story'],
         ['القصة بالإنكليزي', 'Story in English', 'financed', 'all', 'accepted', 'data-entry', 'manual', null],
         ['النشر على الموقع', 'Published on the website', 'financed', 'all', 'accepted', 'data-entry', 'manual', null],

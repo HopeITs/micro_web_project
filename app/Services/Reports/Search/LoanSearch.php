@@ -131,7 +131,7 @@ final class LoanSearch extends SearchMode
 
     public function lines(Collection $rows): array
     {
-        $payments = DB::table('loan_installments')->whereIn('loan_id', $rows->pluck('loan_id')->all() ?: [0])->whereNull('deleted_at')->orderBy('id')
+        $payments = DB::table('loan_installments')->whereIn('loan_id', $rows->pluck('loan_id')->all() ?: [0])->whereNull('deleted_at')->whereNull('adjustment')->orderBy('id')
             ->get(['loan_id', 'amount', 'is_paid', 'due_on', 'received_on'])->groupBy('loan_id');
         $people = $this->applicants($rows->pluck('project_id')->all());
         $now = CarbonImmutable::now();

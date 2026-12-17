@@ -542,3 +542,20 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-fin-wide { grid-column: 1 / -1; }
 .hc-fin-auto { min-height: 2.5rem; display: flex; align-items: center; padding: 0 12px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius); background: var(--surface-2); color: var(--muted); }
 .hc-fin-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
+
+/* Instalment actions (X15): adjusted rows, the per-row menu, action and tool panels. */
+.hc-fin-adjusted td { color: var(--muted); background: var(--surface-2); }
+.hc-fin-struck { text-decoration: line-through; }
+.hc-fin-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+.hc-fin-panel { margin: 4px 16px 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.hc-fin-panel h3 { margin: 0 0 8px; font-size: .95rem; }
+.hc-fin-actrow > td { padding: 0 !important; background: transparent !important; }
+.hc-fin-preview { margin-block-start: 10px; padding: 10px 12px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius); }
+.hc-fin-preview p { margin: 0 0 6px; font-size: .9rem; }
+.hc-fin-preview ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; max-height: 11rem; overflow: auto; }
+.hc-fin-preview li { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; }
+.hc-fin-menu summary { cursor: pointer; font-size: .85rem; color: var(--brand); list-style: none; padding: 4px 0; }
+.hc-fin-menu summary::-webkit-details-marker { display: none; }
+.hc-fin-menu > div { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0 6px; }
+.hc-fin-menu button { background: none; border: 0; padding: 4px 0; cursor: pointer; font: inherit; font-size: .85rem; color: var(--text, inherit); text-decoration: underline; text-underline-offset: 3px; }
+.hc-fin-menu button.danger { color: var(--danger, #b42318); }

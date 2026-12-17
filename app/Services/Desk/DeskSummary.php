@@ -127,7 +127,7 @@ final class DeskSummary
         if (($cities = $this->ids($account, ['applications.view', 'finance.view'])) !== []) {
             $until = now()->addDays(self::WEEK)->toDateString();
             $count = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->join('projects as p', 'p.id', '=', 'l.project_id')
-                ->whereNull('i.deleted_at')->whereNull('l.deleted_at')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
+                ->whereNull('i.deleted_at')->whereNull('i.adjustment')->whereNull('l.deleted_at')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
                 ->where('i.is_paid', false)->where('i.due_on', '<', $until)->count();
             $add('installments', $count, 'danger', 'calendar', route('finance.payments', $locale + ['f' => [
                 'due_on' => ['op' => 'lt', 'values' => [$until]], 'status' => ['op' => 'in', 'values' => ['overdue', 'unpaid']]]]));
@@ -224,7 +224,7 @@ final class DeskSummary
                 return [];
             }
             $query = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->join('projects as p', 'p.id', '=', 'l.project_id')
-                ->whereNull('i.deleted_at')->whereNull('l.deleted_at')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
+                ->whereNull('i.deleted_at')->whereNull('i.adjustment')->whereNull('l.deleted_at')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)
                 ->where('i.is_paid', false)->where('i.due_on', '<', now()->addDays(self::WEEK)->toDateString());
 
             return $this->itemRows($query, ['i.id as item_id', 'i.due_on as on_date', 'i.amount', 'l.currency'], 'i.due_on', $limit, fn (object $row) => $show('finance.show', $row));

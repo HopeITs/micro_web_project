@@ -31,7 +31,9 @@ final class AccountAccess
         // X13.5 (plan approved 14 Dec 2026): the project manager keeps the funding tranches.
         'funding.manage',
         // X13.6: complaints — the team enters them, logistics answers, the project manager confirms.
-        'complaints.manage', 'complaints.reply', 'complaints.confirm'];
+        'complaints.manage', 'complaints.reply', 'complaints.confirm',
+        // X15 (owner, 17 Dec 2026): waiving instalments, one project or a whole city; the managers and the financial role.
+        'finance.waive'];
 
     /** The capabilities added by the export rules; roles that already exist receive them through `staff:sync-export-roles`. */
     public const EXPORT_CAPABILITIES = ['finance.export', 'reports.export', 'attachments.personal', 'attachments.legal', 'attachments.financial'];
@@ -41,7 +43,7 @@ final class AccountAccess
         // X9.13 (owner decision of 4 Dec 2026): the administrators who already hold their role receive the strength deletion.
         'strength.delete', 'restored.view', 'restored.manage',
         // X13.4: the holders of legal and logistics (and the administrators) receive their queue; logistics prints and fills the purchasing papers.
-        'legal_queue.manage', 'logistics_queue.manage', 'funding.manage', 'complaints.manage', 'complaints.reply', 'complaints.confirm'];
+        'legal_queue.manage', 'logistics_queue.manage', 'funding.manage', 'complaints.manage', 'complaints.reply', 'complaints.confirm', 'finance.waive'];
 
     /** Capabilities taken away from a role (M4.10, owner decision of 21 Nov 2026); `staff:sync-export-roles` revokes them from existing holders unless another role of the account in that city still includes them. */
     public const REMOVED_CAPABILITIES = ['financial' => ['executive_files.manage', 'purchasing.view', 'purchasing.manage', 'visits.visitor', 'visits.statistics'],

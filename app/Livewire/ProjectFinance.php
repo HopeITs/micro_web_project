@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Services\Finance\Fields;
 use App\Services\Finance\FinanceService;
+use App\Services\Finance\InstallmentActions;
 use App\Services\Finance\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -62,7 +63,7 @@ class ProjectFinance extends Component
             'note' => (string) ($loan->note ?? ''), 'receipt_number' => (string) ($loan->receipt_number ?? ''),
         ];
         $this->rows = $panel['installments']->map(fn ($r) => ['id' => (int) $r->id, 'amount' => $r->amount, 'due_on' => $r->due_on, 'is_paid' => $r->is_paid,
-            'received_on' => $r->received_on, 'note' => (string) ($r->note ?? '')])->values()->all();
+            'received_on' => $r->received_on, 'note' => (string) ($r->note ?? ''), 'adjustment' => $r->adjustment ?? null, 'kind' => $r->kind ?? null, 'original_due_on' => $r->original_due_on ?? ''])->values()->all();
         $count = FinanceService::defaultCount($loan);
         $first = $loan?->taken_on ? CarbonImmutable::parse($loan->taken_on)->addMonthNoOverflow()->toDateString() : '';
         $this->generate = ['count' => $count > 0 ? (string) $count : '', 'first_due' => $first];
@@ -127,6 +128,100 @@ class ProjectFinance extends Component
             return;
         }
         $this->notice = __('finance.installments.generated');
+    }
+
+    /** The row action being filled: kind postpone|waive|cancel|split for the instalment `id`. */
+    public array $act = ['id' => 0, 'kind' => '', 'date' => '', 'amount' => '', 'shift' => true, 'compensate' => true, 'note' => ''];
+
+    /** A schedule tool: advance|rebuild|append, with its inputs and (for rebuild) the preview. */
+    public array $tool = ['kind' => '', 'count' => '', 'amount' => '', 'date' => ''];
+
+    public array $preview = [];
+
+    private function actions(): InstallmentActions
+    {
+        return app(InstallmentActions::class);
+    }
+
+    public function startAction(int $id, string $kind): void
+    {
+        $row = collect($this->rows)->firstWhere('id', $id);
+        if ($row === null || ! in_array($kind, ['postpone', 'waive', 'cancel', 'split'], true)) {
+            return;
+        }
+        $this->resetErrorBag();
+        $this->notice = '';
+        $this->act = ['id' => $id, 'kind' => $kind, 'date' => $row['due_on'] !== '' ? CarbonImmutable::parse($row['due_on'])->addMonthNoOverflow()->toDateString() : '', 'amount' => '', 'shift' => true, 'compensate' => true, 'note' => ''];
+    }
+
+    public function stopAction(): void
+    {
+        $this->act = ['id' => 0, 'kind' => '', 'date' => '', 'amount' => '', 'shift' => true, 'compensate' => true, 'note' => ''];
+        $this->resetErrorBag();
+    }
+
+    /** Runs the filled row action through InstallmentActions (capabilities, version, notices and audit are rechecked there). */
+    public function runAction(): void
+    {
+        $a = $this->act;
+        $user = auth()->user();
+        $done = $this->save(fn () => match ($a['kind']) {
+            'postpone' => $this->actions()->postpone($user, $this->projectId, (int) $a['id'], trim((string) $a['date']), (bool) $a['shift'], $this->version),
+            'waive' => $this->actions()->waive($user, $this->projectId, (int) $a['id'], (string) $a['note'], $this->version),
+            'cancel' => $this->actions()->cancel($user, $this->projectId, (int) $a['id'], (bool) $a['compensate'], $this->version),
+            'split' => $this->actions()->split($user, $this->projectId, (int) $a['id'], (string) $a['amount'], trim((string) $a['date']), $this->version),
+            default => null,
+        }, 'rows', 'installments.action_'.$a['kind']);
+        $done && $this->stopAction();
+    }
+
+    public function startTool(string $kind): void
+    {
+        if (! in_array($kind, ['advance', 'rebuild', 'append'], true)) {
+            return;
+        }
+        $loan = $this->service()->loan($this->projectId);
+        $this->resetErrorBag();
+        $this->preview = [];
+        $this->notice = '';
+        $this->tool = ['kind' => $kind, 'count' => '', 'amount' => $kind === 'advance' ? '' : (string) (Money::canonical($loan->installment_amount ?? null) ?? ''), 'date' => $kind === 'advance' ? now()->toDateString() : now()->addMonthNoOverflow()->startOfMonth()->toDateString()];
+    }
+
+    public function stopTool(): void
+    {
+        $this->tool = ['kind' => '', 'count' => '', 'amount' => '', 'date' => ''];
+        $this->preview = [];
+        $this->resetErrorBag();
+    }
+
+    /** The rows a rebuild would create, shown before anything is saved. */
+    public function previewTool(): void
+    {
+        $this->resetErrorBag();
+        $count = filter_var($this->tool['count'], FILTER_VALIDATE_INT);
+        try {
+            $this->preview = $this->actions()->previewRebuild(auth()->user(), $this->projectId, $count === false ? 0 : $count, (string) $this->tool['amount'], (string) $this->tool['date']);
+        } catch (ValidationException $e) {
+            $this->preview = [];
+            foreach ($e->errors() as $field => $messages) {
+                $this->addError($field, $messages[0]);
+            }
+        }
+    }
+
+    public function runTool(): void
+    {
+        $t = $this->tool;
+        $user = auth()->user();
+        $count = filter_var($t['count'], FILTER_VALIDATE_INT);
+        $count = $count === false ? 0 : $count;
+        $done = $this->save(fn () => match ($t['kind']) {
+            'advance' => $this->actions()->payAdvance($user, $this->projectId, (string) $t['amount'], trim((string) $t['date']), $this->version),
+            'rebuild' => $this->actions()->rebuild($user, $this->projectId, $count, (string) $t['amount'], trim((string) $t['date']), $this->version),
+            'append' => $this->actions()->append($user, $this->projectId, $count, (string) $t['amount'], trim((string) $t['date']), $this->version),
+            default => null,
+        }, 'rows', 'installments.tool_'.$t['kind'].'_done');
+        $done && $this->stopTool();
     }
 
     public function addRow(): void

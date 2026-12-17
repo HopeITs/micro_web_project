@@ -108,7 +108,7 @@ final class FinancePaper
         $request = DB::table('disbursement_requests')->where('project_id', $project->id)->whereNull('deleted_at')->orderByDesc('id')->first();
         $purchases = DB::table('purchases')->where('project_id', $project->id)->where('is_historical', false)->whereNull('deleted_at')->orderBy('id')->get();
         $total = Money::sum($purchases->pluck('price')->map(fn ($p) => Money::canonical($p) ?? '0'));
-        $first = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNotNull('due_on')->orderBy('due_on')->value('due_on') : null;
+        $first = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNull('adjustment')->whereNotNull('due_on')->orderBy('due_on')->value('due_on') : null;
         $fmt = fn ($v) => $v === null || $v === '' ? '' : number_format((float) $v);
 
         return [
@@ -126,7 +126,7 @@ final class FinancePaper
     /** The beneficiary card: the donor, the receipt number and the instalments (the twelve slots on the back), the city's counter details. @return array<string, mixed> */
     private function card(object $project, ?object $loan, string $city): array
     {
-        $rows = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->orderByRaw('CASE WHEN due_on IS NULL THEN 1 ELSE 0 END')->orderBy('due_on')->orderBy('id')->get() : collect();
+        $rows = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNull('adjustment')->orderByRaw('CASE WHEN due_on IS NULL THEN 1 ELSE 0 END')->orderBy('due_on')->orderBy('id')->get() : collect();
 
         return [
             'donor' => (string) ($project->donor_id ? DB::table('donors')->where('id', $project->donor_id)->value(app()->isLocale('en') ? 'name_en' : 'name_ar') : ''),

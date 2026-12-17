@@ -84,6 +84,7 @@ final class FollowPath
             ->groupBy('project_id')->map(fn ($r) => $r->keyBy('follow_step_id'));
         $en = app()->getLocale() === 'en';
 
+        $visitCount = $this->visitCounts($projects);
         $out = [];
         foreach ($projects as $project) {
             $id = (int) $project->id;
@@ -94,6 +95,10 @@ final class FollowPath
             $total = 0;
             foreach ($this->steps() as $step) {
                 $applies = $this->applies($step, $state?->name_en, $kinds[$id] ?? null);
+                // A visit step beyond the number of visits the project's type gets is not part of its path (VisitPlan, the desktop's notice rules).
+                if ($applies !== 'no' && preg_match('/^me_visit_(\d)$/', (string) $step->proof, $m) && (int) $m[1] > ($visitCount[$id] ?? 99)) {
+                    $applies = 'no';
+                }
                 $row = $rows[$id][$step->id] ?? null;
                 $proved = $step->proof !== 'manual' && isset($proofs[$step->proof][$id]);
                 [$status, $source] = $row !== null ? [$row->status, $row->source] : [$proved ? 'done' : 'open', $proved ? 'auto' : null];
@@ -168,6 +173,30 @@ final class FollowPath
     }
 
     /** "new" or "expansion" from the project subtype (Development/Expand), or null when the subtype does not say. */
+    /**
+     * How many M&E visits each project gets: the rules of the desktop's visit notices (ProjectNotices::generateVisitSchedule) — standard M1, M2, M3 and
+     * MFinal (4); agricultural M1–M5; solar M1, M2; a rehabilitation grant none (its only visit is the closing one).
+     *
+     * @return array<int, int>
+     */
+    private function visitCounts(Collection $projects): array
+    {
+        $rows = DB::table('projects as p')->leftJoin('project_types as t', 't.id', '=', 'p.project_type_id')->leftJoin('fund_types as f', 'f.id', '=', 'p.fund_type_id')
+            ->whereIn('p.id', $projects->pluck('id')->all())->get(['p.id', 't.name_ar as type', 'f.name_ar as fund']);
+        $out = [];
+        foreach ($rows as $r) {
+            $type = (string) $r->type;
+            $out[(int) $r->id] = match (true) {
+                str_contains($type, 'زراع') => 5,
+                str_contains($type, 'طاقة شمسية') => 2,
+                str_contains($type, 'ترميم') && str_contains((string) $r->fund, 'منحة') => 0,
+                default => 4,
+            };
+        }
+
+        return $out;
+    }
+
     private function kinds(Collection $projects): array
     {
         $ids = $projects->pluck('project_subtype_id')->filter()->unique()->all();

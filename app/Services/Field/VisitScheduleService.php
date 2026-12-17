@@ -212,7 +212,7 @@ final class VisitScheduleService
             'home_area' => DB::table('project_applicants as sa')->join('people as sp', 'sp.id', '=', 'sa.person_id')->leftJoin('streets as ss', 'ss.id', '=', 'sp.street_id')
                 ->whereColumn('sa.project_id', 'n.project_id')->whereNull('sa.deleted_at')->orderByRaw("CASE WHEN sa.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('sa.id')->select('ss.name_ar')->limit(1),
             'next_due' => DB::table('loan_installments as si')->join('loans as sl', 'sl.id', '=', 'si.loan_id')->whereColumn('sl.project_id', 'n.project_id')
-                ->whereNull('sl.deleted_at')->whereNull('si.deleted_at')->where('si.is_paid', false)->selectRaw('MIN(si.due_on)'),
+                ->whereNull('sl.deleted_at')->whereNull('si.deleted_at')->whereNull('si.adjustment')->where('si.is_paid', false)->selectRaw('MIN(si.due_on)'),
         ], $filters['sort'] ?? null, $filters['dir'] ?? null);
 
         return $query->orderBy('n.notice_date')->orderBy('n.id');
@@ -225,7 +225,7 @@ final class VisitScheduleService
         $people = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->leftJoin('streets as s', 's.id', '=', 'pe.street_id')
             ->whereIn('a.project_id', $projects ?: [0])->whereNull('a.deleted_at')->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')
             ->get(['a.project_id', 'a.person_id', DB::raw(ContactAccess::sql('pe.mobile', 'pe.city_id').' as mobile'), 's.name_ar as home_area', 'pe.first_name', 'pe.last_name', 'pe.father_name'])->groupBy('project_id');
-        $next = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->whereIn('l.project_id', $projects ?: [0])->whereNull('l.deleted_at')->whereNull('i.deleted_at')
+        $next = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->whereIn('l.project_id', $projects ?: [0])->whereNull('l.deleted_at')->whereNull('i.deleted_at')->whereNull('i.adjustment')
             ->where('i.is_paid', false)->groupBy('l.project_id')->select(['l.project_id', DB::raw('MIN(i.due_on) as due')])->pluck('due', 'project_id');
         $status = $this->status($rows, $people);
 

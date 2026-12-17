@@ -149,19 +149,55 @@
     {{-- Instalments --}}
     @if($loan)
     <x-hc.card :title="__('finance.installments.title')" :flush="true" id="installments">
-        @if($manage)
-            <x-hc.section :title="__('finance.installments.generate')" :open="$rows === [] || $errors->has('generate.*')" style="margin:12px 16px">
-                <form wire:submit="generateSchedule" class="hc-fin-form">
+        @if($manage && $rows === [])
+            <x-hc.section :title="__('finance.installments.generate')" :open="true" style="margin:12px 16px">
+                <form wire:submit="generateSchedule" class="hc-fin-grid">
                     <x-hc.field :label="__('finance.installments.generate_count')" for="gen-count" :error="$errors->first('generate.count')">
                         <input class="hc-input num ltr" inputmode="numeric" id="gen-count" wire:model="generate.count" autocomplete="off">
                     </x-hc.field>
                     <x-hc.field :label="__('finance.installments.generate_first')" for="gen-first" :error="$errors->first('generate.first_due')">
                         <input class="hc-input num ltr" type="date" id="gen-first" wire:model="generate.first_due">
                     </x-hc.field>
-                    <p class="hc-hint wide" style="margin:0">{{ __('finance.installments.generate_hint') }}</p>
-                    <div class="wide"><x-hc.button type="submit" variant="secondary" icon="calendar" wire:loading.attr="disabled" wire:target="generateSchedule">{{ __('finance.installments.generate_button') }}</x-hc.button></div>
+                    <p class="hc-hint hc-fin-wide" style="margin:0">{{ __('finance.installments.generate_hint') }}</p>
+                    <div class="hc-fin-wide"><x-hc.button type="submit" variant="secondary" icon="calendar" wire:loading.attr="disabled" wire:target="generateSchedule">{{ __('finance.installments.generate_button') }}</x-hc.button></div>
                 </form>
             </x-hc.section>
+        @elseif($manage)
+            <div class="hc-fin-tools">
+                <x-hc.button variant="secondary" size="sm" icon="coins" wire:click="startTool('advance')">{{ __('finance.installments.tool_advance') }}</x-hc.button>
+                <x-hc.button variant="secondary" size="sm" icon="sync" wire:click="startTool('rebuild')">{{ __('finance.installments.tool_rebuild') }}</x-hc.button>
+                <x-hc.button variant="secondary" size="sm" icon="plus" wire:click="startTool('append')">{{ __('finance.installments.tool_append') }}</x-hc.button>
+            </div>
+            @if($tool['kind'] !== '')
+            <div class="hc-fin-panel">
+                <h3>{{ __('finance.installments.tool_'.$tool['kind']) }}</h3>
+                <p class="hc-hint" style="margin:0 0 10px">{{ __('finance.installments.tool_'.$tool['kind'].'_hint') }}</p>
+                <div class="hc-fin-grid">
+                    @if($tool['kind'] !== 'advance')
+                    <x-hc.field :label="__('finance.installments.generate_count')" for="tool-count" :error="$errors->first('generate.count')">
+                        <input class="hc-input num ltr" inputmode="numeric" id="tool-count" wire:model="tool.count" autocomplete="off">
+                    </x-hc.field>
+                    @endif
+                    <x-hc.field :label="$tool['kind'] === 'advance' ? __('finance.installments.advance_amount') : __('finance.loan.installment_amount')" for="tool-amount">
+                        <input class="hc-input num ltr" inputmode="decimal" id="tool-amount" wire:model="tool.amount" autocomplete="off">
+                    </x-hc.field>
+                    <x-hc.field :label="$tool['kind'] === 'advance' ? __('finance.installments.received') : __('finance.installments.generate_first')" for="tool-date" :error="$errors->first('generate.first_due')">
+                        <input class="hc-input num ltr" type="date" id="tool-date" wire:model="tool.date">
+                    </x-hc.field>
+                </div>
+                @if($tool['kind'] === 'rebuild' && $preview !== [])
+                    <div class="hc-fin-preview">
+                        <p>{{ __('finance.installments.preview_summary', ['remaining' => $money($preview['remaining']).' '.$cur, 'old' => $preview['replaces'], 'new' => count($preview['rows'])]) }}</p>
+                        <ul>@foreach($preview['rows'] as $p)<li class="num"><span>{{ $p['due_on'] }}</span><strong>{{ $money($p['amount']) }}</strong></li>@endforeach</ul>
+                    </div>
+                @endif
+                <div class="hc-fin-actions" style="border:0;padding-block-start:10px">
+                    @if($tool['kind'] === 'rebuild')<x-hc.button variant="secondary" icon="eye" wire:click="previewTool" wire:loading.attr="disabled" wire:target="previewTool">{{ __('finance.installments.preview') }}</x-hc.button>@endif
+                    <x-hc.button icon="check" wire:click="runTool" wire:loading.attr="disabled" wire:target="runTool" :disabled="$tool['kind'] === 'rebuild' && $preview === []">{{ __('finance.installments.confirm') }}</x-hc.button>
+                    <x-hc.button variant="ghost" wire:click="stopTool">{{ __('finance.installments.abort') }}</x-hc.button>
+                </div>
+            </div>
+            @endif
         @endif
         @error('rows')<x-hc.alert type="danger" style="margin:12px 16px">{{ $message }}</x-hc.alert>@enderror
         @if($rows === [])
@@ -171,31 +207,73 @@
             <table class="hc-table stack hc-fin-rows">
                 <thead><tr><th class="num">{{ __('finance.installments.number') }}</th><th>{{ __('finance.installments.due') }}</th><th class="num">{{ __('finance.installments.amount') }}</th><th>{{ __('finance.installments.status') }}</th><th>{{ __('finance.installments.received') }}</th><th>{{ __('finance.installments.note') }}</th>@if($manage)<th></th>@endif</tr></thead>
                 <tbody>
+                @php($n = 0)
                 @foreach($rows as $i => $row)
-                    @php($late = ! $row['is_paid'] && $row['due_on'] !== '' && $row['due_on'] < $today)
-                    <tr wire:key="row-{{ $row['id'] ?? 'new-'.$i }}">
-                        <td data-label="{{ __('finance.installments.number') }}" class="num">{{ $i + 1 }}@if($row['id'] === null) <span class="muted">· {{ __('finance.installments.unsaved') }}</span>@endif</td>
-                        @if($manage)
-                            <td data-label="{{ __('finance.installments.due') }}"><input class="hc-input num ltr" type="date" wire:model="rows.{{ $i }}.due_on" aria-label="{{ __('finance.installments.due') }} {{ $i + 1 }}">@error('rows.'.$i.'.due_on')<p class="hc-error">{{ $message }}</p>@enderror</td>
-                            <td data-label="{{ __('finance.installments.amount') }}"><input class="hc-input num ltr" inputmode="decimal" wire:model="rows.{{ $i }}.amount" aria-label="{{ __('finance.installments.amount') }} {{ $i + 1 }}">@error('rows.'.$i.'.amount')<p class="hc-error">{{ $message }}</p>@enderror</td>
+                    @php($adj = $row['adjustment'] ?? null)
+                    @php($adj === null && $n++)
+                    @php($late = $adj === null && ! $row['is_paid'] && $row['due_on'] !== '' && $row['due_on'] < $today)
+                    <tr wire:key="row-{{ $row['id'] ?? 'new-'.$i }}" @class(['hc-fin-adjusted' => $adj !== null])>
+                        <td data-label="{{ __('finance.installments.number') }}" class="num">{{ $adj === null ? $n : '—' }}@if($row['id'] === null) <span class="muted">· {{ __('finance.installments.unsaved') }}</span>@endif
+                            @if(($row['kind'] ?? null) === 'makeup')<x-hc.badge tone="info">{{ __('finance.installments.kind_makeup') }}</x-hc.badge>@elseif(($row['kind'] ?? null) === 'split')<x-hc.badge tone="info">{{ __('finance.installments.kind_split') }}</x-hc.badge>@endif
+                        </td>
+                        @if($manage && $adj === null)
+                            <td data-label="{{ __('finance.installments.due') }}"><input class="hc-input num ltr" type="date" wire:model="rows.{{ $i }}.due_on" aria-label="{{ __('finance.installments.due') }} {{ $n }}">@if(($row['original_due_on'] ?? '') !== '')<p class="hc-hint" style="margin:2px 0 0">{{ __('finance.installments.postponed_from', ['date' => $row['original_due_on']]) }}</p>@endif @error('rows.'.$i.'.due_on')<p class="hc-error">{{ $message }}</p>@enderror</td>
+                            <td data-label="{{ __('finance.installments.amount') }}"><input class="hc-input num ltr" inputmode="decimal" wire:model="rows.{{ $i }}.amount" aria-label="{{ __('finance.installments.amount') }} {{ $n }}">@error('rows.'.$i.'.amount')<p class="hc-error">{{ $message }}</p>@enderror</td>
                             <td data-label="{{ __('finance.installments.status') }}"><label class="hc-check"><input type="checkbox" wire:model="rows.{{ $i }}.is_paid"> {{ __('finance.installments.paid') }}</label>@if($late) <x-hc.badge tone="danger">{{ __('finance.installments.overdue') }}</x-hc.badge>@endif</td>
-                            <td data-label="{{ __('finance.installments.received') }}"><input class="hc-input num ltr" type="date" wire:model="rows.{{ $i }}.received_on" aria-label="{{ __('finance.installments.received') }} {{ $i + 1 }}">@error('rows.'.$i.'.received_on')<p class="hc-error">{{ $message }}</p>@enderror</td>
-                            <td data-label="{{ __('finance.installments.note') }}"><input class="hc-input" wire:model="rows.{{ $i }}.note" aria-label="{{ __('finance.installments.note') }} {{ $i + 1 }}"></td>
+                            <td data-label="{{ __('finance.installments.received') }}"><input class="hc-input num ltr" type="date" wire:model="rows.{{ $i }}.received_on" aria-label="{{ __('finance.installments.received') }} {{ $n }}">@error('rows.'.$i.'.received_on')<p class="hc-error">{{ $message }}</p>@enderror</td>
+                            <td data-label="{{ __('finance.installments.note') }}"><input class="hc-input" wire:model="rows.{{ $i }}.note" aria-label="{{ __('finance.installments.note') }} {{ $n }}"></td>
                             <td class="full">
                                 @if($row['id'] === null)
                                     <x-hc.button variant="ghost" size="sm" icon="x" wire:click="removeRow({{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}">{{ __('finance.installments.remove') }}</x-hc.button>
                                 @elseif(! $row['is_paid'] && ! ($panel['installments']->firstWhere('id', $row['id'])?->is_paid))
-                                    <x-hc.button variant="ghost" size="sm" icon="x" wire:click="deleteInstallment({{ $row['id'] }})" wire:confirm="{{ __('finance.installments.delete_confirm') }}">{{ __('finance.installments.delete') }}</x-hc.button>
+                                    <details class="hc-fin-menu"><summary>{{ __('finance.installments.actions') }}</summary>
+                                        <div>
+                                            <button type="button" wire:click="startAction({{ $row['id'] }}, 'postpone')">{{ __('finance.installments.act_postpone') }}</button>
+                                            <button type="button" wire:click="startAction({{ $row['id'] }}, 'waive')">{{ __('finance.installments.act_waive') }}</button>
+                                            <button type="button" wire:click="startAction({{ $row['id'] }}, 'cancel')">{{ __('finance.installments.act_cancel') }}</button>
+                                            <button type="button" wire:click="startAction({{ $row['id'] }}, 'split')">{{ __('finance.installments.act_split') }}</button>
+                                            <button type="button" class="danger" wire:click="deleteInstallment({{ $row['id'] }})" wire:confirm="{{ __('finance.installments.delete_confirm') }}">{{ __('finance.installments.delete') }}</button>
+                                        </div>
+                                    </details>
                                 @endif
                             </td>
                         @else
-                            <td data-label="{{ __('finance.installments.due') }}" class="num">{{ $row['due_on'] ?: '—' }}</td>
-                            <td data-label="{{ __('finance.installments.amount') }}" class="num">{{ $money($row['amount']) }}</td>
-                            <td data-label="{{ __('finance.installments.status') }}">@if($row['is_paid'])<x-hc.badge tone="ok">{{ __('finance.installments.paid') }}</x-hc.badge>@elseif($late)<x-hc.badge tone="danger">{{ __('finance.installments.overdue') }}</x-hc.badge>@else<x-hc.badge>{{ __('finance.installments.not_paid') }}</x-hc.badge>@endif</td>
+                            <td data-label="{{ __('finance.installments.due') }}" class="num">{{ $row['due_on'] ?: '—' }}@if(($row['original_due_on'] ?? '') !== '')<p class="hc-hint" style="margin:2px 0 0">{{ __('finance.installments.postponed_from', ['date' => $row['original_due_on']]) }}</p>@endif</td>
+                            <td data-label="{{ __('finance.installments.amount') }}" class="num"><span @class(['hc-fin-struck' => $adj !== null])>{{ $money($row['amount']) }}</span></td>
+                            <td data-label="{{ __('finance.installments.status') }}">@if($adj === 'waived')<x-hc.badge tone="info">{{ __('finance.installments.waived') }}</x-hc.badge>@elseif($adj === 'canceled')<x-hc.badge>{{ __('finance.installments.canceled') }}</x-hc.badge>@elseif($row['is_paid'])<x-hc.badge tone="ok">{{ __('finance.installments.paid') }}</x-hc.badge>@elseif($late)<x-hc.badge tone="danger">{{ __('finance.installments.overdue') }}</x-hc.badge>@else<x-hc.badge>{{ __('finance.installments.not_paid') }}</x-hc.badge>@endif</td>
                             <td data-label="{{ __('finance.installments.received') }}" class="num">{{ $row['received_on'] ?: '—' }}</td>
                             <td data-label="{{ __('finance.installments.note') }}">{{ $row['note'] ?: '—' }}</td>
+                            @if($manage)<td class="full"></td>@endif
                         @endif
                     </tr>
+                    @if($manage && $act['id'] === ($row['id'] ?? -1) && $act['kind'] !== '')
+                    <tr class="hc-fin-actrow" wire:key="act-{{ $row['id'] }}"><td colspan="7">
+                        <div class="hc-fin-panel" style="margin:0">
+                            <h3>{{ __('finance.installments.act_'.$act['kind']) }} · #{{ $n }}</h3>
+                            @if($act['kind'] === 'postpone')
+                                <div class="hc-fin-grid">
+                                    <x-hc.field :label="__('finance.installments.new_date')" for="act-date"><input class="hc-input num ltr" type="date" id="act-date" wire:model="act.date"></x-hc.field>
+                                    <label class="hc-check"><input type="checkbox" wire:model="act.shift"> {{ __('finance.installments.shift') }}</label>
+                                </div>
+                            @elseif($act['kind'] === 'waive')
+                                <p class="hc-hint" style="margin:0 0 8px">{{ __('finance.installments.waive_hint') }}</p>
+                                <x-hc.field :label="__('finance.installments.note')" for="act-note"><input class="hc-input" id="act-note" wire:model="act.note"></x-hc.field>
+                            @elseif($act['kind'] === 'cancel')
+                                <label class="hc-check"><input type="checkbox" wire:model="act.compensate"> {{ __('finance.installments.compensate') }}</label>
+                            @else
+                                <div class="hc-fin-grid">
+                                    <x-hc.field :label="__('finance.installments.split_amount')" for="act-amount"><input class="hc-input num ltr" inputmode="decimal" id="act-amount" wire:model="act.amount" autocomplete="off"></x-hc.field>
+                                    <x-hc.field :label="__('finance.installments.received')" for="act-rdate"><input class="hc-input num ltr" type="date" id="act-rdate" wire:model="act.date"></x-hc.field>
+                                </div>
+                                <p class="hc-hint" style="margin:8px 0 0">{{ __('finance.installments.split_hint') }}</p>
+                            @endif
+                            <div class="hc-fin-actions" style="border:0;padding-block-start:10px">
+                                <x-hc.button icon="check" wire:click="runAction" wire:loading.attr="disabled" wire:target="runAction">{{ __('finance.installments.confirm') }}</x-hc.button>
+                                <x-hc.button variant="ghost" wire:click="stopAction">{{ __('finance.installments.abort') }}</x-hc.button>
+                            </div>
+                        </div>
+                    </td></tr>
+                    @endif
                 @endforeach
                 </tbody>
             </table>

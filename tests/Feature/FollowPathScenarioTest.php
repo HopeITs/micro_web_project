@@ -58,9 +58,22 @@ class FollowPathScenarioTest extends TestCase
         return app(FollowPath::class)->paths(DB::table('projects')->where('id', $project)->get())[$project];
     }
 
+    public function test_visit_steps_follow_the_visit_count_of_the_project_type(): void
+    {
+        $project = $this->project('Financed');
+        $steps = fn () => collect($this->path($project)['steps'])->pluck('applies', 'proof');
+        // A standard project: M1, M2, M3 and the final visit; M5 belongs to agricultural projects only.
+        $this->assertSame(['yes', 'yes', 'yes', 'yes', 'no'], [$steps()['me_visit_1'], $steps()['me_visit_2'], $steps()['me_visit_3'], $steps()['me_visit_4'], $steps()['me_visit_5']]);
+        $type = DB::table('project_types')->insertGetId(['name_ar' => 'مشروع زراعي', 'name_en' => 'Agricultural', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('projects')->where('id', $project)->update(['project_type_id' => $type]);
+        $this->assertSame('yes', $steps()['me_visit_5']);
+        DB::table('project_types')->where('id', $type)->update(['name_ar' => 'طاقة شمسية']);
+        $this->assertSame(['yes', 'yes', 'no', 'no', 'no'], [$steps()['me_visit_1'], $steps()['me_visit_2'], $steps()['me_visit_3'], $steps()['me_visit_4'], $steps()['me_visit_5']]);
+    }
+
     public function test_the_path_follows_the_records_and_the_team_ticks(): void
     {
-        $this->assertSame(27, DB::table('follow_steps')->count());
+        $this->assertSame(29, DB::table('follow_steps')->count());
         $project = $this->project('Under Review');
         $this->assertSame('تحديد المتطوع المسؤول', $this->path($project)['next']['name']);
         $this->assertSame('later', collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر')['applies']);

@@ -101,7 +101,11 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])
             ->call('saveDraft')->assertHasErrors(['careerIds', 'date', 'place'])
-            ->assertDispatched('meeting-validation-failed');
+            ->assertDispatched('meeting-validation-failed')
+            ->set('state.place', 'Test venue')->assertHasNoErrors('place')->assertHasErrors(['careerIds', 'date'])
+            ->call('toggleCareer', (int) $project->career_id)->assertHasNoErrors('careerIds')->assertHasErrors('date')
+            ->set('state.date', now()->toDateString())->assertHasNoErrors();
+        $this->assertSame(0, DB::table('profession_meetings')->count());
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])
             ->set('state.careerIds', [(int) $project->career_id])
             ->set('state.date', now()->toDateString())

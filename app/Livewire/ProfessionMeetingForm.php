@@ -28,6 +28,9 @@ class ProfessionMeetingForm extends Component
     #[Locked]
     public bool $locked = false;
 
+    #[Locked]
+    public ?bool $validateAsFinal = null;
+
     /** @var array<string, mixed> */
     public array $state = [];
 
@@ -59,6 +62,7 @@ class ProfessionMeetingForm extends Component
     {
         $ids = array_map('intval', $this->state['careerIds'] ?? []);
         $this->state['careerIds'] = in_array($career, $ids, true) ? array_values(array_diff($ids, [$career])) : [...$ids, $career];
+        $this->recheckValidation();
     }
 
     /** Adds an empty row to a table of the form (`part` takes the question id). */
@@ -85,6 +89,7 @@ class ProfessionMeetingForm extends Component
             unset($this->state[$table][$index]);
             $this->state[$table] = array_values($this->state[$table]);
         }
+        $this->recheckValidation();
     }
 
     /** Eligibility check: adds a beneficiary of the meeting's professions to the attendees. */
@@ -96,6 +101,26 @@ class ProfessionMeetingForm extends Component
             }
         }
         $this->state['attendees'][] = ['project' => $project, 'name' => $name, 'speciality' => ''];
+        $this->recheckValidation();
+    }
+
+    public function updatedState(): void
+    {
+        $this->recheckValidation();
+    }
+
+    private function recheckValidation(): void
+    {
+        if ($this->validateAsFinal === null || $this->getErrorBag()->has('state')) {
+            return;
+        }
+
+        try {
+            app(ProfessionMeetingService::class)->validateForm(auth()->user(), $this->city, $this->meetingId, $this->state, $this->validateAsFinal);
+            $this->resetErrorBag();
+        } catch (ValidationException $error) {
+            $this->setErrorBag($error->validator->errors());
+        }
     }
 
     public function saveDraft(): void
@@ -114,6 +139,7 @@ class ProfessionMeetingForm extends Component
         try {
             $id = app(ProfessionMeetingService::class)->save(auth()->user(), $this->meetingId, $this->meetingId === null ? $this->city : null, $this->state, $final, $this->version);
         } catch (ValidationException $error) {
+            $this->validateAsFinal = $final;
             $this->dispatch('meeting-validation-failed');
 
             throw $error;

@@ -26,7 +26,7 @@ document.addEventListener('alpine:init', () => {
             });
             this.select.on('select2:select.meeting', ({ params }) => {
                 if (field.hasAttribute('data-paper-registrar-picker')) {
-                    this.$wire.$set('state.paperRegistrar', params.data.id === 'none' ? '' : String(params.data.id), false);
+                    this.$wire.$set('state.paperRegistrar', params.data.id === 'none' ? '' : String(params.data.id), this.$wire.validateAsFinal !== null);
                     return;
                 }
                 if (field.hasAttribute('data-category-picker')) {

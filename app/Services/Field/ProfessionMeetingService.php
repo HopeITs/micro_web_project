@@ -454,6 +454,16 @@ final class ProfessionMeetingService
         });
     }
 
+    /** Recheck a form without saving or changing its status. */
+    public function validateForm(WebAccount $account, int $city, ?int $meetingId, array $state, bool $final): void
+    {
+        $this->authorize($account, $city, 'profession_meetings.manage');
+        $existingRegistrar = $meetingId === null ? null : DB::table('profession_meetings')
+            ->where('id', $meetingId)->where('city_id', $city)->whereNull('deleted_at')->value('paper_registrar_account_id');
+
+        $this->plan($city, $meetingId, $state, $final, $existingRegistrar === null ? null : (int) $existingRegistrar);
+    }
+
     /** Validates the submission and builds the header and the child rows. Drafts require a profession, date and place. */
     private function plan(int $city, ?int $meetingId, array $s, bool $final, ?int $existingPaperRegistrar): array
     {

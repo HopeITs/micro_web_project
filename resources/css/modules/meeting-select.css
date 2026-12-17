@@ -272,6 +272,16 @@
     margin-right: 56px;
 }
 
+[dir="rtl"] .hc-meeting-action-bar {
+    margin-right: 0;
+    margin-left: 56px;
+}
+
+[dir="rtl"] .hc-meeting-scroll-controls {
+    left: auto;
+    right: calc(100% + 8px);
+}
+
 @media (min-width: 1100px) {
     [dir="ltr"] .hc-meeting-action-bar {
         margin-right: 0;

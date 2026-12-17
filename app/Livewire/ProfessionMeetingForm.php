@@ -11,7 +11,7 @@ use Livewire\Component;
 
 /**
  * The meeting form (M4.15): header, the 22 survey questions in their five axes, the attendees and the minutes. "Save draft" keeps an
- * incomplete meeting; "Save as final" needs every answer and locks it (an administrator reopens). The service rechecks everything.
+ * incomplete meeting; "Save as final" requires valid answers and keeps an edited final meeting final. The service rechecks everything.
  */
 class ProfessionMeetingForm extends Component
 {
@@ -63,7 +63,7 @@ class ProfessionMeetingForm extends Component
     {
         $rows = ['seasons' => ['n' => '', 'from' => '', 'to' => '', 'reason' => ''], 'equipment' => ['spec' => '', 'items' => ''], 'challenges' => ['name' => '', 'n' => '', 'solution' => ''],
             'attendees' => ['project' => '', 'name' => '', 'speciality' => ''], 'part' => ['project' => '', 'name' => '', 'speciality' => '']];
-        abort_unless(isset($rows[$table]) && ! $this->locked, 422);
+        abort_unless(isset($rows[$table]), 422);
         if ($table === 'part') {
             abort_if($question === null, 422);
             $this->state['part'][$question][] = $rows['part'];
@@ -74,7 +74,7 @@ class ProfessionMeetingForm extends Component
 
     public function removeRow(string $table, int $index, ?int $question = null): void
     {
-        abort_unless(in_array($table, ['seasons', 'equipment', 'challenges', 'attendees', 'part'], true) && ! $this->locked, 422);
+        abort_unless(in_array($table, ['seasons', 'equipment', 'challenges', 'attendees', 'part'], true), 422);
         if ($table === 'part') {
             unset($this->state['part'][$question][$index]);
             $this->state['part'][$question] = array_values($this->state['part'][$question] ?? []);
@@ -87,7 +87,6 @@ class ProfessionMeetingForm extends Component
     /** Eligibility check: adds a beneficiary of the meeting's professions to the attendees. */
     public function addAttendee(string $project, string $name): void
     {
-        abort_if($this->locked, 422);
         foreach ($this->state['attendees'] ?? [] as $row) {
             if (($row['project'] ?? '') === $project) {
                 return;
@@ -140,7 +139,7 @@ class ProfessionMeetingForm extends Component
         return view('livewire.profession-meeting-form', [
             'catalog' => $service->catalog(), 'careers' => $service->careers(), 'levels' => ProfessionMeetingService::LEVELS,
             'cityRow' => DB::table('cities')->where('id', $this->city)->first(),
-            'canManage' => $access->check($account, $this->city, 'profession_meetings.manage') && ! $this->locked,
+            'canManage' => $access->check($account, $this->city, 'profession_meetings.manage'),
             'canDelete' => $this->meetingId !== null && $access->check($account, $this->city, 'profession_meetings.delete') && (! $this->locked || $access->check($account, $this->city, 'accounts.manage')),
             'canReopen' => $this->locked && $access->check($account, $this->city, 'accounts.manage'),
             'beneficiaries' => $beneficiaries,

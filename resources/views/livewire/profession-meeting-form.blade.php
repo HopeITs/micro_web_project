@@ -24,7 +24,7 @@
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.word', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'survey'])">{{ __('paper_meeting.word_survey') }}</x-hc.button>
         </div>
     @endif
-    @if($locked)<x-hc.alert type="info" style="margin-block-end:16px">{{ __('field.meeting.locked') }}
+    @if($locked)<x-hc.alert type="info" style="margin-block-end:16px">{{ __($canManage ? 'field.meeting.final_edit_hint' : 'field.meeting.state_final') }}
         @if($canReopen)<x-hc.button size="sm" variant="secondary" wire:click="reopen" wire:confirm="{{ __('field.meeting.reopen_confirm') }}">{{ __('field.meeting.reopen') }}</x-hc.button>@endif</x-hc.alert>@endif
     @if($errors->any())
         <x-hc.alert type="danger" style="margin-block-end:16px"><ul style="margin:0;padding-inline-start:20px">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></x-hc.alert>
@@ -202,8 +202,12 @@
     @if($canManage || $canDelete)
     <div class="hc-action-bar">
         @if($canManage)
-            <x-hc.button type="button" variant="secondary" icon="check" wire:click="saveDraft" wire:loading.attr="disabled">{{ __('field.meeting.save_draft') }}</x-hc.button>
-            <x-hc.button type="button" icon="check" wire:click="saveFinal" wire:confirm="{{ __('field.meeting.final_confirm') }}" wire:loading.attr="disabled">{{ __('field.meeting.save_final') }}</x-hc.button>
+            @if(! $locked)<x-hc.button type="button" variant="secondary" icon="check" wire:click="saveDraft" wire:loading.attr="disabled">{{ __('field.meeting.save_draft') }}</x-hc.button>@endif
+            @if($locked)
+                <x-hc.button type="button" icon="check" wire:click="saveFinal" wire:loading.attr="disabled">{{ __('field.meeting.save_changes') }}</x-hc.button>
+            @else
+                <x-hc.button type="button" icon="check" wire:click="saveFinal" wire:confirm="{{ __('field.meeting.final_confirm') }}" wire:loading.attr="disabled">{{ __('field.meeting.save_final') }}</x-hc.button>
+            @endif
         @endif
         @if($canDelete)<x-hc.button type="button" variant="ghost" icon="x" wire:click="delete" wire:confirm="{{ __('field.meeting.delete_confirm') }}" style="margin-inline-start:auto">{{ __('field.meeting.delete') }}</x-hc.button>@endif
     </div>

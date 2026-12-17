@@ -20,10 +20,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Profession meetings (M4.15; desktop `ProfessionMeetings_Form`) on the unified schema: a survey of the practitioners of one or more
- * professions in a city, followed by the minutes. Owner decisions (22 Nov 2026):
- *  - a meeting is a draft until it is marked final; a draft saves with only the profession and date, a final one needs every answer and
- *    locks the meeting, which only an administrator (`accounts.manage`) reopens;
- *  - "eligibility" is the beneficiary check: participants and attendees are linked to projects of the meeting's professions in the city;
+ * professions in a city, followed by the minutes.
+ *  - incomplete drafts can be saved; final edits keep the meeting final unless an administrator explicitly reopens it;
+ *  - new participant and attendee links require a funded or finished project in a selected profession and the same city;
  *  - the participant questions (19-22) are the participants' interests, reported by `report()`;
  *  - readers hold `profession_meetings.view`, writers `.manage`, deleters `.delete` (administrator and data entry), per city.
  * The survey (sections, questions, options) is shared by every city. Detail rows are replaced as a whole on every save, as on the desktop.
@@ -421,7 +420,7 @@ final class ProfessionMeetingService
             $this->authorize($account, $city, 'profession_meetings.manage');
             if ($meeting !== null) {
                 abort_unless(hash_equals((string) $meeting->updated_at, $version), 409, 'The meeting changed. Reload before saving.');
-                $meeting->record_state === 'final' && $this->fail('state', 'locked');
+                $meeting->record_state === 'final' && ! $final && $this->fail('state', 'locked');
             }
             $plan = $this->plan($city, $id, $state, $final);
             $now = now()->format('Y-m-d H:i:s');

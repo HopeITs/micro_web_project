@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * M4.15 user scenarios: data entry saves a draft with only the profession and the date, then completes it and saves it final (every
- * required answers); a final meeting is locked and only the administrator reopens it; participants link to the
+ * required answers); final edits keep the status and only the administrator reopens it; participants link to the
  * projects of the profession (eligibility check); monitoring reads but cannot write; the report counts final meetings only and lists the
  * participants' interests; a stale page and a delete are handled; a meeting takes attachments.
  */
@@ -92,7 +92,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         return $s;
     }
 
-    public function test_data_entry_saves_a_draft_then_finalises_and_it_locks(): void
+    public function test_data_entry_saves_a_draft_then_edits_a_final_meeting(): void
     {
         $me = $this->as('role.data-entry');
         $project = $this->project();
@@ -132,9 +132,15 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertSame(4, DB::table('profession_meeting_minutes')->where('profession_meeting_id', $meeting->id)->count());
         $this->assertGreaterThan(8, DB::table('profession_meeting_option_answers')->where('profession_meeting_id', $meeting->id)->count());
 
-        // Locked: data entry cannot change it, cannot reopen it; the page says so.
-        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->assertSee(__('field.meeting.locked'))->assertDontSee(__('field.meeting.reopen'))
+        // Data entry can edit it as final but cannot downgrade or reopen it.
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->assertSee(__('field.meeting.final_edit_hint'))->assertDontSee(__('field.meeting.reopen'))
             ->call('saveDraft')->assertHasErrors('state');
+
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])
+            ->set('state.place', 'Updated after finalization')->call('saveFinal')->assertHasNoErrors();
+        $saved = DB::table('profession_meetings')->where('id', $meeting->id)->first();
+        $this->assertSame('final', $saved->record_state);
+        $this->assertSame('Updated after finalization', $saved->place);
 
         // The administrator reopens it as a draft; data entry can edit again.
         $this->as('role.administrator');
@@ -178,10 +184,10 @@ class ProfessionMeetingScenarioTest extends TestCase
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
         $id = (int) DB::table('profession_meetings')->value('id');
 
-        // The monitoring duty (desktop IsME) holds profession_meetings.manage already; a final meeting is locked for it too.
+        // The monitoring duty (desktop IsME) holds profession_meetings.manage already; may also edit a final meeting.
         $this->as('role.monitoring');
         $this->get('/ar/profession-meetings')->assertOk();
-        $this->get('/ar/profession-meetings/'.$id)->assertOk()->assertSee(__('field.meeting.locked', [], 'ar'));
+        $this->get('/ar/profession-meetings/'.$id)->assertOk()->assertSee(__('field.meeting.final_edit_hint', [], 'ar'));
         $this->get('/ar/profession-meetings/new?city='.$project->city_id)->assertOk();
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $id])->call('saveDraft')->assertHasErrors('state')->assertDontSee(__('field.meeting.reopen'));
         $this->assertSame(0, DB::table('profession_meetings')->whereNotNull('deleted_at')->count());

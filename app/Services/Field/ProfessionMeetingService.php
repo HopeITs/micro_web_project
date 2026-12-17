@@ -364,7 +364,8 @@ final class ProfessionMeetingService
         }
         $number = ProjectNumberAllocator::parse($term);
         if ($number !== null) {
-            $query->where('p.project_number', $number[1])->when($number[0] !== null, fn (Builder $q) => $q->where('c.code', $number[0]));
+            $query->whereRaw('CAST(p.project_number AS CHAR) LIKE ?', [$number[1].'%'])
+                ->when($number[0] !== null, fn (Builder $q) => $q->where('c.code', $number[0]));
 
             return;
         }

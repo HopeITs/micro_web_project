@@ -167,6 +167,8 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         $list = $service->beneficiaries($account, (int) $project->city_id, [(int) $project->career_id]);
         $this->assertTrue($list->contains('project', $project->display));
+        $prefix = substr((string) $project->project_number, 0, -1);
+        $this->assertTrue($service->beneficiaries($account, (int) $project->city_id, [(int) $project->career_id], $prefix)->contains('project', $project->display));
         $this->assertSame(0, $service->beneficiaries($account, (int) $project->city_id, [])->count());
 
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->assertSee($project->display)

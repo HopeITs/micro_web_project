@@ -38,6 +38,10 @@
     min-width: 0;
 }
 
+.hc-meeting-section-heading {
+    margin-block-end: 14px;
+}
+
 .hc-meeting-field-errors {
     color: var(--brand);
     margin: 0;

@@ -138,7 +138,7 @@
         <div id="meeting-survey" x-show="panel === 'survey'">
     @foreach($catalog['sections'] as $section)
     <x-hc.card style="margin-block-end:16px">
-        <h2 class="hc-h2">{{ $section->label }}</h2>
+        <h2 class="hc-h2 hc-meeting-section-heading">{{ $section->label }}</h2>
         @foreach($section->questions as $q)
             @php($questionError = match ((int) $q->number) { 6 => 'competition', 8 => 'season', 10 => 'brands', 12 => 'equipment', 16 => 'challenge', default => 'question'.$q->id })
             <fieldset class="hc-meeting-question" @if($errors->has($questionError)) data-meeting-error tabindex="-1" aria-describedby="meeting-error-{{ $questionError }}" @endif>

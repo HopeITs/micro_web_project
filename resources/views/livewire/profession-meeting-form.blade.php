@@ -351,15 +351,26 @@
         @endif
     </div>
     @endif
-    <div class="hc-meeting-scroll-controls" role="group" aria-label="{{ __('field.meeting.scroll_controls') }}">
-        <button type="button" class="hc-icon-btn hc-meeting-scroll-up"
-            title="{{ __('field.meeting.scroll_top') }}" aria-label="{{ __('field.meeting.scroll_top') }}"
-            x-on:click="window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })">
-            <x-hc.icon name="chevron"/>
-        </button>
-        <button type="button" class="hc-icon-btn"
-            title="{{ __('field.meeting.scroll_bottom') }}" aria-label="{{ __('field.meeting.scroll_bottom') }}"
-            x-on:click="window.scrollTo({ top: document.documentElement.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })">
+    <div class="hc-meeting-scroll-controls"
+        x-data="{
+            up: false,
+            updateDirection() {
+                const page = document.scrollingElement;
+                this.up = page.scrollTop > 0 && page.scrollTop * 2 >= page.scrollHeight - page.clientHeight;
+            },
+            jump() {
+                this.updateDirection();
+                window.scrollTo({
+                    top: this.up ? 0 : document.scrollingElement.scrollHeight,
+                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                });
+            }
+        }"
+        x-init="updateDirection()" x-on:scroll.window.passive="updateDirection()" x-on:resize.window="updateDirection()">
+        <button type="button" class="hc-icon-btn" x-bind:class="{ 'hc-meeting-scroll-up': up }"
+            x-bind:title="up ? @js(__('field.meeting.scroll_top')) : @js(__('field.meeting.scroll_bottom'))"
+            x-bind:aria-label="up ? @js(__('field.meeting.scroll_top')) : @js(__('field.meeting.scroll_bottom'))"
+            x-on:click="jump()">
             <x-hc.icon name="chevron"/>
         </button>
     </div>

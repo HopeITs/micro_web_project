@@ -272,6 +272,16 @@
     margin-right: 56px;
 }
 
+@media (min-width: 1100px) {
+    .hc-meeting-action-bar {
+        margin-right: 0;
+    }
+
+    .hc-meeting-scroll-controls {
+        left: calc(100% + 52px);
+    }
+}
+
 .hc-meeting-scroll-controls > button {
     width: 48px;
     height: 48px;

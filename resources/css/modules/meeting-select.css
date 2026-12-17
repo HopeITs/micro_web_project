@@ -25,7 +25,7 @@
 }
 
 .hc-meeting-field-errors {
-    color: var(--danger);
+    color: var(--brand);
     margin: 0;
     padding: 0;
     list-style: none;

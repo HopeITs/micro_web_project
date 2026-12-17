@@ -58,6 +58,7 @@ use App\Http\Controllers\StrengthListController;
 use App\Http\Controllers\TableSearchController;
 use App\Http\Controllers\TaskBoardController;
 use App\Http\Controllers\VisitController;
+use App\Http\Controllers\WaiverController;
 use App\Http\Middleware\RequireCurrentAccount;
 use App\Http\Middleware\RestrictToPermittedCities;
 use App\Http\Middleware\SetLocale;
@@ -241,6 +242,9 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/logistics-queue', [QueueController::class, 'logistics'])->name('logistics-queue.index');
             // X13.5: the funding tranches (FundingPage rechecks funding.manage per city); the balance check is at the logistics queue's final tick.
             Route::get('/funding', [FundingController::class, 'index'])->name('funding.index');
+            // X15: instalment waivers (WaiversPage and the Excel list recheck finance.waive per city).
+            Route::get('/waivers', [WaiverController::class, 'index'])->name('waivers.index');
+            Route::get('/waivers/{waiver}/export', [WaiverController::class, 'export'])->whereNumber('waiver')->middleware('throttle:10,1')->name('waivers.export');
             Route::get('/funding/export', [FundingController::class, 'export'])->middleware('throttle:10,1')->name('funding.export');
             // X13.6: complaints (ComplaintsPage rechecks complaints.manage / reply / confirm per city).
             Route::get('/complaints', [ComplaintController::class, 'index'])->name('complaints.index');

@@ -66,10 +66,11 @@ final class InstallmentActions
     {
         $base = max(array_filter([$lastDue, $origin->due_on])) ?: now()->toDateString();
         $due = CarbonImmutable::parse($base)->addMonthsNoOverflow($nth)->toDateString();
+        $amount = Money::canonical($origin->amount) ?? '0';
         $now = now();
-        $id = (int) DB::table('loan_installments')->insertGetId(['city_id' => $project->city_id, 'loan_id' => $loan->id, 'amount' => $origin->amount, 'due_on' => $due, 'is_paid' => false,
+        $id = (int) DB::table('loan_installments')->insertGetId(['city_id' => $project->city_id, 'loan_id' => $loan->id, 'amount' => $amount, 'due_on' => $due, 'is_paid' => false,
             'kind' => 'makeup', 'origin_id' => $origin->id, 'waiver_id' => $waiverId, 'created_at' => $now, 'updated_at' => $now]);
-        $this->notices->paymentDue($project, (object) ['id' => $id], $origin->amount, $due, $sender);
+        $this->notices->paymentDue($project, (object) ['id' => $id], $amount, $due, $sender);
 
         return $id;
     }

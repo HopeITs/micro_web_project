@@ -559,3 +559,5 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-fin-menu > div { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0 6px; }
 .hc-fin-menu button { background: none; border: 0; padding: 4px 0; cursor: pointer; font: inherit; font-size: .85rem; color: var(--text, inherit); text-decoration: underline; text-underline-offset: 3px; }
 .hc-fin-menu button.danger { color: var(--danger, #b42318); }
+.hc-fin-wh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.hc-fin-wh .hc-input { width: 12rem; max-width: 100%; }

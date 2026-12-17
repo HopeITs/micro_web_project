@@ -70,6 +70,8 @@ final class Navigation
             ['key' => 'legal_queue', 'icon' => 'folder', 'route' => 'legal-queue.index', 'capability' => 'legal_queue.manage'],
             ['key' => 'logistics_queue', 'icon' => 'cart', 'route' => 'logistics-queue.index', 'capability' => 'logistics_queue.manage'],
             ['key' => 'funding', 'icon' => 'wallet', 'route' => 'funding.index', 'capability' => 'funding.manage'],
+            // X15: waive the instalments of a month for a whole city, a donor group or one project.
+            ['key' => 'waivers', 'icon' => 'coins', 'route' => 'waivers.index', 'capability' => 'finance.waive'],
             ['key' => 'complaints', 'icon' => 'bell', 'route' => 'complaints.index', 'capability' => 'complaints.manage'],
             ['key' => 'tasks', 'icon' => 'task', 'route' => 'tasks.board', 'capability' => 'tasks.view'],
             ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view'],

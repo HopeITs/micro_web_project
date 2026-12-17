@@ -603,14 +603,34 @@ final class ProfessionMeetingService
             if ($question === null) {
                 continue;
             }
+            $seen = [];
             foreach ($this->rows($s['part'][$question->id] ?? null, ['project', 'name', 'speciality']) as $i => $row) {
+                $links = $this->links($city, $careerIds, $row, $reject, $meetingId, (int) $question->id);
+                $this->checkDuplicateParticipant($links, $seen, 'question'.$question->id, $reject);
                 $c['profession_meeting_participants'][] = ['profession_question_id' => (int) $question->id, 'person_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'notes' => null, 'sort_order' => $i + 1]
-                    + $this->links($city, $careerIds, $row, $reject, $meetingId, (int) $question->id);
+                    + $links;
             }
         }
         $rows = $this->rows($s['attendees'] ?? null, ['project', 'name', 'speciality']);
+        $seen = [];
         foreach ($rows as $i => $row) {
-            $c['profession_meeting_attendees'][] = ['attendee_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'sort_order' => $i + 1] + $this->links($city, $careerIds, $row, $reject, $meetingId);
+            $links = $this->links($city, $careerIds, $row, $reject, $meetingId);
+            $this->checkDuplicateParticipant($links, $seen, 'attendees', $reject);
+            $c['profession_meeting_attendees'][] = ['attendee_name' => $this->nullable($row['name']), 'speciality' => $this->nullable($row['speciality']), 'sort_order' => $i + 1] + $links;
+        }
+    }
+
+    private function checkDuplicateParticipant(array $links, array &$seen, string $field, callable $reject): void
+    {
+        foreach ($links as $kind => $id) {
+            if ($id === null) {
+                continue;
+            }
+
+            if (isset($seen[$kind][$id])) {
+                $reject($field, 'duplicate_participant');
+            }
+            $seen[$kind][$id] = true;
         }
     }
 

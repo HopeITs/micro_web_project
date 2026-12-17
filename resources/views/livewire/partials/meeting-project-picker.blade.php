@@ -1,9 +1,19 @@
 <div class="hc-meeting-project-picker"
     x-data="{
         open: false, matches: [], active: -1,
+        usedProjects() {
+            const path = this.$refs.number.dataset.projectField.split('.');
+            path.pop();
+            const currentIndex = path.pop();
+            return new Set(Object.entries(this.$wire.$get(path.join('.')) ?? {})
+                .filter(([index]) => index !== currentIndex)
+                .map(([, row]) => String(row.project ?? '').trim().toUpperCase()));
+        },
         search() {
             const query = this.$refs.number.value.trim().toLocaleLowerCase();
+            const used = this.usedProjects();
             this.matches = Array.from(document.getElementById('meeting-projects').options)
+                .filter(option => !used.has(option.value.toUpperCase()))
                 .filter(option => (option.value + ' ' + option.label).toLocaleLowerCase().includes(query))
                 .slice(0, 12).map(option => ({ number: option.value, name: option.label, speciality: option.dataset.speciality ?? '' }));
             this.active = -1;
@@ -18,6 +28,10 @@
             this.$nextTick(() => this.$refs.results.children[this.active]?.scrollIntoView({ block: 'nearest' }));
         },
         choose(match) {
+            if (this.usedProjects().has(match.number.toUpperCase())) {
+                this.search();
+                return;
+            }
             const projectField = this.$refs.number.dataset.projectField;
             const rowField = projectField.slice(0, -'.project'.length);
             this.$wire.$set(rowField + '.name', match.name, false);

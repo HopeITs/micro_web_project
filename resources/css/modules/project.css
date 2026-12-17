@@ -27,8 +27,9 @@
     .hc-pj-titleline h1 { flex: 1 1 auto; font-size: var(--t-lg); }
     .hc-pj-contact { gap: 0 16px; }
     .hc-pj-contact li { min-height: 30px; }
-    .hc-pj-actions { width: 100%; flex-wrap: nowrap; }
-    .hc-pj-actions > * { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+    .hc-pj-actions { width: 100%; flex-wrap: wrap; }
+    .hc-pj-actions > * { flex: 1 1 auto; min-width: 0; }
+    .hc-pj-actions .hc-btn, .hc-pj-actions button, .hc-pj-actions a { white-space: nowrap; justify-content: center; width: 100%; }
 }
 
 .hc-pj-copy { display: inline-flex; flex: none; }

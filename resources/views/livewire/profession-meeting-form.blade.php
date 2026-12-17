@@ -279,7 +279,7 @@
                     <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="num ltr">{{ $b->project }}</td><td>{{ $b->name ?: '—' }}</td><td>{{ $b->state }}</td><td>{{ $b->funded ? __('field.meeting.yes') : __('field.meeting.no') }}</td>
                         <td>
                             @if($added)
-                                <x-hc.badge tone="ok">{{ __('field.meeting.attendee_added') }}</x-hc.badge>
+                                <x-hc.badge icon="check">{{ __('field.meeting.attendee_added') }}</x-hc.badge>
                             @elseif(! $dis)
                                 <x-hc.button type="button" variant="ghost" size="sm" icon="plus"
                                     :data-project="$b->project" :data-name="$b->name"

@@ -257,6 +257,6 @@
 }
 .hc-table tbody .hc-meeting-beneficiary-added,
 .hc-table tbody .hc-meeting-beneficiary-added:hover {
-    background: var(--ok-soft);
+    background: var(--surface-3);
 }
 

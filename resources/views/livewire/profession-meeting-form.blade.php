@@ -219,6 +219,15 @@
                 @include('livewire.partials.meeting-field-error', ['field' => $questionError])
             </fieldset>
         @endforeach
+        <details class="hc-section" wire:key="section-minutes-{{ $section->id }}" wire:ignore.self>
+            <summary>
+                {{ __('field.meeting.section_minutes') }}
+                <span class="chev" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="hc-section-body">
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-minutes-'.$section->id])
+            </div>
+        </details>
     </x-hc.card>
     @endforeach
 
@@ -266,11 +275,15 @@
     </div>
     <div id="meeting-minutes" x-show="panel === 'minutes'" x-cloak>
         <x-hc.card style="margin-block-end:16px">
+            <div class="hc-meeting-minutes-review">
             @foreach($catalog['sections'] as $section)
-        <div class="hc-field"><label class="hc-label" for="min-{{ $section->id }}">{{ __('field.meeting.minutes') }} — {{ $section->label }}</label>
-            <textarea id="min-{{ $section->id }}" class="hc-input" rows="3" wire:model="state.minutes.{{ $section->id }}" @disabled($dis)></textarea></div>
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'review-minutes-'.$section->id])
             @endforeach
-        <div class="hc-field" style="margin-block-start:16px"><label class="hc-label" for="m-notes">{{ __('field.meeting.notes') }}</label><textarea id="m-notes" class="hc-input" rows="3" wire:model="state.notes" @disabled($dis)></textarea></div>
+                <div class="hc-field">
+                    <label class="hc-label" for="m-notes">{{ __('field.meeting.notes') }}</label>
+                    <textarea id="m-notes" class="hc-input" rows="3" wire:model="state.notes" @disabled($dis)></textarea>
+                </div>
+            </div>
         </x-hc.card>
     </div>
     </div>

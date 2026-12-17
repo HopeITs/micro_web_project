@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'section_minutes' => 'Section minutes',
         'last_editor' => 'Last edited by', 'current_editor' => 'Editing as',
         'career_category' => 'Profession category', 'all_career_categories' => 'All categories',
         'save_changes' => 'Save changes', 'final_edit_hint' => 'Changes to this meeting will keep its final status.',

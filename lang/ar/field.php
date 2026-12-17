@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'section_minutes' => 'محضر المحور',
         'last_editor' => 'آخر تعديل بواسطة', 'current_editor' => 'المستخدم الذي يعدّل الآن',
         'career_category' => 'فئة المهنة', 'all_career_categories' => 'كل الفئات',
         'save_changes' => 'حفظ التعديلات', 'final_edit_hint' => 'تبقى حالة اللقاء نهائية بعد حفظ التعديلات.',

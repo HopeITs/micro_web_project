@@ -17,6 +17,11 @@
     margin-block-start: 20px;
 }
 
+.hc-meeting-minutes-review {
+    display: grid;
+    gap: 16px;
+}
+
 [dir="rtl"] .hc-meeting-details #m-date {
     text-align: right;
 }

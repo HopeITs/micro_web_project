@@ -151,8 +151,6 @@
                             @if($o->has_details || $o->is_other)<input class="hc-input" style="flex:1;min-width:10rem" maxlength="255" placeholder="{{ __('field.meeting.details') }}" wire:model.blur="state.opt.{{ $o->id }}.text" @disabled($dis)>@endif
                         </div>
                     @endforeach
-                    @php($sum = collect($q->options)->sum(fn ($o) => (int) ($state['opt'][$o->id]['n'] ?? 0)))
-                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ $sum }}</strong> / <span class="num">{{ $att }}</span></p>
                 @elseif($q->answer_type === 'multi_option')
                     @foreach($q->options as $o)
                         <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center">
@@ -170,7 +168,7 @@
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.reason') }}" wire:model.blur="state.comp.{{ $order }}.reason" @disabled($dis)>
                         </div>
                     @endforeach
-                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['comp'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong> / <span class="num">{{ $att }}</span></p>
+                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['comp'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong></p>
                 @elseif($q->answer_type === 'season_table')
                     @foreach($state['seasons'] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="season-{{ $i }}">
@@ -182,7 +180,7 @@
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('seasons')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
-                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['seasons'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong> / <span class="num">{{ $att }}</span></p>
+                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['seasons'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong></p>
                 @elseif($q->answer_type === 'brand_table')
                     <textarea class="hc-input" rows="4" wire:model.blur="state.brands" placeholder="{{ __('field.meeting.brands_hint') }}" @disabled($dis)></textarea>
                 @elseif($q->answer_type === 'equipment_table')
@@ -204,7 +202,7 @@
                         </div>
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('challenges')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
-                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['challenges'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong> / <span class="num">{{ $att }}</span></p>
+                    <p class="muted" style="margin:4px 0 0">{{ __('field.meeting.sum') }}: <strong class="num">{{ collect($state['challenges'] ?? [])->sum(fn ($r) => (int) ($r['n'] ?? 0)) }}</strong></p>
                 @elseif($q->answer_type === 'participant_table')
                     @foreach($state['part'][$q->id] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
@@ -235,7 +233,7 @@
     <x-hc.card style="margin-block-end:16px">
         <div @if($errors->has('attendees')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-attendees" @endif>
         <h2 class="hc-h2">{{ __('field.meeting.attendees') }}</h2>
-        <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong> / <span class="num">{{ $att }}</span></p>
+        <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong></p>
         @foreach($state['attendees'] ?? [] as $i => $row)
             <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="att-{{ $i }}">
                 <input class="hc-input ltr" style="width:9rem" list="meeting-projects" placeholder="{{ __('field.meeting.project') }}" wire:model.blur="state.attendees.{{ $i }}.project" @disabled($dis)>

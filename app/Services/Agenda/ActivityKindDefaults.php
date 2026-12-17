@@ -35,7 +35,7 @@ final class ActivityKindDefaults
         ['بروتوكول تسليم', 'Handover protocol', 'external', true, 'بروتوكول التسليم'],
         ['حجز', 'Hold', 'internal', true, 'الحجز'],
         ['افتتاحية', 'Opening visit', 'external', true, 'الزيارة الافتتاحية'],
-        ['قصة مستفيد', 'Beneficiary story', 'internal', true, 'قصة المستفيد'],
+        ['قصة مستفيد', 'Beneficiary story', 'internal', true, 'القصة بالعربي'],
         ['زيارات مراقبة وتقييم', 'M&E visit', 'external', true, null],
         ['اجتماع', 'Meeting', 'internal', false, null],
     ];

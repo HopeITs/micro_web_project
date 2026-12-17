@@ -120,7 +120,7 @@ class ProjectPageScenarioTest extends TestCase
             $this->assertSame($shown, str_contains($html, $link.'"'), $who.' · '.$link);
         }
         $tracks = app(AccountAccess::class)->check($account, $this->city, 'applications.view');
-        $this->assertSame($tracks, str_contains($html, 'id="pj-tab-progress"'), $who.' · state tab');
+        $this->assertSame($tracks, str_contains($html, 'id="progress"'), $who.' · steps and state');
         $papers = $tracks && collect(['people.manage', 'finance.view', 'purchasing.view'])->contains(fn (string $c) => app(AccountAccess::class)->check($account, $this->city, $c));
         $this->assertSame($papers, str_contains($html, 'id="pj-tab-papers"'), $who.' · papers tab');
     }
@@ -172,7 +172,8 @@ class ProjectPageScenarioTest extends TestCase
             $html = $this->page();
             $words = $this->words($html);
             foreach (['حالةفريدة', 'اسمفريد', $number, 'مشروع التجربة'] as $fact) {
-                $this->assertSame(1, substr_count($words, $fact), $who.' · '.$fact);
+                // The state shows in the header chip and, as the latest line, in the state history under the overview.
+                $this->assertSame($fact === 'حالةفريدة' ? 2 : 1, substr_count($words, $fact), $who.' · '.$fact);
             }
             // The national and mobile numbers are for the administrator and data entry only.
             $contact = ! in_array($who, ['role.financial', 'role.guest'], true);
@@ -302,8 +303,8 @@ class ProjectPageScenarioTest extends TestCase
         $account = $this->signIn('super.admin');
         DB::table('account_city_capabilities')->where('account_id', $account->id)->where('city_id', $this->city)->where('capability', '<>', 'projects.view')->update(['revoked_at' => now()]);
         $html = $this->page();
-        $this->assertStringContainsString('id="pj-tab-overview"', $html);
-        foreach (['pj-tab-progress', 'pj-tab-papers', 'pj-tab-attachments', 'data-module="finance"', 'data-module="checklist"', 'data-paper='] as $absent) {
+        $this->assertStringContainsString('id="overview"', $html);
+        foreach (['id="progress"', 'pj-tab-papers', 'pj-tab-attachments', 'data-module="finance"', 'data-module="checklist"', 'data-paper='] as $absent) {
             $this->assertStringNotContainsString($absent, $html, $absent);
         }
         $this->assertStringNotContainsString('/ar/applications/'.$this->project.'/edit', $html);
@@ -320,15 +321,14 @@ class ProjectPageScenarioTest extends TestCase
         }
     }
 
-    public function test_the_path_stands_beside_the_work_of_the_current_stage_with_the_day_each_stage_was_reached(): void
+    public function test_the_path_is_one_horizontal_bar_with_the_day_each_stage_was_reached(): void
     {
         $this->history('Waiting', '2024-01-10', 'Financed', '2024-03-05');
         $this->signIn('super.admin');
 
         $html = $this->page();
-        $this->assertStringContainsString('class="hc-pj-file has-path"', $html);
-        $this->assertStringContainsString('<aside class="hc-pj-path"', $html);
-        $this->assertMatchesRegularExpression('#<h2>\s*'.preg_quote(__('hc.path_followup', [], 'ar'), '#').'\s*</h2>#u', $html);
+        $this->assertSame(1, substr_count($html, 'class="hc-pj-stagebar"'));
+        $this->assertStringNotContainsString('hc-pj-path', $html);
         $this->assertStringContainsString('<span class="hc-stage-date num">2024-01-10</span>', $html);
         $this->assertStringContainsString('<span class="hc-stage-date num">2024-03-05</span>', $html);
         // A stage not reached yet carries no day.

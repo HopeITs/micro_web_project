@@ -12,7 +12,7 @@ document.addEventListener('alpine:init', () => {
     // Tabs of the project page. The chosen tab is the address's #fragment, so a reload, a shared link or "back" keeps it; a link to
     // something inside a tab (#tasks, #lifecycle, #installments) opens that tab and scrolls to it.
     window.Alpine.data('projectTabs', (tabs) => ({
-        tab: tabs[0],
+        tab: null,
         tabs,
         onHash: null,
         onClick: null,
@@ -33,9 +33,10 @@ document.addEventListener('alpine:init', () => {
         remember(hash) {
             window.history.replaceState(window.history.state, '', `#${hash}`);
         },
+        // A second click on the open card closes its panel.
         open(name) {
-            this.tab = name;
-            this.remember(name);
+            this.tab = this.tab === name ? null : name;
+            this.remember(this.tab ?? '');
         },
         // Returns false for a fragment that is not part of the tabs, so the browser handles it.
         go(hash) {
@@ -48,7 +49,10 @@ document.addEventListener('alpine:init', () => {
             } else {
                 target = document.getElementById(name);
                 const panel = target?.closest('[data-tab-panel]');
-                if (!panel) return false;
+                if (!panel) {
+                    if (name === 'lifecycle') target?.querySelector('details')?.setAttribute('open', '');
+                    return false;
+                }
                 this.tab = panel.dataset.tabPanel;
                 if (name === 'lifecycle') target.querySelector('details')?.setAttribute('open', '');
             }

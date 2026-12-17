@@ -27,6 +27,7 @@ return [
         'state' => 'Choose a state from the list.', 'reason' => 'Choose a reason from the list.', 'donor' => 'Choose the donor to accept the project.',
         'stale' => 'Someone else has just changed this project\'s state. Reload the page and try again.',
     ],
+    'history_all' => 'Show the whole history (:count)',
     'tasks' => [
         'title' => 'Project tasks', 'none' => 'No tasks yet. Study tasks open with the full application, follow-up tasks on acceptance.',
         'progress' => ':done of :all done', 'study' => 'Study tasks', 'followup' => 'Follow-up tasks',
@@ -35,14 +36,14 @@ return [
     'next' => [
         'complete_full' => 'Complete the full application so the request can be studied.',
         'checklist' => 'Fill in the assessment checklist for this application.',
-        'task' => 'Finish the task: :task',
+        'task' => 'Finish the step: :task',
         'decide' => 'The study is complete: accept, delay or reject the application.',
         'delayed' => 'The application is delayed: return it to Waiting or decide.',
         'loan' => 'Record the loan and instalment schedule so the project becomes financed.',
         'instalments' => 'Follow the instalments until the last one is paid.',
         'today' => 'since today',
         'since' => '{1} for 1 day|[2,*] for :days days',
-        'actions' => ['open_form' => 'Open the form', 'open_checklist' => 'Open the checklist', 'see_tasks' => 'Tasks', 'change_state' => 'Change state', 'open_visits' => 'Open the visits'],
+        'actions' => ['open_form' => 'Open the form', 'open_checklist' => 'Open the checklist', 'see_path' => 'Steps', 'change_state' => 'Change state', 'open_visits' => 'Open the visits'],
     ],
     'checklist' => [
         'title' => 'Assessment checklist', 'scope' => 'The checklist belongs to the beneficiary and is shared by all of their projects. Member rows are added or edited here; deleting a checklist is not available.',

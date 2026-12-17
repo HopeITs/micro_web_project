@@ -2,6 +2,8 @@
     $en = app()->getLocale() === 'en';
     $name = fn ($ar, $enName) => $en && $enName ? $enName : $ar;
     $current = $panel['current'];
+    // The same day, state, reason and note twice is one line; the latest three show, the rest open on request.
+    $rows = $panel['history']->unique(fn ($h) => $h->state_ar.'|'.substr((string) $h->changed_on, 0, 10).'|'.($h->reason_ar ?? '').'|'.($h->note ?? ''))->values();
 @endphp
 <div id="lifecycle">
 <x-hc.card :title="__('lifecycle.title')">
@@ -77,16 +79,14 @@
         <p class="muted">{{ __('lifecycle.none') }}</p>
     @else
         <ol class="hc-timeline">
-            @foreach($panel['history'] as $h)
-                <li @class(['current' => $current && $current->id === $h->id])>
-                    {{-- The name of the state in force is shown once, at the top of the project page. --}}
-                    <strong>{{ $current && $current->id === $h->id ? __('project_page.current_state') : $name($h->state_ar, $h->state_en) }}</strong>
-                    <br><span class="muted num">{{ $h->changed_on ? \Illuminate\Support\Str::limit((string) $h->changed_on, 10, '') : __('hc.not_set') }}</span>
-                    @if($h->reason_ar)<br><span>{{ __('lifecycle.reason') }}: {{ $name($h->reason_ar, $h->reason_en) }}</span>@endif
-                    @if($h->note)<br><span class="muted">{{ $h->note }}</span>@endif
-                </li>
-            @endforeach
+            @foreach($rows->take(3) as $h)@include('livewire.partials.lifecycle-history-item')@endforeach
         </ol>
+        @if($rows->count() > 3)
+            <details class="hc-pj-more">
+                <summary>{{ __('lifecycle.history_all', ['count' => $rows->count()]) }}<x-hc.icon name="chevron" :size="16"/></summary>
+                <ol class="hc-timeline">@foreach($rows->slice(3) as $h)@include('livewire.partials.lifecycle-history-item')@endforeach</ol>
+            </details>
+        @endif
     @endif
 </x-hc.card>
 </div>

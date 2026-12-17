@@ -15,12 +15,12 @@ use Illuminate\Support\Facades\DB;
 /**
  * "What this stage needs" (X7 T1b): a read-only list for the project's current state, computed from the saved data and from the
  * sequence NextStep already follows. It adds no rule and enforces none; a link is offered only where the account may open it.
- * X7: drawer. Three small items are completed in a side drawer of the list (ProjectNeeds): a stage task, the clearance paper and the
- * donor. `drawer` names that form; it is offered only when the account passes the same check the service of that action applies.
+ * X7: drawer. Two small items are completed in a side drawer of the list (ProjectNeeds): the clearance paper and the donor. The old task board
+ * is no longer listed here (owner, 17 Dec 2026): its steps live in the follow-up path. `drawer` names that form; it is offered only when the account passes the same check the service of that action applies.
  */
 final class StageChecklist
 {
-    public function __construct(private ProjectTaskService $tasks, private AttachmentService $attachments, private FinanceService $finance, private StrengthService $strength) {}
+    public function __construct(private AttachmentService $attachments, private FinanceService $finance, private StrengthService $strength) {}
 
     /** A checklist for this project, or (old records had no project) one of its beneficiary's without a project. Shared with NextStep. */
     public static function hasChecklist(int $projectId): bool
@@ -56,21 +56,6 @@ final class StageChecklist
         };
         $edit = ($flags['write'] ?? false) ? route('applications.edit', ['locale' => $locale, 'project' => $id]) : null;
         $finance = ($flags['finance'] ?? false) ? route('finance.show', ['locale' => $locale, 'project' => $id]) : null;
-        $tasks = function (string $type) use ($account, $city, $id, $add, $locale) {
-            if (! $this->tasks->canView($account, $city)) {
-                return;
-            }
-            $linked = false;
-            // X7: drawer. The tasks this account may tick here (ProjectTaskService::set checks the same list again).
-            $tickable = $this->tasks->tickable($account, $city);
-            foreach ($this->tasks->tasks($id)->where('type', $type) as $task) {
-                $name = $locale === 'en' && $task->name_en ? $task->name_en : $task->name_ar;
-                $drawer = ! $task->done && in_array((int) $task->task_definition_id, $tickable, true) ? 'task:'.$task->id : null;
-                $link = $drawer === null && ! $task->done && ! $linked;
-                $linked = $linked || $link;
-                $add('task', $name, $task->done, $task->done && $task->task_date ? substr((string) $task->task_date, 0, 10) : null, $link ? '#tasks' : null, 'tasks', $drawer);
-            }
-        };
         $full = ($project->application_stage ?? null) === 'full';
         // X9.10: a reminder before funding, never a blocker. The link is shown only to accounts that may write the assessment.
         $strengthNeed = function () use ($id, $city, $account, &$items) {
@@ -89,7 +74,6 @@ final class StageChecklist
             case LifecycleService::UNDER_REVIEW:
                 $add('checklist', __('project_page.needs.checklist'), self::hasChecklist($id), null,
                     ($flags['checklist'] ?? false) ? route('checklists.show', ['locale' => $locale, 'project' => $id]) : null, 'checklist');
-                $tasks('a');
                 $strengthNeed();
                 break;
             case LifecycleService::ACCEPTED:
@@ -99,11 +83,9 @@ final class StageChecklist
                     drawer: $donor === null && ($flags['finance'] ?? false) && $this->finance->canManage($account, $city) ? 'donor' : null);
                 $recorded = DB::table('loans')->where('project_id', $id)->whereNull('deleted_at')->exists();
                 $add('loan', __('project_page.needs.loan'), $recorded, $recorded && $loan !== null ? ProjectWorkspace::money($loan['amount'], $loan['currency']) : null, $finance, 'finance');
-                $tasks('f');
                 $strengthNeed();
                 break;
             case LifecycleService::FINANCED:
-                $tasks('f');
                 if ($loan !== null && $loan['rows'] !== []) {
                     $paid = count(array_filter($loan['rows'], fn ($r) => $r['paid']));
                     $total = count($loan['rows']);

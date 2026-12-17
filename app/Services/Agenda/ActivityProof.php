@@ -36,7 +36,7 @@ final class ActivityProof
         'full_form' => ['applications.edit', ''], 'price_quote' => ['purchasing.show', ''], 'equipment_receipt' => ['purchasing.show', ''],
         'disbursement' => ['applications.paper-data', ''], 'contract' => ['applications.paper-data', ''],
         'attachment_legal' => ['projects.show', '#attachments'], 'attachment_financial' => ['projects.show', '#attachments'], 'attachment_hold' => ['projects.show', '#attachments'],
-        'visit_opening' => ['visits.hub', ''], 'me_visit' => ['visits.hub', ''], 'website_story' => ['projects.show', '#story'], 'checklist_print' => ['checklists.show', ''],
+        'visit_opening' => ['visits.hub', ''], 'me_visit' => ['visits.hub', ''], 'me_visit_1' => ['visits.hub', ''], 'me_visit_2' => ['visits.hub', ''], 'me_visit_3' => ['visits.hub', ''], 'website_story' => ['projects.show', '#story'], 'checklist_print' => ['checklists.show', ''],
     ];
 
     /** Kinds with no step of the path whose record is known (owner, 16 Dec 2026: zero form = the preliminary form, full = completed later). */

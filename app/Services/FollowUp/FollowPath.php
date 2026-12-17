@@ -116,6 +116,24 @@ final class FollowPath
         return $out;
     }
 
+    /**
+     * The path of one project, read once per request: the project page asks for it from the next-step box and from the path card
+     * (AccountAccess::forget() drops it when a record that proves a step is written).
+     *
+     * @return array{state: ?string, state_ar: ?string, changed_on: ?string, steps: list<array<string, mixed>>, next: ?array<string, mixed>, done: int, total: int}
+     */
+    public function pathFor(object $project): array
+    {
+        $memo = request()->attributes->get(AccountAccess::FOLLOW_MEMO, []);
+        $id = (int) $project->id;
+        if (! isset($memo[$id])) {
+            $memo[$id] = $this->paths(collect([$project]))[$id];
+            request()->attributes->set(AccountAccess::FOLLOW_MEMO, $memo);
+        }
+
+        return $memo[$id];
+    }
+
     /** Whether a step applies to a project now: yes, later (after a decision still to come) or no. */
     public function applies(object $step, ?string $state, ?string $kind): string
     {
@@ -217,7 +235,10 @@ final class FollowPath
             $mark('key_people', $opinions->where('name_ar', '!=', self::CHURCH_MEMBER)->pluck('project_id'));
             $mark('checklist_print', DB::table('account_audit_events')->where('event_type', 'assessments.printed')->where('subject_type', 'application_entity')
                 ->whereIn('subject_id', $chunk)->distinct()->pluck('subject_id'));
-            $mark('me_visit', DB::table('me_visits')->whereIn('project_id', $chunk)->whereNull('deleted_at')->distinct()->pluck('project_id'));
+            // The M&E visits are steps of their own: M1, M2, M3 … by the visit number the record carries (owner, 17 Dec 2026).
+            foreach (DB::table('me_visits')->whereIn('project_id', $chunk)->whereNull('deleted_at')->distinct()->get(['project_id', 'visit_number']) as $v) {
+                $out['me_visit_'.$v->visit_number][(int) $v->project_id] = true;
+            }
 
             $decided = [...self::ACCEPTED_STATES, ...self::STOPPED_STATES, LifecycleService::DELAYED];
             $mark('decision', collect($states === null ? $this->states($chunk) : array_intersect_key($states, array_flip($chunk)))->filter(fn ($s) => in_array($s->name_en, $decided, true))->keys());
@@ -236,7 +257,7 @@ final class FollowPath
         if (! $this->canView($account, $city)) {
             return null;
         }
-        $path = $this->paths(collect([$project]))[$projectId];
+        $path = $this->pathFor($project);
         foreach ($path['steps'] as &$step) {
             $step['can'] = $step['applies'] === 'yes' && $this->canTick($account, $project, (object) $step);
         }

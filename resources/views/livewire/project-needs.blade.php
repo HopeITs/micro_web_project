@@ -25,21 +25,8 @@
 @if($current)
     @php($kind = explode(':', $drawer)[0])
     <x-hc.drawer id="pj-needs-drawer" :title="__('project_page.needs.drawer.'.$kind.'_title')">
-        <form id="pj-needs-form" class="hc-pj-needs-form" wire:submit="{{ ['task' => 'saveTask', 'clearance' => 'saveClearance', 'donor' => 'saveDonor'][$kind] }}" novalidate>
-            @if($kind === 'task')
-                <p class="hc-pj-needs-subject">{{ $current['label'] }}</p>
-                <div class="hc-field">
-                    <label class="hc-check" for="pj-needs-done">
-                        <input type="checkbox" id="pj-needs-done" wire:model="taskDone" aria-invalid="{{ $errors->has('taskDone') ? 'true' : 'false' }}"
-                            @error('taskDone') aria-describedby="pj-needs-done-error" @enderror>
-                        {{ __('project_page.needs.drawer.task_done') }}
-                    </label>
-                    @error('taskDone')<p class="hc-error" id="pj-needs-done-error" role="alert">{{ $message }}</p>@enderror
-                </div>
-                <x-hc.field :label="__('project_page.needs.drawer.task_date')" for="pj-needs-date" :hint="__('project_page.needs.drawer.task_date_hint')">
-                    <input class="hc-input num" id="pj-needs-date" type="date" value="{{ now()->toDateString() }}" readonly aria-describedby="pj-needs-date-hint">
-                </x-hc.field>
-            @elseif($kind === 'clearance')
+        <form id="pj-needs-form" class="hc-pj-needs-form" wire:submit="{{ ['clearance' => 'saveClearance', 'donor' => 'saveDonor'][$kind] }}" novalidate>
+            @if($kind === 'clearance')
                 @php($kinds = implode(', ', array_keys(config('attachments.upload.types'))))
                 <p class="muted">{{ __('project_page.needs.drawer.clearance_note') }}</p>
                 <x-hc.field :label="__('project_page.needs.drawer.clearance_file')" for="pj-needs-file" :error="$errors->first('clearanceFile')" required>
@@ -59,7 +46,7 @@
             @endif
         </form>
         <x-slot:footer>
-            <x-hc.button type="submit" form="pj-needs-form" icon="check" wire:loading.attr="disabled" wire:target="saveTask,saveClearance,saveDonor,clearanceFile">{{ __('project_page.needs.drawer.save') }}</x-hc.button>
+            <x-hc.button type="submit" form="pj-needs-form" icon="check" wire:loading.attr="disabled" wire:target="saveClearance,saveDonor,clearanceFile">{{ __('project_page.needs.drawer.save') }}</x-hc.button>
             <x-hc.button variant="ghost" wire:click="close">{{ __('project_page.needs.drawer.cancel') }}</x-hc.button>
         </x-slot:footer>
     </x-hc.drawer>

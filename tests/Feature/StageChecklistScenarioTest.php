@@ -51,15 +51,6 @@ class StageChecklistScenarioTest extends TestCase
             'changed_on' => now()->subDays(3), 'is_current' => true, 'created_at' => now(), 'updated_at' => now()]);
     }
 
-    private function task(string $type, bool $done): string
-    {
-        $definition = DB::table('task_definitions')->where('type', $type)->orderBy('sort_order')->first();
-        DB::table('project_tasks')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'task_definition_id' => $definition->id, 'state' => $done ? 1 : 0,
-            'task_date' => $done ? '2026-11-20 10:00:00' : null, 'created_at' => now(), 'updated_at' => now()]);
-
-        return $definition->name_ar;
-    }
-
     /** @return list<string> "key=done" in page order */
     private function needs(string $html): array
     {
@@ -89,16 +80,6 @@ class StageChecklistScenarioTest extends TestCase
         $this->assertSame(['checklist=1', 'strength=0'], $this->needs($this->page()));
     }
 
-    public function test_assessment_lists_the_checklist_the_study_tasks_and_their_dates(): void
-    {
-        $this->signIn('super.admin');
-        $this->state('Under Review');
-        $done = $this->task('a', true);
-        $this->assertSame(['checklist=0', 'task=1', 'strength=0'], $this->needs($html = $this->page()));
-        $this->assertStringContainsString($done, $html);
-        $this->assertStringContainsString('2026-11-20', $html);
-    }
-
     public function test_funding_and_followup_list_donor_loan_instalments_and_clearance(): void
     {
         $this->signIn('super.admin');
@@ -116,13 +97,12 @@ class StageChecklistScenarioTest extends TestCase
         $this->assertStringContainsString('1,000,000', $html);
 
         $this->state('Financed');
-        $this->task('f', false);
-        $this->assertSame(['task=0', 'instalments=0', 'clearance=0'], $this->needs($html = $this->page()));
+        $this->assertSame(['instalments=0', 'clearance=0'], $this->needs($html = $this->page()));
         $this->assertStringContainsString('1 من 3', strip_tags($html));
 
         $type = (int) DB::table('attachment_types')->where('name_en', 'Clearance')->value('id');
         DB::table('attachments')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'attachment_type_id' => $type, 'original_name' => 'c.pdf', 'stored_path' => 'x/c.pdf', 'extension' => 'pdf', 'legacy_source' => 'file', 'created_at' => now(), 'updated_at' => now()]);
-        $this->assertSame(['task=0', 'instalments=0', 'clearance=1'], $this->needs($this->page()));
+        $this->assertSame(['instalments=0', 'clearance=1'], $this->needs($this->page()));
     }
 
     public function test_the_strength_reminder_shows_before_funding_until_an_assessment_exists_and_never_after(): void
@@ -186,8 +166,6 @@ class StageChecklistScenarioTest extends TestCase
     {
         foreach (['Waiting', 'Under Review', 'Accepted', 'Financed', 'On Hold'] as $state) {
             $this->state($state);
-            $this->task('a', false);
-            $this->task('f', false);
             foreach (array_keys(AccessRoles::ROLES) as $role) {
                 $this->signIn('role.'.$role);
                 $html = $this->page();
@@ -201,7 +179,6 @@ class StageChecklistScenarioTest extends TestCase
                     }
                 }
             }
-            DB::table('project_tasks')->where('project_id', $this->project)->delete();
         }
     }
 }

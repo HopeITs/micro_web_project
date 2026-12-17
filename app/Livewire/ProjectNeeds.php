@@ -6,7 +6,6 @@ use App\Services\AccountAuditTrail;
 use App\Services\Attachments\AttachmentService;
 use App\Services\Finance\FinanceService;
 use App\Services\Lifecycle\LifecycleService;
-use App\Services\Lifecycle\ProjectTaskService;
 use App\Services\Lifecycle\StageChecklist;
 use App\Support\ProjectWorkspace;
 use Illuminate\Contracts\View\View;
@@ -32,10 +31,8 @@ class ProjectNeeds extends Component
     #[Locked]
     public string $locale = 'ar';
 
-    /** The open drawer: "task:<project task id>", "clearance" or "donor"; null when closed. */
+    /** The open drawer: "clearance" or "donor"; null when closed. */
     public ?string $drawer = null;
-
-    public bool $taskDone = false;
 
     public mixed $clearanceFile = null;
 
@@ -55,7 +52,7 @@ class ProjectNeeds extends Component
         $this->locale = app()->getLocale();
     }
 
-    /** Ticking a task in the tasks section (or here) changes the list too. */
+    /** A step ticked on the path changes the list too. */
     #[On('project-progress')]
     public function refresh(): void
     {
@@ -67,7 +64,7 @@ class ProjectNeeds extends Component
     {
         if ($this->items === null) {
             $account = auth()->user();
-            // Outside applications.view in the project's city: 404, as the tasks and next-step components.
+            // Outside applications.view in the project's city: 404, as the path and next-step components.
             app(LifecycleService::class)->project($account, $this->projectId);
             $this->items = app(ProjectWorkspace::class)->needs($account, ProjectWorkspace::load($this->projectId));
         }
@@ -91,7 +88,7 @@ class ProjectNeeds extends Component
     {
         $this->offered($drawer);
         $this->resetErrorBag();
-        $this->reset(['taskDone', 'clearanceFile', 'donorId', 'version', 'notice']);
+        $this->reset(['clearanceFile', 'donorId', 'version', 'notice']);
         if ($drawer === 'donor') {
             $panel = app(FinanceService::class)->panel(auth()->user(), $this->projectId);
             $this->version = $panel['version'];
@@ -103,25 +100,8 @@ class ProjectNeeds extends Component
     public function close(): void
     {
         $this->drawer = null;
-        $this->reset(['taskDone', 'clearanceFile', 'donorId', 'version']);
+        $this->reset(['clearanceFile', 'donorId', 'version']);
         $this->resetErrorBag();
-    }
-
-    public function saveTask(): void
-    {
-        $drawer = (string) $this->drawer;
-        str_starts_with($drawer, 'task:') || abort(403);
-        $this->offered($drawer);
-        if (! $this->taskDone) {
-            throw ValidationException::withMessages(['taskDone' => __('project_page.needs.drawer.task_required')]);
-        }
-        app(ProjectTaskService::class)->set(auth()->user(), $this->projectId, (int) substr($drawer, 5), true);
-        $this->close();
-        $this->refresh();
-        $this->notice = __('project_page.needs.drawer.task_saved');
-        // The next step and the tasks section read the tasks too.
-        $this->dispatch('project-progress');
-        $this->dispatch('needs-saved');
     }
 
     /** Livewire's own message for a failed temporary upload is English; said as the attachments section says it. */

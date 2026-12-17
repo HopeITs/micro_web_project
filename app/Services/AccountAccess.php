@@ -59,6 +59,9 @@ final class AccountAccess
     /** What PeopleService::person() remembers within a request; dropped together with the grants and on any write that mentions people. */
     public const PEOPLE_MEMO = 'people-read';
 
+    /** What FollowPath::pathFor() remembers within a request. */
+    public const FOLLOW_MEMO = 'follow-path';
+
     /**
      * The grants of one account, read once per request. A page asks the same questions hundreds of times (menu, desk, lists), which
      * cost seconds on the host. Forgotten by AppServiceProvider on any write to the accounts, grants or cities and at every start or
@@ -95,6 +98,7 @@ final class AccountAccess
         request()->attributes->remove(self::MEMO);
         request()->attributes->remove(self::ROLES_MEMO);
         request()->attributes->remove(self::PEOPLE_MEMO);
+        request()->attributes->remove(self::FOLLOW_MEMO);
     }
 
     public function active(WebAccount $account): bool

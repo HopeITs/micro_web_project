@@ -98,9 +98,8 @@ class ShellScenarioTest extends TestCase
         $this->post('/ar/login', ['login' => 'sample.user', 'password' => 'wrong-pass'])->assertSessionHasErrors();
         $this->post('/ar/login', ['login' => 'sample.user', 'password' => 'desktop-pass-123'])->assertRedirect('/ar');
         $this->assertStringStartsWith('$argon2id$', (string) DB::table('web_accounts')->where('id', $account->id)->value('password_hash'));
-        // It has no institution e-mail yet, so it must add one before anything else (21 Nov 2026).
-        $this->get('/ar/projects')->assertRedirect('/ar/account/email');
-        $this->get('/ar/account/email')->assertOk();
+        // No e-mail is demanded at sign-in any more (owner, 17 Dec 2026).
+        $this->get('/ar/projects')->assertRedirect('/ar/explore?ds=projects');
     }
 
     public function test_guest_role_menu_hides_finance_and_administration(): void

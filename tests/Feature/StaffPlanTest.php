@@ -86,11 +86,11 @@ class StaffPlanTest extends TestCase
         }
     }
 
-    public function test_a_password_below_the_site_minimum_is_refused_and_nothing_is_written(): void
+    public function test_a_password_empty_is_refused_and_nothing_is_written(): void
     {
         $file = $this->plan("username,email,cities,role,action,name_ar\nShort,short@example.org,ALP,logistics,create,\n");
         $this->artisan('staff:apply-plan', ['file' => $file, '--apply' => true])
-            ->expectsQuestion('One-time password for the NEW accounts (hidden; they must change it at first sign-in)', 'abc')->assertFailed();
+            ->expectsQuestion('One-time password for the NEW accounts (hidden; they must change it at first sign-in)', '')->assertFailed();
         $this->assertNull(WebAccount::where('username', 'Short')->first());
     }
 

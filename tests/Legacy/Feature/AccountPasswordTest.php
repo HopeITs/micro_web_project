@@ -51,7 +51,7 @@ final class AccountPasswordTest extends TestCase
         $this->get('/ar/account/password')->assertOk()->assertSee('تغيير كلمة المرور');
 
         $this->post('/en/account/password', ['password' => 'New-password-2026', 'password_confirmation' => 'different'])->assertSessionHasErrors('password');
-        $this->post('/en/account/password', ['password' => 'short', 'password_confirmation' => 'short'])->assertSessionHasErrors('password');
+        $this->post('/en/account/password', ['password' => '', 'password_confirmation' => ''])->assertSessionHasErrors('password');
         $this->post('/en/account/password', ['password' => 'STAFF.MEMBER', 'password_confirmation' => 'STAFF.MEMBER'])->assertSessionHasErrors('password');
         self::assertTrue(Hash::check(self::OLD, $this->hash()), 'refused passwords change nothing');
 

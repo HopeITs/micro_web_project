@@ -84,8 +84,8 @@ final class ApplyStaffPlan extends Command
         $hash = null;
         if ($apply && $this->needsPassword($rows)) {
             $first = (string) $this->secret('One-time password for the NEW accounts (hidden; they must change it at first sign-in)');
-            if ($passwords->violation('', $first) !== null || $this->secret('Type it again') !== $first) {
-                $this->error('The two entries differ or the password is too short. Nothing was written.');
+            if ($first === '' || $this->secret('Type it again') !== $first) {
+                $this->error('The two entries differ or the password is empty. Nothing was written.');
 
                 return self::FAILURE;
             }

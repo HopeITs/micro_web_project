@@ -262,15 +262,14 @@
 
 .hc-meeting-scroll-controls {
     position: absolute;
-    inset-inline-end: auto;
-    inset-inline-start: calc(100% + 8px);
+    left: calc(100% + 8px);
     inset-block-start: 50%;
     transform: translateY(-50%);
     display: grid;
 }
 
 .hc-meeting-action-bar {
-    margin-inline-end: 56px;
+    margin-right: 56px;
 }
 
 .hc-meeting-scroll-controls > button {

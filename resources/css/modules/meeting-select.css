@@ -104,6 +104,10 @@
     min-width: 0;
 }
 
+.hc-meeting-question > .hc-toolbar {
+    border-block-end: 0;
+}
+
 .hc-meeting-section-heading {
     margin-block-end: 14px;
 }

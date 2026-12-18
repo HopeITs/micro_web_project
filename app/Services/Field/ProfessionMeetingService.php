@@ -873,6 +873,25 @@ final class ProfessionMeetingService
             ]);
         }
 
-        return $charts->sortBy('number')->values();
+        return $charts->sortBy('number')->values()->each(function ($chart) {
+            $counts = $chart->options->pluck('count')->all();
+            $total = array_sum($counts);
+            $shares = $total > 0 && $chart->metric !== 'participants' ? $this->allocateShares($counts, $total) : [];
+            $chart->options = $chart->options->map(fn ($row, $index) => $row + ['share' => $shares[$index] ?? null]);
+        });
+    }
+
+    /** Allocate hundredths of a percentage point, breaking ties in the original option order. */
+    private function allocateShares(array $counts, int $total): array
+    {
+        $scaled = array_map(fn (int $count) => $count * 10000, $counts);
+        $units = array_map(fn (int $count) => intdiv($count, $total), $scaled);
+        $remainders = array_map(fn (int $count) => $count % $total, $scaled);
+        arsort($remainders);
+        foreach (array_slice(array_keys($remainders), 0, 10000 - array_sum($units)) as $index) {
+            $units[$index]++;
+        }
+
+        return array_map(fn (int $unit) => $unit / 100, $units);
     }
 }

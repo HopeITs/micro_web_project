@@ -40,15 +40,46 @@ final class ProfessionMeetingController
         return view('meetings.report');
     }
 
-    /** One Excel sheet with every table of the filtered report. */
+    /** Download the full filtered report or the selected chart's data and written details. */
     public function export(Request $request, string $locale, ProfessionMeetingService $meetings, TableExport $export): StreamedResponse
     {
         $filters = $request->validate([
             'cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'years' => ['sometimes', 'array', 'max:40'], 'years.*' => ['integer', 'between:2000,'.(now()->year + 5)],
             'careers' => ['sometimes', 'array', 'max:60'], 'careers.*' => ['integer', 'min:1'],
             'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
+            'question' => ['sometimes', 'integer', 'min:1'],
         ]);
         $report = $meetings->report($request->user(), $filters);
+        $rightToLeft = app()->isLocale('ar');
+        if (isset($filters['question'])) {
+            $chart = $report['chartQuestions']->firstWhere('number', (int) $filters['question']);
+            abort_if($chart === null, 404);
+            $hasShares = $chart->metric !== 'participants';
+            $rows = [];
+            foreach ($chart->options as $option) {
+                $rows[] = [$chart->label, $option['label'], $option['count'], ...($hasShares ? [$option['share']] : []), ''];
+            }
+            foreach ($chart->details as $detail) {
+                $rows[] = [$chart->label, $detail->label, null, null, $detail->detail];
+            }
+            if (! $hasShares) {
+                foreach ($report['interests'] as $interest) {
+                    foreach ($interest->people as $person) {
+                        $rows[] = [$interest->number.'. '.$interest->label, $person->name, null, $person->speciality, $person->project, $person->city, $person->date];
+                    }
+                }
+            }
+            $headings = [__('field.meeting.chart_question'), __('field.meeting.item'), __('field.meeting.chart_'.$chart->metric.'_count')];
+            if ($hasShares) {
+                $headings = [...$headings, __('field.meeting.chart_'.$chart->metric.'_share').' (%)', __('field.meeting.details')];
+            } else {
+                $headings[] = __('field.meeting.speciality');
+                $headings = [...$headings, __('field.meeting.project'), __('staff.tasks.city'), __('field.meeting.date')];
+            }
+
+            return $export->stream('xlsx', 'profession-meetings-question-'.$chart->number, $headings, $rows, $hasShares ? [2, 3] : [2], $rightToLeft);
+        }
+
         $rows = [];
         foreach ($report['perCareer'] as $r) {
             $rows[] = [__('field.meeting.per_career'), $r->label, $r->meetings, $r->attending, '', '', '', ''];
@@ -58,13 +89,22 @@ final class ProfessionMeetingController
                 $rows[] = [__('field.meeting.interests').': '.$i->number.'. '.$i->label, $p->name, '', '', (string) $p->speciality, (string) $p->project, $p->city, $p->date];
             }
         }
-        foreach ($report['questions'] as $q) {
-            foreach ($q->options as $o) {
-                $rows[] = [__('field.meeting.answers').': '.$q->number.'. '.$q->label, $o->label, $o->meetings, $q->counted ? $o->persons : '', '', '', '', ''];
+        $questions = $report['questions']->keyBy('number');
+        foreach ($report['chartQuestions'] as $chart) {
+            $label = __('field.meeting.answers').': '.$chart->number.'. '.$chart->label;
+            $question = $questions->get($chart->number);
+            foreach ($chart->options as $index => $option) {
+                $original = $question?->options->values()->get($index);
+                $rows[] = [$label, $option['label'], $original?->meetings, $question?->counted ? $original?->persons : null,
+                    '', '', '', '', __('field.meeting.chart_'.$chart->metric.'_count'), $option['count'], $option['share'], ''];
+            }
+            foreach ($chart->details as $detail) {
+                $rows[] = [$label, $detail->label, '', '', '', '', '', '', '', '', '', $detail->detail];
             }
         }
-        $headings = [__('field.meeting.table'), __('field.meeting.item'), __('field.meeting.stat_meetings'), __('field.meeting.count_col'), __('field.meeting.speciality'), __('field.meeting.project'), __('staff.tasks.city'), __('field.meeting.date')];
+        $headings = [__('field.meeting.table'), __('field.meeting.item'), __('field.meeting.stat_meetings'), __('field.meeting.count_col'), __('field.meeting.speciality'), __('field.meeting.project'), __('staff.tasks.city'), __('field.meeting.date'),
+            __('field.meeting.chart_measure'), __('field.meeting.count'), __('field.meeting.chart_percentage'), __('field.meeting.details')];
 
-        return $export->stream('xlsx', 'profession-meetings-report', $headings, $rows, [2, 3], app()->isLocale('ar'));
+        return $export->stream('xlsx', 'profession-meetings-report', $headings, $rows, [2, 3, 9, 10], $rightToLeft);
     }
 }

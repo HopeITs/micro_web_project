@@ -151,6 +151,8 @@ return [
             'step' => 'Step line', 'doughnut' => 'Doughnut'],
         'chart_no_answers' => 'No answers to this question match the current filters.',
         'chart_no_questions' => 'There are no questions with chartable answer options.',
+        'export_question' => 'Current question', 'export_full_report' => 'Full report',
+        'chart_percentage' => 'Percentage (%)', 'chart_measure' => 'Measure',
         'interests_hint' => 'Content providers, trainers, trainees and bazaar participants named in the meetings (questions 19 to 22).', 'report_none' => 'No final meetings match.',
         'all_years' => 'All years', 'all_careers' => 'All professions', 'chosen_count' => ':count selected', 'export' => 'Export to Excel', 'table' => 'Table', 'item' => 'Item', 'count_col' => 'Attendance / persons', 'answers' => 'Survey answers', 'option' => 'Option', 'persons' => 'Persons',
         'title' => 'Profession meetings', 'intro' => 'Surveys and minutes of meetings with the practitioners of a profession, in the cities you can read.',

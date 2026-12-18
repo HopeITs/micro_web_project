@@ -85,8 +85,6 @@ class ProfessionMeetingReport extends Component
         $chartRows = $chartQuestion?->options ?? collect();
         $chartTotal = $chartRows->sum('count');
         $chartUsesShares = $metric !== 'participants';
-        $shares = $chartTotal > 0 && $chartUsesShares ? $this->allocateShares($chartRows->pluck('count')->all(), $chartTotal) : [];
-        $chartRows = $chartRows->map(fn ($row, $index) => $row + ['share' => $shares[$index] ?? null]);
         $chartStyle = array_key_exists($this->chartStyle, self::CHART_STYLES) ? $this->chartStyle : 'bar';
         [$chartType, $chartHorizontal] = self::CHART_STYLES[$chartStyle];
         $en = app()->isLocale('en');
@@ -104,19 +102,5 @@ class ProfessionMeetingReport extends Component
             'chartStyles' => array_keys(self::CHART_STYLES), 'chartStyle' => $chartStyle,
             'chartType' => $chartType, 'chartHorizontal' => $chartHorizontal,
         ]);
-    }
-
-    /** Allocate hundredths of a percentage point, breaking ties in the original option order. */
-    private function allocateShares(array $counts, int $total): array
-    {
-        $scaled = array_map(fn (int $count) => $count * 10000, $counts);
-        $units = array_map(fn (int $count) => intdiv($count, $total), $scaled);
-        $remainders = array_map(fn (int $count) => $count % $total, $scaled);
-        arsort($remainders);
-        foreach (array_slice(array_keys($remainders), 0, 10000 - array_sum($units)) as $index) {
-            $units[$index]++;
-        }
-
-        return array_map(fn (int $unit) => $unit / 100, $units);
     }
 }

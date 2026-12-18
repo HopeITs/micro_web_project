@@ -278,7 +278,26 @@ class ProfessionMeetingScenarioTest extends TestCase
         Livewire::withQueryParams(['year' => 2023, 'career' => (int) $project->career_id, 'cities' => [(int) $project->city_id]])->test(ProfessionMeetingReport::class)
             ->assertSet('years', [2023])->assertSet('careers', [(int) $project->career_id])->assertSet('cities', [(int) $project->city_id]);
         $this->get('/ar/profession-meetings/report?year=2023&career='.$project->career_id)->assertOk()->assertSee(__('field.meeting.back', [], 'ar'))->assertSee(route('meetings.index', ['locale' => 'ar']), false);
-        $this->get('/ar/profession-meetings/report/export?years[]=2023&years[]=2024')->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $full = $this->get('/ar/profession-meetings/report/export?years[]=2023&years[]=2024')->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringStartsWith('PK', $full->streamedContent());
+        $question = $this->get('/en/profession-meetings/report/export?question=4&from=2024-05-01&to=2024-05-01')->assertOk()
+            ->assertDownload('profession-meetings-question-4.xlsx');
+        $path = tempnam(sys_get_temp_dir(), 'meeting-export-');
+        file_put_contents($path, $question->streamedContent());
+        $zip = new \ZipArchive;
+        try {
+            $this->assertTrue($zip->open($path));
+            $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $this->assertStringContainsString('Share of selections (%)', $sheet);
+            $xml = simplexml_load_string($sheet);
+            $xml->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+            $this->assertSame('1', (string) $xml->xpath('//x:c[@r="C2"]/x:v')[0]);
+            $this->assertSame('100', (string) $xml->xpath('//x:c[@r="D2"]/x:v')[0]);
+        } finally {
+            $zip->close();
+            unlink($path);
+        }
 
         foreach (['role.financial', 'role.guest'] as $username) {
             $this->as($username);

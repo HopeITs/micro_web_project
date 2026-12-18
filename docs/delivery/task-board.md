@@ -12,6 +12,7 @@
 - Meeting Statistics adds chart styles from the desktop, uses share of selections for checkbox questions, and allocates rounding to total 100.00%. Competition and challenge charts include written responses. The participation chart shows counts for Questions 19–22, deduplicated by linked person per question. Verification is pending.
 - Meeting Statistics aligns the date controls with the filter row and right-aligns the date text in Arabic. Charts combine the selected cities, with individual cities available through the filter. Removed both stacked chart options and increased spacing around the controls, chart results and section rows.
 - Locally browser-checked in Arabic and English: chart styles, checkbox shares, competition reasons, challenge solutions, participation counts, city/year/profession/date filters, empty results and responsive layout. Fixed horizontal scrolling caused by the accessible chart table and rechecked both languages. The filtered Excel link included the date, but the browser did not confirm the download.
+- The Meeting Statistics Excel menu exports either the current question or the full report. Both use the active filters and the chart's counts and percentages. The downloads include competition reasons, challenge solutions and participation details where applicable.
 
 - The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
 - The Select2 picker uses the shared form control height and color tokens. Verification is paused at the user's request.

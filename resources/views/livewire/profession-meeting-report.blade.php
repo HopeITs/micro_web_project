@@ -18,7 +18,19 @@
     <div class="hc-page-head"><div><h1>{{ __('field.meeting.report') }}</h1><p>{{ __('field.meeting.report_intro') }}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
             <x-hc.button variant="secondary" icon="arrow" :href="route('meetings.index', ['locale' => $locale])">{{ __('field.meeting.back') }}</x-hc.button>
-            <x-hc.button variant="secondary" icon="download" :href="route('meetings.report.export', ['locale' => $locale] + $exportQuery)" data-export="xlsx">{{ __('field.meeting.export') }}</x-hc.button>
+            <div class="hc-filter-add" x-data="{ open: false }" x-on:click.outside="open = false"
+                x-on:keydown.escape.stop="if (open) { open = false; $refs.trigger.focus() }">
+                <x-hc.button type="button" variant="secondary" icon="download" x-ref="trigger"
+                    aria-controls="meeting-export-options" x-bind:aria-expanded="open" x-on:click="open = !open">{{ __('field.meeting.export') }}</x-hc.button>
+                <div class="hc-dropdown" id="meeting-export-options" x-show="open" x-cloak>
+                    @if($chartQuestion)
+                        <a href="{{ route('meetings.report.export', ['locale' => $locale, 'question' => $chartQuestion->number] + $exportQuery) }}" download
+                            x-on:click="open = false">{{ __('field.meeting.export_question') }}</a>
+                    @endif
+                    <a href="{{ route('meetings.report.export', ['locale' => $locale] + $exportQuery) }}" download
+                        x-on:click="open = false">{{ __('field.meeting.export_full_report') }}</a>
+                </div>
+            </div>
         </div></div>
 
     <x-hc.card style="margin-block-end:16px">

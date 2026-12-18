@@ -17,6 +17,8 @@
 - The PDF also includes free-text answers, seasons, brands and equipment grouped by meeting. The question selector makes these available in the current-question PDF as well as the full report.
 - The meeting statistics PDF and the survey and minutes print and Word exports omit the address and phone footer.
 - Meeting list rows open the meeting on click. The date remains a keyboard-accessible link, including a placeholder link for undated drafts.
+- Browser-checked the survey at phone and tablet widths in Arabic and English: no persistent horizontal overflow, searchable profession selection, draft validation and focus, section notes, the minutes and attachment controls, numeric input, numbered lists, unsaved changes, and unchanged-save notifications. No test meeting was saved.
+- On phones, the meeting save panel sits at the end of the form. The scroll arrow stays above the bottom navigation. Checked on a draft at phone width in Arabic and English.
 
 - The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
 - The Select2 picker uses the shared form control height and color tokens. Verification is paused at the user's request.

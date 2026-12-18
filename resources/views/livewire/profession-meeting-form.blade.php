@@ -444,7 +444,7 @@
             @endif
         @endif
         @if($canDelete)
-            <div style="margin-inline-start:auto" x-data="{ deleting: false }">
+            <div class="hc-meeting-delete-action" x-data="{ deleting: false }">
                 <x-hc.button type="button" variant="ghost" icon="x"
                     x-on:click="$refs.deleteMeeting.showModal()">{{ __('field.meeting.delete') }}</x-hc.button>
                 <x-hc.delete-dialog id="meeting-delete" :title="__('field.meeting.delete')"

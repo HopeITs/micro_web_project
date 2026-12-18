@@ -342,6 +342,10 @@
     margin-right: 56px;
 }
 
+.hc-meeting-delete-action {
+    margin-inline-start: auto;
+}
+
 [dir="rtl"] .hc-meeting-action-bar {
     margin-right: 0;
     margin-left: 56px;
@@ -381,6 +385,37 @@
 
 .hc-meeting-scroll-up svg {
     transform: rotate(180deg);
+}
+
+@media (max-width: 767px) {
+    [dir] .hc-meeting-action-bar {
+        position: static;
+        margin-inline: 0;
+        margin-block-end: 32px;
+        padding: 12px;
+        gap: 8px;
+        backdrop-filter: none;
+    }
+
+    .hc-meeting-action-bar > .hc-btn {
+        flex: 1 1 8rem;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .hc-meeting-action-bar > .hc-btn + .hc-btn + .hc-meeting-delete-action {
+        flex-basis: 100%;
+    }
+
+    [dir] .hc-meeting-scroll-controls {
+        position: fixed;
+        z-index: 20;
+        left: auto;
+        right: auto;
+        inset-inline-end: 12px;
+        inset-block: auto calc(var(--bottombar-h, 0px) + 10px);
+        transform: none;
+    }
 }
 
 @media print {

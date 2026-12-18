@@ -5,12 +5,15 @@
     $columnFilters = $this->columnFilters(['date' => 'meeting_date', 'career' => 'career', 'city' => 'city', 'place' => 'place',
         'invited' => 'invited', 'attendance' => 'attended', 'absent' => 'absent', 'state' => 'record_state']);
     $columnFilters['state']['kind'] = 'select';
+    $careerFilter = $columnFilters['career'];
+    $columnFilters['career']['options'] = array_filter($careerFilter['options'],
+        fn (string $label) => preg_match('/^\s*\p{Pd}[\p{Pd}\s]*$/u', $label) !== 1);
 @endphp
 <div>
     <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8b: the shared one-row list bar (tabs by draft / final, search and ask, cities, filters). --}}
         <x-hc.list-bar :bar="$listBar" :export="true" :show-city-menu="false"
-            :individual-filter="$columnFilters['career']" :single-choice-filter="$columnFilters['state']"/>
+            :individual-filter="$careerFilter" :single-choice-filter="$columnFilters['state']"/>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($rows->total() === 0 && ! $this->columnFiltered())

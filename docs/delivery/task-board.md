@@ -2,6 +2,9 @@
 
 ## Profession Survey UX
 
+- Meeting list headcounts use the same alignment and sort indicators as the other columns in both languages. City selection is available under the City column, so the duplicate toolbar menu is hidden on this list.
+- The meeting list shows removable chips for individual cities and professions. The first three professions are visible and the +N button reveals the rest. The table and Filters drawer offer one status at a time: All, Draft or Final. Local changes pending browser verification.
+
 - The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
 - The Select2 picker uses the shared form control height and color tokens. Verification is paused at the user's request.
 - The meeting header groups fields side by side on wider screens and includes a searchable profession subcategory filter. The absent count remains calculated.

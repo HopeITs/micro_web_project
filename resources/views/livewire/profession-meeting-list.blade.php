@@ -2,12 +2,15 @@
     $locale = app()->getLocale();
     $headers = ['date' => __('field.meeting.date'), 'career' => __('field.meeting.career'), 'city' => __('staff.tasks.city'), 'place' => __('field.meeting.place'),
         'invited' => __('field.meeting.invited'), 'attendance' => __('field.meeting.attendance'), 'absent' => __('field.meeting.absent'), 'state' => __('field.meeting.state')];
-    $numeric = ['invited', 'attendance', 'absent'];
+    $columnFilters = $this->columnFilters(['date' => 'meeting_date', 'career' => 'career', 'city' => 'city', 'place' => 'place',
+        'invited' => 'invited', 'attendance' => 'attended', 'absent' => 'absent', 'state' => 'record_state']);
+    $columnFilters['state']['kind'] = 'select';
 @endphp
 <div>
     <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8b: the shared one-row list bar (tabs by draft / final, search and ask, cities, filters). --}}
-        <x-hc.list-bar :bar="$listBar" :export="true"/>
+        <x-hc.list-bar :bar="$listBar" :export="true" :show-city-menu="false"
+            :individual-filter="$columnFilters['career']" :single-choice-filter="$columnFilters['state']"/>
 
         <div class="hc-table-wrap" wire:loading.class="opacity-60">
             @if($rows->total() === 0 && ! $this->columnFiltered())
@@ -16,7 +19,7 @@
             <table class="hc-table" data-smart="off">
                 <thead><tr>
                     @foreach($headers as $key => $title)
-                        <th scope="col" @class(['num' => in_array($key, $numeric, true)]) aria-sort="{{ $sort === $key ? ($dir === 'desc' ? 'descending' : 'ascending') : 'none' }}" wire:key="th-{{ $key }}">
+                        <th scope="col" aria-sort="{{ $sort === $key ? ($dir === 'desc' ? 'descending' : 'ascending') : 'none' }}" wire:key="th-{{ $key }}">
                             <button type="button" class="hc-sort @if($sort === $key) is-sorted @endif" wire:click="sortBy('{{ $key }}')">
                                 <span>{{ $title }}</span>
                                 <span class="hc-sort-ind" aria-hidden="true">{{ $sort === $key ? ($dir === 'desc' ? '▼' : '▲') : '↕' }}</span>
@@ -25,8 +28,7 @@
                         </th>
                     @endforeach
                 </tr>
-                {{-- X7 T11a: a filter under each column, the drawer's filters (MeetingsSearchDataset fields; one state with the chips). --}}
-                <x-hc.col-filters :columns="array_keys($headers)" :filters="$this->columnFilters(['date' => 'meeting_date', 'career' => 'career', 'city' => 'city', 'place' => 'place', 'invited' => 'invited', 'attendance' => 'attended', 'absent' => 'absent', 'state' => 'record_state'])"/>
+                <x-hc.col-filters :columns="array_keys($headers)" :filters="$columnFilters"/>
                 </thead>
                 <tbody>
                 @if($rows->total() === 0)
@@ -35,7 +37,7 @@
                 @foreach($rows as $r)
                     <tr wire:key="meeting-{{ $r->id }}"><td class="num ltr"><a href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $r->id]) }}">{{ substr((string) $r->meeting_date, 0, 10) }}</a></td>
                         <td>{{ implode('، ', $r->careers) ?: '—' }}</td><td>{{ $r->city }}</td><td>{{ $r->place ?: '—' }}</td>
-                        <td class="num">{{ $r->invited_count ?? '—' }}</td><td class="num">{{ $r->attendance_count ?? '—' }}</td><td class="num">{{ $r->absence_count ?? '—' }}</td>
+                        <td>{{ $r->invited_count ?? '—' }}</td><td>{{ $r->attendance_count ?? '—' }}</td><td>{{ $r->absence_count ?? '—' }}</td>
                         <td><x-hc.badge>{{ $r->record_state === 'final' ? __('field.meeting.state_final') : __('field.meeting.state_draft') }}</x-hc.badge></td></tr>
                 @endforeach</tbody>
             </table>

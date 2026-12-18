@@ -107,7 +107,7 @@
                     :data-height="$chartHorizontal ? max(180, 70 + $chartRows->count() * 42) : 320"
                     :labels="$labels" :title="$chartQuestion->label" :datasets="$datasets" :percent="$chartUsesShares"/>
                 <div class="hc-table-wrap">
-                    <table class="hc-table">
+                    <table class="hc-table hc-meeting-count-table">
                         <thead><tr><th scope="col">{{ __('field.meeting.option') }}</th>
                             <th scope="col">{{ $countLabel }}</th>
                             @if($chartUsesShares)<th scope="col">{{ $shareLabel }}</th>@endif</tr></thead>
@@ -143,7 +143,11 @@
 
     <x-hc.card style="margin-block-end:16px"><h2 class="hc-h2">{{ __('field.meeting.per_career') }}</h2>
         @if($perCareer->isEmpty())<p class="muted">{{ __('field.meeting.report_none') }}</p>@else
-        <div class="hc-table-wrap"><table class="hc-table"><thead><tr><th>{{ __('field.meeting.career') }}</th><th>{{ __('field.meeting.stat_meetings') }}</th><th>{{ __('field.meeting.attendance') }}</th></tr></thead>
+        <div class="hc-table-wrap"><table class="hc-table hc-meeting-count-table"><thead><tr>
+            <th scope="col">{{ __('field.meeting.career') }}</th>
+            <th scope="col">{{ __('field.meeting.stat_meeting_count') }}</th>
+            <th scope="col">{{ __('field.meeting.stat_total_attendance') }}</th>
+        </tr></thead>
             <tbody>@foreach($perCareer as $r)<tr><td>{{ $r->label }}</td><td><span class="num">{{ $r->meetings }}</span></td><td><span class="num">{{ $r->attending }}</span></td></tr>@endforeach</tbody></table></div>@endif
     </x-hc.card>
 

@@ -31,21 +31,23 @@
         <canvas role="img" @if($title) aria-label="{{ $title }}" @endif></canvas>
     </div>
     {{-- The same numbers as text: read by screen readers, and what shows when scripts cannot run. --}}
-    <table class="sr-only">
-        @if($title)<caption>{{ $title }}</caption>@endif
-        <thead>
-            <tr>
-                <th scope="col">&nbsp;</th>
-                @foreach($series as $set)<th scope="col">{{ $set['label'] }}</th>@endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($labels as $i => $label)
+    <div class="sr-only">
+        <table>
+            @if($title)<caption>{{ $title }}</caption>@endif
+            <thead>
                 <tr>
-                    <th scope="row">{{ $label }}</th>
-                    @foreach($series as $set)<td>{{ $show($set['data'][$i] ?? null) }}</td>@endforeach
+                    <th scope="col">&nbsp;</th>
+                    @foreach($series as $set)<th scope="col">{{ $set['label'] }}</th>@endforeach
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach($labels as $i => $label)
+                    <tr>
+                        <th scope="row">{{ $label }}</th>
+                        @foreach($series as $set)<td>{{ $show($set['data'][$i] ?? null) }}</td>@endforeach
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </figure>

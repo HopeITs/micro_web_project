@@ -100,6 +100,12 @@
     row-gap: 12px;
 }
 
+.hc-meeting-report-filters .hc-meeting-report-date {
+    height: 40px;
+    min-height: 40px;
+    padding-block: 4px;
+}
+
 .hc-meeting-chart-card > .hc-card-body,
 .hc-meeting-report-section > .hc-card-body {
     display: grid;
@@ -109,6 +115,22 @@
 
 .hc-meeting-chart-card > .hc-card-body > .hc-chart + .hc-table-wrap {
     margin-block-start: 8px;
+}
+
+.hc-table.hc-meeting-count-table {
+    table-layout: fixed;
+}
+
+.hc-meeting-count-table thead th:not(:first-child) {
+    width: 25%;
+}
+
+.hc-table.hc-meeting-count-table :is(th, td):not(:first-child) {
+    text-align: center;
+}
+
+.hc-table.hc-meeting-count-table :is(th, td) {
+    overflow-wrap: anywhere;
 }
 
 [dir="rtl"] :is(.hc-meeting-details #m-date, .hc-meeting-report-date) {

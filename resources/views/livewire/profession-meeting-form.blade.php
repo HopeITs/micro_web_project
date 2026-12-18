@@ -188,8 +188,9 @@
                 <legend class="hc-label" style="font-weight:600">{{ $q->number }}. {{ $q->label }}</legend>
                 @if($q->answer_type === 'option_number')
                     @foreach($q->options as $o)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center">
-                            <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" aria-label="{{ $en && $o->name_en ? $o->name_en : $o->name_ar }}" wire:model.live.debounce.300ms="state.opt.{{ $o->id }}.n" @disabled($dis)>
+                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center" wire:key="meeting-count-option-{{ $o->id }}">
+                            <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" aria-label="{{ $en && $o->name_en ? $o->name_en : $o->name_ar }}" wire:model="state.opt.{{ $o->id }}.n"
+                                x-on:blur="if ($wire.validateAsFinal !== null) $wire.$commit()" @disabled($dis)>
                             <span>{{ $en && $o->name_en ? $o->name_en : $o->name_ar }}</span>
                             @if($o->has_details || $o->is_other)<input class="hc-input" style="flex:1;min-width:10rem" maxlength="255" placeholder="{{ __('field.meeting.details') }}" wire:model.blur="state.opt.{{ $o->id }}.text" @disabled($dis)>@endif
                         </div>

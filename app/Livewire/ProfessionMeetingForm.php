@@ -56,6 +56,13 @@ class ProfessionMeetingForm extends Component
             $this->city = $city;
             $this->state = $service->blank();
         }
+
+        // Keep each option's binding stable when server updates arrive while another option is being edited.
+        foreach ($service->catalog()['questions'] as $question) {
+            foreach ($question->options as $option) {
+                $this->state['opt'][$option->id] ??= ['on' => false, 'n' => '', 'text' => ''];
+            }
+        }
     }
 
     public function toggleCareer(int $career): void

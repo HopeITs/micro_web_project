@@ -94,6 +94,11 @@ return [
         ],
     ],
     'meeting' => [
+        'note_formatting' => [
+            'toolbar' => 'تنسيق الملاحظات', 'preview' => 'معاينة التنسيق',
+            'bold' => 'خط عريض', 'italic' => 'خط مائل', 'underline' => 'تسطير',
+            'bullets' => 'قائمة نقطية', 'numbers' => 'قائمة مرقّمة',
+        ],
         'numbered_list' => 'قائمة مرقّمة',
         'confirm_delete_row_action' => 'حذف السطر',
         'confirm_action' => 'تأكيد الإجراء', 'confirm_continue' => 'متابعة',

@@ -269,7 +269,7 @@
                 <span class="chev" aria-hidden="true">⌄</span>
             </summary>
             <div class="hc-section-body">
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-minutes-'.$section->id])
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id])
             </div>
         </details>
     </x-hc.card>
@@ -333,12 +333,9 @@
         <x-hc.card style="margin-block-end:16px">
             <div class="hc-meeting-minutes-review">
             @foreach($catalog['sections'] as $section)
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'review-minutes-'.$section->id])
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'review-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id, 'showPreview' => true])
             @endforeach
-                <div class="hc-field">
-                    <label class="hc-label" for="m-notes">{{ __('field.meeting.notes') }}</label>
-                    <textarea id="m-notes" class="hc-input" rows="3" wire:model="state.notes" @disabled($dis)></textarea>
-                </div>
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'm-notes', 'notesLabel' => __('field.meeting.notes'), 'notesField' => 'state.notes', 'showPreview' => true])
                 @if($meetingId)
                     <livewire:attachments-panel owner="meeting" :owner-id="$meetingId" :key="'meeting-attachments-'.$meetingId" />
                 @elseif($canManage)

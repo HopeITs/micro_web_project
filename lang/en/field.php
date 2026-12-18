@@ -94,6 +94,11 @@ return [
         ],
     ],
     'meeting' => [
+        'note_formatting' => [
+            'toolbar' => 'Note formatting', 'preview' => 'Formatted preview',
+            'bold' => 'Bold', 'italic' => 'Italic', 'underline' => 'Underline',
+            'bullets' => 'Bulleted list', 'numbers' => 'Numbered list',
+        ],
         'numbered_list' => 'Numbered list',
         'confirm_delete_row_action' => 'Delete row',
         'confirm_action' => 'Confirm action', 'confirm_continue' => 'Continue',

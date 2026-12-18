@@ -68,7 +68,7 @@
     <x-hc.card style="margin-block-end:16px"><h2 class="hc-h2">{{ __('field.meeting.per_career') }}</h2>
         @if($perCareer->isEmpty())<p class="muted">{{ __('field.meeting.report_none') }}</p>@else
         <div class="hc-table-wrap"><table class="hc-table"><thead><tr><th>{{ __('field.meeting.career') }}</th><th>{{ __('field.meeting.stat_meetings') }}</th><th>{{ __('field.meeting.attendance') }}</th></tr></thead>
-            <tbody>@foreach($perCareer as $r)<tr><td>{{ $r->label }}</td><td class="num">{{ $r->meetings }}</td><td class="num">{{ $r->attending }}</td></tr>@endforeach</tbody></table></div>@endif
+            <tbody>@foreach($perCareer as $r)<tr><td>{{ $r->label }}</td><td><span class="num">{{ $r->meetings }}</span></td><td><span class="num">{{ $r->attending }}</span></td></tr>@endforeach</tbody></table></div>@endif
     </x-hc.card>
 
     <x-hc.card style="margin-block-end:16px"><h2 class="hc-h2">{{ __('field.meeting.interests') }}</h2><p class="muted">{{ __('field.meeting.interests_hint') }}</p>
@@ -83,7 +83,7 @@
         @foreach($questions as $q)
             <details style="margin-block-end:8px"><summary><strong>{{ $q->number }}. {{ $q->label }}</strong></summary>
                 <div class="hc-table-wrap"><table class="hc-table"><thead><tr><th>{{ __('field.meeting.option') }}</th><th>{{ __('field.meeting.stat_meetings') }}</th>@if($q->counted)<th>{{ __('field.meeting.persons') }}</th>@endif</tr></thead>
-                    <tbody>@foreach($q->options as $o)<tr><td>{{ $o->label }}</td><td class="num">{{ $o->meetings }}</td>@if($q->counted)<td class="num">{{ $o->persons }}</td>@endif</tr>@endforeach</tbody></table></div></details>
+                    <tbody>@foreach($q->options as $o)<tr><td>{{ $o->label }}</td><td><span class="num">{{ $o->meetings }}</span></td>@if($q->counted)<td><span class="num">{{ $o->persons }}</span></td>@endif</tr>@endforeach</tbody></table></div></details>
         @endforeach
     </x-hc.card>
 </div>

@@ -125,6 +125,13 @@
     border-block-start: 1px solid var(--line);
 }
 
+.hc-toolbar.hc-meeting-export-actions {
+    justify-content: flex-start;
+    gap: 8px;
+    margin-block-end: 12px;
+    padding-inline: 0;
+}
+
 .hc-meeting-choice-row {
     display: grid;
     align-items: center;
@@ -141,6 +148,10 @@
         display: grid;
         grid-template-columns: fit-content(22rem) minmax(0, 1fr);
         column-gap: 8px;
+    }
+
+    .hc-meeting-choices-with-long-labels {
+        grid-template-columns: fit-content(70%) minmax(0, 1fr);
     }
 
     .hc-meeting-choice-row {

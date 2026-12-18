@@ -148,7 +148,7 @@
     </template>
     @if($notice)<x-hc.alert type="success" style="margin-block-end:16px">{{ $notice }}</x-hc.alert>@endif
     @if($locked && $meetingId)
-        <div class="hc-toolbar" style="margin-block-end:12px;gap:8px">
+        <div class="hc-toolbar hc-meeting-export-actions">
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.print', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'minutes'])" target="_blank">{{ __('paper_meeting.print_minutes') }}</x-hc.button>
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.print', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'survey'])" target="_blank">{{ __('paper_meeting.print_survey') }}</x-hc.button>
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.word', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'minutes'])">{{ __('paper_meeting.word_minutes') }}</x-hc.button>
@@ -274,7 +274,7 @@
                         </div>
                     @endforeach
                 @elseif($q->answer_type === 'multi_option')
-                    <div class="hc-meeting-choices">
+                    <div @class(['hc-meeting-choices', 'hc-meeting-choices-with-long-labels' => (int) $q->number === 9])>
                     @foreach($q->options as $o)
                         <div @class(['hc-meeting-choice-row', 'hc-meeting-choice-other' => (int) $q->number === 4 && $o->is_other])>
                             <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" wire:model.live="state.opt.{{ $o->id }}.on" @disabled($dis) style="width:20px;height:20px"> {{ $en && $o->name_en ? $o->name_en : $o->name_ar }}</label>

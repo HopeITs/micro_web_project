@@ -7,7 +7,7 @@
     $att = array_map(fn ($r) => ['project' => $r['project'], 'name' => $r['name'], 'speciality' => $r['speciality']], $s['attendees']);
 @endphp
 <x-paper.document :title="$title" :back="$back">
-<x-paper.page :city="$d['city']['code']">
+<x-paper.page :contact-footer="false">
     <div class="p-title">{{ $L('minutes_title') }}</div>
     <div class="row" style="--c:1"><x-paper.field :label="$L('careers')" :value="implode('، ', $d['careers'])"/></div>
     <div class="row"><x-paper.field :label="$L('date')" :value="$d['date']"/><x-paper.field :label="$L('place')" :value="$d['place']"/></div>

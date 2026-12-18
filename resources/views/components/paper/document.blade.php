@@ -1,5 +1,5 @@
 {{-- M4.20 print engine: the standalone A4 document every official paper prints in (letterhead and footer per page come from paper.page). --}}
-@props(['title', 'back' => null, 'print' => null])
+@props(['title', 'back' => null, 'print' => null, 'printLabel' => null])
 @php($ar = app()->isLocale('ar'))
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" dir="{{ $ar ? 'rtl' : 'ltr' }}">
@@ -63,11 +63,12 @@
             .frame > tfoot .pg { display: none; }
         }
     </style>
+    {{ $styles ?? '' }}
 </head>
 <body>
 @if($back || $print !== false)
     <div class="toolbar">
-        @if($print !== false)<button type="button" onclick="window.print()">{{ __('papers.print') }}</button>@endif
+        @if($print !== false)<button type="button" onclick="window.print()">{{ $printLabel ?? __('papers.print') }}</button>@endif
         @if($back)<a href="{{ $back }}">{{ __('papers.back') }}</a>@endif
         <span class="title">{{ $title }}</span>
     </div>

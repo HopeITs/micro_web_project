@@ -13,7 +13,7 @@ final class MeetingWord
         $L = fn (string $key) => __('paper_meeting.'.$key);
         $s = $d['state'];
         $en = (bool) $d['en'];
-        $w = new DocxWriter(! $en, $d['city']['code']);
+        $w = new DocxWriter(! $en);
         $name = fn ($o) => $en && $o->name_en ? $o->name_en : $o->name_ar;
         $minutes = $d['kind'] === 'minutes';
 

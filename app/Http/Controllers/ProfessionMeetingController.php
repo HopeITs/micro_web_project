@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\Field\ProfessionMeetingService;
+use App\Services\Papers\MeetingStatisticsPaper;
 use App\Services\Reports\TableExport;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -43,12 +44,7 @@ final class ProfessionMeetingController
     /** Download the full filtered report or the selected chart's data and written details. */
     public function export(Request $request, string $locale, ProfessionMeetingService $meetings, TableExport $export): StreamedResponse
     {
-        $filters = $request->validate([
-            'cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'years' => ['sometimes', 'array', 'max:40'], 'years.*' => ['integer', 'between:2000,'.(now()->year + 5)],
-            'careers' => ['sometimes', 'array', 'max:60'], 'careers.*' => ['integer', 'min:1'],
-            'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
-            'question' => ['sometimes', 'integer', 'min:1'],
-        ]);
+        $filters = $this->reportFilters($request);
         $report = $meetings->report($request->user(), $filters);
         $rightToLeft = app()->isLocale('ar');
         if (isset($filters['question'])) {
@@ -106,5 +102,23 @@ final class ProfessionMeetingController
             __('field.meeting.chart_measure'), __('field.meeting.count'), __('field.meeting.chart_percentage'), __('field.meeting.details')];
 
         return $export->stream('xlsx', 'profession-meetings-report', $headings, $rows, [2, 3, 9, 10], $rightToLeft);
+    }
+
+    public function printReport(Request $request, string $locale, ProfessionMeetingService $meetings, MeetingStatisticsPaper $paper): View
+    {
+        $filters = $this->reportFilters($request);
+        $report = $meetings->report($request->user(), $filters);
+
+        return view('papers.meeting-statistics', $paper->build($report, $filters));
+    }
+
+    private function reportFilters(Request $request): array
+    {
+        return $request->validate([
+            'cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'years' => ['sometimes', 'array', 'max:40'], 'years.*' => ['integer', 'between:2000,'.(now()->year + 5)],
+            'careers' => ['sometimes', 'array', 'max:60'], 'careers.*' => ['integer', 'min:1'],
+            'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
+            'question' => ['sometimes', 'integer', 'min:1'],
+        ]);
     }
 }

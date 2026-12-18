@@ -15,7 +15,7 @@ final class DocxWriter
 
     private const PAGE_WIDTH = 10546; // A4 with 12 mm margins on each side, in twips.
 
-    public function __construct(private bool $rtl, private string $cityCode) {}
+    public function __construct(private bool $rtl) {}
 
     private static function esc(string $text): string
     {
@@ -174,14 +174,11 @@ final class DocxWriter
 
     private function footer(string $ns): string
     {
-        $footer = PaperCity::footer($this->cityCode);
-        $line = $this->run('Address: ', true, 17, 'BE1F24', false).$this->run($footer['address'].'   ', size: 17, rtl: false)
-            .$this->run('Mobile: ', true, 17, 'BE1F24', false).$this->run($footer['mobile'], size: 17, rtl: false);
         $pages = $this->run('PAGE: ', size: 14, color: '6D6E71', rtl: false).'<w:fldSimple w:instr="PAGE"/>'
             .$this->run('/', size: 14, color: '6D6E71', rtl: false).'<w:fldSimple w:instr="NUMPAGES"/>';
         $paragraph = '<w:p><w:pPr><w:bidi w:val="0"/><w:spacing w:after="36"/><w:jc w:val="center"/></w:pPr>';
 
-        return '<w:ftr '.$ns.'>'.$paragraph.$line.'</w:p>'.$paragraph.$pages.'</w:p></w:ftr>';
+        return '<w:ftr '.$ns.'>'.$paragraph.$pages.'</w:p></w:ftr>';
     }
 
     /** The .docx bytes. */

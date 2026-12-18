@@ -18,19 +18,24 @@
     <div class="hc-page-head"><div><h1>{{ __('field.meeting.report') }}</h1><p>{{ __('field.meeting.report_intro') }}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
             <x-hc.button variant="secondary" icon="arrow" :href="route('meetings.index', ['locale' => $locale])">{{ __('field.meeting.back') }}</x-hc.button>
-            <div class="hc-filter-add" x-data="{ open: false }" x-on:click.outside="open = false"
-                x-on:keydown.escape.stop="if (open) { open = false; $refs.trigger.focus() }">
-                <x-hc.button type="button" variant="secondary" icon="download" x-ref="trigger"
-                    aria-controls="meeting-export-options" x-bind:aria-expanded="open" x-on:click="open = !open">{{ __('field.meeting.export') }}</x-hc.button>
-                <div class="hc-dropdown" id="meeting-export-options" x-show="open" x-cloak>
-                    @if($chartQuestion)
-                        <a href="{{ route('meetings.report.export', ['locale' => $locale, 'question' => $chartQuestion->number] + $exportQuery) }}" download
-                            x-on:click="open = false">{{ __('field.meeting.export_question') }}</a>
-                    @endif
-                    <a href="{{ route('meetings.report.export', ['locale' => $locale] + $exportQuery) }}" download
-                        x-on:click="open = false">{{ __('field.meeting.export_full_report') }}</a>
+            @foreach(['excel' => 'meetings.report.export', 'pdf' => 'meetings.report.print'] as $format => $exportRoute)
+                @php
+                    $exportQuestion = $format === 'pdf' ? $reportQuestion : $chartQuestion;
+                @endphp
+                <div class="hc-filter-add" x-data="{ open: false }" x-on:click.outside="open = false"
+                    x-on:keydown.escape.stop="if (open) { open = false; $refs.trigger.focus() }">
+                    <x-hc.button type="button" variant="secondary" :icon="$format === 'pdf' ? 'file' : 'download'" x-ref="trigger"
+                        aria-controls="meeting-export-{{ $format }}" x-bind:aria-expanded="open" x-on:click="open = !open">{{ __('field.meeting.'.($format === 'pdf' ? 'export_pdf' : 'export')) }}</x-hc.button>
+                    <div class="hc-dropdown" id="meeting-export-{{ $format }}" x-show="open" x-cloak>
+                        @foreach(['export_question' => $exportQuestion ? ['question' => $exportQuestion->number] : null, 'export_full_report' => []] as $label => $selection)
+                            @continue($selection === null)
+                            <a href="{{ route($exportRoute, ['locale' => $locale] + $selection + $exportQuery) }}"
+                                @if($format === 'pdf') target="_blank" rel="noopener" @else download @endif
+                                x-on:click="open = false">{{ __('field.meeting.'.$label) }}</a>
+                        @endforeach
+                    </div>
                 </div>
-            </div>
+            @endforeach
         </div></div>
 
     <x-hc.card style="margin-block-end:16px">
@@ -86,19 +91,21 @@
     @if($drafts > 0)<x-hc.alert type="info" style="margin-block-end:16px">{{ __('field.meeting.drafts_note', ['count' => $drafts]) }}</x-hc.alert>@endif
 
     <x-hc.card class="hc-meeting-chart-card" style="margin-block-end:16px">
-        <h2 class="hc-h2">{{ __('field.meeting.answer_chart') }}</h2>
-        @if($chartQuestion)
+        <h2 class="hc-h2">{{ __('field.meeting.question_results') }}</h2>
+        @if($reportQuestion)
             <label class="hc-field">
                 <span>{{ __('field.meeting.chart_question') }}</span>
-                <select class="hc-select" wire:key="report-question-{{ $chartQuestion->number }}"
+                <select class="hc-select" wire:key="report-question-{{ $reportQuestion->number }}"
                     x-on:change="$wire.set('question', Number($el.value))">
-                    @foreach($chartQuestions as $question)
-                        <option value="{{ $question->number }}" @selected($question->number === $chartQuestion->number)>
+                    @foreach($reportQuestions as $question)
+                        <option value="{{ $question->number }}" @selected($question->number === $reportQuestion->number)>
                             {{ $question->number }}. {{ $question->label }}
                         </option>
                     @endforeach
                 </select>
             </label>
+        @endif
+        @if($chartQuestion)
             <label class="hc-field">
                 <span>{{ __('report_builder.chart_type') }}</span>
                 <select class="hc-select" wire:model.live="chartStyle">
@@ -148,6 +155,8 @@
                     </table></div>
                 </details>
             @endif
+        @elseif($reportQuestion)
+            <p class="hc-hint">{{ __('field.meeting.pdf_written_answers_hint') }}</p>
         @else
             <p class="hc-hint">{{ __('field.meeting.chart_no_questions') }}</p>
         @endif

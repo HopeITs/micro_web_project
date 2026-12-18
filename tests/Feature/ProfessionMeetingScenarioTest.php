@@ -237,6 +237,8 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertSame($project->display, $report['interests'][0]->people[0]->project);
         $page->assertSee('مشارك أول');
         $this->get('/en/profession-meetings/report?year='.now()->year)->assertOk()->assertSee('Statistics and interests');
+        $this->get('/ar/profession-meetings/report/print')->assertOk()->assertSee('تقرير إحصاءات لقاءات المهن')->assertSee('ماركة أ');
+        $this->get('/ar/profession-meetings/report/print?question=8')->assertOk()->assertSee('حزيران')->assertSee('آب');
         $this->get('/ar/profession-meetings?state=draft')->assertOk();
     }
 

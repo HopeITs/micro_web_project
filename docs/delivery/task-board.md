@@ -13,6 +13,9 @@
 - Meeting Statistics aligns the date controls with the filter row and right-aligns the date text in Arabic. Charts combine the selected cities, with individual cities available through the filter. Removed both stacked chart options and increased spacing around the controls, chart results and section rows.
 - Locally browser-checked in Arabic and English: chart styles, checkbox shares, competition reasons, challenge solutions, participation counts, city/year/profession/date filters, empty results and responsive layout. Fixed horizontal scrolling caused by the accessible chart table and rechecked both languages. The filtered Excel link included the date, but the browser did not confirm the download.
 - The Meeting Statistics Excel menu exports either the current question or the full report. Both use the active filters and the chart's counts and percentages. The downloads include competition reasons, challenge solutions and participation details where applicable.
+- The Meeting Statistics PDF menu opens a Hope Center A4 report for the current question or the full filtered report. It includes the report scope, totals, charts and exact values, written details where available, and participation records. The browser's Print / Save as PDF dialog handles the file. Verification is pending.
+- The PDF also includes free-text answers, seasons, brands and equipment grouped by meeting. The question selector makes these available in the current-question PDF as well as the full report.
+- The meeting statistics PDF and the survey and minutes print and Word exports omit the address and phone footer.
 - Meeting list rows open the meeting on click. The date remains a keyboard-accessible link, including a placeholder link for undated drafts.
 
 - The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.

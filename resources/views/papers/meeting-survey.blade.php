@@ -11,7 +11,7 @@
 @endphp
 <x-paper.document :title="$title" :back="$back">
 @foreach($d['sections'] as $i => $section)
-<x-paper.page :city="$d['city']['code']">
+<x-paper.page :contact-footer="false">
     @if($i === 0)
         <div class="p-title">{{ $L('survey_title') }}</div>
         <div class="row" style="--c:1"><x-paper.field :label="$L('careers')" :value="implode('، ', $d['careers'])"/></div>

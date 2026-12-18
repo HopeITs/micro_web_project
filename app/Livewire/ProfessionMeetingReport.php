@@ -80,7 +80,10 @@ class ProfessionMeetingReport extends Component
         }
         $data = $meetings->report(auth()->user(), $filters);
         $chartQuestions = $data['chartQuestions'];
-        $chartQuestion = $chartQuestions->firstWhere('number', $this->question) ?? $chartQuestions->first();
+        $writtenQuestions = $data['writtenQuestions'];
+        $reportQuestions = $chartQuestions->concat($writtenQuestions)->sortBy('number')->values();
+        $reportQuestion = $reportQuestions->firstWhere('number', $this->question) ?? $reportQuestions->first();
+        $chartQuestion = $chartQuestions->firstWhere('number', $reportQuestion?->number);
         $metric = $chartQuestion?->metric;
         $chartRows = $chartQuestion?->options ?? collect();
         $chartTotal = $chartRows->sum('count');
@@ -97,7 +100,7 @@ class ProfessionMeetingReport extends Component
             'chosenCities' => array_values(array_intersect(array_map('intval', $this->cities), $allowed)),
             'chosenYears' => array_map('intval', $this->years), 'chosenCareers' => array_map('intval', $this->careers),
             'exportQuery' => $filters,
-            'chartQuestions' => $chartQuestions, 'chartQuestion' => $chartQuestion, 'chartRows' => $chartRows,
+            'reportQuestions' => $reportQuestions, 'reportQuestion' => $reportQuestion, 'chartQuestion' => $chartQuestion, 'chartRows' => $chartRows,
             'chartMetric' => $metric, 'chartHasAnswers' => $chartTotal > 0, 'chartUsesShares' => $chartUsesShares,
             'chartStyles' => array_keys(self::CHART_STYLES), 'chartStyle' => $chartStyle,
             'chartType' => $chartType, 'chartHorizontal' => $chartHorizontal,

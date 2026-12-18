@@ -810,6 +810,16 @@ final class ProfessionMeetingService
         return ['permitted' => $permitted, 'totals' => $totals, 'drafts' => $drafts, 'questions' => $questions, 'interests' => $interests, 'perCareer' => $perCareer,
             'careers' => DB::table('careers')->where('is_active', 1)->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
             'years' => $this->years($all),
+            'scopeCities' => $permitted->whereIn('id', $ids),
+            'meetingIds' => $in === [0] ? [] : $in,
+            'writtenQuestions' => $catalog['questions']->filter(fn ($question) => in_array($question->answer_type, ['text', 'season_table', 'brand_table', 'equipment_table'], true))
+                ->map(fn ($question) => (object) [
+                    'id' => (int) $question->id, 'number' => (int) $question->number, 'label' => $question->label, 'type' => $question->answer_type,
+                ])->values(),
+            'surveySections' => $catalog['sections']->map(fn ($section) => [
+                'label' => $section->label,
+                'questions' => $section->questions->pluck('number')->map(fn ($number) => (int) $number)->all(),
+            ]),
             'chartQuestions' => $this->reportCharts($catalog['questions'], $questions, $people, $in)];
     }
 

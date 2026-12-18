@@ -205,7 +205,7 @@
                     @endforeach
                     </div>
                 @elseif($q->answer_type === 'text')
-                    <textarea class="hc-input" rows="3" wire:model.blur="state.tx.{{ $q->id }}" @disabled($dis)></textarea>
+                    @include('livewire.partials.meeting-text-answer')
                 @elseif($q->answer_type === 'competition')
                     <div class="hc-meeting-competition">
                         @foreach($levels as $order => $level)

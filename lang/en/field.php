@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'numbered_list' => 'Numbered list',
         'confirm_delete_row_action' => 'Delete row',
         'confirm_action' => 'Confirm action', 'confirm_continue' => 'Continue',
         'default_challenges' => [

@@ -118,7 +118,14 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'profession_meetings.saved')->where('subject_id', $meeting->id)->exists());
 
         // Final: an incomplete draft is refused with the reasons, nothing becomes final.
-        $page = Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->call('saveFinal')->assertHasErrors();
+        $fields = app(ProfessionMeetingService::class)->catalog()['questions']->mapWithKeys(fn ($q) => [
+            (int) $q->number => match ((int) $q->number) {
+                6 => 'competition', 8 => 'season', 10 => 'brands', 12 => 'equipment', 16 => 'challenge', default => 'question'.$q->id,
+            },
+        ]);
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->call('saveFinal')
+            ->assertHasErrors($fields->only(range(1, 18))->values()->all())
+            ->assertHasNoErrors($fields->only(range(19, 22))->values()->all());
         $this->assertSame('draft', DB::table('profession_meetings')->where('id', $meeting->id)->value('record_state'));
 
         // Invalid numeric values are still refused.

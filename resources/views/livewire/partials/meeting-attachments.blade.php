@@ -1,8 +1,6 @@
 <section class="hc-meeting-attachments" id="attachments" aria-labelledby="meeting-attachments-title"
     x-data="{ fileToDelete: null, deleting: false }">
     <h3 class="hc-h2" id="meeting-attachments-title">{{ __('field.meeting.minutes_attachments') }}</h3>
-    @if($message !== '')<x-hc.alert type="success">{{ $message }}</x-hc.alert>@endif
-
     @if($rows->isEmpty())
         <p class="hc-hint">{{ __('attachments.empty') }}</p>
     @else
@@ -46,8 +44,9 @@
                 if (deleting || fileToDelete === null) return;
                 deleting = true;
                 try {
-                    await $wire.delete(fileToDelete);
+                    const message = await $wire.delete(fileToDelete);
                     $refs.deleteDialog.close();
+                    if (message) $dispatch('meeting-attachment-notice', { message });
                 } finally {
                     deleting = false;
                 }
@@ -56,7 +55,11 @@
 
     @if($canUploadMinutes)
         @php($filesError = $errors->first('files') ?: $errors->first('files.*'))
-        <form wire:submit="saveFiles" class="hc-attach" x-data="attachDrop" x-on:dragover.prevent x-on:drop.prevent
+        <form class="hc-attach" x-data="attachDrop" x-on:dragover.prevent x-on:drop.prevent
+            x-on:submit.prevent="
+                const message = await $wire.saveFiles();
+                if (message) $dispatch('meeting-attachment-notice', { message });
+            "
             x-on:livewire-upload-start="start()" x-on:livewire-upload-progress="progress = $event.detail.progress"
             x-on:livewire-upload-finish="stop()" x-on:livewire-upload-error="stop()" x-on:livewire-upload-cancel="stop()">
             @include('livewire.partials.attachment-drop-zone', ['chooseFilesLabel' => __('field.meeting.minutes_attachments_add')])

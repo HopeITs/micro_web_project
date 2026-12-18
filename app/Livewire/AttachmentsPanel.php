@@ -92,7 +92,7 @@ class AttachmentsPanel extends Component
         }
     }
 
-    public function saveFiles(): void
+    public function saveFiles(): ?string
     {
         $ids = [];
         $ok = $this->attempt(function () use (&$ids) {
@@ -103,9 +103,13 @@ class AttachmentsPanel extends Component
         }, 'files');
         if ($ok) {
             $this->files = [];
-            $this->message = trans_choice('attachments.saved', count($ids), ['count' => count($ids)]);
+            $message = trans_choice('attachments.saved', count($ids), ['count' => count($ids)]);
             $this->announce();
+
+            return $this->successMessage($message);
         }
+
+        return null;
     }
 
     public function updatedPhoto(): void
@@ -125,11 +129,23 @@ class AttachmentsPanel extends Component
         $this->files = array_values($this->files);
     }
 
-    public function delete(int $id): void
+    public function delete(int $id): ?string
     {
         app(AttachmentService::class)->delete(auth()->user(), $id);
-        $this->message = __('attachments.deleted');
         $this->announce();
+
+        return $this->successMessage(__('attachments.deleted'));
+    }
+
+    private function successMessage(string $message): ?string
+    {
+        if ($this->owner === 'meeting') {
+            return $message;
+        }
+
+        $this->message = $message;
+
+        return null;
     }
 
     public function render(AttachmentService $service): View

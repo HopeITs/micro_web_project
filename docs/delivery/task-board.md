@@ -6,6 +6,7 @@
 - The meeting list shows removable chips for individual cities and professions. The first three professions are visible and the +N button reveals the rest. The table and Filters drawer offer one status at a time: All, Draft or Final. Local changes pending browser verification.
 - Adjusted the meeting export button alignment, aligned statistics counts with their column headers, and gave Question 9 labels more room on wider screens. Verification is paused at the user's request.
 - Updated the survey and minutes Word exports to use the print letterhead, city footer, grouped fields, colored section bars, ruled writing areas, and matching table proportions. The survey starts each section on a new page. Visual verification in Word is pending.
+- Meeting saves, no-change notices, and successful attachment uploads and deletions use the same toast with a three-second countdown. Browser verification is pending.
 
 - The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
 - The Select2 picker uses the shared form control height and color tokens. Verification is paused at the user's request.

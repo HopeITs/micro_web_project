@@ -17,10 +17,12 @@
         saveMessageY: null,
         alignSaveMessage() {
             if (!this.saveMessage) return;
-            const panel = this.$refs.savePanel.getBoundingClientRect();
+            const panel = this.$refs.savePanel?.getBoundingClientRect();
+            if (!panel) return;
             this.saveMessageY = panel.top + panel.height / 2;
         },
         showSaveMessage(detail) {
+            const duration = 3000;
             if (detail.url) window.history.replaceState(window.history.state, '', detail.url);
             if (detail.languageUrl) document.querySelector('[data-language-switch]')?.setAttribute('href', detail.languageUrl);
             if (detail.savedState) this.savedState = JSON.stringify(detail.savedState);
@@ -28,14 +30,14 @@
             this.saveMessage = detail.message;
             this.alignSaveMessage();
             window.clearTimeout(this.saveMessageTimer);
-            this.saveMessageTimer = window.setTimeout(() => { this.saveMessage = ''; }, 5000);
+            this.saveMessageTimer = window.setTimeout(() => { this.saveMessage = ''; }, duration);
             this.$nextTick(() => {
                 this.alignSaveMessage();
                 const line = document.getElementById('meeting-save-progress');
                 if (!line) return;
                 line.getAnimations().forEach(animation => animation.cancel());
                 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                    line.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 5000, fill: 'forwards' });
+                    line.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration, fill: 'forwards' });
                 }
             });
         },
@@ -67,10 +69,11 @@
             action?.();
         }
     }"
+    x-on:meeting-attachment-notice.window="showSaveMessage($event.detail)"
+    x-on:scroll.window.passive="alignSaveMessage()"
+    x-on:resize.window="alignSaveMessage()"
     @if($canManage)
         x-on:meeting-saved="showSaveMessage($event.detail)"
-        x-on:scroll.window.passive="alignSaveMessage()"
-        x-on:resize.window="alignSaveMessage()"
         data-language-confirm="{{ __('field.meeting.language_unsaved') }}"
         data-leave-confirm="{{ __('field.meeting.leave_unsaved') }}"
         data-discard-label="{{ __('field.meeting.discard_changes') }}"

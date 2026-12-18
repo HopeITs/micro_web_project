@@ -143,16 +143,28 @@ class ProfessionMeetingForm extends Component
     private function persist(bool $final): void
     {
         $this->resetErrorBag();
+        $creating = $this->meetingId === null;
         try {
-            $id = app(ProfessionMeetingService::class)->save(auth()->user(), $this->meetingId, $this->meetingId === null ? $this->city : null, $this->state, $final, $this->version);
+            [$id, $version] = DB::transaction(function () use ($final) {
+                $id = app(ProfessionMeetingService::class)->save(auth()->user(), $this->meetingId, $this->meetingId === null ? $this->city : null, $this->state, $final, $this->version);
+
+                return [$id, (string) DB::table('profession_meetings')->where('id', $id)->value('updated_at')];
+            });
         } catch (ValidationException $error) {
             $this->validateAsFinal = $final;
             $this->dispatch('meeting-validation-failed');
 
             throw $error;
         }
-        session()->flash('status', __($final ? 'field.meeting.saved_final' : 'field.meeting.saved_draft'));
-        $this->redirectRoute('meetings.show', ['locale' => app()->getLocale(), 'meeting' => $id], navigate: false);
+        $this->meetingId = $id;
+        $this->version = $version;
+        $this->locked = $final;
+        $this->validateAsFinal = null;
+        $this->dispatch('meeting-saved',
+            message: __($final ? 'field.meeting.saved_final' : 'field.meeting.saved_draft'),
+            url: $creating ? route('meetings.show', ['locale' => app()->getLocale(), 'meeting' => $id], absolute: false) : null,
+            savedState: $this->state,
+        );
     }
 
     public function reopen(): void

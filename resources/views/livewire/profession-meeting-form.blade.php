@@ -7,6 +7,34 @@
     x-data="{
         panel: 'survey',
         savedState: JSON.stringify($wire.state),
+        saveMessage: '',
+        saveMessageTimer: null,
+        saveMessageY: null,
+        alignSaveMessage() {
+            if (!this.saveMessage) return;
+            const panel = this.$refs.savePanel.getBoundingClientRect();
+            this.saveMessageY = panel.top + panel.height / 2;
+        },
+        showSaveMessage(detail) {
+            if (detail.url) window.history.replaceState(window.history.state, '', detail.url);
+            this.savedState = JSON.stringify(detail.savedState);
+            this.saveMessage = detail.message;
+            this.alignSaveMessage();
+            window.clearTimeout(this.saveMessageTimer);
+            this.saveMessageTimer = window.setTimeout(() => { this.saveMessage = ''; }, 5000);
+            this.$nextTick(() => {
+                this.alignSaveMessage();
+                const line = document.getElementById('meeting-save-progress');
+                if (!line) return;
+                line.getAnimations().forEach(animation => animation.cancel());
+                if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    line.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 5000, fill: 'forwards' });
+                }
+            });
+        },
+        destroy() {
+            window.clearTimeout(this.saveMessageTimer);
+        },
         confirmationMessage: '',
         confirmationLabel: '',
         confirmationAction: null,
@@ -24,6 +52,9 @@
         }
     }"
     @if($canManage)
+        x-on:meeting-saved="showSaveMessage($event.detail)"
+        x-on:scroll.window.passive="alignSaveMessage()"
+        x-on:resize.window="alignSaveMessage()"
         data-language-confirm="{{ __('field.meeting.language_unsaved') }}"
         x-on:input.capture="
             const field = $event.target;
@@ -68,6 +99,15 @@
             <x-hc.button type="button" x-on:click="proceed()"><span x-text="confirmationLabel"></span></x-hc.button>
         </div>
     </dialog>
+    <span class="sr-only" role="status" x-text="saveMessage"></span>
+    <template x-teleport="body">
+        <div class="hc-meeting-save-toast" x-show="saveMessage" x-cloak aria-hidden="true"
+            x-bind:style="saveMessageY === null ? {} : { '--meeting-toast-y': saveMessageY + 'px' }">
+            <span class="hc-meeting-save-icon"><x-hc.icon name="check" :size="18"/></span>
+            <span x-text="saveMessage"></span>
+            <span class="hc-meeting-save-progress" id="meeting-save-progress"></span>
+        </div>
+    </template>
     @if($notice)<x-hc.alert type="success" style="margin-block-end:16px">{{ $notice }}</x-hc.alert>@endif
     @if($locked && $meetingId)
         <div class="hc-toolbar" style="margin-block-end:12px;gap:8px">
@@ -349,7 +389,7 @@
     </div>
     </div>
 
-    <div class="hc-action-bar hc-meeting-action-bar">
+    <div class="hc-action-bar hc-meeting-action-bar" x-ref="savePanel">
         @if($canManage)
             @if(! $locked)<x-hc.button type="button" variant="secondary" icon="check" wire:click="saveDraft" wire:loading.attr="disabled">{{ __('field.meeting.save_draft') }}</x-hc.button>@endif
             @if($locked)

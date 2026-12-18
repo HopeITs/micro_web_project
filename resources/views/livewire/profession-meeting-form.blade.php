@@ -12,6 +12,7 @@
             return !this.leavingWithPermission && JSON.stringify(this.$wire.state) !== this.savedState;
         },
         saveMessage: '',
+        saveMessageIsInfo: false,
         saveMessageTimer: null,
         saveMessageY: null,
         alignSaveMessage() {
@@ -21,7 +22,8 @@
         },
         showSaveMessage(detail) {
             if (detail.url) window.history.replaceState(window.history.state, '', detail.url);
-            this.savedState = JSON.stringify(detail.savedState);
+            if (detail.savedState) this.savedState = JSON.stringify(detail.savedState);
+            this.saveMessageIsInfo = detail.info ?? false;
             this.saveMessage = detail.message;
             this.alignSaveMessage();
             window.clearTimeout(this.saveMessageTimer);
@@ -35,6 +37,13 @@
                     line.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 5000, fill: 'forwards' });
                 }
             });
+        },
+        saveIfChanged(final, noChangesMessage) {
+            if (this.$wire.meetingId !== null && !this.hasUnsavedChanges()) {
+                this.showSaveMessage({ message: noChangesMessage, info: true });
+                return;
+            }
+            return final ? this.$wire.saveFinal() : this.$wire.saveDraft();
         },
         destroy() {
             window.clearTimeout(this.saveMessageTimer);
@@ -130,7 +139,8 @@
     <template x-teleport="body">
         <div class="hc-meeting-save-toast" x-show="saveMessage" x-cloak aria-hidden="true"
             x-bind:style="saveMessageY === null ? {} : { '--meeting-toast-y': saveMessageY + 'px' }">
-            <span class="hc-meeting-save-icon"><x-hc.icon name="check" :size="18"/></span>
+            <span class="hc-meeting-save-icon" x-show="!saveMessageIsInfo"><x-hc.icon name="check" :size="18"/></span>
+            <span class="hc-meeting-save-icon" x-show="saveMessageIsInfo"><x-hc.icon name="info" :size="18"/></span>
             <span x-text="saveMessage"></span>
             <span class="hc-meeting-save-progress" id="meeting-save-progress"></span>
         </div>
@@ -418,9 +428,13 @@
 
     <div class="hc-action-bar hc-meeting-action-bar" x-ref="savePanel">
         @if($canManage)
-            @if(! $locked)<x-hc.button type="button" variant="secondary" icon="check" wire:click="saveDraft" wire:loading.attr="disabled">{{ __('field.meeting.save_draft') }}</x-hc.button>@endif
+            @if(! $locked)
+                <x-hc.button type="button" variant="secondary" icon="check" :data-no-changes="__('field.meeting.no_changes_to_save')"
+                    x-on:click="saveIfChanged(false, $el.dataset.noChanges)" wire:loading.attr="disabled" wire:target="saveDraft,saveFinal">{{ __('field.meeting.save_draft') }}</x-hc.button>
+            @endif
             @if($locked)
-                <x-hc.button type="button" icon="check" wire:click="saveFinal" wire:loading.attr="disabled">{{ __('field.meeting.save_changes') }}</x-hc.button>
+                <x-hc.button type="button" icon="check" :data-no-changes="__('field.meeting.no_changes_to_save')"
+                    x-on:click="saveIfChanged(true, $el.dataset.noChanges)" wire:loading.attr="disabled" wire:target="saveFinal">{{ __('field.meeting.save_changes') }}</x-hc.button>
             @else
                 <x-hc.button type="button" icon="check" data-confirm-message="{{ __('field.meeting.final_confirm') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.saveFinal())" wire:loading.attr="disabled">{{ __('field.meeting.save_final') }}</x-hc.button>
             @endif

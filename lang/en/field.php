@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'no_changes_to_save' => 'No changes to save.',
         'note_formatting' => [
             'toolbar' => 'Note formatting', 'preview' => 'Formatted preview',
             'bold' => 'Bold', 'italic' => 'Italic', 'underline' => 'Underline',

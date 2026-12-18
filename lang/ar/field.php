@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'no_changes_to_save' => 'لا توجد تعديلات لحفظها.',
         'note_formatting' => [
             'toolbar' => 'تنسيق الملاحظات', 'preview' => 'معاينة التنسيق',
             'bold' => 'خط عريض', 'italic' => 'خط مائل', 'underline' => 'تسطير',

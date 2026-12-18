@@ -14,10 +14,4 @@
     <textarea id="{{ $fieldId }}" class="hc-input" rows="{{ $rows ?? 3 }}" x-ref="notes" data-notes-field="{{ $notesField }}"
         aria-label="{{ $notesLabel }}" placeholder="{{ $placeholder ?? '' }}" x-on:keydown.enter="continueList($event)"
         wire:model="{{ $notesField }}" x-on:blur="if ($wire.validateAsFinal !== null && @js($recheck ?? false)) $wire.$commit()" @disabled($dis)></textarea>
-    @if($showPreview ?? false)
-        <div x-show="$wire.$get($refs.notes.dataset.notesField)" x-cloak>
-            <p class="hc-hint">{{ __('field.meeting.note_formatting.preview') }}</p>
-            <div class="hc-meeting-notes-preview" x-html="preview"></div>
-        </div>
-    @endif
 </div>

@@ -1,34 +1,7 @@
 import '../../css/modules/meeting-notes.css';
 
-function formatInline(text) {
-    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/_([^_\n]+)_/g, '<em>$1</em>')
-        .replace(/\+\+([^+\n]+)\+\+/g, '<u>$1</u>');
-}
-
-function renderNotes(value) {
-    let html = '';
-    let list = null;
-    for (const line of String(value ?? '').split(/\r?\n/)) {
-        const item = line.match(/^(\d+\.|[-*])\s+(.+)$/);
-        const nextList = item ? (/^\d/.test(item[1]) ? 'ol' : 'ul') : null;
-        if (list !== nextList) {
-            if (list) html += '</' + list + '>';
-            if (nextList) html += '<' + nextList + '>';
-            list = nextList;
-        }
-        html += item ? '<li dir="auto">' + formatInline(item[2]) + '</li>'
-            : '<div dir="auto">' + (formatInline(line) || '<br>') + '</div>';
-    }
-    return html + (list ? '</' + list + '>' : '');
-}
-
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('meetingNotes', () => ({
-        get preview() {
-            return renderNotes(this.$wire.$get(this.$refs.notes.dataset.notesField));
-        },
         format(kind) {
             const input = this.$refs.notes;
             const start = input.value.slice(0, input.selectionStart).lastIndexOf('\n') + 1;

@@ -8,20 +8,3 @@
     min-width: 2rem;
     padding-inline: 6px;
 }
-
-.hc-meeting-notes-preview {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    color: var(--ink);
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-}
-
-.hc-meeting-notes-preview :is(ol, ul) {
-    padding-inline-start: 1.5em;
-}
-
-.hc-meeting-notes-preview ol { list-style: decimal; }
-.hc-meeting-notes-preview ul { list-style: disc; }

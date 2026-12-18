@@ -333,9 +333,9 @@
         <x-hc.card style="margin-block-end:16px">
             <div class="hc-meeting-minutes-review">
             @foreach($catalog['sections'] as $section)
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'review-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id, 'showPreview' => true])
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'review-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id])
             @endforeach
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'm-notes', 'notesLabel' => __('field.meeting.notes'), 'notesField' => 'state.notes', 'showPreview' => true])
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'm-notes', 'notesLabel' => __('field.meeting.notes'), 'notesField' => 'state.notes'])
                 @if($meetingId)
                     <livewire:attachments-panel owner="meeting" :owner-id="$meetingId" :key="'meeting-attachments-'.$meetingId" />
                 @elseif($canManage)

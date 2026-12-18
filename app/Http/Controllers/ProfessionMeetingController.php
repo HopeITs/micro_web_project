@@ -40,12 +40,13 @@ final class ProfessionMeetingController
         return view('meetings.report');
     }
 
-    /** One Excel sheet with every table of the report for the chosen years, careers and cities (ids only in the address). */
+    /** One Excel sheet with every table of the filtered report. */
     public function export(Request $request, string $locale, ProfessionMeetingService $meetings, TableExport $export): StreamedResponse
     {
         $filters = $request->validate([
             'cities' => ['sometimes', 'array', 'max:20'], 'cities.*' => ['integer', 'min:1'], 'years' => ['sometimes', 'array', 'max:40'], 'years.*' => ['integer', 'between:2000,'.(now()->year + 5)],
             'careers' => ['sometimes', 'array', 'max:60'], 'careers.*' => ['integer', 'min:1'],
+            'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $report = $meetings->report($request->user(), $filters);
         $rows = [];

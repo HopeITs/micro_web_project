@@ -1,6 +1,6 @@
 {{--
     Chart (smart-search phase 3): <x-hc.chart type="bar" :labels="['Damascus', 'Aleppo']" :datasets="[['label' => 'Projects', 'data' => [12, 7]]]" :height="320" title="Projects by city"/>
-      type      bar | stacked | line | pie | doughnut (anything else draws bars). pie / doughnut draw the first dataset only.
+      type      bar | stacked | line | area | point | step | pie | doughnut. pie / doughnut draw the first dataset only.
       labels    the categories (x axis, or the slices)
       datasets  list of {label, data[]}: one series each; a null value is a gap
       height    pixels of the drawing area (default 320)
@@ -13,7 +13,7 @@
 --}}
 @props(['type' => 'bar', 'labels' => [], 'datasets' => [], 'height' => 320, 'title' => null, 'percent' => false, 'totalLabel' => null])
 @php
-    $type = in_array($type, ['bar', 'stacked', 'line', 'pie', 'doughnut'], true) ? $type : 'bar';
+    $type = in_array($type, ['bar', 'stacked', 'line', 'area', 'point', 'step', 'pie', 'doughnut'], true) ? $type : 'bar';
     $pie = in_array($type, ['pie', 'doughnut'], true);
     $labels = array_values(array_map('strval', (array) $labels));
     $series = [];

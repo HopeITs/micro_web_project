@@ -8,6 +8,9 @@
 - Updated the survey and minutes Word exports to use the print letterhead, city footer, grouped fields, colored section bars, ruled writing areas, and matching table proportions. The survey starts each section on a new page. Visual verification in Word is pending.
 - Meeting saves, no-change notices, and successful attachment uploads and deletions use the same toast with a three-second countdown. Browser verification is pending.
 - The meeting table's Profession dropdown hides dash-only labels. Existing selections can still be removed through their filter chips.
+- Meeting Statistics includes horizontal charts for survey questions with answer options, with counts and percentages in a table. The chart follows the city, profession, year and date filters for final meetings. The Excel report follows the same date range. Verification is pending.
+- Meeting Statistics adds chart styles from the desktop, uses share of selections for checkbox questions, and allocates rounding to total 100.00%. Competition and challenge charts include written responses. The participation chart shows counts for Questions 19–22, deduplicated by linked person per question. Verification is pending.
+- Meeting Statistics aligns the date controls with the filter row and right-aligns the date text in Arabic. Charts combine the selected cities, with individual cities available through the filter. Removed both stacked chart options and increased spacing around the controls, chart results and section rows.
 
 - The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
 - The Select2 picker uses the shared form control height and color tokens. Verification is paused at the user's request.

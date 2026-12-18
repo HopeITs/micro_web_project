@@ -91,7 +91,8 @@ document.addEventListener('alpine:init', () => {
 
             const figure = this.$el;
             const pie = cfg.type === 'pie' || cfg.type === 'doughnut';
-            const kind = pie ? 'doughnut' : (cfg.type === 'line' ? 'line' : 'bar'); // X4: every round chart is a doughnut with its total in the centre
+            const lineChart = ['line', 'area', 'point', 'step'].includes(cfg.type);
+            const kind = pie ? 'doughnut' : (lineChart ? 'line' : 'bar');
             const horizontal = kind === 'bar' && figure.dataset.horizontal === '1';
             const pickable = figure.dataset.keys !== undefined;
             const other = figure.dataset.other || '';
@@ -138,8 +139,11 @@ document.addEventListener('alpine:init', () => {
                     return { label: set.label, data: set.data, backgroundColor: cfg.labels.map((_, j) => slice(j)), hoverBackgroundColor: cfg.labels.map((_, j) => slice(j)), borderColor: surface, borderWidth: 3, borderRadius: kind === 'doughnut' ? 6 : 0, hoverOffset: 6, spacing: kind === 'doughnut' ? 1 : 0 };
                 }
                 if (kind === 'line') {
-                    return { label: set.label, data: set.data, borderColor: color, backgroundColor: single ? fade(color, 0, 0.22, true) : tint(color, 0.06), fill: single ? 'origin' : false,
-                        tension: 0.35, borderWidth: 2.5, pointStyle: POINTS[i % POINTS.length], pointRadius: cfg.labels.length > 24 ? 0 : 3.5, pointHoverRadius: 6,
+                    const pointsOnly = cfg.type === 'point';
+                    const filled = cfg.type === 'area' || (cfg.type === 'line' && single);
+                    return { label: set.label, data: set.data, borderColor: color, backgroundColor: single ? fade(color, 0, 0.22, true) : tint(color, 0.06), fill: filled ? 'origin' : false,
+                        showLine: !pointsOnly, stepped: cfg.type === 'step', tension: cfg.type === 'line' ? 0.35 : 0,
+                        borderWidth: 2.5, pointStyle: POINTS[i % POINTS.length], pointRadius: cfg.labels.length > 24 && !pointsOnly ? 0 : 3.5, pointHoverRadius: 6,
                         pointBackgroundColor: surface, pointBorderColor: color, pointBorderWidth: 2, spanGaps: false };
                 }
                 const stacked = cfg.type === 'stacked';
@@ -184,19 +188,38 @@ document.addEventListener('alpine:init', () => {
                     const stacked = chart.options.scales?.x?.stacked || chart.options.scales?.y?.stacked;
                     const marks = chart.data.labels.length * chart.data.datasets.length;
                     const lying = chart.options.indexAxis === 'y';
-                    if (!look || chart.config.type === 'pie' || chart.config.type === 'doughnut' || stacked || marks > (lying ? 60 : 36)) return;
+                    if (!look || chart.config.type === 'pie' || chart.config.type === 'doughnut' || (stacked && chart.data.datasets.length > 1) || marks > (lying ? 60 : 36)) return;
                     const { ctx } = chart;
                     ctx.save();
                     ctx.fillStyle = look.ink;
-                    ctx.textAlign = lying ? (look.rtl ? 'right' : 'left') : 'center';
+                    ctx.textAlign = lying && look.rtl ? 'right' : 'left';
                     ctx.textBaseline = lying ? 'middle' : 'bottom';
                     ctx.font = `600 11px ${Chart.defaults.font.family}`;
                     chart.data.datasets.forEach((set, i) => {
-                        chart.getDatasetMeta(i).data.forEach((element, j) => {
+                        const points = chart.getDatasetMeta(i).data;
+                        points.forEach((element, j) => {
                             const value = set.data[j];
                             if (value === null || value === undefined) return;
-                            if (lying) ctx.fillText(look.fmt(value), element.x + (look.rtl ? -6 : 6), element.y);
-                            else ctx.fillText(look.fmt(value), element.x, element.y - 4);
+                            const label = look.fmt(value);
+                            if (lying) {
+                                ctx.fillText(label, element.x + (look.rtl ? -6 : 6), element.y);
+                            } else {
+                                const { left, right, bottom } = chart.chartArea;
+                                const width = ctx.measureText(label).width;
+                                const stepped = set.stepped === true;
+                                const padding = stepped ? 3 : 0;
+                                const x = Math.max(left + padding, Math.min(element.x - width / 2, right - width - padding));
+                                if (stepped) {
+                                    const showBelow = points[j - 1]?.y < element.y && element.y + 21 <= bottom;
+                                    const y = element.y + (showBelow ? 19 : -7);
+                                    ctx.fillStyle = look.surface;
+                                    ctx.fillRect(x - padding, y - 11, width + 2 * padding, 13);
+                                    ctx.fillStyle = look.ink;
+                                    ctx.fillText(label, x, y);
+                                } else {
+                                    ctx.fillText(label, x, element.y - 4);
+                                }
+                            }
                         });
                     });
                     ctx.restore();
@@ -258,7 +281,7 @@ document.addEventListener('alpine:init', () => {
                 };
             }
 
-            looks.set(canvas, { ink, rtl, fmt, muted, strong: css('--ink', '#1d2025'), totalLabel: figure.dataset.totalLabel || '' });
+            looks.set(canvas, { ink, rtl, fmt, muted, surface, strong: css('--ink', '#1d2025'), totalLabel: figure.dataset.totalLabel || '' });
             const existing = charts.get(this.$el);
             if (existing && this.kind === shape && !rebuild) {
                 existing.data.labels = cfg.labels;

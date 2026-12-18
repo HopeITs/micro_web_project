@@ -95,11 +95,27 @@
     margin-block-start: 16px;
 }
 
-[dir="rtl"] .hc-meeting-details #m-date {
+.hc-data-bar.hc-meeting-report-filters {
+    align-items: flex-end;
+    row-gap: 12px;
+}
+
+.hc-meeting-chart-card > .hc-card-body,
+.hc-meeting-report-section > .hc-card-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.hc-meeting-chart-card > .hc-card-body > .hc-chart + .hc-table-wrap {
+    margin-block-start: 8px;
+}
+
+[dir="rtl"] :is(.hc-meeting-details #m-date, .hc-meeting-report-date) {
     text-align: right;
 }
 
-[dir="rtl"] .hc-meeting-details #m-date::-webkit-datetime-edit {
+[dir="rtl"] :is(.hc-meeting-details #m-date, .hc-meeting-report-date)::-webkit-datetime-edit {
     flex: none;
     margin-left: auto;
 }

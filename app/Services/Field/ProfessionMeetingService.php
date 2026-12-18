@@ -740,7 +740,7 @@ final class ProfessionMeetingService
     /**
      * Statistics and interests of the final meetings (drafts are listed but not counted) in the permitted cities: meetings, invited, attending
      * and absent totals; per profession the totals of every counted/chosen option; and the participants' interests (questions 19-22) with
-     * their people. Filters: cities, years, careers (several each).
+     * their people. Filters: cities, years, careers (several each), and an inclusive date range.
      */
     public function report(WebAccount $account, array $filters): array
     {
@@ -753,7 +753,12 @@ final class ProfessionMeetingService
         $selected = array_values(array_intersect(array_map('intval', $filters['cities'] ?? []), $all));
         $ids = $selected !== [] ? $selected : $all;
         $this->audit->record($account->id, 'profession_meetings.list', 'succeeded');
-        $meetings = DB::table('profession_meetings as m')->whereIn('m.city_id', $ids)->whereNull('m.deleted_at')->where('m.record_state', 'final');
+        $meetings = DB::table('profession_meetings as m')->whereIn('m.city_id', $ids)->whereNull('m.deleted_at');
+        foreach (['from' => '>=', 'to' => '<='] as $boundary => $operator) {
+            if (! empty($filters[$boundary])) {
+                $meetings->where('m.meeting_date', $operator, $filters[$boundary]);
+            }
+        }
         // Years and careers may be several (X7 T9b); the single `year` / `career` of old links count as one choice each.
         $years = array_values(array_unique(array_filter(array_map('intval', [...(array) ($filters['years'] ?? []), ...(empty($filters['year']) ? [] : [$filters['year']])]))));
         $careers = array_values(array_unique(array_filter(array_map('intval', [...(array) ($filters['careers'] ?? []), ...(empty($filters['career']) ? [] : [$filters['career']])]))));
@@ -764,17 +769,23 @@ final class ProfessionMeetingService
         });
         $careers !== [] && $meetings->whereExists(fn ($q) => $q->selectRaw('1')->from('profession_meeting_careers as mc')->whereColumn('mc.profession_meeting_id', 'm.id')
             ->whereNull('mc.deleted_at')->whereIn('mc.career_id', $careers));
-        $meetingIds = (clone $meetings)->pluck('m.id')->map(fn ($id) => (int) $id)->all();
-        $in = $meetingIds ?: [0];
+        $drafts = (clone $meetings)->where('m.record_state', 'draft')->count();
+        $meetings->where('m.record_state', 'final');
+        $in = (clone $meetings)->pluck('m.id')->map(fn ($id) => (int) $id)->all() ?: [0];
         $totals = (clone $meetings)->selectRaw('COUNT(*) as meetings, COALESCE(SUM(m.invited_count),0) as invited, COALESCE(SUM(m.attendance_count),0) as attending, COALESCE(SUM(m.absence_count),0) as absent')->first();
-        $drafts = DB::table('profession_meetings')->whereIn('city_id', $ids)->whereNull('deleted_at')->where('record_state', 'draft')->count();
 
         $catalog = $this->catalog();
-        $answers = DB::table('profession_meeting_option_answers')->whereIn('profession_meeting_id', $in)->whereNull('deleted_at')->where('is_selected', 1)
-            ->groupBy('profession_option_id')->selectRaw('profession_option_id, COUNT(*) as meetings, COALESCE(SUM(rank_value),0) as persons')->get()->keyBy('profession_option_id');
+        $answers = DB::table('profession_meeting_option_answers')->whereIntegerInRaw('profession_meeting_id', $in)->whereNull('deleted_at')->where('is_selected', 1)
+            ->groupBy('profession_option_id')->selectRaw('profession_option_id, COUNT(DISTINCT profession_meeting_id) as meetings, SUM(CASE WHEN rank_value > 0 THEN rank_value ELSE 0 END) as persons')
+            ->get()->keyBy('profession_option_id');
         $questions = $catalog['questions']->filter(fn ($q) => in_array($q->answer_type, ['option_number', 'multi_option'], true))->map(function ($q) use ($answers) {
-            return (object) ['number' => $q->number, 'label' => $q->label, 'counted' => $q->answer_type === 'option_number', 'options' => $q->options->map(fn ($o) => (object) [
-                'label' => $this->name($o), 'meetings' => (int) ($answers[$o->id]->meetings ?? 0), 'persons' => (int) ($answers[$o->id]->persons ?? 0)])];
+            $counted = $q->answer_type === 'option_number';
+
+            return (object) ['number' => $q->number, 'label' => $q->label, 'counted' => $counted, 'options' => $q->options->map(fn ($option) => (object) [
+                'label' => $this->name($option),
+                'meetings' => (int) ($answers[$option->id]->meetings ?? 0),
+                'persons' => (int) ($answers[$option->id]->persons ?? 0),
+            ])];
         })->values();
 
         $interests = [];
@@ -782,8 +793,9 @@ final class ProfessionMeetingService
         $people = DB::table('profession_meeting_participants as pp')->join('profession_meetings as m', 'm.id', '=', 'pp.profession_meeting_id')->join('cities as ci', 'ci.id', '=', 'm.city_id')
             ->leftJoin('projects as p', 'p.id', '=', 'pp.project_id')->whereIn('pp.profession_meeting_id', $in)->whereNull('pp.deleted_at')
             ->orderBy('pp.profession_question_id')->orderBy('m.meeting_date')->orderBy('pp.id')
-            ->get(['pp.profession_question_id', 'pp.person_name', 'pp.speciality', 'm.id as meeting', 'm.meeting_date', 'ci.code', 'ci.name_ar as city_ar', 'ci.name_en as city_en', 'p.project_number']);
-        foreach ($people->groupBy('profession_question_id') as $questionId => $group) {
+            ->get(['pp.id as participant_id', 'pp.person_id', 'pp.profession_question_id', 'pp.person_name', 'pp.speciality', 'm.id as meeting', 'm.meeting_date', 'ci.code', 'ci.name_ar as city_ar', 'ci.name_en as city_en', 'p.project_number'])
+            ->groupBy('profession_question_id');
+        foreach ($people as $questionId => $group) {
             $q = $byId[$questionId] ?? null;
             $q !== null && $interests[] = (object) ['number' => $q->number, 'label' => $q->label, 'count' => $group->count(), 'people' => $group->map(fn ($r) => (object) [
                 'name' => $r->person_name ?: '—', 'speciality' => $r->speciality, 'meeting' => (int) $r->meeting, 'date' => Fields::day($r->meeting_date),
@@ -797,6 +809,70 @@ final class ProfessionMeetingService
 
         return ['permitted' => $permitted, 'totals' => $totals, 'drafts' => $drafts, 'questions' => $questions, 'interests' => $interests, 'perCareer' => $perCareer,
             'careers' => DB::table('careers')->where('is_active', 1)->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
-            'years' => $this->years($all)];
+            'years' => $this->years($all),
+            'chartQuestions' => $this->reportCharts($catalog['questions'], $questions, $people, $in)];
+    }
+
+    private function reportCharts(Collection $catalog, Collection $questions, Collection $people, array $meetingIds): Collection
+    {
+        $charts = $questions->filter(fn ($question) => $question->options->isNotEmpty())->map(fn ($question) => (object) [
+            'number' => (int) $question->number,
+            'label' => $question->label,
+            'metric' => $question->counted ? 'persons' : 'selections',
+            'options' => $question->options->map(fn ($option) => [
+                'label' => $option->label, 'count' => $question->counted ? $option->persons : $option->meetings,
+            ])->values(),
+            'details' => collect(),
+        ]);
+
+        foreach ($catalog as $question) {
+            $type = $question->answer_type;
+            if (! in_array($type, ['competition', 'challenge_table'], true)) {
+                continue;
+            }
+            $competition = $type === 'competition';
+            $table = $competition ? 'profession_meeting_competitions' : 'profession_meeting_challenges';
+            $label = $competition ? 'competition_level' : 'challenge';
+            $count = $competition ? 'count_value' : 'challenge_count';
+            $detail = $competition ? 'reason' : 'suggested_solution';
+            $englishChallenges = array_map(fn ($index) => __('field.meeting.default_challenges.'.$index, [], 'en'), array_keys(self::DEFAULT_CHALLENGES));
+            $rows = DB::table($table)->whereIntegerInRaw('profession_meeting_id', $meetingIds)->whereNull('deleted_at')
+                ->orderBy('sort_order')->orderBy('id')->get([$label.' as label', $count.' as count', $detail.' as detail'])
+                ->map(function ($row) use ($competition, $englishChallenges) {
+                    $row->count = max(0, (int) $row->count);
+                    if ($competition) {
+                        $level = array_search($row->label, self::LEVELS, true);
+                        $row->label = $level === false ? $row->label : __('field.meeting.level.'.$level);
+                    } else {
+                        $index = array_search($row->label, $englishChallenges, true);
+                        $row->label = $this->challengeLabel($index === false ? (string) $row->label : self::DEFAULT_CHALLENGES[$index]);
+                    }
+
+                    return $row;
+                });
+            $charts->push((object) [
+                'number' => (int) $question->number, 'label' => $question->label, 'metric' => 'persons',
+                'options' => $rows->groupBy('label')->map(fn ($group, $label) => [
+                    'label' => $label, 'count' => $group->sum('count'),
+                ])->values(),
+                'details' => $rows->filter(fn ($row) => trim((string) $row->detail) !== '')->values(),
+            ]);
+        }
+
+        $countPeople = fn (Collection $rows) => $rows->unique(fn ($row) => $row->person_id > 0
+            ? 'person:'.$row->person_id : 'record:'.$row->participant_id)->count();
+        $interestOptions = $catalog->filter(fn ($question) => in_array((int) $question->number, self::INTEREST_QUESTIONS, true))
+            ->sortBy('number')->map(fn ($question) => [
+                'label' => $question->number.'. '.$question->label,
+                'count' => $countPeople($people->get($question->id, collect())),
+            ])->values();
+        if ($interestOptions->isNotEmpty()) {
+            $charts->push((object) [
+                'number' => 19, 'label' => __('field.meeting.chart_participation'), 'metric' => 'participants',
+                'options' => $interestOptions, 'details' => collect(),
+            ]);
+        }
+
+        return $charts->sortBy('number')->values();
     }
 }

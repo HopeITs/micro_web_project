@@ -7,6 +7,10 @@
     x-data="{
         panel: 'survey',
         savedState: JSON.stringify($wire.state),
+        leavingWithPermission: false,
+        hasUnsavedChanges() {
+            return !this.leavingWithPermission && JSON.stringify(this.$wire.state) !== this.savedState;
+        },
         saveMessage: '',
         saveMessageTimer: null,
         saveMessageY: null,
@@ -56,6 +60,7 @@
         x-on:scroll.window.passive="alignSaveMessage()"
         x-on:resize.window="alignSaveMessage()"
         data-language-confirm="{{ __('field.meeting.language_unsaved') }}"
+        data-leave-confirm="{{ __('field.meeting.leave_unsaved') }}"
         x-on:input.capture="
             const field = $event.target;
             if (field.hasAttribute('data-meeting-count')) {
@@ -76,10 +81,27 @@
             }
         })"
         x-on:click.window.capture="
-            const language = $event.target.closest('[data-language-switch]');
-            if (language && JSON.stringify($wire.state) !== savedState) {
+            const link = $event.target.closest('a[href]');
+            if (!link || !hasUnsavedChanges() || $event.defaultPrevented || $event.button !== 0
+                || $event.ctrlKey || $event.metaKey || $event.shiftKey || $event.altKey
+                || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+            const destination = new URL(link.href);
+            const current = window.location;
+            if (!['http:', 'https:'].includes(destination.protocol) || destination.searchParams.get('download') === '1'
+                || (destination.origin === current.origin && destination.pathname === current.pathname
+                    && destination.search === current.search && destination.hash !== current.hash)) return;
+            $event.preventDefault();
+            $event.stopPropagation();
+            const message = link.hasAttribute('data-language-switch') ? $el.dataset.languageConfirm : $el.dataset.leaveConfirm;
+            confirmAction(message, () => {
+                leavingWithPermission = true;
+                window.location.assign(destination.href);
+            });
+        "
+        x-on:beforeunload.window="
+            if (hasUnsavedChanges()) {
                 $event.preventDefault();
-                confirmAction($el.dataset.languageConfirm, () => window.location.assign(language.href));
+                $event.returnValue = '';
             }
         "
     @endif

@@ -124,6 +124,7 @@ return [
         'survey_tab' => 'Survey',
         'language_unsaved' => 'You have unsaved survey changes. Switch language and discard them? Choose Cancel to stay and save your draft.',
         'leave_unsaved' => 'You have unsaved survey changes. Leave this page and discard them?',
+        'discard_changes' => 'Discard changes', 'stay_on_page' => 'Stay on page',
         'absent' => 'Absent',
         'add_career' => 'Add a profession…',
         'scope' => 'A meeting is a draft until it is marked final: a draft requires a profession, meeting date and place; a final meeting needs every answer and can be edited after finalization.',

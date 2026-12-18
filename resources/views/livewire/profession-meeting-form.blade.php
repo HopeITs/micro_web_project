@@ -41,10 +41,12 @@
         },
         confirmationMessage: '',
         confirmationLabel: '',
+        confirmationCancelLabel: '',
         confirmationAction: null,
-        confirmAction(message, action, label = null) {
+        confirmAction(message, action, label = null, cancelLabel = null) {
             this.confirmationMessage = message;
             this.confirmationLabel = label ?? this.$refs.surveyConfirmation.dataset.defaultLabel;
+            this.confirmationCancelLabel = cancelLabel ?? this.$refs.surveyConfirmation.dataset.defaultCancelLabel;
             this.confirmationAction = action;
             this.$refs.surveyConfirmation.showModal();
         },
@@ -61,6 +63,8 @@
         x-on:resize.window="alignSaveMessage()"
         data-language-confirm="{{ __('field.meeting.language_unsaved') }}"
         data-leave-confirm="{{ __('field.meeting.leave_unsaved') }}"
+        data-discard-label="{{ __('field.meeting.discard_changes') }}"
+        data-stay-label="{{ __('field.meeting.stay_on_page') }}"
         x-on:input.capture="
             const field = $event.target;
             if (field.hasAttribute('data-meeting-count')) {
@@ -96,7 +100,7 @@
             confirmAction(message, () => {
                 leavingWithPermission = true;
                 window.location.assign(destination.href);
-            });
+            }, $el.dataset.discardLabel, $el.dataset.stayLabel);
         "
         x-on:beforeunload.window="
             if (hasUnsavedChanges()) {
@@ -106,7 +110,8 @@
         "
     @endif
 >
-    <dialog class="hc-meeting-delete-dialog" x-ref="surveyConfirmation" data-default-label="{{ __('field.meeting.confirm_continue') }}" wire:ignore.self
+    <dialog class="hc-meeting-delete-dialog" x-ref="surveyConfirmation" data-default-label="{{ __('field.meeting.confirm_continue') }}"
+        data-default-cancel-label="{{ __('people.cancel') }}" wire:ignore.self
         x-on:close="confirmationAction = null"
         aria-labelledby="survey-confirmation-title" aria-describedby="survey-confirmation-message">
         <div class="hc-meeting-delete-heading">
@@ -117,7 +122,7 @@
             </div>
         </div>
         <div class="hc-meeting-delete-actions">
-            <x-hc.button type="button" variant="secondary" autofocus x-on:click="$refs.surveyConfirmation.close()">{{ __('people.cancel') }}</x-hc.button>
+            <x-hc.button type="button" variant="secondary" autofocus x-on:click="$refs.surveyConfirmation.close()"><span x-text="confirmationCancelLabel"></span></x-hc.button>
             <x-hc.button type="button" x-on:click="proceed()"><span x-text="confirmationLabel"></span></x-hc.button>
         </div>
     </dialog>

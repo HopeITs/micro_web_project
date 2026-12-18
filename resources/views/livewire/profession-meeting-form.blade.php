@@ -269,7 +269,7 @@
                 <span class="chev" aria-hidden="true">⌄</span>
             </summary>
             <div class="hc-section-body">
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id])
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id, 'showLabel' => false])
             </div>
         </details>
     </x-hc.card>

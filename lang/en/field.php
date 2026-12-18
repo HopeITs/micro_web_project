@@ -139,6 +139,7 @@ return [
         'delete_confirm' => 'Delete this meeting?', 'report_intro' => 'Meeting statistics and participant interests (questions 19–22).',
         'stat_meetings' => 'Meetings', 'drafts_note' => ':count draft meeting(s) are not counted until they are marked final.', 'per_career' => 'By profession', 'interests' => 'Participants\' interests',
         'stat_meeting_count' => 'Meetings', 'stat_total_attendance' => 'Total attendance',
+        'open_meeting' => 'Open meeting',
         'report_date_from' => 'From date', 'report_date_to' => 'To date',
         'answer_chart' => 'Survey answer chart', 'chart_question' => 'Question',
         'chart_persons_share' => 'Share of recorded counts', 'chart_selections_share' => 'Share of selections',

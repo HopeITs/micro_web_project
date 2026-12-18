@@ -121,6 +121,14 @@
     table-layout: fixed;
 }
 
+.hc-meeting-row {
+    cursor: pointer;
+}
+
+.hc-table tbody .hc-meeting-row:is(:hover, :focus-within) > td {
+    background: var(--surface-2);
+}
+
 .hc-meeting-count-table thead th:not(:first-child) {
     width: 25%;
 }

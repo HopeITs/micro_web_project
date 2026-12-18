@@ -138,6 +138,7 @@ return [
         'delete_confirm' => 'حذف هذا الاجتماع؟', 'report_intro' => 'إحصاءات اللقاءات واهتمامات المشاركين (الأسئلة 19–22).',
         'stat_meetings' => 'الاجتماعات', 'drafts_note' => ':count اجتماع مسودة لا يُحتسب حتى يُعتمد نهائياً.', 'per_career' => 'حسب المهنة', 'interests' => 'اهتمامات المشاركين',
         'stat_meeting_count' => 'عدد اللقاءات', 'stat_total_attendance' => 'إجمالي الحضور',
+        'open_meeting' => 'فتح اللقاء',
         'report_date_from' => 'من تاريخ', 'report_date_to' => 'إلى تاريخ',
         'answer_chart' => 'مخطط إجابات الاستبيان', 'chart_question' => 'السؤال',
         'chart_persons_share' => 'النسبة من الأعداد المسجلة', 'chart_selections_share' => 'النسبة من إجمالي الاختيارات',

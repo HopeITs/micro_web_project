@@ -33,12 +33,21 @@
                 </tr>
                 <x-hc.col-filters :columns="array_keys($headers)" :filters="$columnFilters"/>
                 </thead>
-                <tbody>
+                <tbody x-data>
                 @if($rows->total() === 0)
                     <tr><td colspan="{{ count($headers) }}"><x-hc.empty :title="__('field.meeting.empty')" icon="meeting"/></td></tr>
                 @endif
                 @foreach($rows as $r)
-                    <tr wire:key="meeting-{{ $r->id }}"><td class="num ltr"><a href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $r->id]) }}">{{ substr((string) $r->meeting_date, 0, 10) }}</a></td>
+                    <tr wire:key="meeting-{{ $r->id }}" class="hc-meeting-row"
+                        x-on:click="
+                            !$event.defaultPrevented && $event.button === 0 && !$event.ctrlKey && !$event.metaKey
+                                && !$event.shiftKey && !$event.altKey && !$event.target.closest('a, button, input, select, textarea, label')
+                                && window.getSelection()?.type !== 'Range' && $el.querySelector('[data-meeting-link]').click()
+                        ">
+                        <td class="num ltr">
+                            <a data-meeting-link href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $r->id]) }}"
+                                @if(! $r->meeting_date) aria-label="{{ __('field.meeting.open_meeting') }}" @endif>{{ $r->meeting_date ? substr((string) $r->meeting_date, 0, 10) : '—' }}</a>
+                        </td>
                         <td>{{ implode('، ', $r->careers) ?: '—' }}</td><td>{{ $r->city }}</td><td>{{ $r->place ?: '—' }}</td>
                         <td>{{ $r->invited_count ?? '—' }}</td><td>{{ $r->attendance_count ?? '—' }}</td><td>{{ $r->absence_count ?? '—' }}</td>
                         <td><x-hc.badge>{{ $r->record_state === 'final' ? __('field.meeting.state_final') : __('field.meeting.state_draft') }}</x-hc.badge></td></tr>

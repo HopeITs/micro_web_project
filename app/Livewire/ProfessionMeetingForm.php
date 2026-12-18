@@ -163,6 +163,7 @@ class ProfessionMeetingForm extends Component
         $this->dispatch('meeting-saved',
             message: __($final ? 'field.meeting.saved_final' : 'field.meeting.saved_draft'),
             url: $creating ? route('meetings.show', ['locale' => app()->getLocale(), 'meeting' => $id], absolute: false) : null,
+            languageUrl: $creating ? route('meetings.show', ['locale' => app()->isLocale('ar') ? 'en' : 'ar', 'meeting' => $id], absolute: false) : null,
             savedState: $this->state,
         );
     }

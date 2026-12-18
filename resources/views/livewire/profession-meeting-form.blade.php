@@ -22,6 +22,7 @@
         },
         showSaveMessage(detail) {
             if (detail.url) window.history.replaceState(window.history.state, '', detail.url);
+            if (detail.languageUrl) document.querySelector('[data-language-switch]')?.setAttribute('href', detail.languageUrl);
             if (detail.savedState) this.savedState = JSON.stringify(detail.savedState);
             this.saveMessageIsInfo = detail.info ?? false;
             this.saveMessage = detail.message;

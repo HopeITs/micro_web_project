@@ -205,7 +205,7 @@
                     @endforeach
                     </div>
                 @elseif($q->answer_type === 'text')
-                    @include('livewire.partials.meeting-text-answer')
+                    @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-answer-'.$q->id, 'notesLabel' => $q->label, 'notesField' => 'state.tx.'.$q->id, 'showLabel' => false, 'recheck' => true])
                 @elseif($q->answer_type === 'competition')
                     <div class="hc-meeting-competition">
                         @foreach($levels as $order => $level)
@@ -228,7 +228,7 @@
                     @endforeach
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('seasons')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
                 @elseif($q->answer_type === 'brand_table')
-                    <textarea class="hc-input" rows="4" wire:model.blur="state.brands" placeholder="{{ __('field.meeting.brands_hint') }}" @disabled($dis)></textarea>
+                    @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-brands-'.$q->id, 'notesLabel' => $q->label, 'notesField' => 'state.brands', 'showLabel' => false, 'recheck' => true, 'rows' => 4, 'placeholder' => __('field.meeting.brands_hint')])
                 @elseif($q->answer_type === 'equipment_table')
                     @foreach($state['equipment'] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center" wire:key="equip-{{ $i }}">

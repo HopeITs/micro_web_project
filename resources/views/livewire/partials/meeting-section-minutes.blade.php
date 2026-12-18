@@ -1,25 +1,19 @@
 <div class="hc-field" x-data="meetingNotes">
-    <label class="hc-label" for="{{ $fieldId }}">{{ $notesLabel }}</label>
+    @if($showLabel ?? true)<label class="hc-label" for="{{ $fieldId }}">{{ $notesLabel }}</label>@endif
     @unless($dis)
         <div class="hc-meeting-notes-toolbar" role="group" aria-label="{{ __('field.meeting.note_formatting.toolbar') }}">
-            @foreach(['bold' => 'B', 'italic' => 'I', 'underline' => 'U', 'bullets' => '• ≡', 'numbers' => '1. ≡'] as $format => $glyph)
+            @foreach(['bullets' => '• ≡', 'numbers' => '1. ≡'] as $format => $glyph)
                 <x-hc.button type="button" variant="secondary" size="sm"
                     :title="__('field.meeting.note_formatting.'.$format)" :aria-label="__('field.meeting.note_formatting.'.$format)"
                     :data-format="$format" x-on:mousedown.prevent x-on:click="format($el.dataset.format)">
-                    <span dir="ltr" aria-hidden="true">
-                        @switch($format)
-                            @case('bold')<strong>{{ $glyph }}</strong>@break
-                            @case('italic')<em>{{ $glyph }}</em>@break
-                            @case('underline')<u>{{ $glyph }}</u>@break
-                            @default{{ $glyph }}
-                        @endswitch
-                    </span>
+                    <span dir="ltr" aria-hidden="true">{{ $glyph }}</span>
                 </x-hc.button>
             @endforeach
         </div>
     @endunless
-    <textarea id="{{ $fieldId }}" class="hc-input" rows="3" x-ref="notes" data-notes-field="{{ $notesField }}"
-        wire:model="{{ $notesField }}" @disabled($dis)></textarea>
+    <textarea id="{{ $fieldId }}" class="hc-input" rows="{{ $rows ?? 3 }}" x-ref="notes" data-notes-field="{{ $notesField }}"
+        aria-label="{{ $notesLabel }}" placeholder="{{ $placeholder ?? '' }}" x-on:keydown.enter="continueList($event)"
+        wire:model="{{ $notesField }}" x-on:blur="if ($wire.validateAsFinal !== null && @js($recheck ?? false)) $wire.$commit()" @disabled($dis)></textarea>
     @if($showPreview ?? false)
         <div x-show="$wire.$get($refs.notes.dataset.notesField)" x-cloak>
             <p class="hc-hint">{{ __('field.meeting.note_formatting.preview') }}</p>

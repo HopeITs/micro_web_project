@@ -584,7 +584,11 @@ final class ProfessionMeetingService
         }
         ! $final || $hasSeasonCount || $reject('season', 'answer', ['n' => '8']);
 
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $this->text($s['brands'] ?? '')) ?: []), fn ($l) => $l !== ''));
+        $lines = preg_split('/\R/u', (string) ($s['brands'] ?? '')) ?: [];
+        $lines = array_values(array_filter(array_map(
+            fn ($line) => trim(preg_replace('/^\s*(?:\d+\.|[-*])\s+/u', '', $line) ?? $line),
+            $lines,
+        ), fn ($line) => $line !== ''));
         (! $final || $lines !== []) || $reject('brands', 'answer', ['n' => '10']);
         foreach (array_slice($lines, 0, self::MAX_ROWS) as $i => $line) {
             mb_strlen($line) <= 200 || $reject('brands', 'long');

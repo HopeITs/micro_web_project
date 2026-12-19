@@ -10,7 +10,7 @@
  * (the data is in the phone's own storage), so it is answered network first and kept in mp-offline-pages-v1
  * to open with no connection. Never cached: the session, pack and forms answers of the offline area, or any POST.
  */
-const VERSION = 'mp-shell-v3';
+const VERSION = 'mp-shell-v4';
 // The offline visits page and its files are stored by resources/js/offline/visits.js under this name; kept across versions.
 const PAGE_CACHE = 'mp-offline-pages-v1';
 const NETWORK_TIMEOUT_MS = 4000;

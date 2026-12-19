@@ -37,14 +37,14 @@ final class ProjectStatus
     /** name_en => [tone, icon, stage, mode] */
     private const MAP = [
         'On Hold' => [null, null, 'intake', self::NOW],
-        'Waiting' => ['warn', 'clock', 'intake', self::NOW],
-        'Under Review' => ['warn', 'clock', 'assessment', self::NOW],
+        'Waiting' => [null, 'clock', 'intake', self::NOW],
+        'Under Review' => ['info', 'clock', 'assessment', self::NOW],
         'Delayed' => ['warn', 'pause', 'decision', self::PAUSED],
         'Rejected' => ['danger', 'x', 'decision', self::STOPPED],
-        'Accepted' => ['info', 'check', 'funding', self::NOW],
+        'Accepted' => ['ok-line', 'check', 'funding', self::NOW],
         'Financed' => ['ok', 'wallet', 'followup', self::NOW],
-        'Canceled' => ['danger', 'x', 'followup', self::STOPPED],
-        'Finished' => ['ok', 'check', 'closing', self::COMPLETE],
+        'Canceled' => ['danger-line', 'x', 'followup', self::STOPPED],
+        'Finished' => ['dark', 'check', 'closing', self::COMPLETE],
         'Closed' => [null, 'flag', 'closing', self::COMPLETE],
         'Withdrew' => [null, 'x', null, self::WITHDRAWN],
     ];

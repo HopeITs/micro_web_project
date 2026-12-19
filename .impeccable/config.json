@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/planning/x6-simple-ui/mockup.html"
+        ],
+        "createdAt": "2026-11-30T14:56:08.517Z",
+        "reason": "Assistant triage: flagged lines are native select optgroup/option elements, drawn by the browser; no text sits against a styled container edge"
+      }
+    ]
+  }
+}

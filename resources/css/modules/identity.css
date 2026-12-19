@@ -1,0 +1,54 @@
+/* Hope Center identity fit (19 Dec 2026, owner choices: status set B with a solid green for success).
+ * Neutrals are the six official greys; the brand red has no tint (selection = grey wash + red text);
+ * status chips are flat fills, each with an icon and a word. The green is the one colour outside the
+ * identity palette (success), kept from the owner's decision of 20 Nov 2026. Loaded after refresh.css. */
+:root {
+    --canvas: color-mix(in srgb, #e6e7e8 45%, #fff);
+    --surface: #fff;
+    --surface-2: color-mix(in srgb, #e6e7e8 25%, #fff);
+    --surface-3: #e6e7e8;
+    --ink: #414042; --ink-2: #414042; --muted: #6d6e71;
+    --line: #e6e7e8; --line-strong: #bcbec0;
+    --brand: #be1f24; --brand-hover: #be1f24; --brand-soft: #e6e7e8;
+    --ok: #1d7a43; --ok-soft: color-mix(in srgb, #1d7a43 10%, #fff);
+    --warn: #023d55; --warn-soft: color-mix(in srgb, #f99e1e 22%, #fff);
+    --info: #023d55; --info-soft: color-mix(in srgb, #3ba5af 16%, #fff);
+    --danger: #be1f24; --danger-soft: color-mix(in srgb, #be1f24 8%, #fff);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --canvas: #232324; --surface: #2e2d2f; --surface-2: #3a393b; --surface-3: #3a393b;
+        --ink: #f1f1f2; --ink-2: #bcbec0; --muted: #939598; --line: #3a393b; --line-strong: #6d6e71;
+        --brand-soft: #3a393b;
+        --warn: #f99e1e; --warn-soft: color-mix(in srgb, #f99e1e 18%, #2e2d2f);
+        --info: #3ba5af; --info-soft: color-mix(in srgb, #3ba5af 18%, #2e2d2f);
+        --ok-soft: color-mix(in srgb, #1d7a43 30%, #2e2d2f); --danger-soft: color-mix(in srgb, #be1f24 28%, #2e2d2f);
+    }
+}
+:root[data-theme="dark"] {
+    --canvas: #232324; --surface: #2e2d2f; --surface-2: #3a393b; --surface-3: #3a393b;
+    --ink: #f1f1f2; --ink-2: #bcbec0; --muted: #939598; --line: #3a393b; --line-strong: #6d6e71;
+    --brand-soft: #3a393b;
+    --warn: #f99e1e; --warn-soft: color-mix(in srgb, #f99e1e 18%, #2e2d2f);
+    --info: #3ba5af; --info-soft: color-mix(in srgb, #3ba5af 18%, #2e2d2f);
+    --ok-soft: color-mix(in srgb, #1d7a43 30%, #2e2d2f); --danger-soft: color-mix(in srgb, #be1f24 28%, #2e2d2f);
+}
+
+/* Flat status chips: green = success, orange = warning, teal outline = information, red = error. */
+.hc-badge-ok, .hc-stage-tag.hc-tone-ok { background: #1d7a43; color: #fff; border-color: transparent; }
+.hc-badge-warn, .hc-stage-tag.hc-tone-warn { background: #f99e1e; color: #023d55; border-color: transparent; }
+.hc-badge-info, .hc-stage-tag.hc-tone-info { background: var(--surface); color: var(--ink); border-color: transparent; box-shadow: inset 0 0 0 1.5px #3ba5af; }
+.hc-badge-danger, .hc-stage-tag.hc-tone-danger { background: #be1f24; color: #fff; border-color: transparent; }
+.hc-badge-brand { background: var(--surface); color: var(--brand); border-color: transparent; box-shadow: inset 0 0 0 1.5px #be1f24; }
+.hc-alert-info { border-color: #3ba5af; }
+.hc-alert-success { border-color: #1d7a43; }
+.hc-alert-warning { border-color: #f99e1e; }
+.hc-alert-danger { border-color: #be1f24; }
+.hc-btn-primary:hover:not(:disabled) { background: var(--brand); opacity: .88; }
+
+/* Extra tones of the project states: accepted (green outline), finished (dark grey), cancelled after funding (red outline). */
+.hc-badge-ok-line, .hc-stage-tag.hc-tone-ok-line { background: var(--surface); color: var(--ok); border-color: transparent; box-shadow: inset 0 0 0 1.5px #1d7a43; }
+.hc-badge-danger-line, .hc-stage-tag.hc-tone-danger-line { background: var(--surface); color: var(--danger); border-color: transparent; box-shadow: inset 0 0 0 1.5px #be1f24; }
+.hc-badge-dark, .hc-stage-tag.hc-tone-dark { background: #414042; color: #fff; border-color: transparent; }
+:root[data-theme="dark"] .hc-badge-ok-line, :root[data-theme="dark"] .hc-badge-danger-line { color: var(--ink); }
+:root[data-theme="dark"] .hc-badge-dark { background: #bcbec0; color: #232324; }

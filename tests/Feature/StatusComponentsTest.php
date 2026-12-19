@@ -25,14 +25,14 @@ class StatusComponentsTest extends TestCase
             $this->assertContains(ProjectStatus::path($state, ['Under Review'])['current'], ProjectStatus::STAGES, "No stage for state {$state}");
         }
 
-        // stage, mode, tone as described by the owner on 20 Nov 2026
+        // stage, mode, tone: path from the owner on 20 Nov 2026, tones re-set on 19 Dec 2026 (Hope Center identity fit)
         $expected = [
-            'On Hold' => ['intake', 'now', null], 'Waiting' => ['intake', 'now', 'warn'],
-            'Under Review' => ['assessment', 'now', 'warn'],
+            'On Hold' => ['intake', 'now', null], 'Waiting' => ['intake', 'now', null],
+            'Under Review' => ['assessment', 'now', 'info'],
             'Delayed' => ['decision', 'paused', 'warn'], 'Rejected' => ['decision', 'stopped', 'danger'],
-            'Accepted' => ['funding', 'now', 'info'],
-            'Financed' => ['followup', 'now', 'ok'], 'Canceled' => ['followup', 'stopped', 'danger'],
-            'Finished' => ['closing', 'complete', 'ok'], 'Closed' => ['closing', 'complete', null],
+            'Accepted' => ['funding', 'now', 'ok-line'],
+            'Financed' => ['followup', 'now', 'ok'], 'Canceled' => ['followup', 'stopped', 'danger-line'],
+            'Finished' => ['closing', 'complete', 'dark'], 'Closed' => ['closing', 'complete', null],
         ];
         foreach ($expected as $state => [$stage, $mode, $tone]) {
             $this->assertSame(['current' => $stage, 'mode' => $mode, 'tone' => $tone], ProjectStatus::path($state), $state);

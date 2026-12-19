@@ -39,7 +39,7 @@ class InstallableAppTest extends TestCase
         foreach ($icons as $icon) {
             $this->assertFileExists(public_path(ltrim($icon['src'], '/')), $icon['src']);
         }
-        $this->assertFileExists(public_path('icons/apple-touch-icon.png'));
+        $this->assertFileExists(public_path('assets/brand/app/apple-touch-icon.png'));
     }
 
     public function test_the_manifest_carries_no_account_data_and_needs_no_sign_in(): void
@@ -76,7 +76,7 @@ class InstallableAppTest extends TestCase
 
         // Pages go to the network and fall back to the offline page; nothing else is answered from the cache.
         $this->assertStringContainsString("request.mode === 'navigate'", $worker);
-        $this->assertStringContainsString("['build/', 'assets/fonts/', 'assets/brand/', 'icons/']", $worker);
+        $this->assertStringContainsString("['build/', 'assets/fonts/', 'assets/brand/']", $worker);
         $this->assertStringContainsString("if (request.method !== 'GET') return;", $worker);
         $this->assertSame(1, substr_count($worker, 'cache.put('), 'Only shell files may be written to the shell cache.');
 

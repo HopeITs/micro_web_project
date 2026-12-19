@@ -33,15 +33,15 @@ class ManifestController
             'theme_color' => '#be1f24',
             'categories' => ['business', 'productivity'],
             'icons' => [
-                ['src' => $path.'/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => $path.'/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => $path.'/icons/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
-                ['src' => $path.'/icons/icon.svg', 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any'],
+                ['src' => $path.'/assets/brand/app/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $path.'/assets/brand/app/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $path.'/assets/brand/app/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => $path.'/assets/brand/app/icon.svg', 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any'],
             ],
             'shortcuts' => [
-                ['name' => __('hc.nav_home'), 'url' => $path.'/'.$locale, 'icons' => [['src' => $path.'/icons/icon-192.png', 'sizes' => '192x192']]],
-                ['name' => __('hc.nav_people'), 'url' => $path.'/'.$locale.'/people', 'icons' => [['src' => $path.'/icons/icon-192.png', 'sizes' => '192x192']]],
-                ['name' => __('offline.page.title'), 'url' => $path.'/'.$locale.'/offline/visits', 'icons' => [['src' => $path.'/icons/icon-192.png', 'sizes' => '192x192']]],
+                ['name' => __('hc.nav_home'), 'url' => $path.'/'.$locale, 'icons' => [['src' => $path.'/assets/brand/app/icon-192.png', 'sizes' => '192x192']]],
+                ['name' => __('hc.nav_people'), 'url' => $path.'/'.$locale.'/people', 'icons' => [['src' => $path.'/assets/brand/app/icon-192.png', 'sizes' => '192x192']]],
+                ['name' => __('offline.page.title'), 'url' => $path.'/'.$locale.'/offline/visits', 'icons' => [['src' => $path.'/assets/brand/app/icon-192.png', 'sizes' => '192x192']]],
             ],
         ], 200, ['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'public, max-age=3600'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }

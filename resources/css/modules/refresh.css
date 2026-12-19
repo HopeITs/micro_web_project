@@ -71,7 +71,7 @@ body.is-scrolled .hc-header { border-block-end-color: var(--line); }
 .hc-icon-btn:hover { background: var(--surface); box-shadow: var(--shadow-sm); }
 
 .hc-sidebar { background: var(--canvas); border-inline-end: 0; padding: 8px 12px 24px; gap: 2px; }
-.hc-nav-group { font-size: .74rem; font-weight: 700; letter-spacing: 0; color: var(--muted); padding: 18px 12px 6px; }
+.hc-nav-group { font-size: .75rem; font-weight: 700; letter-spacing: 0; color: var(--muted); padding: 18px 12px 6px; }
 .hc-nav-link { min-height: 40px; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--ink-2); gap: 12px; transition: background .15s var(--ease), color .15s var(--ease); }
 .hc-nav-link svg { color: var(--muted); }
 .hc-nav-link:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--ink); }

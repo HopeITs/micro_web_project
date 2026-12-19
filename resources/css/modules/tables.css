@@ -14,7 +14,7 @@
 .hc-card-body .hc-ts, .hc-section-body .hc-ts, details .hc-ts { padding-inline: 0; }
 /* `.stack` rows are grids on phones, which would beat the hidden attribute: hide with their own rule. */
 .hc-table tbody tr[data-ts-hidden] { display: none !important; }
-.hc-table tfoot [data-ts-note]::after { content: attr(data-ts-note); display: block; margin-block-start: 2px; font-size: .72rem; font-weight: 700; color: var(--warn); white-space: normal; }
+.hc-table tfoot [data-ts-note]::after { content: attr(data-ts-note); display: block; margin-block-start: 2px; font-size: .75rem; font-weight: 700; color: var(--warn); white-space: normal; }
 
 /* Sort control of a header (client tables and x-hc.sort-th): a button or a link that looks like the heading. */
 .hc-table th .hc-sort { font-weight: inherit; text-align: start; text-decoration: none; min-height: 24px; }
@@ -47,7 +47,7 @@
 
 /* X7: density. html[data-density="compact"] (localStorage 'hc-density') tightens every table; phone cards keep their spacing. */
 html[data-density="compact"] .hc-table { font-size: .85rem; }
-html[data-density="compact"] .hc-table th { padding-block: 6px; font-size: .74rem; }
+html[data-density="compact"] .hc-table th { padding-block: 6px; font-size: .75rem; }
 html[data-density="compact"] .hc-table td, html[data-density="compact"] .hc-table tbody th[scope="row"] { padding-block: 5px; }
 html[data-density="compact"] .hc-data-card .hc-table td { padding-block: 3px; font-size: .8rem; line-height: 1.35; }
 html[data-density="compact"] .hc-data-card .hc-table th { padding-block: 5px 3px; }

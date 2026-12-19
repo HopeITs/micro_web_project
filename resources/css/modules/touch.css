@@ -3,6 +3,8 @@
  * except the main buttons, fields and navigation rows, which are 44px everywhere. */
 .hc-btn, .hc-input, .hc-select, .hc-textarea, .hc-nav-link { min-height: 44px; }
 .hc-icon-btn { width: 44px; height: 44px; }
+.hc-nav-section > .hc-nav-group, .hc-brand { min-height: 44px; }
+.hc-brand { min-width: 44px; }
 .hc-password-toggle { height: 44px; width: 44px; }
 
 @media (pointer: coarse) {
@@ -24,4 +26,14 @@
     .rpb-icon, .rp-mini, .rpb-tb > button, .rpb-tb .rpb-icon, .hc-column-list .hc-column-move button {
         min-width: 44px !important; min-height: 44px !important;
     }
+}
+
+/* Numbers in report tables are links: on a touch screen they get a full-size target. */
+@media (pointer: coarse) {
+    .row-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+    .hc-input, .hc-select, .hc-textarea, .hc-plan-tab { min-height: 44px !important; }
+    .hc-btn-ghost.hc-btn-sm { min-width: 44px !important; }
 }

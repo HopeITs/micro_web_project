@@ -22,7 +22,7 @@
 @media screen and (max-width: 720px) {
     :root { --bottombar-h: calc(58px + env(safe-area-inset-bottom)); }
     .hc-bottombar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 24; height: var(--bottombar-h); padding-block-end: env(safe-area-inset-bottom); background: var(--surface); border-block-start: 1px solid var(--line); }
-    .hc-bottombar > :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 4px 2px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.3; cursor: pointer; }
+    .hc-bottombar > :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 4px 2px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .75rem; font-weight: 600; line-height: 1.3; cursor: pointer; }
     .hc-bottombar > :is(a, button) > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .hc-bottombar > [aria-current="page"] { color: var(--brand); font-weight: 700; }
     .hc-bottombar-icon { display: grid; place-items: center; height: 24px; }

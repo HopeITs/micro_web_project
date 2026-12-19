@@ -75,7 +75,7 @@
 @media (max-width: 640px) {
     .hc-agenda-month { padding: 6px; }
     .hc-agenda-row { gap: 2px; }
-    .hc-agenda-weekdays span { font-size: .62rem; }
+    .hc-agenda-weekdays span { font-size: .75rem; }
     .hc-agenda-day { min-height: 46px; padding: 3px; }
     .hc-agenda-chip, .hc-agenda-more { display: none; }
     .hc-agenda-dot { display: block; }

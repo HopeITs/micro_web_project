@@ -76,6 +76,7 @@ Role accounts: `super.admin`, `judy`, and one `role.<role>` per role; the same s
 ## 4. Optional on the same server
 - **Official papers** (167 blank files, 50 MB, not in git): **installed 3 Dec 2026** from `~/private/mp-papers/papers` with `php artisan papers:import <folder>`. They live in `storage/app/private/papers`, which a change of database does not touch.
 - **ID reading:** needs Tesseract with Arabic data; ask the host first. Without it the "read" button reports that the engine is off.
+- Set up on 21 December 2026: Arabic data in `~/private/tessdata`, `TESSERACT_DATA` points there, `ID_READER_DRIVER=tesseract` (no administrator rights needed).
 - **Queue and scheduler:** nothing needs them yet (`QUEUE_CONNECTION=sync`). Kobo scheduling arrives with M7.2.
 
 ## 5. Update after each accepted change

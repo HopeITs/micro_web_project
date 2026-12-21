@@ -481,6 +481,8 @@ class PivotWorkbench extends Component
         if ($this->cities !== [] && isset($dataset->filterable()['city'])) {
             $filters['city'] = ['op' => 'in', 'values' => array_map('strval', $this->cities)];
         }
+        // An open range ("from 2026") holds a null end, which an address would drop (and the filter with it).
+        $filters = array_map(fn (array $f) => [...$f, 'values' => array_map('strval', $f['values'])], $filters);
         $token = Str::random(16);
         $kept = session(ExplorePage::HANDOFF_KEY, []);
         $kept = is_array($kept) ? $kept : [];

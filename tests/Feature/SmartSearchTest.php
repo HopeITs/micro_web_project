@@ -95,6 +95,15 @@ class SmartSearchTest extends TestCase
         $this->assertSame('qqzzx', $records->get('search'));
     }
 
+    public function test_an_open_date_range_survives_the_switch_to_the_records(): void
+    {
+        $this->as('administrator');
+        $component = Livewire::test(PivotWorkbench::class, ['source' => 'search_loans'])->call('askWords', 'قروض من 2026')->call('setMode', 'records');
+        parse_str((string) parse_url($component->effects['redirect'], PHP_URL_QUERY), $query);
+
+        $this->assertSame(['2026-01-01', ''], $query['f']['loan_date']['values']);
+    }
+
     public function test_switching_keeps_the_source_filters_search_and_the_analysis_both_ways(): void
     {
         $this->as('administrator');

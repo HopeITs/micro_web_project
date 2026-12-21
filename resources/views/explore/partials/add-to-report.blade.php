@@ -5,7 +5,7 @@
 --}}
 @if($reportMenu !== null)
     <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false" data-add-report>
-        <button type="button" class="hc-btn hc-btn-primary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu" data-add-document title="{{ __('data.add_to_report_hint') }}">
+        <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu" data-add-document title="{{ __('data.add_to_report_hint') }}">
             <x-hc.icon name="file" :size="16"/><span class="hc-act-text">{{ __('data.add_to_report') }}</span> <span aria-hidden="true">▾</span>
         </button>
         <div class="hc-dropdown hc-filter-menu hc-add-report-menu" x-show="open" x-cloak role="menu" aria-label="{{ __('data.add_to_report_where') }}">

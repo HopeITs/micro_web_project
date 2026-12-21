@@ -89,14 +89,14 @@
             @include('explore.partials.add-to-report')
             @if($head['export'] === 'pivot')
                 <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
-                    <button type="button" class="hc-btn hc-btn-primary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu" data-export="pivot"><x-hc.icon name="download" :size="18"/>{{ __('smart.download') }}</button>
+                    <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu" data-export="pivot"><x-hc.icon name="download" :size="18"/>{{ __('smart.download') }}</button>
                     <div class="hc-dropdown hc-filter-menu" x-show="open" x-cloak role="menu">
                         <button type="button" role="menuitem" wire:click="exportPivot('xlsx')" @click="open = false">{{ __('hc.export_xlsx') }}</button>
                         <button type="button" role="menuitem" wire:click="exportPivot('csv')" @click="open = false">{{ __('hc.export_csv') }}</button>
                     </div>
                 </div>
             @elseif($head['export'] === 'dialog')
-                <x-hc.button size="sm" icon="download" x-on:click="window.dispatchEvent(new CustomEvent('hc-open-download'))" aria-haspopup="dialog" data-open="download">{{ __('smart.download') }}</x-hc.button>
+                <x-hc.button variant="secondary" size="sm" icon="download" x-on:click="window.dispatchEvent(new CustomEvent('hc-open-download'))" aria-haspopup="dialog" data-open="download">{{ __('smart.download') }}</x-hc.button>
             @endif
         </div>
     </div>

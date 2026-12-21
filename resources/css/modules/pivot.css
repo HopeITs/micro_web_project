@@ -45,6 +45,7 @@
     .hc-pivot-layout { grid-template-columns: minmax(0, 1fr); }
     .hc-pivot-panel { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
     .hc-pivot-panel > .hc-hint, .hc-pivot-panel > .hc-btn { grid-column: 1 / -1; }
+    .hc-pivot-main { order: -1; }
 }
 @media (max-width: 560px) {
     .hc-pivot-tools button { min-width: 40px; min-height: 40px; }

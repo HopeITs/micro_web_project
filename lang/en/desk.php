@@ -19,7 +19,7 @@ return [
     'views' => 'My views and reports', 'loading' => 'Loading your views…', 'views_none' => 'No saved views or reports yet',
     'views_none_hint' => 'Filter a list or build a report, then save it: it will show here with its live numbers.',
     'views_more' => ':count more saved item(s) are not shown.', 'views_all' => 'All views (projects)', 'reports_all' => 'All reports',
-    'default' => 'Default', 'kind_view' => 'Saved view', 'kind_report' => 'Saved report', 'rows' => 'rows', 'report_empty' => 'No data in your cities for this report.', 'open' => 'Open',
+    'default' => 'Default', 'kind_view' => 'Saved view', 'kind_report' => 'Saved report', 'kind_analysis' => 'Saved analysis', 'total' => 'Total', 'view_full' => 'Your desk shows :count saved cards. Remove one to add another.', 'rows' => 'rows', 'report_empty' => 'No data in your cities for this report.', 'open' => 'Open',
     'recent' => 'Recently opened projects', 'recent_none' => 'Projects you open will appear here, on this device only.',
     'edit' => 'Arrange my desk', 'done' => 'Done', 'edit_hint' => 'Drag a card by its handle or move it with the arrows, and hide what you do not need. Every change is saved at once.',
     'presets' => 'Ready layout:', 'preset' => ['essentials' => 'Essentials', 'work' => 'Daily work', 'numbers' => 'Numbers'], 'reset' => 'Back to default',

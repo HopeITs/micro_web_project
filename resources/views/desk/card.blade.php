@@ -4,9 +4,25 @@
     <x-slot:actions>
         @if($card['default'])<span class="hc-badge">{{ __('desk.default') }}</span>@endif
     </x-slot:actions>
-    <p class="muted" style="font-size:.85rem;margin-block-end:8px">{{ $card['kind'] === 'report' ? __('desk.kind_report') : __('desk.kind_view') }}</p>
+    <p class="muted" style="font-size:.85rem;margin-block-end:8px">{{ __($card['analysis'] ? 'desk.kind_analysis' : ($card['kind'] === 'report' ? 'desk.kind_report' : 'desk.kind_view')) }}</p>
     @if($card['kind'] === 'view' && $card['count'] !== null)
         <p style="margin:0"><strong class="num" style="font-size:1.8rem">{{ number_format($card['count']) }}</strong> <span class="muted">{{ __('desk.rows') }}</span></p>
+    @elseif($card['tables'] !== null)
+        @forelse($card['tables'] as $table)
+            <div class="hc-table-wrap" data-desk-analysis="{{ $table['currency'] }}">
+                <table class="hc-table">
+                    <thead><tr><th scope="col">{{ $table['currency'] }}</th>@foreach($table['heads'] as $head)<th scope="col" class="num">{{ $head }}</th>@endforeach</tr></thead>
+                    <tbody>
+                        @foreach($table['rows'] as $row)
+                            <tr><th scope="row">{{ $row['label'] }}</th>@foreach($row['values'] as $value)<td class="num">{{ $value }}</td>@endforeach</tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot><tr><th scope="row">{{ __('desk.total') }}</th>@foreach($table['total'] as $value)<td class="num">{{ $value }}</td>@endforeach</tr></tfoot>
+                </table>
+            </div>
+        @empty
+            <p class="muted">{{ __('desk.report_empty') }}</p>
+        @endforelse
     @elseif($card['kind'] === 'report' && $card['rows'] !== null)
         @if($card['rows'] === [])
             <p class="muted">{{ __('desk.report_empty') }}</p>

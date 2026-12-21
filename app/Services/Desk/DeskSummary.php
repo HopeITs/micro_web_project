@@ -53,6 +53,11 @@ final class DeskSummary
     /** X6.2: how many items the home page lists. */
     public const ITEM_LIMIT = 5;
 
+    /** A saved analysis's card: outer rows and values shown. */
+    public const ANALYSIS_ROWS = 5;
+
+    public const ANALYSIS_VALUES = 3;
+
     /** Quick actions on the home page (X6.2: the first ones the account's capabilities allow). */
     public const HOME_ACTIONS = 3;
 
@@ -367,11 +372,24 @@ final class DeskSummary
 
     // ------------------------------------------------------------------ saved views and reports
 
-    /** @return Collection<int, SavedView> the account's own saved items, default ones first (no pin column: owner schema decision) */
+    /**
+     * The account's own saved items, default ones first: the first SAVED_LIMIT, then those the account added to its desk itself
+     * (`added` in the layout; no pin column: owner schema decision).
+     *
+     * @return Collection<int, SavedView>
+     */
     public function savedItems(WebAccount $account): Collection
     {
-        return SavedView::query()->where('account_id', $account->id)->orderByDesc('is_default')->orderBy('kind')->orderBy('name')->orderBy('id')
-            ->limit(self::SAVED_LIMIT)->get();
+        $layout = json_decode((string) DB::table('desk_layouts')->where('account_id', $account->id)->value('layout'), true);
+        $added = [];
+        foreach (is_array($layout) ? $layout : [] as $item) {
+            if (($item['added'] ?? false) === true && str_starts_with((string) ($item['key'] ?? ''), 'saved:')) {
+                $added[] = (int) substr($item['key'], 6);
+            }
+        }
+        $all = SavedView::query()->where('account_id', $account->id)->orderByDesc('is_default')->orderBy('kind')->orderBy('name')->orderBy('id')->get();
+
+        return $all->take(self::SAVED_LIMIT)->merge($all->slice(self::SAVED_LIMIT)->whereIn('id', $added))->values();
     }
 
     public function savedTotal(WebAccount $account): int
@@ -380,8 +398,8 @@ final class DeskSummary
     }
 
     /**
-     * One live card per saved item. Each is ['id', 'kind', 'name', 'default', 'href', 'count' (view), 'rows' (report: label, value, share 0-100), 'unit'];
-     * a count or rows that cannot be worked out now (no access, a field that no longer exists) are null.
+     * One live card per saved item. Each is ['id', 'kind', 'name', 'default', 'href', 'count' (view), 'rows' (report: label, value, share 0-100), 'unit',
+     * 'tables' (saved analysis: analysisTables())]; what cannot be worked out now (no access, a field that no longer exists) is null.
      *
      * @param  list<int>|null  $only  work out these items only
      * @return list<array<string, mixed>>
@@ -390,13 +408,16 @@ final class DeskSummary
     {
         return $this->savedItems($account)->when($only !== null, fn ($items) => $items->whereIn('id', $only)->values())->map(function (SavedView $item) use ($account) {
             $card = ['id' => $item->id, 'kind' => $item->kind, 'name' => $item->name, 'default' => (bool) $item->is_default, 'dataset' => $item->dataset,
-                'href' => $this->itemHref($item), 'count' => null, 'rows' => null, 'currency' => null];
+                'href' => $this->itemHref($item), 'count' => null, 'rows' => null, 'currency' => null,
+                'analysis' => $item->kind === 'report' && is_array($item->spec['analyze'] ?? null), 'tables' => null];
             $dataset = DatasetRegistry::find($item->dataset);
             if ($dataset === null) {
                 return $card; // the search and statistics pages keep their own view format: they open, they are not counted here
             }
             try {
-                if ($item->kind === 'report') {
+                if ($card['analysis']) {
+                    $card['tables'] = $this->analysisTables($account, $dataset, $item);
+                } elseif ($item->kind === 'report') {
                     $this->reportRows($account, $dataset, $item, $card);
                 } else {
                     $card['count'] = $this->viewCount($account, $dataset, $item);
@@ -420,6 +441,38 @@ final class DeskSummary
         $spec->apply($query, $dataset, [], false);
 
         return $query->count();
+    }
+
+    /**
+     * The small table of a saved analysis («تحليل»): per currency, the five first outer rows in the analysis's own order (else the
+     * largest by its first value) and the total of every row, for the first ANALYSIS_VALUES values. The numbers are ReportQuery::table()'s
+     * over the cities the account may read now; nothing is added up here.
+     *
+     * @return list<array{currency: ?string, heads: list<string>, rows: list<array{label: string, values: list<string>}>, total: list<string>}>
+     */
+    private function analysisTables(WebAccount $account, Dataset $dataset, SavedView $item): array
+    {
+        $extra = $item->spec['analyze'];
+        $table = app(ReportQuery::class)->table($account, $dataset, ReportSpec::fromArray($item->spec))
+            ->sorted(is_string($extra['sort'] ?? null) && $extra['sort'] !== '' ? $extra['sort'] : null,
+                is_string($extra['dir'] ?? null) ? $extra['dir'] : 'desc', self::ANALYSIS_ROWS);
+        $format = function (array $pair): string {
+            $n = $pair['pct'] ?? $pair['value'];
+
+            return $n === null ? '—' : number_format($n, fmod(round($n, 2), 1.0) === 0.0 ? 0 : 2).($pair['pct'] === null ? '' : '%');
+        };
+        $out = [];
+        foreach (array_keys($table->slices) as $slice) {
+            $pivot = $table->pivot($slice);
+            $measures = array_slice($pivot['measures'], 0, self::ANALYSIS_VALUES);
+            $values = fn (array $cells) => array_map(fn (array $m) => $format($cells[$m['key']]), $measures);
+            $rows = array_values(array_filter($pivot['rows'], fn (array $row) => $row['level'] === 1));
+            $out[] = ['currency' => $pivot['currency'], 'heads' => array_column($measures, 'label'),
+                'rows' => array_map(fn (array $row) => ['label' => (string) $row['label'], 'values' => $values($row['total'])], $rows),
+                'total' => $values($pivot['grand'])];
+        }
+
+        return $out;
     }
 
     /** Fills the top five rows of the report, by size, with their share of the largest. */
@@ -449,6 +502,9 @@ final class DeskSummary
             return route('explore.index', $locale);
         }
         $spec = is_array($item->spec) ? $item->spec : [];
+        if ($item->kind === 'report' && is_array($spec['analyze'] ?? null)) {
+            return route('analyze', $locale + ['view' => $item->id]); // the workbench reads the view by its id
+        }
         $filters = [];
         foreach (is_array($spec['filters'] ?? null) ? $spec['filters'] : [] as $filter) {
             $field = is_array($filter) && is_string($filter['field'] ?? null) ? $dataset->field($filter['field']) : null;

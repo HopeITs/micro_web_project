@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Desk;
 
 use App\Models\Project;
+use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ final class DeskArrangement
 
     public function __construct(private AccountAccess $access, private DeskSummary $desk) {}
 
-    /** @return list<array{key: string, hidden: bool}> */
+    /** @return list<array{key: string, hidden: bool, added?: true}> */
     public function layout(WebAccount $account): array
     {
         $stored = $this->stored($account);
@@ -81,7 +82,7 @@ final class DeskArrangement
 
     public function setHidden(WebAccount $account, string $key, bool $hidden): void
     {
-        $this->save($account, array_map(fn ($item) => $item['key'] === $key ? ['key' => $key, 'hidden' => $hidden] : $item, $this->layout($account)));
+        $this->save($account, array_map(fn ($item) => $item['key'] === $key ? ['hidden' => $hidden] + $item : $item, $this->layout($account)));
     }
 
     public function preset(WebAccount $account, string $name): void
@@ -91,7 +92,7 @@ final class DeskArrangement
             return;
         }
         $rank = fn (array $item) => array_search($this->kind($item['key']), $kinds, true);
-        $layout = array_map(fn ($item) => ['key' => $item['key'], 'hidden' => $rank($item) === false], $this->layout($account));
+        $layout = array_map(fn ($item) => ['hidden' => $rank($item) === false] + $item, $this->layout($account));
         usort($layout, fn ($a, $b) => [$a['hidden'], (int) $rank($a)] <=> [$b['hidden'], (int) $rank($b)]);
 
         $this->save($account, $layout);
@@ -105,6 +106,41 @@ final class DeskArrangement
         if ($pins !== []) {
             $this->save($account, [...$this->layout($account), ...array_map(fn ($item) => ['key' => $item['key'], 'hidden' => false], $pins)]);
         }
+    }
+
+    public function hasView(WebAccount $account, int $view): bool
+    {
+        return in_array(['saved:'.$view, false], array_map(fn ($item) => [$item['key'], $item['hidden']], $this->layout($account)), true);
+    }
+
+    /**
+     * Puts one of the account's own saved views on the desk; it then stays even when it is past the first SAVED_LIMIT items.
+     * False when it may not be added (not the account's own, or the desk already shows SAVED_LIMIT saved cards).
+     */
+    public function addView(WebAccount $account, int $view): bool
+    {
+        if ($this->hasView($account, $view)) {
+            return true;
+        }
+        $shown = count(array_filter($this->layout($account), fn ($item) => ! $item['hidden'] && $this->kind($item['key']) === 'saved'));
+        if ($shown >= DeskSummary::SAVED_LIMIT || ! SavedView::query()->where('account_id', $account->id)->whereKey($view)->exists()) {
+            return false;
+        }
+        $key = 'saved:'.$view;
+        $layout = $this->layout($account);
+        $at = array_search($key, array_column($layout, 'key'), true);
+        $item = ['key' => $key, 'hidden' => false, 'added' => true];
+        // A card already in the arrangement keeps its place; a new one goes right after "waiting on me".
+        $at === false ? array_splice($layout, min(1, count($layout)), 0, [$item]) : $layout[$at] = $item;
+        $this->save($account, $layout);
+
+        return true;
+    }
+
+    /** Takes a saved view off the desk (it stays saved, and waits among the hidden cards). */
+    public function removeView(WebAccount $account, int $view): void
+    {
+        $this->setHidden($account, 'saved:'.$view, true);
     }
 
     public function isPinned(WebAccount $account, int $project): bool
@@ -146,7 +182,8 @@ final class DeskArrangement
         $items = is_string($json) ? json_decode($json, true) : null;
 
         return array_values(array_filter(array_map(
-            fn ($item) => is_array($item) && is_string($item['key'] ?? null) ? ['key' => $item['key'], 'hidden' => (bool) ($item['hidden'] ?? false)] : null,
+            fn ($item) => is_array($item) && is_string($item['key'] ?? null)
+                ? ['key' => $item['key'], 'hidden' => (bool) ($item['hidden'] ?? false)] + (($item['added'] ?? false) === true ? ['added' => true] : []) : null,
             is_array($items) ? $items : [],
         )));
     }

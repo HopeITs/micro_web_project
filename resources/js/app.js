@@ -135,7 +135,7 @@ document.addEventListener('alpine:init', () => {
                 const stacked = cfg.type === 'stacked';
                 return { label: set.label, data: set.data, backgroundColor: hues ?? color, hoverBackgroundColor: hues ?? color,
                     borderColor: stacked ? surface : (hues ?? color), borderWidth: stacked ? 1 : 0, borderRadius: stacked ? 4 : 8, borderSkipped: stacked ? 'start' : false,
-                    maxBarThickness: 44, categoryPercentage: 0.72, barPercentage: 0.86 };
+                    maxBarThickness: 44, categoryPercentage: figure.clientWidth < 480 ? 0.88 : 0.72, barPercentage: 0.86 };
             });
 
             // A doughnut names its total in the hole (the legend carries each slice and its value).
@@ -185,8 +185,19 @@ document.addEventListener('alpine:init', () => {
                         chart.getDatasetMeta(i).data.forEach((element, j) => {
                             const value = set.data[j];
                             if (value === null || value === undefined) return;
-                            if (lying) ctx.fillText(look.fmt(value), element.x + (look.rtl ? -6 : 6), element.y);
-                            else ctx.fillText(look.fmt(value), element.x, element.y - 4);
+                            if (lying) return ctx.fillText(look.fmt(value), element.x + (look.rtl ? -6 : 6), element.y);
+                            // Bars too close (phones): neighbours take turns at two heights; a number still too long stands upright.
+                            const pitch = element.width / 0.86;
+                            const need = ctx.measureText(look.fmt(value)).width + 3;
+                            if (!(pitch < need)) return ctx.fillText(look.fmt(value), element.x, element.y - 4);
+                            if (need <= pitch * 2) return ctx.fillText(look.fmt(value), element.x, element.y - (i % 2 ? 15 : 4));
+                            ctx.save();
+                            ctx.translate(element.x, element.y - 4);
+                            ctx.rotate(-Math.PI / 2);
+                            ctx.textAlign = 'left';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(look.fmt(value), 0, 0);
+                            ctx.restore();
                         });
                     });
                     ctx.restore();
@@ -206,6 +217,8 @@ document.addEventListener('alpine:init', () => {
                 },
             };
 
+            const marks = cfg.labels.length * cfg.datasets.length;
+            const longest = Math.max(0, ...cfg.datasets.flatMap((set) => set.data.map((v) => fmt(v).length)));
             const options = {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -245,7 +258,10 @@ document.addEventListener('alpine:init', () => {
                     y: { stacked: cfg.type === 'stacked', position: rtl ? 'right' : 'left', grid: { display: false }, border: { display: false }, ticks: { color: ink, autoSkip: false, padding: 6 } },
                 } : {
                     x: { stacked: cfg.type === 'stacked', reverse: rtl, grid: { display: false }, border: { color: grid }, ticks: { color: ink, padding: 6 } },
-                    y: { stacked: cfg.type === 'stacked', beginAtZero: true, position: rtl ? 'right' : 'left', grid: { color: tint(grid, 0.9), drawTicks: false }, border: { display: false, dash: [4, 4] }, ticks: { color: muted, padding: 8, callback: (value) => fmt(value) } },
+                    y: { stacked: cfg.type === 'stacked', beginAtZero: true,
+                        // Headroom over the tallest bar when the numbers will be raised or stood upright.
+                        grace: cfg.type === 'bar' && marks <= 36 && (figure.clientWidth - 60) / marks < longest * 7 + 4 ? '18%' : 0,
+                        position: rtl ? 'right' : 'left', grid: { color: tint(grid, 0.9), drawTicks: false }, border: { display: false, dash: [4, 4] }, ticks: { color: muted, padding: 8, callback: (value) => fmt(value) } },
                 }),
             };
             if (pickable) {

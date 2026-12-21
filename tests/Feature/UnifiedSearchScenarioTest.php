@@ -57,7 +57,7 @@ class UnifiedSearchScenarioTest extends TestCase
         return DB::table('projects as p')->whereNull('p.deleted_at');
     }
 
-    public function test_the_menu_has_no_projects_item_and_the_one_data_item_stands_for_it(): void
+    public function test_the_menu_has_no_projects_item_and_the_requests_list_stands_for_it(): void
     {
         $account = $this->as('role.administrator');
         $menu = Navigation::for($account);
@@ -68,7 +68,7 @@ class UnifiedSearchScenarioTest extends TestCase
         $project = (int) $this->projects()->value('p.id');
         $this->get(route('projects.show', ['locale' => 'ar', 'project' => $project]))->assertOk();
         $current = collect(array_merge(...array_values(Navigation::for($account))))->where('current', true)->pluck('key')->all();
-        $this->assertSame(['data'], $current, 'a project page belongs to the data item');
+        $this->assertSame(['requests'], $current, 'a project page belongs to the requests list (owner, 21 Dec 2026)');
     }
 
     public function test_the_old_address_opens_the_search_page_with_the_same_filters(): void

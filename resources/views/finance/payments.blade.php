@@ -5,5 +5,6 @@
             <livewire:project-picker target="finance.show" capability="finance.manage" :label="__('hc.nav_add_loan')" />
         @endif
     </div>
+    @include('partials.section-tabs', ['section' => 'finance', 'current' => 'payments'])
     <livewire:payment-schedule />
 </x-layouts.hc>

@@ -17,7 +17,7 @@ final class ProjectListAddress
      */
     public function toSearchPage(array $query): array
     {
-        $out = ['ds' => 'projects'];
+        $out = ['s' => 'requests', 'ds' => 'projects']; // the requests list (owner, 21 Dec 2026)
         foreach (['cols', 'sort', 'per'] as $key) {
             if (is_scalar($query[$key] ?? null) && (string) $query[$key] !== '') {
                 $out[$key] = (string) $query[$key];

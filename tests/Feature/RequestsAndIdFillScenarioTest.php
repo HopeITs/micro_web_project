@@ -68,6 +68,16 @@ class RequestsAndIdFillScenarioTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('#class="hc-nav-link" href="[^"]*/applications/create"#', $this->get('/ar/families')->getContent());
     }
 
+    public function test_the_data_page_left_the_menus_and_its_sources_sit_in_their_sections(): void
+    {
+        $this->actingAs($this->admin());
+        foreach (['/ar/loans' => 'search_loans', '/ar/visits/schedule' => 'search_me_visits', '/ar/kobo' => 'search_kobo', '/ar/profession-meetings' => 'search_meetings'] as $page => $tab) {
+            $html = $this->get($page)->assertOk()->assertSee('data-section-tab="'.$tab.'"', false)->getContent();
+            $this->assertDoesNotMatchRegularExpression('#class="hc-nav-link" href="[^"]*/ar/explore"#', $html);
+        }
+        $this->get('/ar/explore?s=finance&ds=search_loans')->assertOk()->assertSee('data-section-tab="payments"', false)->assertDontSee('data-sources', false);
+    }
+
     public function test_a_new_person_is_filled_from_the_image_and_the_image_is_attached_on_save(): void
     {
         $page = Livewire::actingAs($this->admin())->test(PersonForm::class)

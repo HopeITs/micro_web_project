@@ -6,5 +6,6 @@
         </div>
     </div>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:12px">{{ session('status') }}</x-hc.alert>@endif
+    @include('partials.section-tabs', ['section' => 'kobo', 'current' => 'kobo'])
     <livewire:kobo-index />
 </x-layouts.hc>

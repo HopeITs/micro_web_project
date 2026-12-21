@@ -7,6 +7,7 @@ use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
 use App\Services\Search\GlobalSearch;
 use App\Support\Datasets\DatasetRegistry;
+use App\Support\Datasets\ProjectsDataset;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -94,11 +95,12 @@ final class Navigation
         $out = [];
         // A section's tabs and the data page share a route: `s=` says which menu item is current.
         $section = request()->routeIs('explore.index') ? request()->query('s') : null;
-        $onRequests = request()->routeIs('projects.*') || $section === 'requests';
+        $sectionItem = Sections::item($section);
+        $onRequests = request()->routeIs('projects.*') || $sectionItem === 'requests';
         foreach (self::GROUPS as $group => $items) {
             foreach ($items as $item) {
                 if (($item['gate'] ?? null) === 'requests') {
-                    if (isset(DatasetRegistry::readableBy($account)['projects']) && Route::has($item['route'])) {
+                    if ($access->citiesWithAll($account, (new ProjectsDataset)->viewCapabilities())->isNotEmpty() && Route::has($item['route'])) {
                         $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null,
                             'url' => route($item['route'], ['locale' => app()->getLocale(), 's' => 'requests', 'ds' => 'projects']), 'current' => $onRequests];
                     }
@@ -110,7 +112,9 @@ final class Navigation
                         : (DataHub::allows($account, 'data') && Route::has($item['route']) ? route($item['route'], ['locale' => app()->getLocale()]) : null);
                     if ($entry !== null) {
                         $routes = $item['key'] === 'reports' ? DataHub::REPORT_ROUTES : DataHub::DATA_ROUTES;
-                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs($routes) && ! ($item['key'] === 'data' && ($onRequests || $section === 'people'))];
+                        // The data page left the menus (owner, 21 Dec 2026): its sources are tabs of their sections (Sections).
+                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'hidden' => $item['key'] === 'data',
+                            'current' => request()->routeIs($routes) && ! ($item['key'] === 'data' && ($onRequests || $sectionItem !== null))];
                     }
 
                     continue;
@@ -118,7 +122,7 @@ final class Navigation
                 if (($item['gate'] ?? null) === 'visits_hub') {
                     $entry = VisitsHub::entry($account);
                     if ($entry !== null) {
-                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs(VisitsHub::ROUTES)];
+                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs(VisitsHub::ROUTES) || $sectionItem === 'visits'];
                     }
 
                     continue;
@@ -149,7 +153,7 @@ final class Navigation
                     }
                 }
                 $route = $item['route'] ?? null;
-                $inSection = $item['key'] === 'people' && $section === 'people';
+                $inSection = $item['key'] === $sectionItem;
                 $out[$group][] = [
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
@@ -165,7 +169,7 @@ final class Navigation
     }
 
     /**
-     * X6.2: the phone's bottom bar: home, data, a new application in the middle, then Reports (X6.4: a menu item of its own with the
+     * X6.2: the phone's bottom bar: home, the requests list, a new application in the middle, then Reports (X6.4: a menu item of its own with the
      * data item's rule), or else the task board, or else the notices; each only when the sidebar offers it. The fifth button ("more")
      * opens the sidebar and is drawn by the layout.
      *
@@ -177,6 +181,6 @@ final class Navigation
         $items = collect($nav)->flatten(1)->filter(fn (array $item) => $item['url'] !== null)->keyBy('key');
         $second = $items->has('reports') ? 'reports' : ($items->has('tasks') ? 'tasks' : 'notifications');
 
-        return collect(['home', 'data', 'new_application', $second])->map(fn (string $key) => $items->get($key))->filter()->values()->all();
+        return collect(['home', 'requests', 'new_application', $second])->map(fn (string $key) => $items->get($key))->filter()->values()->all();
     }
 }

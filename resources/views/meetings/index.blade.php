@@ -22,5 +22,6 @@
             @endif
         </div></div>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
+    @include('partials.section-tabs', ['section' => 'meetings', 'current' => 'meetings'])
     <livewire:profession-meeting-list/>
 </x-layouts.hc>

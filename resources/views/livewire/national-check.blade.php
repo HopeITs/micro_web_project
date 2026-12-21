@@ -15,7 +15,7 @@
     </x-hc.card>
 
     @if($result !== null)
-    @php($found = count($result['micro']) + collect($result['external'])->sum(fn ($e) => count($e['matches'])))
+    @php($found = count($result['micro']) + count($result['relief']['matches']))
     <div style="margin-block:16px">
         @if($found === 0)
             <x-hc.alert type="success" :title="__('national.none_title')">{{ __('national.none') }}</x-hc.alert>
@@ -26,48 +26,25 @@
 
     <div class="hc-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); align-items:start">
         <x-hc.card :title="__('national.micro')" :flush="true">
-            @if($result['micro'] === [])
+            @forelse($result['micro'] as $match)
+                <x-hc.person-match :match="$match" />
+            @empty
                 <p class="muted" style="padding:16px 20px">{{ __('national.no_match') }}</p>
-            @else
-            <div class="hc-table-wrap"><table class="hc-table stack">
-                <thead><tr><th>{{ __('people.name') }}</th><th>{{ __('hc.city') }}</th><th>{{ __('national.projects_state') }}</th></tr></thead>
-                <tbody>
-                @foreach($result['micro'] as $m)
-                    <tr>
-                        <td data-label="{{ __('people.name') }}">
-                            @if($m['readable'])<a class="row-link" href="{{ route('people.show', ['locale' => $locale, 'person' => $m['id']]) }}">{{ $m['name'] }}</a>
-                            @else{{ $m['name'] }} <x-hc.badge title="{{ __('national.other_city_hint') }}">{{ __('national.other_city') }}</x-hc.badge>@endif
-                            <div class="muted num ltr" style="font-size:.85em">{{ $m['national_number'] }}</div>
-                        </td>
-                        <td data-label="{{ __('hc.city') }}">{{ $m['city'] }}</td>
-                        <td data-label="{{ __('national.projects_state') }}">
-                            @forelse($m['projects'] as $p)
-                                <div>
-                                    @if($m['readable'])<a class="row-link ltr" href="{{ route('projects.show', ['locale' => $locale, 'project' => $p['id']]) }}">{{ $p['number'] }}</a>@else<span class="ltr">{{ $p['number'] }}</span>@endif
-                                    · <x-hc.badge>{{ $p['state'] }}</x-hc.badge>
-                                </div>
-                            @empty<span class="muted">{{ __('national.no_project') }}</span>@endforelse
-                        </td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table></div>
-            @endif
+            @endforelse
         </x-hc.card>
 
         <x-hc.card :title="__('national.relief')" :flush="true">
-            <div style="padding:16px 20px">
-                @foreach($result['external'] as $e)
-                    @switch($e['status'])
-                        @case('found')
-                            @foreach($e['matches'] as $x)<div><x-hc.badge tone="warn">{{ __('national.registered') }}</x-hc.badge> {{ $x['name'] }}</div>@endforeach
-                            @break
-                        @case('none')<span class="muted">{{ __('national.no_match') }}</span>@break
+            @forelse($result['relief']['matches'] as $match)
+                <x-hc.person-match :match="$match" />
+            @empty
+                <div style="padding:16px 20px">
+                    @switch($result['relief']['status'])
                         @case('unavailable')<x-hc.badge tone="danger">{{ __('national.unavailable') }}</x-hc.badge>@break
-                        @default<x-hc.badge>{{ __('national.off') }}</x-hc.badge>
+                        @case('off')<x-hc.badge>{{ __('national.off') }}</x-hc.badge>@break
+                        @default<span class="muted">{{ __('national.no_match') }}</span>
                     @endswitch
-                @endforeach
-            </div>
+                </div>
+            @endforelse
         </x-hc.card>
     </div>
     @endif

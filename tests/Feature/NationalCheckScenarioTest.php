@@ -28,14 +28,60 @@ class NationalCheckScenarioTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
         config(['database.connections.national_check_relief' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''],
-            'national_check.enabled' => true,
-            'national_check.sources.relief' => ['connection' => 'national_check_relief', 'database' => 'relief_db', 'table' => 'people',
-                'number' => 'national_number', 'names' => ['first_name', 'father_name', 'last_name']]]);
+            'national_check.enabled' => true, 'national_check.relief' => ['connection' => 'national_check_relief', 'database' => 'relief_db']]);
         $db = DB::connection('national_check_relief');
         $db->statement("ATTACH DATABASE ':memory:' AS relief_db");
-        $db->statement('CREATE TABLE relief_db.people (first_name TEXT, father_name TEXT, last_name TEXT, national_number TEXT)');
-        // Held without its leading zero.
-        $db->table('relief_db.people')->insert(['first_name' => 'مستفيد', 'father_name' => 'تجريبي', 'last_name' => 'إغاثة', 'national_number' => '4012345678']);
+        foreach ([
+            'people (id INTEGER PRIMARY KEY, first_name TEXT, father_name TEXT, last_name TEXT, national_number TEXT, deleted_at TEXT)',
+            'centers (id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT)',
+            'families (id INTEGER PRIMARY KEY, center_id INTEGER, code TEXT, deleted_at TEXT)',
+            'family_members (id INTEGER PRIMARY KEY, family_id INTEGER, person_id INTEGER, relation_id INTEGER, is_receiver INTEGER, left_on TEXT, deleted_at TEXT)',
+            'relations (id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT)',
+            'person_statuses (id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT, is_active_member INTEGER)',
+            'person_status_history (id INTEGER PRIMARY KEY, person_id INTEGER, family_id INTEGER, person_status_id INTEGER, is_current INTEGER, deleted_at TEXT)',
+            'family_enrollments (id INTEGER PRIMARY KEY, family_id INTEGER, is_active INTEGER, activated_on TEXT, deactivated_on TEXT, deleted_at TEXT)',
+        ] as $table) {
+            $db->statement('CREATE TABLE relief_db.'.$table);
+        }
+        // Held without its leading zero; a resident member of a supported family.
+        $db->table('relief_db.people')->insert(['id' => 1, 'first_name' => 'مستفيد', 'father_name' => 'تجريبي', 'last_name' => 'إغاثة', 'national_number' => '4012345678']);
+        $db->table('relief_db.centers')->insert(['id' => 1, 'name_ar' => 'حلب', 'name_en' => 'Aleppo']);
+        $db->table('relief_db.families')->insert(['id' => 5, 'center_id' => 1, 'code' => 'R-100']);
+        $db->table('relief_db.family_members')->insert(['id' => 1, 'family_id' => 5, 'person_id' => 1, 'relation_id' => 1, 'is_receiver' => 1]);
+        $db->table('relief_db.relations')->insert(['id' => 1, 'name_ar' => 'أب', 'name_en' => 'Father']);
+        $db->table('relief_db.person_statuses')->insert([['id' => 1, 'name_ar' => 'مقيم', 'is_active_member' => 1], ['id' => 2, 'name_ar' => 'مسافر', 'is_active_member' => 0]]);
+        $db->table('relief_db.person_status_history')->insert(['person_id' => 1, 'family_id' => 5, 'person_status_id' => 1, 'is_current' => 1]);
+        $db->table('relief_db.family_enrollments')->insert(['family_id' => 5, 'is_active' => 1, 'activated_on' => '2025-03-01']);
+    }
+
+    public function test_relief_shows_whether_the_person_is_currently_a_beneficiary(): void
+    {
+        $this->damascusClerk();
+        $db = DB::connection('national_check_relief');
+        $seen = fn () => Livewire::test(NationalCheck::class)->set('number', self::NUMBER)->call('check')->assertHasNoErrors();
+
+        $seen()->assertSee(__('national.beneficiary_active', [], 'ar'))->assertSee('R-100')->assertSee(__('national.receiver', [], 'ar'))->assertSee('2025-03-01');
+
+        $db->table('relief_db.person_status_history')->update(['person_status_id' => 2]);
+        $seen()->assertSee(__('national.beneficiary_inactive', [], 'ar'))->assertSee('مسافر')->assertDontSee(__('national.beneficiary_active', [], 'ar'));
+
+        $db->table('relief_db.person_status_history')->update(['person_status_id' => 1]);
+        $db->table('relief_db.family_enrollments')->update(['is_active' => 0, 'deactivated_on' => '2026-05-09']);
+        $seen()->assertSee(__('national.beneficiary_inactive', [], 'ar'))->assertSee('2026-05-09');
+    }
+
+    public function test_micro_family_member_is_shown_with_the_beneficiary(): void
+    {
+        $this->damascusClerk();
+        $head = DB::table('project_applicants as a')->join('people as p', 'p.id', '=', 'a.person_id')->where('p.city_id', $this->city('DAM'))->select('p.*')->first();
+        $member = DB::table('people')->where('city_id', $this->city('DAM'))->whereNotIn('id', DB::table('project_applicants')->select('person_id'))->first();
+        DB::table('people')->where('id', $member->id)->update(['national_number' => '05011112222']);
+        DB::table('family_members')->where('person_id', $member->id)->delete();
+        $family = DB::table('families')->insertGetId(['city_id' => $this->city('DAM'), 'family_number' => 'F-77']);
+        DB::table('family_members')->insert(['city_id' => $this->city('DAM'), 'family_id' => $family, 'person_id' => $member->id, 'provider_person_id' => $head->id]);
+
+        Livewire::test(NationalCheck::class)->set('number', '05011112222')->call('check')->assertHasNoErrors()
+            ->assertSee(__('national.member_of_beneficiary', [], 'ar'))->assertSee('F-77')->assertSee($head->first_name);
     }
 
     private function city(string $code): int

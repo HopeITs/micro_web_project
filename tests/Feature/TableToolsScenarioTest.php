@@ -369,7 +369,12 @@ class TableToolsScenarioTest extends TestCase
     {
         $this->as('super.admin');
         $project = DB::table('projects as p')->whereNotNull('p.career_id')->whereNull('p.deleted_at')
-            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_applicants as a')->whereColumn('a.project_id', 'p.id')->whereNull('a.deleted_at'))->orderBy('p.id')->first(['p.*']);
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_applicants as a')->whereColumn('a.project_id', 'p.id')->whereNull('a.deleted_at'))
+            // Only funded or finished projects are eligible for a meeting, as on the desktop.
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+                ->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')->whereIn('s.name_en', ['Funded', 'Finished']))
+            ->orderBy('p.id')->first(['p.*']);
+        $this->assertNotNull($project, 'The fixture has a funded or finished project with an applicant.');
         $service = app(ProfessionMeetingService::class);
         $all = $service->beneficiaries(auth()->user(), (int) $project->city_id, [(int) $project->career_id]);
         $code = DB::table('cities')->where('id', $project->city_id)->value('code');

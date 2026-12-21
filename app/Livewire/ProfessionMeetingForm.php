@@ -149,7 +149,7 @@ class ProfessionMeetingForm extends Component
         $careerIds = array_map('intval', $this->state['careerIds'] ?? []);
         $hit = app(ProfessionMeetingService::class)->beneficiaries(auth()->user(), $this->city, $careerIds, $project)->firstWhere('project', $project);
         abort_if($hit === null, 422);
-          abort_if(in_array(strtoupper($hit->project), $this->otherSelectedProjects($path), true), 422);
+        abort_if(in_array(strtoupper($hit->project), $this->otherSelectedProjects($path), true), 422);
         data_set($this->state, $path.'.project', $hit->project);
         data_set($this->state, $path.'.name', $hit->name);
         data_set($this->state, $path.'.speciality', $hit->speciality);
@@ -241,7 +241,7 @@ class ProfessionMeetingForm extends Component
             $term = mb_substr(trim((string) data_get($this->state, $this->activeRow.'.project', '')), 0, 60);
             $usedProjects = $this->otherSelectedProjects($this->activeRow);
             $rowHits = ($term === '' ? $beneficiaries : $service->beneficiaries($account, $this->city, $careerIds, $term))
-                  ->reject(fn ($hit) => in_array(strtoupper($hit->project), $usedProjects, true))->take(6)->values();
+                ->reject(fn ($hit) => in_array(strtoupper($hit->project), $usedProjects, true))->take(6)->values();
         }
 
         return view('livewire.profession-meeting-form', [
@@ -259,6 +259,42 @@ class ProfessionMeetingForm extends Component
             'rowHits' => $rowHits,
             // The table follows its search box; the project-number suggestions above keep the unsearched list.
             'eligible' => trim($this->beneficiarySearch) === '' ? $beneficiaries : $service->beneficiaries($account, $this->city, $careerIds, mb_substr($this->beneficiarySearch, 0, 100)),
+            'answered' => $this->answeredQuestions($service->catalog()),
         ]);
+    }
+
+    /**
+     * The survey questions that have any answer in the form, by question id, for the progress shown in the section shortcuts.
+     * Prefilled challenge names alone do not count; a count or a solution does.
+     *
+     * @return array<int, true>
+     */
+    private function answeredQuestions(array $catalog): array
+    {
+        $s = $this->state;
+        $filled = fn (mixed $value): bool => trim(strip_tags((string) (is_array($value) ? '' : $value))) !== '';
+        $anyRow = fn (mixed $rows, array $keys): bool => collect(is_array($rows) ? $rows : [])
+            ->contains(fn ($row) => is_array($row) && collect($keys)->contains(fn ($key) => $filled($row[$key] ?? '')));
+        $answered = [];
+        foreach ($catalog['sections'] as $section) {
+            foreach ($section->questions as $q) {
+                $options = collect($q->options ?? [])->pluck('id')->map(fn ($id) => (int) $id);
+                $has = match ($q->answer_type) {
+                    'option_number' => $options->contains(fn ($id) => $filled($s['opt'][$id]['n'] ?? '')),
+                    'multi_option' => $options->contains(fn ($id) => (bool) ($s['opt'][$id]['on'] ?? false)),
+                    'text' => $filled($s['tx'][(int) $q->id] ?? ''),
+                    'competition' => $anyRow($s['comp'] ?? [], ['n', 'reason']),
+                    'season_table' => $anyRow($s['seasons'] ?? [], ['n', 'from', 'to', 'reason']),
+                    'brand_table' => $filled($s['brands'] ?? ''),
+                    'equipment_table' => $anyRow($s['equipment'] ?? [], ['spec', 'items']),
+                    'challenge_table' => $anyRow($s['challenges'] ?? [], ['n', 'solution']),
+                    'participant_table' => $anyRow($s['part'][(int) $q->id] ?? [], ['project', 'name']),
+                    default => false,
+                };
+                $has && $answered[(int) $q->id] = true;
+            }
+        }
+
+        return $answered;
     }
 }

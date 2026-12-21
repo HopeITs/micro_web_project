@@ -373,7 +373,7 @@ class ListExportsScenarioTest extends TestCase
             }
         }
         $list = Livewire::test(ProfessionMeetingList::class);
-        $list->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="state"')->assertSeeHtml("toggleColumnValue('record_state'")->assertSeeHtml('data-col-filter="invited"')->assertSeeHtml('data-col-filter="city"');
+        $list->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="state"')->assertSeeHtml("\$wire.setColumnFilter('record_state'")->assertSeeHtml('data-col-filter="invited"')->assertSeeHtml('data-col-filter="city"');
         $list->call('toggleColumnValue', 'record_state', 'draft');
         $this->assertSame(['record_state'], array_column($list->viewData('listBar')['chips'], 'key'));
         $list->call('toggleColumnValue', 'city', (string) $cities[0]);

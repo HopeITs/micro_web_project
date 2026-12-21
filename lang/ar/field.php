@@ -122,6 +122,7 @@ return [
         'career_category' => 'فئة المهنة', 'all_career_categories' => 'كل الفئات',
         'save_changes' => 'حفظ التعديلات', 'final_edit_hint' => 'تبقى حالة اللقاء نهائية بعد حفظ التعديلات.',
         'survey_tab' => 'الاستبيان',
+        'jump_to' => 'أقسام الاجتماع', 'answered_progress' => ':done من :total سؤالاً مُجاباً', 'section_short' => 'المحور :number', 'eligibility_short' => 'الأهلية',
         'language_unsaved' => 'لديك تعديلات غير محفوظة في الاستبيان. هل تريد تبديل اللغة وتجاهلها؟ اختر «إلغاء» للبقاء وحفظ المسودة.',
         'leave_unsaved' => 'لديك تعديلات غير محفوظة في الاستبيان. هل تريد مغادرة الصفحة وتجاهلها؟',
         'discard_changes' => 'تجاهل التعديلات', 'stay_on_page' => 'البقاء في الصفحة',

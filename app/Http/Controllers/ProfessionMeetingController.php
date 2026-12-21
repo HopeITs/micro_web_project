@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\Field\ProfessionMeetingService;
 use App\Services\Papers\MeetingStatisticsPaper;
 use App\Services\Reports\TableExport;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -20,8 +21,16 @@ final class ProfessionMeetingController
         return view('meetings.index', ['creatable' => $meetings->listAccess($request->user())['creatable']]);
     }
 
-    public function create(Request $request, string $locale, ProfessionMeetingService $meetings): View
+    public function create(Request $request, string $locale, ProfessionMeetingService $meetings): View|RedirectResponse
     {
+        if ($request->query('city') === null) {
+            // An old link or bookmark without the city: one writable city opens it; several open the list with the city menu shown.
+            $creatable = $meetings->listAccess($request->user(), false)['creatable'];
+
+            return $creatable->count() === 1
+                ? redirect()->route('meetings.create', ['locale' => $locale, 'city' => $creatable->first()->id])
+                : redirect()->route('meetings.index', ['locale' => $locale] + ($creatable->isNotEmpty() ? ['new' => 1] : []));
+        }
         $city = filter_var($request->query('city'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         abort_if($city === false, 404);
         $meetings->create($request->user(), $city);

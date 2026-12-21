@@ -123,6 +123,7 @@ return [
         'career_category' => 'Profession category', 'all_career_categories' => 'All categories',
         'save_changes' => 'Save changes', 'final_edit_hint' => 'Changes to this meeting will keep its final status.',
         'survey_tab' => 'Survey',
+        'jump_to' => 'Meeting sections', 'answered_progress' => ':done of :total questions answered', 'section_short' => 'Section :number', 'eligibility_short' => 'Eligibility',
         'language_unsaved' => 'You have unsaved survey changes. Switch language and discard them? Choose Cancel to stay and save your draft.',
         'leave_unsaved' => 'You have unsaved survey changes. Leave this page and discard them?',
         'discard_changes' => 'Discard changes', 'stay_on_page' => 'Stay on page',

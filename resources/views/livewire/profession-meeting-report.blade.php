@@ -39,8 +39,16 @@
         </div></div>
 
     <x-hc.card style="margin-block-end:16px">
-        <div class="hc-list-bar">
-            <div class="hc-data-bar hc-meeting-report-filters">
+        @php
+            $activeFilters = count($chips) + ($from !== '' ? 1 : 0) + ($to !== '' ? 1 : 0);
+        @endphp
+        <div class="hc-list-bar" x-data="{ filters: false }">
+            {{-- Phones: the filters fold behind one button, so the figures are on the first screen. --}}
+            <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm hc-meeting-filters-toggle" x-on:click="filters = !filters"
+                x-bind:aria-expanded="filters ? 'true' : 'false'" aria-controls="meeting-report-filters">
+                <x-hc.icon name="filter" :size="16"/>{{ __('hc.filters') }}@if($activeFilters > 0) <span class="hc-meeting-filter-count num">{{ $activeFilters }}</span>@endif <span aria-hidden="true">▾</span>
+            </button>
+            <div class="hc-data-bar hc-meeting-report-filters" id="meeting-report-filters" x-bind:class="{ 'is-open': filters }">
                 @foreach($dropdowns as $group => $d)
                     <div class="hc-filter-add" x-data="{ open: false, q: '' }" @click.outside="open = false" @keydown.escape.stop="open = false" wire:key="dd-{{ $group }}">
                         <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="true" aria-controls="rep-{{ $group }}" data-open="{{ $group }}">
@@ -134,7 +142,7 @@
                             @foreach($chartRows as $row)
                                 <tr><td>{{ $row['label'] }}</td>
                                     <td><span class="num">{{ number_format($row['count']) }}</span></td>
-                                    @if($chartUsesShares)<td><bdi class="num">{{ rtrim(rtrim(number_format($row['share'], 2, '.', ''), '0'), '.') }}%</bdi></td>@endif</tr>
+                                    @if($chartUsesShares)<td><bdi class="num hc-meeting-share">{{ rtrim(rtrim(number_format($row['share'], 2, '.', ''), '0'), '.') }}%</bdi></td>@endif</tr>
                             @endforeach
                         </tbody>
                     </table>

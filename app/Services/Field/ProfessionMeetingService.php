@@ -325,7 +325,8 @@ final class ProfessionMeetingService
         }
         $query = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.city_id', $city)->whereIn('p.career_id', array_map('intval', $careerIds))->whereNull('p.deleted_at');
         $query->whereExists($this->eligibleProjectState(...));
-        $this->searchBeneficiaries($query, trim($search));
+        $exact = $this->searchBeneficiaries($query, trim($search));
+        $exact !== null && $query->orderByRaw('CASE WHEN p.project_number = ? THEN 0 ELSE 1 END', [$exact]);
         $projects = $query->orderByDesc('p.project_number')->limit(self::BENEFICIARY_LIMIT)->get(['p.id', 'p.project_number', 'p.speciality', 'c.code']);
         $ids = $projects->pluck('id')->all() ?: [0];
         $states = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->whereIn('h.project_id', $ids)->where('h.is_current', true)->whereNull('h.deleted_at')
@@ -340,7 +341,8 @@ final class ProfessionMeetingService
             return (object) [
                 'project' => ProjectNumberAllocator::display((string) $p->code, (int) $p->project_number),
                 'speciality' => (string) $p->speciality,
-                'name' => $who === null ? '' : trim(($who->first_name ?? '').' '.($who->last_name ?? '').' '.__('staff.tasks.son_of').' '.($who->father_name ?? '')),
+                // The name is copied into the attendee row and saved, so it always uses the Arabic joiner, whatever the screen language.
+                'name' => $who === null ? '' : self::personName($who->first_name, $who->last_name, $who->father_name),
                 'state' => isset($states[$p->id]) ? $this->name($states[$p->id]) : '—', 'funded' => isset($funded[$p->id]),
             ];
         });
@@ -356,23 +358,38 @@ final class ProfessionMeetingService
             });
     }
 
-    /** Narrows the eligibility list before it is cut: a project number, or every word in a name of one of the project's people. */
-    private function searchBeneficiaries(Builder $query, string $term): void
+    /**
+     * Narrows the eligibility list before it is cut: a project number, or every word in a name of one of the project's people.
+     * A bare number matches as a prefix while it is typed; with the city code (DAM-5) only that exact project is listed.
+     * Returns the typed number, so the exact match is listed first.
+     */
+    private function searchBeneficiaries(Builder $query, string $term): ?int
     {
         if ($term === '') {
-            return;
+            return null;
         }
         $number = ProjectNumberAllocator::parse($term);
         if ($number !== null) {
-            $query->whereRaw('CAST(p.project_number AS CHAR) LIKE ?', [$number[1].'%'])
-                ->when($number[0] !== null, fn (Builder $q) => $q->where('c.code', $number[0]));
+            if ($number[0] !== null) {
+                $query->where('c.code', $number[0])->where('p.project_number', $number[1]);
+            } else {
+                $query->whereRaw('CAST(p.project_number AS CHAR) LIKE ?', [$number[1].'%']);
+            }
 
-            return;
+            return (int) $number[1];
         }
         $query->whereExists(function (Builder $e) use ($term) {
             $e->selectRaw('1')->from('project_applicants as qa')->join('people as qp', 'qp.id', '=', 'qa.person_id')->whereColumn('qa.project_id', 'p.id')->whereNull('qa.deleted_at');
             TableSearch::apply($e, ['qp.first_name', 'qp.father_name', 'qp.last_name'], $term);
         });
+
+        return null;
+    }
+
+    /** A beneficiary's name as saved on an attendee row: always with the Arabic joiner, so saved names do not depend on the screen language. */
+    public static function personName(?string $first, ?string $last, ?string $father): string
+    {
+        return trim(trim(($first ?? '').' '.($last ?? '')).' '.__('staff.tasks.son_of', [], 'ar').' '.($father ?? ''));
     }
 
     // ---------------------------------------------------------------- save
@@ -696,7 +713,10 @@ final class ProfessionMeetingService
             ->filter(function ($p) use ($name) {
                 $first = trim(($p->first_name ?? '').' '.($p->last_name ?? ''));
 
-                return $name !== '' && ($name === $first || $name === trim($first.' '.__('staff.tasks.son_of').' '.($p->father_name ?? '')));
+                // Rows saved before the joiner was fixed may carry the English one, so both are accepted.
+                $joined = fn (string $locale) => trim($first.' '.__('staff.tasks.son_of', [], $locale).' '.($p->father_name ?? ''));
+
+                return $name !== '' && ($name === $first || $name === $joined('ar') || $name === $joined('en'));
             })->unique('id');
         $matches->count() === 1 && $links['person_id'] = (int) $matches->first()->id;
 

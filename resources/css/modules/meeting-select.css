@@ -542,3 +542,283 @@
     .hc-meeting-save-toast { display: none !important; }
 }
 
+
+/* ---------------------------------------------------------------- phone and tablet UX (meeting list, form, statistics) */
+
+/* Meetings list: cards on phones, the table from 640px. */
+.hc-meeting-cards {
+    display: none;
+    margin: 0;
+    padding: 0 12px 12px;
+    list-style: none;
+}
+
+.hc-meeting-card {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.hc-meeting-card:is(:hover, :focus-visible) {
+    border-color: var(--line-strong);
+    background: var(--surface-2);
+}
+
+.hc-meeting-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hc-meeting-card-top > strong {
+    overflow-wrap: anywhere;
+}
+
+.hc-meeting-card-meta,
+.hc-meeting-card-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    color: var(--muted);
+    font-size: .875rem;
+}
+
+.hc-meeting-card-counts b {
+    color: var(--ink);
+}
+
+@media (max-width: 639px) {
+    .hc-meeting-list .hc-table-wrap {
+        display: none;
+    }
+
+    .hc-meeting-cards {
+        display: grid;
+        gap: 8px;
+    }
+}
+
+/* Meeting form: section shortcuts with the answered count, kept under the header while the survey scrolls. */
+.hc-meeting-jump {
+    position: sticky;
+    z-index: 15;
+    inset-block-start: var(--header-h);
+    display: grid;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(8px);
+}
+
+.hc-meeting-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    font-size: .875rem;
+}
+
+.hc-meeting-progress-bar {
+    flex: 0 0 96px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-3);
+}
+
+.hc-meeting-progress-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--brand);
+}
+
+.hc-meeting-jump-links {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -4px;
+    padding-inline: 4px;
+}
+
+.hc-meeting-jump-links > a {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 4px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink);
+    font-size: .875rem;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.hc-meeting-jump-links > a > span {
+    color: var(--muted);
+}
+
+.hc-meeting-jump-links > a.is-complete {
+    border-color: color-mix(in srgb, var(--brand) 45%, var(--line-strong));
+    background: var(--brand-soft);
+}
+
+.hc-meeting-anchor {
+    scroll-margin-block-start: calc(var(--header-h) + 120px);
+}
+
+@media (pointer: coarse) {
+    .hc-meeting-jump-links > a {
+        min-height: 44px;
+    }
+}
+
+/* Delete stays apart from saving: its own row, after a divider. */
+.hc-meeting-action-bar > .hc-meeting-delete-action {
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--line);
+}
+
+@media (max-width: 767px) {
+    [dir] .hc-meeting-action-bar > .hc-meeting-delete-action {
+        flex-basis: 100%;
+        margin-block-start: 8px;
+        padding-inline-start: 0;
+        padding-block-start: 12px;
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--line);
+    }
+
+    /* The bottom bar's add button would sit over the form's own save buttons. */
+    body:has(.hc-meeting-action-bar) .hc-bottombar > .is-add {
+        display: none;
+    }
+}
+
+/* Eligibility list: one block per beneficiary on phones. */
+@media (max-width: 639px) {
+    .hc-stack-on-phone > .hc-table > thead {
+        display: none;
+    }
+
+    .hc-stack-on-phone > .hc-table,
+    .hc-stack-on-phone > .hc-table > tbody,
+    .hc-stack-on-phone > .hc-table > tbody > tr {
+        display: block;
+        width: 100%;
+    }
+
+    .hc-stack-on-phone > .hc-table > tbody > tr {
+        padding: 8px 0;
+        border-block-end: 1px solid var(--line);
+    }
+
+    .hc-stack-on-phone > .hc-table > tbody > tr > td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 4px;
+        border: 0;
+        text-align: start;
+    }
+
+    .hc-stack-on-phone > .hc-table > tbody > tr > td[data-label]::before {
+        content: attr(data-label);
+        color: var(--muted);
+        font-size: .875rem;
+    }
+
+    .hc-stack-on-phone > .hc-table > tbody > tr > td.hc-stack-action {
+        justify-content: flex-end;
+    }
+}
+
+/* Statistics: the filters behind one button on phones; shares stay on one line. */
+.hc-meeting-filters-toggle {
+    display: none;
+}
+
+.hc-meeting-filter-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding-inline: 5px;
+    border-radius: 999px;
+    background: var(--brand);
+    color: var(--brand-ink);
+    font-size: .75rem;
+}
+
+.hc-meeting-share {
+    white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+    .hc-meeting-filters-toggle {
+        display: inline-flex;
+        align-self: flex-start;
+    }
+
+    .hc-meeting-report-filters:not(.is-open) {
+        display: none;
+    }
+
+    /* Open on a phone: one tidy grid, each list full width, the two dates side by side with their labels above. */
+    .hc-data-bar.hc-meeting-report-filters.is-open {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: end;
+        width: 100%;
+        margin-block-start: 12px;
+        padding-block-start: 12px;
+        border-block-start: 1px solid var(--line);
+    }
+
+    .hc-meeting-report-filters.is-open > .hc-filter-add {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .hc-meeting-report-filters.is-open > .hc-filter-add > .hc-btn {
+        width: 100%;
+        min-height: 44px;
+        justify-content: space-between;
+    }
+
+    .hc-meeting-report-filters.is-open > .hc-filter-add > .hc-dropdown {
+        inset-inline: 0;
+        width: auto;
+    }
+
+    .hc-meeting-report-filters.is-open > .hc-field {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .hc-meeting-report-filters.is-open > .hc-field > span {
+        color: var(--muted);
+        font-size: .875rem;
+    }
+
+    .hc-meeting-report-filters.is-open .hc-meeting-report-date {
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        min-height: 44px;
+    }
+}

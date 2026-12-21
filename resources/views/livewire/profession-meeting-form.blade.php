@@ -260,8 +260,27 @@
             <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-minutes" :aria-pressed="panel === 'minutes'" x-on:click="panel = 'minutes'">{{ __('field.meeting.minutes') }}</button>
         </div>
         <div id="meeting-survey" x-show="panel === 'survey'">
+    @php($allQuestions = collect($catalog['sections'])->flatMap(fn ($section) => $section->questions))
+    {{-- Section shortcuts with the answered count: a meeting is long, most of all on a phone. --}}
+    <nav class="hc-meeting-jump" aria-label="{{ __('field.meeting.jump_to') }}">
+        <span class="hc-meeting-progress" role="status">
+            <span class="hc-meeting-progress-bar" aria-hidden="true"><span style="inline-size: {{ $allQuestions->isEmpty() ? 0 : round(count($answered) * 100 / $allQuestions->count()) }}%"></span></span>
+            {{ __('field.meeting.answered_progress', ['done' => count($answered), 'total' => $allQuestions->count()]) }}
+        </span>
+        <div class="hc-meeting-jump-links">
+            @foreach($catalog['sections'] as $section)
+                @php($sectionIds = collect($section->questions)->pluck('id')->map(fn ($id) => (int) $id))
+                @php($sectionDone = $sectionIds->filter(fn ($id) => isset($answered[$id]))->count())
+                <a href="#meeting-section-{{ $loop->iteration }}" title="{{ $section->label }}" @class(['is-complete' => $sectionDone === $sectionIds->count() && $sectionIds->isNotEmpty()])>
+                    {{ __('field.meeting.section_short', ['number' => $loop->iteration]) }} <span class="num ltr">{{ $sectionDone }}/{{ $sectionIds->count() }}</span>
+                </a>
+            @endforeach
+            <a href="#meeting-attendees">{{ __('field.meeting.attendees') }} <span class="num ltr">{{ count($state['attendees'] ?? []) }}</span></a>
+            <a href="#meeting-eligibility">{{ __('field.meeting.eligibility_short') }}</a>
+        </div>
+    </nav>
     @foreach($catalog['sections'] as $section)
-    <x-hc.card style="margin-block-end:16px">
+    <x-hc.card id="meeting-section-{{ $loop->iteration }}" class="hc-meeting-anchor" style="margin-block-end:16px">
         <h2 class="hc-h2 hc-meeting-section-heading">{{ $section->label }}</h2>
         @foreach($section->questions as $q)
             @php($questionError = match ((int) $q->number) { 6 => 'competition', 8 => 'season', 10 => 'brands', 12 => 'equipment', 16 => 'challenge', default => 'question'.$q->id })
@@ -356,7 +375,7 @@
     </x-hc.card>
     @endforeach
 
-    <x-hc.card style="margin-block-end:16px">
+    <x-hc.card id="meeting-attendees" class="hc-meeting-anchor" style="margin-block-end:16px">
         <div @if($errors->has('attendees')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-attendees" @endif>
         <h2 class="hc-h2">{{ __('field.meeting.attendees') }}</h2>
         <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong></p>
@@ -374,7 +393,7 @@
         </div>
     </x-hc.card>
 
-    <x-hc.card style="margin-block-end:16px">
+    <x-hc.card id="meeting-eligibility" class="hc-meeting-anchor" style="margin-block-end:16px">
         <h2 class="hc-h2">{{ __('field.meeting.eligibility') }}</h2>
         <p class="muted">{{ __('field.meeting.eligibility_hint') }}</p>
         @if($beneficiaries->isEmpty())
@@ -387,12 +406,12 @@
             @if($eligible->isEmpty())<p class="muted">{{ __('hc.no_results') }}</p>@endif
             {{-- Sorting in the browser only while every match is on the page. --}}
             @php($attendeeProjects = collect($state['attendees'] ?? [])->pluck('project')->map(fn ($project) => strtoupper(trim((string) $project)))->flip())
-            <div class="hc-table-wrap" @if($eligible->isEmpty()) hidden @endif><table class="hc-table" data-smart="{{ $cut ? 'off' : 'sort' }}">
+            <div class="hc-table-wrap hc-stack-on-phone" @if($eligible->isEmpty()) hidden @endif><table class="hc-table" data-smart="{{ $cut ? 'off' : 'sort' }}">
                 <thead><tr><th>{{ __('field.meeting.project') }}</th><th>{{ __('field.meeting.name') }}</th><th>{{ __('staff.tasks.state') }}</th><th>{{ __('field.meeting.funded') }}</th><th></th></tr></thead>
                 <tbody>@foreach($eligible as $b)
                     @php($added = $attendeeProjects->has(strtoupper($b->project)))
-                    <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="num ltr">{{ $b->project }}</td><td>{{ $b->name ?: '—' }}</td><td>{{ $b->state }}</td><td>{{ $b->funded ? __('field.meeting.yes') : __('field.meeting.no') }}</td>
-                        <td>
+                    <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="num ltr" data-label="{{ __('field.meeting.project') }}">{{ $b->project }}</td><td data-label="{{ __('field.meeting.name') }}">{{ $b->name ?: '—' }}</td><td data-label="{{ __('staff.tasks.state') }}">{{ $b->state }}</td><td data-label="{{ __('field.meeting.funded') }}">{{ $b->funded ? __('field.meeting.yes') : __('field.meeting.no') }}</td>
+                        <td class="hc-stack-action">
                             @if($added)
                                 <x-hc.badge icon="check">{{ __('field.meeting.attendee_added') }}</x-hc.badge>
                             @elseif(! $dis)

@@ -9,7 +9,7 @@
     $columnFilters['career']['options'] = array_filter($careerFilter['options'],
         fn (string $label) => preg_match('/^\s*\p{Pd}[\p{Pd}\s]*$/u', $label) !== 1);
 @endphp
-<div>
+<div class="hc-meeting-list">
     <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8b: the shared one-row list bar (tabs by draft / final, search and ask, cities, filters). --}}
         <x-hc.list-bar :bar="$listBar" :export="true" :show-city-menu="false"
@@ -55,6 +55,34 @@
             </table>
             @endif
         </div>
+
+        {{-- Phones: one card per meeting instead of the eight-column table; the filters stay in the bar's Filters drawer. --}}
+        <ul class="hc-meeting-cards" wire:loading.class="opacity-60">
+            @forelse($rows as $r)
+                <li wire:key="meeting-card-{{ $r->id }}">
+                    <a class="hc-meeting-card" href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $r->id]) }}">
+                        <span class="hc-meeting-card-top">
+                            <strong>{{ implode('، ', $r->careers) ?: '—' }}</strong>
+                            <x-hc.badge>{{ $r->record_state === 'final' ? __('field.meeting.state_final') : __('field.meeting.state_draft') }}</x-hc.badge>
+                        </span>
+                        <span class="hc-meeting-card-meta">
+                            <span class="num ltr">{{ $r->meeting_date ? substr((string) $r->meeting_date, 0, 10) : '—' }}</span>
+                            <span>{{ $r->city }}</span>
+                            @if($r->place)<span>{{ $r->place }}</span>@endif
+                        </span>
+                        @if($r->invited_count !== null || $r->attendance_count !== null || $r->absence_count !== null)
+                        <span class="hc-meeting-card-counts">
+                            <span>{{ $headers['invited'] }} <b class="num">{{ $r->invited_count ?? '—' }}</b></span>
+                            <span>{{ $headers['attendance'] }} <b class="num">{{ $r->attendance_count ?? '—' }}</b></span>
+                            <span>{{ $headers['absent'] }} <b class="num">{{ $r->absence_count ?? '—' }}</b></span>
+                        </span>
+                        @endif
+                    </a>
+                </li>
+            @empty
+                <li><x-hc.empty :title="__('field.meeting.empty')" icon="meeting"/></li>
+            @endforelse
+        </ul>
 
         @if($rows->lastPage() > 1)
         <div class="hc-pagination">

@@ -181,23 +181,31 @@ document.addEventListener('alpine:init', () => {
                     ctx.textAlign = lying ? (look.rtl ? 'right' : 'left') : 'center';
                     ctx.textBaseline = lying ? 'middle' : 'bottom';
                     ctx.font = `600 11px ${Chart.defaults.font.family}`;
+                    const placed = [];
                     chart.data.datasets.forEach((set, i) => {
                         chart.getDatasetMeta(i).data.forEach((element, j) => {
                             const value = set.data[j];
                             if (value === null || value === undefined) return;
                             if (lying) return ctx.fillText(look.fmt(value), element.x + (look.rtl ? -6 : 6), element.y);
-                            // Bars too close (phones): neighbours take turns at two heights; a number still too long stands upright.
+                            // Bars too close (phones): a number that cannot lie flat stands upright over its own bar.
+                            // On bars thinner than a line of text it stays flat and climbs until it is clear of its neighbours.
                             const pitch = element.width / 0.86;
-                            const need = ctx.measureText(look.fmt(value)).width + 3;
-                            if (!(pitch < need)) return ctx.fillText(look.fmt(value), element.x, element.y - 4);
-                            if (need <= pitch * 2) return ctx.fillText(look.fmt(value), element.x, element.y - (i % 2 ? 15 : 4));
-                            ctx.save();
-                            ctx.translate(element.x, element.y - 4);
-                            ctx.rotate(-Math.PI / 2);
-                            ctx.textAlign = 'left';
-                            ctx.textBaseline = 'middle';
-                            ctx.fillText(look.fmt(value), 0, 0);
-                            ctx.restore();
+                            const width = ctx.measureText(look.fmt(value)).width;
+                            if (pitch >= 11 && pitch < width + 3) {
+                                ctx.save();
+                                ctx.translate(element.x, element.y - 4);
+                                ctx.rotate(-Math.PI / 2);
+                                ctx.textAlign = 'left';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(look.fmt(value), 0, 0);
+                                ctx.restore();
+                                return;
+                            }
+                            let y = element.y - 4;
+                            const hit = () => placed.find((box) => Math.abs(box.x - element.x) < (box.width + width) / 2 + 2 && Math.abs(box.y - y) < 11);
+                            for (let other = hit(); other; other = hit()) y = other.y - 11;
+                            placed.push({ x: element.x, y, width });
+                            ctx.fillText(look.fmt(value), element.x, y);
                         });
                     });
                     ctx.restore();
@@ -259,7 +267,7 @@ document.addEventListener('alpine:init', () => {
                 } : {
                     x: { stacked: cfg.type === 'stacked', reverse: rtl, grid: { display: false }, border: { color: grid }, ticks: { color: ink, padding: 6 } },
                     y: { stacked: cfg.type === 'stacked', beginAtZero: true,
-                        // Headroom over the tallest bar when the numbers will be raised or stood upright.
+                        // Headroom over the tallest bar when the numbers will be raised or stood upright (narrow cards).
                         grace: cfg.type === 'bar' && marks <= 36 && (figure.clientWidth - 60) / marks < longest * 7 + 4 ? '18%' : 0,
                         position: rtl ? 'right' : 'left', grid: { color: tint(grid, 0.9), drawTicks: false }, border: { display: false, dash: [4, 4] }, ticks: { color: muted, padding: 8, callback: (value) => fmt(value) } },
                 }),

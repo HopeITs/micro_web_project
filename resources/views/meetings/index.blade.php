@@ -5,7 +5,6 @@
 <x-layouts.hc :title="__('field.meeting.title')">
     <div class="hc-page-head"><div><h1>{{ __('field.meeting.title') }}</h1><p>{{ __('field.meeting.intro') }}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <x-hc.button variant="secondary" icon="chart" :href="route('meetings.report', ['locale' => $locale])">{{ __('field.meeting.report') }}</x-hc.button>
             @if($creatable->count() === 1)
                 <x-hc.button icon="plus" :href="route('meetings.create', ['locale' => $locale, 'city' => $creatable->first()->id])">{{ __('field.meeting.new') }}</x-hc.button>
             @elseif($creatable->count() > 1)

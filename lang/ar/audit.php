@@ -27,10 +27,10 @@ return [
     'outcomes' => ['denied' => 'مرفوض', 'failed' => 'فشل'],
     'areas' => [
         'sign_in' => 'الدخول وكلمات المرور', 'accounts' => 'الحسابات والصلاحيات', 'people' => 'الأشخاص والعائلات', 'applications' => 'الطلبات والمشاريع',
-        'lifecycle' => 'الحالات والتقييم والمهام', 'finance' => 'المالية والمشتريات', 'visits' => 'الزيارات والحالات الخاصة', 'meetings' => 'اجتماعات المهن',
+        'lifecycle' => 'الحالات والتقييم والمهام', 'finance' => 'المالية والمشتريات', 'visits' => 'الزيارات والحالات الخاصة', 'meetings' => 'لقاءات المهن',
         'lookups' => 'القوائم', 'attachments' => 'المرفقات', 'reports' => 'التقارير والبحث والتنبيهات',
     ],
-    'subjects' => ['family' => 'عائلة #:id', 'meeting' => 'اجتماع #:id'],
+    'subjects' => ['family' => 'عائلة #:id', 'meeting' => 'لقاء #:id'],
     'events' => [
         'restored_recovered' => 'استرداد مواد من مشروع', 'restored_disposed' => 'بيع أو تسليم أو إتلاف مواد مستردة', 'restored_updated' => 'تعديل تقييم مادة مستردة', 'restored_items_exported' => 'تصدير المواد المستردة',
         'login_succeeded' => 'دخول', 'login_denied' => 'دخول مرفوض', 'logout_succeeded' => 'خروج', 'access_denied' => 'صفحة مرفوضة',
@@ -68,6 +68,6 @@ return [
     'nouns' => [
         'applications' => 'طلب', 'projects' => 'مشروع', 'people' => 'شخص', 'lookups' => 'قيمة قائمة', 'assessments' => 'Checklist', 'finance' => 'المالية',
         'executive_files' => 'الملفات التنفيذية', 'purchasing' => 'المشتريات', 'special_cases' => 'حالة خاصة', 'visits' => 'زيارة', 'me_visits' => 'زيارة M&E',
-        'profession_meetings' => 'اجتماع مهنة', 'tasks' => 'مهمة', 'notifications' => 'تنبيه', 'accounts' => 'الحسابات', 'reports' => 'تقرير', 'strength' => 'مؤشر قوة المشروع', 'attachments' => 'مرفق', 'papers' => 'ورقة رسمية',
+        'profession_meetings' => 'لقاء مهنة', 'tasks' => 'مهمة', 'notifications' => 'تنبيه', 'accounts' => 'الحسابات', 'reports' => 'تقرير', 'strength' => 'مؤشر قوة المشروع', 'attachments' => 'مرفق', 'papers' => 'ورقة رسمية',
     ],
 ];

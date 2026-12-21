@@ -160,6 +160,13 @@ final class ProfessionMeetingService
             ->map(fn ($d) => (int) substr((string) $d, 0, 4))->unique()->sortDesc()->values();
     }
 
+    /** The year and profession choices of the statistics filters. @return array{years: Collection, careers: Collection} */
+    public function reportOptions(WebAccount $account): array
+    {
+        return ['years' => $this->years($this->cities($account)->pluck('id')->map(fn ($id) => (int) $id)->all()),
+            'careers' => DB::table('careers')->where('is_active', 1)->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en'])];
+    }
+
     // ------------------------------------------------------------- catalog
 
     /** The survey: sections with their questions and options (shared by every city). */

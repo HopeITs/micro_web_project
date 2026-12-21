@@ -95,15 +95,21 @@
     margin-block-start: 16px;
 }
 
-.hc-data-bar.hc-meeting-report-filters {
-    align-items: flex-end;
-    row-gap: 12px;
+.hc-meeting-report-period,
+.hc-meeting-compare-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 12px;
 }
 
-.hc-meeting-report-filters .hc-meeting-report-date {
-    height: 40px;
-    min-height: 40px;
-    padding-block: 4px;
+.hc-meeting-compare-pair {
+    max-width: 30rem;
+    margin-block-end: 12px;
+}
+
+.hc-meeting-report [data-compare][aria-pressed="true"] {
+    background: var(--brand-soft);
+    border-color: var(--brand);
 }
 
 .hc-meeting-chart-card > .hc-card-body,
@@ -726,83 +732,8 @@
     }
 }
 
-/* Statistics: the filters behind one button on phones; shares stay on one line. */
-.hc-meeting-filters-toggle {
-    display: none;
-}
-
-.hc-meeting-filter-count {
-    display: inline-grid;
-    place-items: center;
-    min-width: 20px;
-    height: 20px;
-    padding-inline: 5px;
-    border-radius: 999px;
-    background: var(--brand);
-    color: var(--brand-ink);
-    font-size: .75rem;
-}
-
 .hc-meeting-share {
     white-space: nowrap;
-}
-
-@media (max-width: 639px) {
-    .hc-meeting-filters-toggle {
-        display: inline-flex;
-        align-self: flex-start;
-    }
-
-    .hc-meeting-report-filters:not(.is-open) {
-        display: none;
-    }
-
-    /* Open on a phone: one tidy grid, each list full width, the two dates side by side with their labels above. */
-    .hc-data-bar.hc-meeting-report-filters.is-open {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-        align-items: end;
-        width: 100%;
-        margin-block-start: 12px;
-        padding-block-start: 12px;
-        border-block-start: 1px solid var(--line);
-    }
-
-    .hc-meeting-report-filters.is-open > .hc-filter-add {
-        grid-column: 1 / -1;
-        width: 100%;
-    }
-
-    .hc-meeting-report-filters.is-open > .hc-filter-add > .hc-btn {
-        width: 100%;
-        min-height: 44px;
-        justify-content: space-between;
-    }
-
-    .hc-meeting-report-filters.is-open > .hc-filter-add > .hc-dropdown {
-        inset-inline: 0;
-        width: auto;
-    }
-
-    .hc-meeting-report-filters.is-open > .hc-field {
-        display: grid;
-        gap: 6px;
-        min-width: 0;
-        margin: 0;
-    }
-
-    .hc-meeting-report-filters.is-open > .hc-field > span {
-        color: var(--muted);
-        font-size: .875rem;
-    }
-
-    .hc-meeting-report-filters.is-open .hc-meeting-report-date {
-        width: 100%;
-        min-width: 0;
-        height: 44px;
-        min-height: 44px;
-    }
 }
 
 /* Specialization suggestions: the app's own list instead of the browser's, matched part marked. */
@@ -944,13 +875,6 @@
 .hc-meeting-pick { width: 2.5rem; }
 
 /* Statistics: two cities side by side. */
-.hc-meeting-compare-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 40px;
-    font-weight: 600;
-}
 .hc-meeting-compare-table td:last-child,
 .hc-meeting-compare-table th:last-child { font-weight: 600; }
 .hc-meeting-compare-table { min-width: 34rem; }

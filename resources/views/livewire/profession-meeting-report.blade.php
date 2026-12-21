@@ -1,30 +1,32 @@
 @php
     $locale = app()->getLocale();
-    $dropdowns = [
-        'years' => ['label' => __('field.meeting.year'), 'options' => $yearOptions->mapWithKeys(fn ($y) => [(int) $y => (string) $y])->all(), 'chosen' => $chosenYears, 'all' => __('field.meeting.all_years')],
-        'careers' => ['label' => __('field.meeting.career'), 'options' => $careerNames, 'chosen' => $chosenCareers, 'all' => __('field.meeting.all_careers')],
-    ];
-    if ($permitted->count() > 1) {
-        $dropdowns['cities'] = ['label' => __('hc.cities'), 'options' => $cityNames, 'chosen' => $chosenCities, 'all' => __('hc.list_bar.all_cities')];
-    }
-    $chips = [];
-    foreach ($dropdowns as $group => $d) {
-        foreach ($d['chosen'] as $id) {
-            isset($d['options'][$id]) && $chips[] = ['group' => $group, 'id' => $id, 'label' => $d['label'], 'text' => $d['options'][$id]];
-        }
-    }
 @endphp
 <div class="hc-meeting-report">
-    <div class="hc-page-head"><div><h1>{{ __('field.meeting.report') }}</h1><p>{{ __('field.meeting.report_intro') }}</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <x-hc.button variant="secondary" icon="arrow" :href="route('meetings.index', ['locale' => $locale])">{{ __('field.meeting.back') }}</x-hc.button>
+    <x-hc.back :to="route('meetings.index', ['locale' => $locale])" :label="__('field.meeting.back')"/>
+    <div class="hc-page-head"><div><h1>{{ __('field.meeting.report') }}</h1><p>{{ __('field.meeting.report_intro') }}</p></div></div>
+
+    <x-hc.card :flush="true" class="hc-data-card" style="margin-block-end:16px">
+        <x-hc.list-bar :bar="$listBar" :export="false">
+            <x-slot:drawer>
+                <x-hc.plain-filters :filters="$this->plainFilterSections()"/>
+                <div class="hc-meeting-report-period">
+                    <label class="hc-field"><span class="hc-label">{{ __('field.meeting.report_date_from') }}</span>
+                        <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="from"></label>
+                    <label class="hc-field"><span class="hc-label">{{ __('field.meeting.report_date_to') }}</span>
+                        <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="to"></label>
+                </div>
+            </x-slot:drawer>
+            <x-slot:actions>
+                @if($permitted->count() > 1)
+                    <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" wire:click="$toggle('compare')" aria-pressed="{{ $compare ? 'true' : 'false' }}" data-compare>{{ __('field.meeting.compare_cities') }}</button>
+                @endif
             @foreach(['excel' => 'meetings.report.export', 'pdf' => 'meetings.report.print'] as $format => $exportRoute)
                 @php
                     $exportQuestion = $format === 'pdf' ? $reportQuestion : $chartQuestion;
                 @endphp
                 <div class="hc-filter-add" x-data="{ open: false }" x-on:click.outside="open = false"
                     x-on:keydown.escape.stop="if (open) { open = false; $refs.trigger.focus() }">
-                    <x-hc.button type="button" variant="secondary" :icon="$format === 'pdf' ? 'file' : 'download'" x-ref="trigger"
+                    <x-hc.button type="button" variant="secondary" size="sm" :icon="$format === 'pdf' ? 'file' : 'download'" x-ref="trigger"
                         aria-controls="meeting-export-{{ $format }}" x-bind:aria-expanded="open" x-on:click="open = !open">{{ __('field.meeting.'.($format === 'pdf' ? 'export_pdf' : 'export')) }}</x-hc.button>
                     <div class="hc-dropdown" id="meeting-export-{{ $format }}" x-show="open" x-cloak>
                         @foreach(['export_question' => $exportQuestion ? ['question' => $exportQuestion->number] : null, 'export_full_report' => []] as $label => $selection)
@@ -36,75 +38,8 @@
                     </div>
                 </div>
             @endforeach
-        </div></div>
-
-    <x-hc.card style="margin-block-end:16px">
-        @php
-            $activeFilters = count($chips) + ($from !== '' ? 1 : 0) + ($to !== '' ? 1 : 0);
-        @endphp
-        <div class="hc-list-bar" x-data="{ filters: false }">
-            {{-- Phones: the filters fold behind one button, so the figures are on the first screen. --}}
-            <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm hc-meeting-filters-toggle" x-on:click="filters = !filters"
-                x-bind:aria-expanded="filters ? 'true' : 'false'" aria-controls="meeting-report-filters">
-                <x-hc.icon name="filter" :size="16"/>{{ __('hc.filters') }}@if($activeFilters > 0) <span class="hc-meeting-filter-count num">{{ $activeFilters }}</span>@endif <span aria-hidden="true">▾</span>
-            </button>
-            <div class="hc-data-bar hc-meeting-report-filters" id="meeting-report-filters" x-bind:class="{ 'is-open': filters }">
-                @foreach($dropdowns as $group => $d)
-                    <div class="hc-filter-add" x-data="{ open: false, q: '' }" @click.outside="open = false" @keydown.escape.stop="open = false" wire:key="dd-{{ $group }}">
-                        <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="true" aria-controls="rep-{{ $group }}" data-open="{{ $group }}">
-                            {{ $d['label'] }}: {{ $d['chosen'] === [] ? $d['all'] : (count($d['chosen']) === 1 ? ($d['options'][$d['chosen'][0]] ?? '—') : __('field.meeting.chosen_count', ['count' => count($d['chosen'])])) }} <span aria-hidden="true">▾</span>
-                        </button>
-                        <div id="rep-{{ $group }}" class="hc-dropdown hc-city-menu" x-show="open" x-cloak role="group" aria-label="{{ $d['label'] }}">
-                            @if(count($d['options']) > 8)
-                                <input type="search" class="hc-input" x-model="q" placeholder="{{ __('hc.search') }}" aria-label="{{ __('hc.search') }}" style="margin-block-end:6px">
-                            @endif
-                            @forelse($d['options'] as $id => $text)
-                                <label class="hc-city-check" wire:key="{{ $group }}-{{ $id }}" x-show="q === '' || @js(mb_strtolower($text)).includes(q.toLowerCase())">
-                                    <input type="checkbox" @checked(in_array($id, $d['chosen'], true)) wire:click="toggle('{{ $group }}', {{ (int) $id }})"> <span>{{ $text }}</span>
-                                </label>
-                            @empty
-                                <p class="muted" style="padding:6px 10px">{{ __('field.meeting.report_none') }}</p>
-                            @endforelse
-                        </div>
-                    </div>
-                @endforeach
-                <label class="hc-field">
-                    <span>{{ __('field.meeting.report_date_from') }}</span>
-                    <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="from">
-                </label>
-                <label class="hc-field">
-                    <span>{{ __('field.meeting.report_date_to') }}</span>
-                    <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="to">
-                </label>
-                @if($permitted->count() > 1)
-                    <label class="hc-meeting-compare-toggle"><input type="checkbox" wire:model.live="compare" style="width:20px;height:20px"> {{ __('field.meeting.compare_cities') }}</label>
-                    @if($compare)
-                        @foreach([0, 1] as $side)
-                            <label class="hc-field" wire:key="compare-side-{{ $side }}">
-                                <span>{{ __('field.meeting.compare_city_'.$side) }}</span>
-                                <select class="hc-select" x-on:change="$wire.setPair({{ $side }}, Number($el.value))">
-                                    <option value="0">—</option>
-                                    @foreach($cityNames as $id => $name)
-                                        <option value="{{ $id }}" @selected($pairChosen[$side] === (int) $id)>{{ $name }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                        @endforeach
-                    @endif
-                @endif
-            </div>
-            @if($chips !== [] || $from !== '' || $to !== '')
-                <div class="hc-applied" role="group" aria-label="{{ __('hc.filters') }}">
-                    @foreach($chips as $chip)
-                        <span class="hc-filter-chip" wire:key="chip-{{ $chip['group'] }}-{{ $chip['id'] }}">
-                            <span class="hc-filter-chip-main"><span class="hc-filter-chip-field">{{ $chip['label'] }}:</span> <span>{{ $chip['text'] }}</span></span>
-                            <button type="button" class="hc-filter-chip-x" wire:click="toggle('{{ $chip['group'] }}', {{ $chip['id'] }})" aria-label="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}" title="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}"><x-hc.icon name="x" :size="14"/></button>
-                        </span>
-                    @endforeach
-                    <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearFilters">{{ __('hc.clear') }}</x-hc.button>
-                </div>
-            @endif
-        </div>
+            </x-slot:actions>
+        </x-hc.list-bar>
     </x-hc.card>
     @php
         $sections = array_values(array_filter([
@@ -141,16 +76,29 @@
     @if($drafts > 0)<x-hc.alert type="info" style="margin-block-end:16px">{{ __('field.meeting.drafts_note', ['count' => $drafts]) }}</x-hc.alert>@endif
     </section>
     @if($compare && $permitted->count() > 1)
+        <x-hc.card id="report-compare" class="hc-meeting-compare hc-meeting-report-part" style="margin-block-end:16px">
+            <h2 class="hc-h2">{{ $comparison ? __('field.meeting.compare_title', ['a' => $comparison['cities'][0]->name, 'b' => $comparison['cities'][1]->name]) : __('field.meeting.compare_cities') }}</h2>
+            <div class="hc-meeting-compare-pair">
+                @foreach([0, 1] as $side)
+                    <label class="hc-field" wire:key="compare-side-{{ $side }}">
+                        <span class="hc-label">{{ __('field.meeting.compare_city_'.$side) }}</span>
+                        <select class="hc-select" x-on:change="$wire.setPair({{ $side }}, Number($el.value))">
+                            <option value="0">—</option>
+                            @foreach($cityNames as $id => $name)
+                                <option value="{{ $id }}" @selected($pairChosen[$side] === (int) $id)>{{ $name }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endforeach
+            </div>
         @if($comparison === null)
-            <x-hc.alert type="warning" style="margin-block-end:16px">{{ __('field.meeting.compare_pick') }}</x-hc.alert>
+            <x-hc.alert type="warning">{{ __('field.meeting.compare_pick') }}</x-hc.alert>
         @else
             @php
                 [$cityA, $cityB] = $comparison['cities'];
                 [$totalA, $totalB] = $comparison['totals'];
                 $compareRows = ['stat_meetings' => 'meetings', 'invited' => 'invited', 'attendance' => 'attending', 'absent' => 'absent'];
             @endphp
-            <x-hc.card id="report-compare" class="hc-meeting-compare hc-meeting-report-part" style="margin-block-end:16px">
-                <h2 class="hc-h2">{{ __('field.meeting.compare_title', ['a' => $cityA->name, 'b' => $cityB->name]) }}</h2>
                 <p class="hc-hint">{{ __('field.meeting.compare_hint') }}</p>
                 <div class="hc-table-wrap"><table class="hc-table hc-meeting-count-table">
                     <thead><tr><th scope="col">{{ __('field.meeting.item') }}</th><th scope="col">{{ $cityA->name }}</th><th scope="col">{{ $cityB->name }}</th><th scope="col">{{ __('field.meeting.difference') }}</th></tr></thead>
@@ -164,8 +112,8 @@
                         @endforeach
                     </tbody>
                 </table></div>
-            </x-hc.card>
         @endif
+        </x-hc.card>
     @endif
 
     <x-hc.card id="report-questions" class="hc-meeting-chart-card hc-meeting-report-part" style="margin-block-end:16px">

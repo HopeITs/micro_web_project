@@ -296,8 +296,8 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         // Live filters on the page; the old single-choice link maps to the equivalent choices.
         Livewire::test(ProfessionMeetingReport::class)->assertSet('years', [])
-            ->call('toggle', 'years', 2023)->assertSet('years', [2023])->call('toggle', 'years', 2024)->assertSet('years', [2023, 2024])
-            ->call('toggle', 'careers', $other)->assertSet('careers', [$other])->call('toggle', 'years', 2023)->assertSet('years', [2024])
+            ->call('togglePick', 'years', '2023')->assertSet('years', [2023])->call('togglePick', 'years', '2024')->assertSet('years', [2023, 2024])
+            ->call('togglePick', 'careers', (string) $other)->assertSet('careers', [$other])->call('togglePick', 'years', '2023')->assertSet('years', [2024])
             ->call('clearFilters')->assertSet('years', [])->assertSet('careers', []);
         Livewire::withQueryParams(['year' => 2023, 'career' => (int) $project->career_id, 'cities' => [(int) $project->city_id]])->test(ProfessionMeetingReport::class)
             ->assertSet('years', [2023])->assertSet('careers', [(int) $project->career_id])->assertSet('cities', [(int) $project->city_id]);

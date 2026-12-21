@@ -74,7 +74,7 @@ class LoansListScenarioTest extends TestCase
         $page = $this->get('/ar/loans')->assertOk()->assertSee(__('finance.loans.title', [], 'ar'))->assertSee(__('hc.nav_add_loan', [], 'ar'))
             ->assertSee($this->number($dam))->assertSee(route('finance.show', ['locale' => 'ar', 'project' => $dam->id]), false);
         $page->assertSee(__('hc.search_multi_hint', [], 'ar'));
-        $this->get('/en/loans')->assertOk()->assertSee('Loans and funding')->assertSee('Add loan and funding');
+        $this->get('/en/loans')->assertOk()->assertSee('Loans and instalments')->assertSee('Add loan and funding');
 
         // The picker of the add button finds a project by its number and opens its finance page.
         Livewire::test(ProjectPicker::class, ['target' => 'finance.show', 'capability' => 'finance.manage', 'label' => __('hc.nav_add_loan')])

@@ -50,6 +50,9 @@ final class DatasetRegistry
      */
     public const UNLISTED = ['search_applications' => 'projects', 'search_family' => 'family_members'];
 
+    /** Sources that live in their own section now («القروض والأقساط»): the data page no longer lists them; they still open by key. */
+    public const MOVED = ['search_loans'];
+
     /** Whether the source lists offer the key (UNLISTED ones only open by key). */
     public static function listed(string $key): bool
     {

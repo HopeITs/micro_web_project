@@ -68,15 +68,14 @@ class ExploreSourcesListTest extends TestCase
                 ->assertDontSee($locale === 'ar' ? 'أنواع البحث' : 'search types')
                 ->assertSee(__('data.source_groups.people'))->assertSee(__('data.source_groups.money'))
                 ->assertSee('data-source-desc', false)->assertSee(__('data.source_desc.projects'))
-                ->assertSee('title="'.e(__('data.source_desc.search_loans')).'"', false)
                 ->assertSee(__('data.source_label.search_current_works'))->assertSee(__('data.source_label.search_work_experiences'))
                 ->assertDontSee('data.source_', false)->getContent();
             $options = self::sourceOptions($html);
             $this->assertNotContains('search_applications', $options);
             $this->assertNotContains('search_family', $options);
-            $this->assertContains('search_loans', $options, 'loans are per loan: installments do not cover them');
+            $this->assertNotContains('search_loans', $options, 'loans have their own section now');
             $this->assertContains('installments', $options);
-            $this->assertCount(4 + 1 + 22, $options, 'four main sources, "All data" and 22 more details (the Kobo forms and the strength scores included)');
+            $this->assertCount(4 + 1 + 21, $options, 'four main sources, "All data" and 21 more details (the Kobo forms and the strength scores included)');
         }
         // every listed source has its line, in both languages
         foreach (['ar', 'en'] as $locale) {
@@ -100,7 +99,7 @@ class ExploreSourcesListTest extends TestCase
 
                 continue;
             }
-            $expected = [...array_values(array_filter($readable, DatasetRegistry::listed(...))), 'all'];
+            $expected = [...array_values(array_filter($readable, fn (string $k) => DatasetRegistry::listed($k) && ! in_array($k, DatasetRegistry::MOVED, true))), 'all'];
             $actual = self::sourceOptions($response->assertOk()->getContent());
             sort($expected);
             sort($actual);

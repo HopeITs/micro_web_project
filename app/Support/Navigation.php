@@ -39,10 +39,9 @@ final class Navigation
             ['key' => 'national_number', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
         ],
         'finance' => [
-            // M4.9: loans are recorded from each project's finance page; the schedule lists every instalment.
+            // M4.9: loans are recorded from each project's finance page; one item holds the loans, the instalment schedule and the analysis (tabs).
             // X7 T7c: the list of all loans and funding; its head carries the add (+) button (search a project, then its finance page), like special cases.
             ['key' => 'loans', 'icon' => 'wallet', 'route' => 'finance.loans', 'capability' => 'finance.view'],
-            ['key' => 'payments', 'icon' => 'coins', 'route' => 'finance.payments', 'capability' => 'finance.view'],
             // X7 T12: the lists of all purchases and of all executive (legal) files; each project's own page opens from its row.
             ['key' => 'purchases', 'icon' => 'cart', 'route' => 'finance.purchases', 'capability' => 'purchasing.view'],
             ['key' => 'restored', 'icon' => 'layers', 'route' => 'restored.index', 'capability' => 'restored.view'],
@@ -140,7 +139,7 @@ final class Navigation
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
                     'current' => $route !== null && ! ($route === 'meetings.index' && request()->routeIs('meetings.report*')) && request()->routeIs(match ($route) {
-                        'meetings.index' => 'meetings.*', 'meetings.report' => 'meetings.report*', 'finance.purchases' => ['finance.purchases', 'purchases.*'], 'executive.index' => ['executive.index', 'executive.export'], 'strength.index' => ['strength.index', 'strength.export'], 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.payments' => ['finance.payments', 'finance.show'], 'finance.loans' => ['finance.loans'], default => $route
+                        'meetings.index' => 'meetings.*', 'meetings.report' => 'meetings.report*', 'finance.purchases' => ['finance.purchases', 'purchases.*'], 'executive.index' => ['executive.index', 'executive.export'], 'strength.index' => ['strength.index', 'strength.export'], 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.loans' => ['finance.loans', 'finance.payments', 'finance.analysis', 'finance.show'], default => $route
                     }),
                 ];
             }

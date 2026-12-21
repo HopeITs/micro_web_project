@@ -1093,7 +1093,7 @@ class ExplorePage extends Component
         $out = array_fill_keys(SearchModes::GROUPS, []);
         foreach ($this->readable() as $key => $dataset) {
             // A source a main one covers is listed only while it is open (an old address or saved view), so the switch can show it.
-            $shown = DatasetRegistry::listed($key) || $key === $this->source;
+            $shown = (DatasetRegistry::listed($key) && ! in_array($key, DatasetRegistry::MOVED, true)) || $key === $this->source;
             $shown && $dataset->group() !== '' && $out[$dataset->group()][$key] = $dataset->label();
         }
 

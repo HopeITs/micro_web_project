@@ -5,6 +5,7 @@ return [
     'intro' => 'Donor, loan and instalments of this project. Amounts stay in the loan\'s own currency; nothing is converted or added across currencies.',
     'read_only' => 'You can read this page; only the financial role records loans and instalments.',
     'links' => ['finance' => 'Loan and instalments'],
+    'section' => ['title' => 'Loans and instalments', 'loans' => 'Loans', 'payments' => 'Instalments', 'analysis' => 'Analyze', 'analysis_intro' => 'Total loans or instalments your way: choose the rows, columns and values.'],
     'nav_payments' => 'Payment schedule',
     'currencies' => ['USD' => 'US dollar (USD)', 'SYP' => 'Syrian pound (SYP)'],
     'donor' => [

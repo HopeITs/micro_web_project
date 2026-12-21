@@ -88,7 +88,7 @@ class QuickAddScenarioTest extends TestCase
         $add = route('quick-add', ['locale' => 'ar']);
         $loan = route('finance.loans', ['locale' => 'ar']);
         $this->get('/ar')->assertOk()->assertSee($add, false)->assertSee($loan, false)->assertSee(__('hc.nav_quick_add', [], 'ar'))->assertSee(__('hc.nav_loans', [], 'ar'));
-        $this->get('/en')->assertOk()->assertSee('Loans and funding')->assertSee('Add on a project');
+        $this->get('/en')->assertOk()->assertSee('Loans and instalments')->assertSee('Add on a project');
 
         $this->get('/ar/add?kind=finance')->assertOk()->assertSee(__('hc.qa.finance_title', [], 'ar'));
         $this->get('/en/add')->assertOk()->assertSee('Add on a project');

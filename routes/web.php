@@ -139,6 +139,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/payments', [FinanceController::class, 'payments'])->name('finance.payments');
             // X7 T7c: the list of all loans and funding of the account's finance cities, with the add (+) button in the head (like special cases).
             Route::get('/loans', [FinanceController::class, 'loans'])->name('finance.loans');
+            Route::view('/finance/analysis', 'finance.analysis')->name('finance.analysis');
             Route::get('/loans/export/{token}', LoansExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('loans.export');
             // X7 T12a: the list of all purchased items of the account's purchasing cities (applications.view + purchasing.view), with the add (+) button.
             Route::get('/purchases', PurchasesListController::class)->name('finance.purchases');

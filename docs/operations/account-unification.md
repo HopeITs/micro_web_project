@@ -74,3 +74,11 @@ The command does not stop the whole run for the following. It skips that person,
 - `tools/migration-check/60_kobo_staff.php` expects one account per desktop user. After the unification it reports merged accounts, moved credentials and grants in several cities. That is expected, so use `unified-accounts.php` instead.
 - The reconciliation's "out-of-service users hold no role or capability" check looks at the whole account. Run it before the unification.
 - `90_cross` reports account audit events without a city as "ACCOUNT of another city", whether they come from this command or from enabling.
+
+## Visitors matched to accounts (owner, 16 December 2026) — repeat after every fresh real-data transfer
+
+The checklist visit/test choice lists the city's site accounts (those holding `visits.visitor`), shown by their Arabic name. The saved value stays a `checklist_members` id, so a fresh transfer (new ids, no `account_id`) loses the link until it is applied again:
+
+1. Before the transfer, on the old database: `php artisan visitors:map --export=FILE` writes the stable file `city,legacy_id,username,name_ar` (desktop visitor id + user name; keep it in the private run folder, outside git).
+2. After the transfer and the account unification: `php artisan visitors:map FILE` (dry run), then `--apply --decision=visitor-map:YYYYMMDD`. A row whose desktop name changed, or whose user name no longer exists, is skipped and reported.
+3. Accounts with `visits.visitor` and no visitor entry are added to the list automatically when a checklist opens, and the page says so.

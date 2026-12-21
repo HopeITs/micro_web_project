@@ -21,15 +21,15 @@ final class StoryService
 {
     public const WRITER = 'applications.manage';
 
-    /** The states in which a project has a story. */
-    public const STATES = ['Financed', 'Finished'];
+    /** The states in which a project has a story: from acceptance, where funding starts, through cancelled and closed (owner, 17 December 2026). */
+    public const STATES = ['Accepted', 'Financed', 'Finished', 'Canceled', 'Closed'];
 
     /** City code => the website governorates one chooses from; every other city has only itself. */
     public const GOVERNORATES = ['ALP' => ['aleppo', 'idleb'], 'LAT' => ['latakia', 'tartus']];
 
-    private const TEXTS = ['story', 'suffering', 'skills'];
+    private const TEXTS = ['story', 'skills'];
 
-    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit) {}
+    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private WebsiteProgress $progress) {}
 
     /** Whether the project page shows the tab. */
     public function offered(WebAccount $account, int $projectId, int $city, ?string $state): bool
@@ -38,7 +38,7 @@ final class StoryService
             && (in_array($state, self::STATES, true) || DB::table('website_stories')->where('project_id', $projectId)->whereNull('deleted_at')->exists());
     }
 
-    /** @return array{form: array<string, string>, status: ?string, sent_at: ?string, return_note: ?string, governorates: list<string>, facts: array<string, ?string>, loss_story: ?string, web: ?string} */
+    /** @return array{form: array<string, string>, progress: ?array<string, ?string>, status: ?string, sent_at: ?string, return_note: ?string, governorates: list<string>, facts: array<string, ?string>, loss_story: ?string, web: ?string} */
     public function load(WebAccount $account, int $projectId): array
     {
         $project = $this->project($account, $projectId);
@@ -54,6 +54,8 @@ final class StoryService
             $value = $row === null ? ($online[$there] ?? null) : $row->{$column};
             $form[$column] = $value === null ? '' : rtrim(rtrim(number_format((float) $value, 7, '.', ''), '0'), '.');
         }
+        // One story field (owner, 17 December 2026): text kept earlier in the separate hardship field is shown after the story and joined when saved.
+        $form['story'] = trim($form['story']."\n\n".(string) ($row->suffering ?? ''));
         $form['governorate'] = (string) ($row->governorate ?? '');
 
         $ar = app()->isLocale('ar');
@@ -68,6 +70,7 @@ final class StoryService
 
         return [
             'form' => $form,
+            'progress' => $row === null || $row->status === 'draft' ? null : $this->progress->forProject((string) $project->code, (int) $project->project_number),
             'status' => $row->status ?? null,
             'sent_at' => $row->sent_at ?? null,
             'return_note' => $row->return_note ?? null,
@@ -127,7 +130,7 @@ final class StoryService
 
         DB::transaction(function () use ($account, $project, $projectId, $row, $values, $send) {
             $now = now();
-            $values += ['status' => $send ? 'sent' : ($row->status ?? 'draft'), 'sent_at' => $send ? $now : ($row->sent_at ?? null), 'updated_at' => $now];
+            $values += ['suffering' => null, 'status' => $send ? 'sent' : ($row->status ?? 'draft'), 'sent_at' => $send ? $now : ($row->sent_at ?? null), 'updated_at' => $now];
             if ($row === null) {
                 DB::table('website_stories')->insert($values + ['city_id' => $project->city_id, 'project_id' => $projectId, 'created_at' => $now]);
             } else {
@@ -135,6 +138,38 @@ final class StoryService
             }
             $this->audit->record($account->id, $send ? 'story.sent' : 'story.saved', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: $projectId);
         });
+    }
+
+    /**
+     * Takes in the dashboard's returns: a story sent earlier than the dashboard's return note becomes "returned" with that note, open for
+     * correction, and the city's writers see it on their desk. Reads the website only; a re-sent story is never touched again.
+     *
+     * @return int how many stories were returned
+     */
+    public function syncReturns(): int
+    {
+        $returns = $this->progress->returns();
+        if ($returns === []) {
+            return 0;
+        }
+        $count = 0;
+        $stories = DB::table('website_stories as s')->join('projects as p', 'p.id', '=', 's.project_id')->join('cities as c', 'c.id', '=', 'p.city_id')
+            ->where('s.status', 'sent')->whereNull('s.deleted_at')->get(['s.id', 's.project_id', 's.sent_at', 'p.city_id', 'p.project_number', 'c.code']);
+        foreach ($stories as $story) {
+            $back = $returns[$story->code.'-'.(int) $story->project_number] ?? null;
+            if ($back === null || strtotime($back['at']) <= strtotime((string) $story->sent_at)) {
+                continue;
+            }
+            DB::transaction(function () use ($story, $back, &$count) {
+                $changed = DB::table('website_stories')->where('id', $story->id)->where('status', 'sent')->update(['status' => 'returned', 'return_note' => $back['note'], 'updated_at' => now()]);
+                if ($changed > 0) {
+                    $count++;
+                    $this->audit->record(null, 'story.returned', 'succeeded', (int) $story->city_id, subjectType: 'application_entity', subjectId: (int) $story->project_id);
+                }
+            });
+        }
+
+        return $count;
     }
 
     /** Opens a sent story again for correction. */

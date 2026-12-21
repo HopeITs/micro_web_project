@@ -79,7 +79,8 @@ final class LookupAdminService
     {
         $list = LookupCatalog::get($key);
 
-        return $list['city'] ? $city !== null && in_array($city, $this->managed($account), true) : $this->sharedEditor($account);
+        // A question, not a gate: an account that manages no list at all (the general viewer) simply may not edit, it is not refused.
+        return $list['city'] ? $city !== null && in_array($city, $this->cities($account)->pluck('id')->map(fn ($id) => (int) $id)->all(), true) : $this->sharedEditor($account);
     }
 
     /**

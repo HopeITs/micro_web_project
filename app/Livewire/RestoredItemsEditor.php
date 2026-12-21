@@ -72,7 +72,18 @@ final class RestoredItemsEditor extends Component
         abort_if($this->itemId !== null || $this->batchItems !== [], 403);
         app(RestoredItemsService::class)->project(auth()->user(), $id, true);
         $this->projectId = $id;
+        $this->search = '';
         $this->rows = [];
+        $this->resetValidation();
+        $this->addRow();
+    }
+
+    public function changeProject(): void
+    {
+        abort_if($this->itemId !== null || $this->batchItems !== [], 403);
+        $this->projectId = null;
+        $this->rows = [];
+        $this->search = '';
         $this->resetValidation();
     }
 
@@ -80,7 +91,7 @@ final class RestoredItemsEditor extends Component
     {
         abort_if($this->projectId === null || count($this->rows) >= 100, 422);
         app(RestoredItemsService::class)->project(auth()->user(), $this->projectId, true);
-        $this->rows[] = ['selection' => '', 'item_name' => '', 'category_id' => '', 'purchase_quantity' => '1', 'purchase_price' => '', 'purchase_currency' => 'SYP',
+        $this->rows[] = ['selection' => '', 'item_name' => '', 'category_id' => '', 'purchase_quantity' => '', 'purchase_price' => '', 'purchase_currency' => 'SYP',
             'invoice_date' => '', 'invoice_number' => '', 'trader_name' => '', 'quantity' => '1', 'recovered_on' => now()->toDateString(), 'description' => '',
             'current_new_price' => '', 'current_used_price' => '', 'currency' => 'SYP', 'priced_on' => '', 'notes' => ''];
     }
@@ -116,6 +127,9 @@ final class RestoredItemsEditor extends Component
         foreach ($this->rows as $row) {
             $selection = (string) ($row['selection'] ?? '');
             unset($row['selection']);
+            if ($selection === '' && ($row['purchase_quantity'] ?? '') === '') {
+                $row['purchase_quantity'] = $row['quantity'] ?? '';
+            }
             if ($selection !== '') {
                 $option = $options->first(fn ($p) => (($p->source_disposition_id ?? null) ? 'd:'.$p->source_disposition_id : 'p:'.$p->purchase_id) === $selection);
                 abort_if($option === null, 422);
@@ -124,8 +138,9 @@ final class RestoredItemsEditor extends Component
             }
             $rows[] = $row;
         }
-        $ids = app(RestoredItemsService::class)->recover(auth()->user(), $this->projectId, $rows, $this->operationKey);
-        $this->redirectRoute('restored.show', ['locale' => app()->getLocale(), 'item' => $ids[0]]);
+        app(RestoredItemsService::class)->recover(auth()->user(), $this->projectId, $rows, $this->operationKey);
+        session()->flash('restored_saved', __('restored_editor.saved'));
+        $this->redirectRoute('restored.index', ['locale' => app()->getLocale()]);
     }
 
     public function saveValuation(): void
@@ -185,8 +200,8 @@ final class RestoredItemsEditor extends Component
 
         return view('livewire.restored-items-editor', [
             'panel' => $panel, 'batch' => $batch, 'project' => $project,
-            'projectResults' => $this->search !== '' ? app(GlobalSearch::class)->projectsFor($account, $this->search, 'restored.manage', 12, ['projects.view', 'restored.view']) : [],
-            'targetResults' => $this->targetSearch !== '' ? app(GlobalSearch::class)->projectsFor($account, $this->targetSearch, 'restored.manage', 12, ['projects.view', 'restored.view']) : [],
+            'projectResults' => $this->projectId === null && $this->search !== '' ? app(GlobalSearch::class)->projectsFor($account, $this->search, 'restored.manage', 12, ['projects.view', 'restored.view']) : [],
+            'targetResults' => $this->targetProjectId === null && $this->targetSearch !== '' ? app(GlobalSearch::class)->projectsFor($account, $this->targetSearch, 'restored.manage', 12, ['projects.view', 'restored.view']) : [],
             'options' => $project ? $service->purchases($account, $this->projectId) : collect(),
             'categories' => DB::table('purchasing_categories')->where('is_active', true)->orderBy('sort_order')->get(['id', 'name_ar', 'name_en']),
         ]);

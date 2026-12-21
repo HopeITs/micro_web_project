@@ -2,7 +2,7 @@
 
 return [
     'nav_restored' => 'المواد المستردة',
-    'nav_legal_queue' => 'طابور المحامي', 'nav_logistics_queue' => 'طابور اللوجستي', 'nav_funding' => 'دفعات التمويل',
+    'nav_waivers' => 'إعفاءات الأقساط', 'nav_legal_queue' => 'طابور المحامي', 'nav_logistics_queue' => 'طابور اللوجستي', 'nav_funding' => 'دفعات التمويل', 'nav_complaints' => 'الشكاوى',
     'brand' => 'المشاريع الصغيرة', 'organization' => 'مركز الرجاء', 'skip' => 'انتقل إلى المحتوى', 'menu' => 'القائمة', 'close_menu' => 'إغلاق القائمة',
     'navigation' => 'التنقل الرئيسي', 'theme' => 'المظهر', 'theme_light' => 'فاتح', 'theme_dark' => 'داكن', 'theme_auto' => 'حسب الجهاز',
     'account' => 'الحساب', 'signed_in' => 'مسجل الدخول', 'logout' => 'تسجيل الخروج', 'yes' => 'نعم', 'no' => 'لا',

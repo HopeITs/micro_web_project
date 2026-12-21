@@ -29,7 +29,11 @@ final class AccountAccess
         // X13.4 (plan approved 14 Dec 2026): the lawyer's queue and the logistics queue.
         'legal_queue.manage', 'logistics_queue.manage',
         // X13.5 (plan approved 14 Dec 2026): the project manager keeps the funding tranches.
-        'funding.manage'];
+        'funding.manage',
+        // X13.6: complaints — the team enters them, logistics answers, the project manager confirms.
+        'complaints.manage', 'complaints.reply', 'complaints.confirm',
+        // X15 (owner, 17 Dec 2026): waiving instalments, one project or a whole city; the managers and the financial role.
+        'finance.waive'];
 
     /** The capabilities added by the export rules; roles that already exist receive them through `staff:sync-export-roles`. */
     public const EXPORT_CAPABILITIES = ['finance.export', 'reports.export', 'attachments.personal', 'attachments.legal', 'attachments.financial'];
@@ -39,7 +43,7 @@ final class AccountAccess
         // X9.13 (owner decision of 4 Dec 2026): the administrators who already hold their role receive the strength deletion.
         'strength.delete', 'restored.view', 'restored.manage',
         // X13.4: the holders of legal and logistics (and the administrators) receive their queue; logistics prints and fills the purchasing papers.
-        'legal_queue.manage', 'logistics_queue.manage', 'funding.manage'];
+        'legal_queue.manage', 'logistics_queue.manage', 'funding.manage', 'complaints.manage', 'complaints.reply', 'complaints.confirm', 'finance.waive'];
 
     /** Capabilities taken away from a role (M4.10, owner decision of 21 Nov 2026); `staff:sync-export-roles` revokes them from existing holders unless another role of the account in that city still includes them. */
     public const REMOVED_CAPABILITIES = ['financial' => ['executive_files.manage', 'purchasing.view', 'purchasing.manage', 'visits.visitor', 'visits.statistics'],
@@ -56,6 +60,9 @@ final class AccountAccess
 
     /** What PeopleService::person() remembers within a request; dropped together with the grants and on any write that mentions people. */
     public const PEOPLE_MEMO = 'people-read';
+
+    /** What FollowPath::pathFor() remembers within a request. */
+    public const FOLLOW_MEMO = 'follow-path';
 
     /**
      * The grants of one account, read once per request. A page asks the same questions hundreds of times (menu, desk, lists), which
@@ -93,6 +100,7 @@ final class AccountAccess
         request()->attributes->remove(self::MEMO);
         request()->attributes->remove(self::ROLES_MEMO);
         request()->attributes->remove(self::PEOPLE_MEMO);
+        request()->attributes->remove(self::FOLLOW_MEMO);
     }
 
     public function active(WebAccount $account): bool

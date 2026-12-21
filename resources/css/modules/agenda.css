@@ -57,6 +57,7 @@
 .hc-hint.is-warn { color: var(--warn, #9a6700); }
 /* The committee window. */
 .hc-agenda-decision { display: flex; flex-direction: column; gap: 12px; }
+.hc-drawer-body > .hc-agenda-decision { padding: 16px 18px; }
 .hc-agenda-results-pick { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; }
 .hc-agenda-results-pick legend { font-weight: 700; margin-block-end: 6px; }
 .hc-agenda-choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }

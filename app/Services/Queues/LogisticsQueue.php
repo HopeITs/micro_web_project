@@ -179,8 +179,8 @@ final class LogisticsQueue
 
     /**
      * The second tick: the city manager writes the final amount and the hold amount and chooses the funding tranche; the row is then done.
-     * The tranche must be the city's, in the same currency, with enough balance (refused otherwise). A city that has no tranche in that
-     * currency yet may still tick without one (said on the page), so the queue is not stopped before the project manager enters them.
+     * The tranche must be the city's, in the same currency, with enough balance (refused otherwise). Without a tranche the tick is refused: if the city
+     * has none in that currency the project managers get a notice asking them to add it, and the row keeps waiting (owner, 16 Dec 2026).
      *
      * @return array{tranche: ?string, after: ?float, currency: string, near: bool, warned: int} what the page says after the tick
      */
@@ -201,7 +201,12 @@ final class LogisticsQueue
 
         $tranche = (int) ($data['tranche'] ?? 0);
         $available = $this->tranches->options((int) $row->city_id, $currency);
-        $tranche === 0 && $available !== [] && throw ValidationException::withMessages(['team.tranche' => __('funding.errors.tranche_needed')]);
+        if ($available === []) {
+            // Owner decision (16 Dec 2026): no tranche, no tick. The row waits and the project managers are asked to add the tranche.
+            $this->tranches->requestTranche((int) $row->city_id, $currency, (int) $row->project_id, $account->id);
+            throw ValidationException::withMessages(['team.tranche' => __('funding.errors.none_in_currency', ['currency' => $currency])]);
+        }
+        $tranche === 0 && throw ValidationException::withMessages(['team.tranche' => __('funding.errors.tranche_needed')]);
 
         $result = DB::transaction(function () use ($row, $id, $account, $final, $hold, $currency, $tranche) {
             $fit = null;

@@ -38,4 +38,9 @@ class DonorGroup extends LookupModel
     {
         return $this->hasMany(FundingTranche::class, 'donor_group_id');
     }
+
+    public function installmentWaivers(): HasMany
+    {
+        return $this->hasMany(InstallmentWaiver::class, 'donor_group_id');
+    }
 }

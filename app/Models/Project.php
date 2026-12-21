@@ -338,4 +338,9 @@ class Project extends CityModel
     {
         return $this->hasMany(SkillsTest::class, 'project_id');
     }
+
+    public function installmentWaivers(): HasMany
+    {
+        return $this->hasMany(InstallmentWaiver::class, 'project_id');
+    }
 }

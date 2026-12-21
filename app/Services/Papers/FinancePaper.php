@@ -10,6 +10,7 @@ use App\Services\Applications\ApplicationService;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\Money;
 use App\Services\ProjectNumberAllocator;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -107,7 +108,7 @@ final class FinancePaper
         $request = DB::table('disbursement_requests')->where('project_id', $project->id)->whereNull('deleted_at')->orderByDesc('id')->first();
         $purchases = DB::table('purchases')->where('project_id', $project->id)->where('is_historical', false)->whereNull('deleted_at')->orderBy('id')->get();
         $total = Money::sum($purchases->pluck('price')->map(fn ($p) => Money::canonical($p) ?? '0'));
-        $first = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNotNull('due_on')->orderBy('due_on')->value('due_on') : null;
+        $first = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNull('adjustment')->whereNotNull('due_on')->orderBy('due_on')->value('due_on') : null;
         $fmt = fn ($v) => $v === null || $v === '' ? '' : number_format((float) $v);
 
         return [
@@ -125,7 +126,7 @@ final class FinancePaper
     /** The beneficiary card: the donor, the receipt number and the instalments (the twelve slots on the back), the city's counter details. @return array<string, mixed> */
     private function card(object $project, ?object $loan, string $city): array
     {
-        $rows = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->orderByRaw('CASE WHEN due_on IS NULL THEN 1 ELSE 0 END')->orderBy('due_on')->orderBy('id')->get() : collect();
+        $rows = $loan ? DB::table('loan_installments')->where('loan_id', $loan->id)->whereNull('deleted_at')->whereNull('adjustment')->orderByRaw('CASE WHEN due_on IS NULL THEN 1 ELSE 0 END')->orderBy('due_on')->orderBy('id')->get() : collect();
 
         return [
             'donor' => (string) ($project->donor_id ? DB::table('donors')->where('id', $project->donor_id)->value(app()->isLocale('en') ? 'name_en' : 'name_ar') : ''),
@@ -135,17 +136,31 @@ final class FinancePaper
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The contract's blanks (owner's lawyer list, 16 Dec 2026): the profession is written three times (the second party's work, the purpose and the
+     * capital "عدد خاصة بمهنة …"); the profit and loss split is monthly and the partnership lasts two years unless typed; it starts on the signing date
+     * (typed, else the lawyer's appointment) and ends after its duration.
+     *
+     * @return array<string, mixed>
+     */
     private function partnership(object $project, ?object $person): array
     {
         $c = DB::table('partnership_contracts')->where('project_id', $project->id)->whereNull('deleted_at')->orderByDesc('id')->first();
+        $career = (string) ($project->career_id ? DB::table('careers')->where('id', $project->career_id)->value(app()->isLocale('en') ? 'name_en' : 'name_ar') : '');
         $equipment = DB::table('purchases')->where('project_id', $project->id)->whereNull('deleted_at')->orderBy('id')->pluck('item_name')->filter()->implode('، ');
         $day = fn ($v) => $v ? str_replace('-', '/', substr((string) $v, 0, 10)) : '';
+        $months = $c && $c->duration_months ? (int) $c->duration_months : 24;
+        $start = $c->starts_on ?? $c->signed_on ?? DB::table('legal_queue_items')->where('project_id', $project->id)->where('kind', 'contract')->whereNull('deleted_at')->orderByDesc('id')->value('scheduled_on');
+        $end = $c->ends_on ?? ($start ? CarbonImmutable::parse(substr((string) $start, 0, 10))->addMonthsNoOverflow($months)->subDay()->toDateString() : null);
+        $years = $months % 12 === 0 ? intdiv($months, 12) : 0;
 
         return ['contract' => [
-            'work' => (string) ($c->work_text ?? '') !== '' ? $c->work_text : (string) ($project->career_id ? DB::table('careers')->where('id', $project->career_id)->value(app()->isLocale('en') ? 'name_en' : 'name_ar') : ''),
-            'purpose' => (string) ($c->purpose ?? '') !== '' ? $c->purpose : (string) $project->name, 'equipment' => (string) ($c->financed_equipment ?? '') !== '' ? $c->financed_equipment : $equipment,
-            'profit_period' => (string) ($c->profit_period ?? ''), 'duration' => $c && $c->duration_months ? (string) $c->duration_months : '', 'starts' => $day($c->starts_on ?? null), 'ends' => $day($c->ends_on ?? null),
+            'work' => (string) ($c->work_text ?? '') !== '' ? $c->work_text : $career,
+            'purpose' => (string) ($c->purpose ?? '') !== '' ? $c->purpose : $career,
+            'equipment' => (string) ($c->financed_equipment ?? '') !== '' ? $c->financed_equipment : ($career !== '' ? 'عدد خاصة بمهنة '.$career : $equipment),
+            'profit_period' => (string) ($c->profit_period ?? '') !== '' ? $c->profit_period : 'شهرياً',
+            'duration' => $years === 1 ? 'سنة واحدة' : ($years === 2 ? 'سنتين' : ($years > 2 ? $years.' سنوات' : DeedPaper::months($months))),
+            'starts' => $day($start), 'ends' => $day($end),
             'address' => (string) ($c->notice_address ?? '') !== '' ? $c->notice_address : (string) ($person->home_address ?? ''),
         ]];
     }

@@ -284,14 +284,14 @@ final class MonthlyReport
         $visits = DB::table('visits')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereBetween('visit_date', [$from, $to])
             ->groupBy('kind')->selectRaw('kind, COUNT(*) as n')->orderByDesc('n')->get()
             ->map(fn ($v) => ['kind' => (string) ($v->kind ?? '—'), 'count' => (int) $v->n])->all();
-        $due = DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereBetween('due_on', [$from, $to]);
+        $due = DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNull('adjustment')->whereBetween('due_on', [$from, $to]);
 
         return [
             'me_visits' => DB::table('me_visits')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereBetween('visit_date', [$from, $to])->count(),
             'visits' => $visits,
             'due' => (clone $due)->count(),
             'paid' => (clone $due)->where('is_paid', true)->count(),
-            'overdue' => DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->where('due_on', '<=', min($to, now()->toDateString()))
+            'overdue' => DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNull('adjustment')->where('due_on', '<=', min($to, now()->toDateString()))
                 ->where(fn ($w) => $w->where('is_paid', false)->orWhereNull('is_paid'))->count(),
         ];
     }

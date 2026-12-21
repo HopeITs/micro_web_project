@@ -3,7 +3,6 @@
 @if($card !== null)
 <x-hc.card :title="__('follow.title')">
     @if($notice !== '')<x-hc.alert type="success" style="margin-block-end:12px" role="status">{{ $notice }}</x-hc.alert>@endif
-    <p class="muted" style="margin:0 0 8px">{{ __('follow.intro') }}</p>
 
     <div class="hc-follow-head">
         <div>
@@ -27,9 +26,8 @@
         <p class="muted" style="margin:12px 0 6px" data-follow-progress>{{ __('follow.progress', ['done' => $card['done'], 'total' => $card['total']]) }}</p>
         <div class="hc-progress" style="margin-block-end:12px"><span style="width: {{ round($card['done'] / $card['total'] * 100) }}%"></span></div>
     @endif
-    <p class="hc-follow-next" data-follow-next>
-        @if($card['next'])<span class="muted">{{ __('follow.next') }}:</span> <strong>{{ $card['next']['name'] }}</strong>@else<strong>{{ __('follow.complete') }}</strong>@endif
-    </p>
+    {{-- The next step is the box above the page's work; only the finished path says so here. --}}
+    @unless($card['next'])<p class="hc-follow-next" data-follow-next><strong>{{ __('follow.complete') }}</strong></p>@endunless
 
     @if($activities !== null)
         <section class="hc-follow-activities" data-project-activities>

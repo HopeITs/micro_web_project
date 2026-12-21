@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'change_project' => 'Change project', 'choose_category' => 'Choose category',
+    'quick_entry_hint' => 'One row per material: name, category, quantity and date. Add the remaining materials, then save them together.',
+    'optional_details' => 'Invoice, valuation and notes — optional',
+    'purchase_quantity_hint' => 'Leave blank to use the recovered quantity, or enter the original purchased quantity if larger.',
+    'save_and_view' => 'Save and return to materials',
     'choose_currency' => 'Choose currency',
     'historical' => 'Historical purchase for tracking only',
     'previous_lot' => 'View previous recovery lot', 'next_lot' => 'Later recovery from the receiving project',

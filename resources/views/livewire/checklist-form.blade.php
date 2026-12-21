@@ -22,6 +22,8 @@
         $opened = fn (string $switch) => array_keys(array_filter($fields, fn ($s) => ($s['when'] ?? null) === $switch));
     @endphp
 
+    @if($teamAdded !== [])<div class="hc-alert hc-alert-info" role="status" data-team-added>{{ __('checklists.team_added', ['names' => implode('، ', $teamAdded)]) }}</div>@endif
+
     @if($applicants->count() > 1)
         <nav class="hc-chips" aria-label="{{ __('checklists.applicants') }}" style="margin-block-end:16px">
             <span class="hc-label" style="margin:0;align-self:center">{{ __('checklists.applicants') }}</span>

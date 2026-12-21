@@ -20,7 +20,6 @@
         }
     };
     foreach ($page['focus'] as $key) { $add($key, true); }
-    foreach (['overview', 'progress'] as $key) { $add($key, false); }
     foreach ($modules->keys()->diff($page['focus']) as $key) { $add($key, false); }
     foreach (['attachments', 'papers', 'story'] as $key) { $add($key, false); }
 @endphp

@@ -111,7 +111,7 @@ class AccountAdminScenarioTest extends TestCase
         $this->post('/ar/logout');
         // The new account has no institution e-mail yet, so it signs in by user name and must add its e-mail first.
         $this->signIn('rami.haddad');
-        $this->get('/ar/projects')->assertRedirect('/ar/account/email');
+        $this->get('/ar/projects')->assertRedirect('/ar/explore?ds=projects');
     }
 
     public function test_unusable_desktop_password_cannot_be_the_credential(): void

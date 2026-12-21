@@ -2,15 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\ProjectFollowPath;
 use App\Livewire\ProjectLifecycle;
 use App\Livewire\ProjectNextStep;
-use App\Livewire\ProjectTasks;
 use App\Models\WebAccount;
 use App\Services\Lifecycle\LifecycleService;
+use App\Services\Lifecycle\ProjectTaskService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /**
@@ -60,11 +62,28 @@ class LifecycleScenarioTest extends TestCase
             ->where('h.project_id', $projectId)->where('h.is_current', true)->value('s.name_en');
     }
 
+    /** The old task board survives as data and in the staff board; the project page no longer ticks it (owner, 17 Dec 2026), so the rule is tested at the service. */
+    private function tick(int $project, int $task, bool $done): void
+    {
+        app(ProjectTaskService::class)->set(auth()->user(), $project, $task, $done);
+    }
+
+    private function assertTickRefused(int $project, int $task): void
+    {
+        try {
+            $this->tick($project, $task, true);
+            $this->fail('The tick was allowed');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $this->assertSame(0, (int) DB::table('project_tasks')->where('id', $task)->value('state'));
+    }
+
     public function test_administrator_studies_then_accepts_with_the_donor_and_follow_up_tasks_open(): void
     {
         $this->as('role.administrator');
         $project = $this->project('Waiting');
-        $this->get('/ar/projects/'.$project->id)->assertOk()->assertSeeLivewire(ProjectLifecycle::class)->assertSeeLivewire(ProjectTasks::class)->assertSee(__('lifecycle.change', [], 'ar'));
+        $this->get('/ar/projects/'.$project->id)->assertOk()->assertSeeLivewire(ProjectLifecycle::class)->assertSeeLivewire(ProjectFollowPath::class)->assertSee(__('lifecycle.change', [], 'ar'));
 
         // X13.1: Under Review asks for the responsible volunteer in the same step.
         Livewire::test(ProjectLifecycle::class, ['projectId' => $project->id])
@@ -171,21 +190,18 @@ class LifecycleScenarioTest extends TestCase
 
         // Monitoring holds tasks.manage but is not responsible for the study task yet.
         $monitor = $this->as('role.monitoring');
-        $card = Livewire::test(ProjectTasks::class, ['projectId' => $project->id])->assertSee(__('lifecycle.tasks.not_yours', [], 'ar'));
-        $card->call('toggle', $task->id, true)->assertForbidden();
+        $this->assertTickRefused($project->id, $task->id);
         $this->assertSame(0, (int) DB::table('project_tasks')->where('id', $task->id)->value('state'));
 
         DB::table('account_city_tasks')->insert(['account_id' => $monitor->id, 'city_id' => $project->city_id, 'task_definition_id' => $task->task_definition_id, 'assigned_at' => now()]);
-        Livewire::test(ProjectTasks::class, ['projectId' => $project->id])->call('toggle', $task->id, true)->assertDispatched('project-progress');
+        $this->tick($project->id, $task->id, true);
         $this->assertSame(1, (int) DB::table('project_tasks')->where('id', $task->id)->value('state'));
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'tasks.toggled')->where('actor_account_id', $monitor->id)->exists());
 
         // The administrator (tasks.manage_all) may tick any of them; guests do not see tasks at all.
         $this->actingAs($admin);
-        Livewire::test(ProjectTasks::class, ['projectId' => $project->id])->call('toggle', $task->id, false);
+        $this->tick($project->id, $task->id, false);
         $this->assertSame(0, (int) DB::table('project_tasks')->where('id', $task->id)->value('state'));
-        $this->as('role.guest');
-        Livewire::test(ProjectTasks::class, ['projectId' => $project->id])->assertDontSee(__('lifecycle.tasks.title', [], 'ar'));
     }
 
     public function test_data_entry_ticks_the_study_tasks_it_is_responsible_for(): void
@@ -197,9 +213,9 @@ class LifecycleScenarioTest extends TestCase
 
         $entry = $this->as('role.data-entry');
         DB::table('account_city_tasks')->insert(['account_id' => $entry->id, 'city_id' => $project->city_id, 'task_definition_id' => $mine->task_definition_id, 'assigned_at' => now()]);
-        Livewire::test(ProjectTasks::class, ['projectId' => $project->id])->call('toggle', $mine->id, true)->assertDispatched('project-progress');
+        $this->tick($project->id, $mine->id, true);
         $this->assertSame(1, (int) DB::table('project_tasks')->where('id', $mine->id)->value('state'));
-        Livewire::test(ProjectTasks::class, ['projectId' => $project->id])->call('toggle', $other->id, true)->assertForbidden();
+        $this->assertTickRefused($project->id, $other->id);
         $this->assertSame(0, (int) DB::table('project_tasks')->where('id', $other->id)->value('state'));
     }
 
@@ -295,7 +311,7 @@ class LifecycleScenarioTest extends TestCase
             ->set('change.state_id', (string) $this->state('Accepted'))->set('change.donor_id', (string) DB::table('donors')->value('id'))->call('changeState');
         $second = DB::table('project_tasks as t')->join('task_definitions as d', 'd.id', '=', 't.task_definition_id')->where('t.project_id', $project->id)
             ->where('d.type', 'f')->orderBy('d.sort_order')->skip(1)->value('t.id');
-        Livewire::test(ProjectTasks::class, ['projectId' => $project->id])->call('toggle', $second, true);
+        $this->tick($project->id, (int) $second, true);
         Livewire::test(ProjectLifecycle::class, ['projectId' => $project->id])->assertSee(__('lifecycle.undo.tasks_started', [], 'ar'))
             ->call('undoLast')->assertHasErrors('undo');
         $this->assertSame('Accepted', $this->current($project->id));

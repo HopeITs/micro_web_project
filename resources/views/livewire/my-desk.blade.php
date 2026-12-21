@@ -15,7 +15,7 @@
     // How long ago, or how soon: "3 weeks ago", "in 2 days".
     $age = fn (?string $date) => $date === null ? '' : (\Illuminate\Support\Carbon::parse($date)->isToday() ? __('desk.today')
         : \Illuminate\Support\Carbon::parse($date)->locale($locale)->diffForHumans(today(), \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW));
-    $dateKey = ['decisions' => 'requested', 'no_loan' => 'requested', 'installments' => 'due', 'visits' => 'visit', 'executive' => 'expires'];
+    $dateKey = ['decisions' => 'requested', 'no_loan' => 'requested', 'installments' => 'due', 'visits' => 'visit', 'executive' => 'expires', 'story_returns' => 'returned'];
     $note = function (array $item, string $key) use ($when, $dateKey, $age) {
         $parts = [$age($item['date']), $when($item['date'], $dateKey[$key])];
         if ($item['amount'] !== null) {

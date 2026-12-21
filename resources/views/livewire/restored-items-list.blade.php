@@ -1,5 +1,6 @@
-<div x-data="{ picked: [], recalc() { this.picked = Array.from(this.$root.querySelectorAll('input.hc-pick:checked')).map(input => Number(input.closest('tr').getAttribute('wire:key').slice(4))); } }"
+<div class="ri-list" x-data="{ picked: [], recalc() { this.picked = Array.from(this.$root.querySelectorAll('input.hc-pick:checked')).map(input => Number(input.closest('tr').getAttribute('wire:key').slice(4))); } }"
      x-init="window.Livewire && Livewire.hook('commit', ({ succeed }) => succeed(() => queueMicrotask(() => recalc())))">
+    @if(session('restored_saved'))<x-hc.alert type="success">{{ session('restored_saved') }}</x-hc.alert>@endif
     @if($project !== null)
         <x-hc.alert type="info">{{ __('restored.project_scope') }} <button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" wire:click="$set('project', null)">{{ __('restored.all_projects') }}</button></x-hc.alert>
     @endif

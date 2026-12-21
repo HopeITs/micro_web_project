@@ -67,7 +67,6 @@ class ProjectFollowPath extends Component
         $project = DB::table('projects')->where('id', $this->projectId)->first(['application_stage', 'created_at', 'request_date']);
         $full = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->where('h.project_id', $this->projectId)
             ->where('s.name_en', LifecycleService::WAITING)->min('h.changed_on');
-        $me = DB::table('me_visits')->where('project_id', $this->projectId)->whereNull('deleted_at')->count();
         $row = fn (string $key, bool $done, ?string $on, string $phase) => ['id' => $key, 'name' => __('follow.guide.'.$key), 'phase' => $phase, 'status' => $done ? 'done' : 'open',
             'applies' => 'yes', 'source' => $done ? 'auto' : null, 'done_on' => $on, 'proof' => $key, 'role' => null, 'proved' => $done, 'extra' => true];
 
@@ -75,7 +74,6 @@ class ProjectFollowPath extends Component
             $row('zero_form', true, substr((string) ($project->request_date ?? $project->created_at), 0, 10) ?: null, 'study'),
             $row('full_form', ($project->application_stage ?? 'full') === 'full', $full ? substr((string) $full, 0, 10) : null, 'study'),
             ...$card['steps'],
-            $row('me_visit', $me > 0, null, 'financed') + ['count' => $me],
         ];
     }
 }

@@ -56,7 +56,7 @@ final class DeskFacts
         $beneficiaries = Project::query()->toBase()->join('project_applicants as pa', 'pa.project_id', '=', 'projects.id')->whereNull('pa.deleted_at')
             ->groupBy('projects.city_id')->selectRaw('projects.city_id, COUNT(DISTINCT pa.person_id) as n')->pluck('n', 'city_id');
         $financed = $this->currentStates()->whereIn('s.name_en', ['Financed', 'Finished'])->groupBy('h.city_id')->pluck(DB::raw('COUNT(*)'), 'h.city_id');
-        $money = DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->where('due_on', '<', now()->toDateString())
+        $money = DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNull('adjustment')->where('due_on', '<', now()->toDateString())
             ->groupBy('city_id')->selectRaw('city_id, SUM(amount) as due, SUM(CASE WHEN is_paid = 1 THEN amount ELSE 0 END) as paid')->get()->keyBy('city_id');
 
         $rows = City::whereIn('id', $cities)->orderBy('id')->get()->map(function (City $city) use ($projects, $beneficiaries, $financed, $money) {

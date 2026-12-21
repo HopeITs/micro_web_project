@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'change_title' => 'Change password', 'change_intro' => 'Choose a new password of at least :min characters. You are not asked for the old one.', 'new_password' => 'New password', 'confirm_password' => 'Repeat the new password',
+    'change_title' => 'Change password', 'change_intro' => 'Choose a new password. You are not asked for the old one.', 'new_password' => 'New password', 'confirm_password' => 'Repeat the new password',
     'change' => 'Change password', 'changed' => 'Your password was changed.', 'first_login' => 'This account was created with a one-time password. Choose your own password to continue.',
     'forgot_title' => 'Forgot your password?', 'forgot_intro' => 'Type the institution e-mail stored for your account and we will send it a link to choose a new password. The password itself cannot be sent: it is stored encrypted and nobody knows it.',
     'email' => 'Institution e-mail', 'continue' => 'Send the link', 'back_to_login' => 'Back to sign in', 'forgot_link' => 'Forgot your password?',

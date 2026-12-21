@@ -34,10 +34,7 @@ final class RequireCurrentAccount
             return redirect()->route('account.password', ['locale' => $request->route('locale') ?? 'ar']);
         }
 
-        // An account without an e-mail (signed in with its user name) must add its institution e-mail next.
-        if ($this->emails->missing($account) && ! $request->routeIs('account.password', 'account.password.update', 'account.email', 'account.email.send', 'account.email.confirm')) {
-            return redirect()->route('account.email', ['locale' => $request->route('locale') ?? 'ar']);
-        }
+        // Owner, 17 Dec 2026: no e-mail is demanded at sign-in; accounts hold the e-mails the owner supplies and sign in by name or e-mail.
 
         return $next($request);
     }

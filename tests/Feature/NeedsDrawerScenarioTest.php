@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Livewire\ProjectNeeds;
-use App\Livewire\ProjectTasks;
 use App\Models\WebAccount;
 use App\Services\Lifecycle\LifecycleService;
 use Database\Seeders\DatabaseSeeder;
@@ -15,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** X7: drawer. A stage task, the clearance paper and the donor completed from "what this stage needs" without leaving the project page. */
+/** X7: drawer. The clearance paper and the donor completed from "what this stage needs" without leaving the project page. */
 class NeedsDrawerScenarioTest extends TestCase
 {
     use RefreshDatabase;
@@ -53,14 +52,6 @@ class NeedsDrawerScenarioTest extends TestCase
             'changed_on' => now()->subDays(3), 'is_current' => true, 'created_at' => now(), 'updated_at' => now()]);
     }
 
-    private function task(string $type): int
-    {
-        $definition = DB::table('task_definitions')->where('type', $type)->orderBy('sort_order')->first();
-
-        return (int) DB::table('project_tasks')->insertGetId(['city_id' => $this->city, 'project_id' => $this->project, 'task_definition_id' => $definition->id, 'state' => 0,
-            'task_date' => null, 'created_at' => now(), 'updated_at' => now()]);
-    }
-
     /** @return list<string> "key=done" in page order */
     private function needs(string $html): array
     {
@@ -77,39 +68,6 @@ class NeedsDrawerScenarioTest extends TestCase
     private function pdf(): UploadedFile
     {
         return UploadedFile::fake()->createWithContent('clearance.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
-    }
-
-    public function test_a_stage_task_is_ticked_from_the_drawer_and_the_list_and_tasks_card_show_it(): void
-    {
-        $account = $this->signIn('super.admin');
-        $this->state('Under Review');
-        $task = $this->task('a');
-        $page = $this->get('/ar/projects/'.$this->project)->assertOk()->assertSeeLivewire(ProjectNeeds::class)->getContent();
-        $this->assertStringContainsString('data-drawer="task:'.$task.'"', $page);
-
-        $drawer = $this->needsBox()->call('open', 'task:'.$task)->assertSet('drawer', 'task:'.$task)
-            ->assertSee('role="dialog"', false)->assertSee('aria-modal="true"', false);
-        $drawer->set('taskDone', true)->call('saveTask')->assertHasNoErrors()->assertSet('drawer', null)
-            ->assertDispatched('project-progress')->assertSee(__('project_page.needs.drawer.task_saved', [], 'ar'))->assertDontSee('role="dialog"', false);
-        $this->assertContains('task=1', $this->needs($drawer->html()));
-
-        $row = DB::table('project_tasks')->find($task);
-        $this->assertSame(1, (int) $row->state);
-        $this->assertSame(now()->toDateString(), substr((string) $row->task_date, 0, 10));
-        $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'tasks.toggled')->where('actor_account_id', $account->id)->exists());
-        // The tasks section listens to the same event, and shows the task ticked.
-        Livewire::test(ProjectTasks::class, ['projectId' => $this->project])->dispatch('project-progress')->assertSeeHtml('checked');
-    }
-
-    public function test_the_task_drawer_refuses_saving_without_the_tick_and_stays_open(): void
-    {
-        $this->signIn('super.admin');
-        $this->state('Under Review');
-        $task = $this->task('a');
-        $drawer = $this->needsBox()->call('open', 'task:'.$task)->call('saveTask')
-            ->assertHasErrors('taskDone')->assertSet('drawer', 'task:'.$task)->assertSee(__('project_page.needs.drawer.task_required', [], 'ar'));
-        $this->assertContains('task=0', $this->needs($drawer->html()));
-        $this->assertSame(0, (int) DB::table('project_tasks')->where('id', $task)->value('state'));
     }
 
     public function test_the_clearance_is_uploaded_from_the_drawer(): void
@@ -157,7 +115,6 @@ class NeedsDrawerScenarioTest extends TestCase
 
     public function test_an_account_without_the_capabilities_gets_no_drawer_and_a_direct_call_is_refused(): void
     {
-        $task = $this->task('f');
         $this->state('Accepted');
         DB::table('projects')->where('id', $this->project)->update(['donor_id' => null, 'donor_group_id' => null]);
         $donor = (int) DB::table('donors')->where('is_active', true)->value('id');
@@ -167,11 +124,8 @@ class NeedsDrawerScenarioTest extends TestCase
         $this->assertStringNotContainsString('data-drawer=', $page);
 
         $this->needsBox()->call('open', 'donor')->assertForbidden();
-        $this->needsBox()->call('open', 'task:'.$task)->assertForbidden();
         $this->needsBox()->set('drawer', 'donor')->set('donorId', (string) $donor)->call('saveDonor')->assertForbidden();
-        $this->needsBox()->set('drawer', 'task:'.$task)->set('taskDone', true)->call('saveTask')->assertForbidden();
         $this->assertNull(DB::table('projects')->where('id', $this->project)->value('donor_id'));
-        $this->assertSame(0, (int) DB::table('project_tasks')->where('id', $task)->value('state'));
 
         $this->state('Financed');
         $this->needsBox()->set('drawer', 'clearance')->set('clearanceFile', $this->pdf())->call('saveClearance')->assertForbidden();

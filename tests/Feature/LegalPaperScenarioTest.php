@@ -66,6 +66,12 @@ class LegalPaperScenarioTest extends TestCase
             ['city_id' => $city, 'project_id' => $project, 'item_name' => 'ميزان رقمي', 'price' => 150000, 'quantity' => 2, 'currency' => 'SYP', 'trader_name' => 'محل البائع التجريبي'] + $stamp]);
     }
 
+    /** The lawyer's rules read the project kind: a new non-agricultural project (4 months, 50%) unless the test says otherwise. */
+    private function kind(int $project, string $type, string $sub): void
+    {
+        DB::table('projects')->where('id', $project)->update(['project_type_id' => DB::table('project_types')->where('name_ar', $type)->value('id'), 'project_subtype_id' => DB::table('project_subtypes')->where('name_ar', $sub)->value('id')]);
+    }
+
     private function representative(int $city): void
     {
         $this->post('/ar/papers/settings/signatory', ['city' => $city, 'role' => 'legal_representative', 'full_name' => 'ممثل المركز التجريبي', 'father_name' => 'أبو الممثل', 'national_number' => '99887766554'])->assertRedirect();
@@ -76,13 +82,14 @@ class LegalPaperScenarioTest extends TestCase
         $id = $this->project('DAM');
         $dam = $this->city('DAM');
         $this->money($id, $dam);
+        $this->kind($id, 'مشاريع صغيرة', 'مشروع جديد');
         $this->signIn('super.admin');
         $this->representative($dam);
         $person = DB::table('project_applicants as a')->join('people as p', 'p.id', '=', 'a.person_id')->where('a.project_id', $id)->orderBy('a.id')->first(['p.first_name', 'p.national_number']);
 
         foreach (self::DEEDS as $kind => $clauses) {
             $page = $this->get('/ar/applications/'.$id.'/deeds/'.$kind.'/print')->assertOk()->assertSee('صك إقرار وتعهد')->assertSee('أقرْ وأتعهد بما يلي')->assertSee('ممثل المركز التجريبي')
-                ->assertSee('المقر بما فيه')->assertSee('مركز الرجاء المسيحي')->assertSee('125,000')->assertSee(ArabicAmountInWords::convert(125000))->assertSee('80%')
+                ->assertSee('المقر بما فيه')->assertSee('مركز الرجاء المسيحي')->assertSee('125,000')->assertSee(ArabicAmountInWords::convert(125000))->assertSee('50%')
                 ->assertSee((string) $person->first_name)->assertSee((string) $person->national_number);
             $html = $page->getContent();
             $this->assertSame(1, substr_count($html, '<section class="sheet">'), $kind);
@@ -90,9 +97,13 @@ class LegalPaperScenarioTest extends TestCase
             $this->assertStringNotContainsString('<b>'.($clauses + 1).'-</b>', $html, $kind);
             $this->assertDoesNotMatchRegularExpression('/\{[a-z_]+\}/u', preg_replace('~<style>.*?</style>~s', '', $html), $kind);
         }
-        // The grace period is the whole months from the loan to the first instalment.
-        $this->get('/ar/applications/'.$id.'/deeds/tools/print')->assertSee('3 أشهر');
-        $this->assertSame(6, DB::table('account_audit_events')->where('event_type', 'papers.printed')->where('subject_id', $id)->count());
+        // A new project pays after 4 months; an existing one (توسيع/تطوير) after one month; a typed value wins.
+        $this->get('/ar/applications/'.$id.'/deeds/tools/print')->assertSee('4 أشهر');
+        $this->kind($id, 'مشاريع صغيرة', 'توسيع/تطوير');
+        $this->get('/ar/applications/'.$id.'/deeds/tools/print')->assertSee('شهر واحد');
+        $this->kind($id, 'مشاريع زراعية', 'مشروع جديد');
+        $this->get('/ar/applications/'.$id.'/deeds/tools/print')->assertSee('30%');
+        $this->assertSame(8, DB::table('account_audit_events')->where('event_type', 'papers.printed')->where('subject_id', $id)->count());
     }
 
     public function test_the_deed_entry_page_saves_terms_the_solar_system_and_the_vehicle(): void
@@ -102,14 +113,14 @@ class LegalPaperScenarioTest extends TestCase
         $this->money($id, $dam);
         $this->signIn('super.admin');
         $url = '/ar/applications/'.$id.'/deeds';
-        $this->get($url)->assertOk()->assertSee('صكوك الإقرار والتعهد')->assertSee('صك المركبات')->assertSee('إن تُرك فارغاً: 3');
+        $this->get($url)->assertOk()->assertSee('صكوك الإقرار والتعهد')->assertSee('صك المركبات')->assertSee('إن تُرك فارغاً:');
 
         $this->post($url.'/tools', ['grace_months' => '2', 'recovery_rate' => '75'])->assertRedirect($url);
-        $this->get($url.'/tools/print')->assertSee('شهرين')->assertSee('75%')->assertDontSee('80%');
+        $this->get($url.'/tools/print')->assertSee('شهرين')->assertSee('75%');
 
         $this->post($url.'/solar_agri', ['season_start_on' => '2026-10-01', 'medicines_amount' => '200000', 'delivery_month_year' => '2027-05', 'recovery_rate' => '', 'description' => 'منظومة ست لواقط', 'print' => '1'])
             ->assertRedirect($url.'/solar_agri/print');
-        $this->get($url.'/solar_agri/print')->assertSee('2026/10/01')->assertSee('200,000')->assertSee('أيار')->assertSee('2027')->assertSee('منظومة ست لواقط')->assertSee('80%');
+        $this->get($url.'/solar_agri/print')->assertSee('2026/10/01')->assertSee('200,000')->assertSee('أيار')->assertSee('2027')->assertSee('منظومة ست لواقط')->assertSee('50%');
         // The solar description is shared by the two solar deeds.
         $this->get($url.'/solar/print')->assertSee('منظومة ست لواقط');
 
@@ -146,6 +157,7 @@ class LegalPaperScenarioTest extends TestCase
         $id = $this->project('DAM');
         $dam = $this->city('DAM');
         $this->money($id, $dam);
+        $this->kind($id, 'مشاريع صغيرة', 'مشروع جديد');
         $this->signIn('super.admin');
         $this->representative($dam);
         $url = '/ar/applications/'.$id.'/sale-contracts';

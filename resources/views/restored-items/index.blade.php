@@ -6,5 +6,6 @@
             <x-hc.button :href="route('restored.create', ['locale' => app()->getLocale()])" icon="plus">{{ __('restored.add') }}</x-hc.button>
         @endif
     </div>
+    <p><a class="hc-btn hc-btn-secondary" href="{{ route('restored.preview', ['locale' => app()->getLocale()]) }}">{{ __('restored.preview_title') }}</a></p>
     <livewire:restored-items-list />
 </x-layouts.hc>

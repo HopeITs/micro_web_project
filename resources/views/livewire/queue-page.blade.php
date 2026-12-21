@@ -158,9 +158,7 @@
     @if($adding)
         <x-hc.drawer id="queue-add" :title="__('queues.add')" close="closeWindows">
             <form wire:submit="saveAdd" class="hc-agenda-decision" data-add-form>
-                <x-hc.field :label="__('queues.project')" for="qa-project" :error="$errors->first('add.project')" :hint="__('queues.project_hint')" required>
-                    <input id="qa-project" class="hc-input ltr" wire:model="add.project" placeholder="ALP-444" data-add-project>
-                </x-hc.field>
+                <x-hc.project-picker id="qa-project" :label="__('queues.project')" :results="$projectResults" :picked="$pickedProjectLabel" :typed="trim($projectQ) !== ''"/>
                 @if($legal)
                     <x-hc.field :label="__('queues.kind')" for="qa-kind" :error="$errors->first('add.kind')">
                         <select id="qa-kind" class="hc-select" wire:model="add.kind">@foreach(\App\Services\Queues\LegalQueue::KINDS as $k)<option value="{{ $k }}">{{ __('queues.legal.kinds.'.$k) }}</option>@endforeach</select>

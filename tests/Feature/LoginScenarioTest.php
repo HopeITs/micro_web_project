@@ -75,7 +75,7 @@ class LoginScenarioTest extends TestCase
 
         // Not locked out: the user name still works once and leads to the "add your e-mail" step.
         $this->post('/ar/login', ['login' => 'role.guest', 'password' => 'password'])->assertRedirect('/ar');
-        $this->get('/ar/projects')->assertRedirect('/ar/account/email');
+        $this->get('/ar/projects')->assertRedirect('/ar/explore?ds=projects');
     }
 
     public function test_remember_me_keeps_the_device_signed_in_and_logout_forgets_it(): void
@@ -123,7 +123,7 @@ class LoginScenarioTest extends TestCase
 
         $path = parse_url($link, PHP_URL_PATH);
         $this->get($path)->assertOk()->assertSee('name="password_confirmation"', false);
-        $this->post($path, ['password' => 'short', 'password_confirmation' => 'short'])->assertSessionHasErrors('password');
+        $this->post($path, ['password' => '', 'password_confirmation' => ''])->assertSessionHasErrors('password');
         $this->post($path, ['password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password'])->assertRedirect('/ar/login');
         $this->get($path)->assertOk()->assertSee(__('account.expired', [], 'ar'));
 
@@ -143,8 +143,8 @@ class LoginScenarioTest extends TestCase
     {
         $this->assertNull(WebAccount::where('username', 'judy')->value('email'));
         $this->post('/ar/login', ['login' => 'judy', 'password' => 'password'])->assertRedirect('/ar');
-        $this->get('/ar')->assertRedirect('/ar/account/email');
-        $this->get('/ar/projects')->assertRedirect('/ar/account/email');
+        $this->get('/ar')->assertOk(); // no e-mail is demanded at sign-in (owner, 17 Dec 2026)
+        $this->get('/ar/projects')->assertRedirect('/ar/explore?ds=projects');
         $this->get('/ar/account/email')->assertOk()->assertSee(__('account.email_title', [], 'ar'));
 
         // Only the institution domain, and not an address another account uses.

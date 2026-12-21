@@ -82,7 +82,7 @@ final class ProjectWorkspace
         $files = $this->files($project);
         $papers = $this->papers((int) $project->id, $flags);
 
-        $tabs = array_keys(array_filter(['overview' => true, 'progress' => $views, 'attachments' => $files !== null, 'papers' => $papers !== []]));
+        $tabs = array_keys(array_filter(['attachments' => $files !== null, 'papers' => $papers !== []]));
         $status = $this->status($project);
         if (app(StoryService::class)->offered($account, (int) $project->id, (int) $project->city_id, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en)) {
             $tabs[] = 'story';

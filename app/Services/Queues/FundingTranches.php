@@ -128,6 +128,34 @@ final class FundingTranches
         return max($final, $loans);
     }
 
+    /** The project managers of a city (holders of funding.manage, enabled accounts). */
+    private function managers(int $city): Collection
+    {
+        return DB::table('account_city_capabilities as g')->join('web_accounts as a', 'a.id', '=', 'g.account_id')->where('g.city_id', $city)->where('g.capability', 'funding.manage')
+            ->whereNull('g.revoked_at')->whereNull('a.disabled_at')->pluck('g.account_id')->map(fn ($i) => (int) $i)->unique()->values();
+    }
+
+    /**
+     * A final tick found no tranche in the amount's currency: asks the project managers of the city to add one. A manager who already has the
+     * same unread request for the city, currency and project is not told twice. Returns the number of notices stored.
+     */
+    public function requestTranche(int $city, string $currency, int $projectId, ?int $sender): int
+    {
+        $project = DB::table('projects')->where('id', $projectId)->first(['id', 'project_number', 'city_id']);
+        $title = __('funding.notice.request_title', ['currency' => $currency], 'ar');
+        $body = __('funding.notice.request_body', ['project' => $project === null ? '' : (string) $project->project_number, 'currency' => $currency], 'ar');
+        $n = 0;
+        foreach ($this->managers($city) as $account) {
+            if (DB::table('web_notices')->where('account_id', $account)->where('city_id', $city)->where('project_id', $projectId)->where('title', $title)->where('seen', false)->exists()) {
+                continue;
+            }
+            $this->notices->add($city, 0, $project, NoticeService::MESSAGE, now()->toDateString(), $title, $body, $account, $sender);
+            $n++;
+        }
+
+        return $n;
+    }
+
     /** Tells the project managers of the city that a tranche is near zero (or used up). Returns the number of notices. */
     public function warn(int $trancheId, ?object $project, ?int $sender): int
     {

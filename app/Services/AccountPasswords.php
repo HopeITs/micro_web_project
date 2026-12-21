@@ -20,7 +20,8 @@ use Illuminate\Support\Str;
  */
 final class AccountPasswords
 {
-    public const MIN_LENGTH = 10;
+    /** No strength rule (owner, 17 Dec 2026): users choose what suits them; only an empty password is refused. */
+    public const MIN_LENGTH = 1;
 
     public const RESET_MINUTES = 30;
 

@@ -10,6 +10,7 @@ return [
         'home_visit' => 'زيارة المنزل', 'project_visit' => 'زيارة المحل', 'team' => 'اجتماع الفريق', 'committee' => 'اجتماع اللجنة',
     ],
     'sections' => ['visits' => 'الزيارات', 'experience' => 'الخبرة والتدريب', 'need' => 'قياس الحاجة', 'decision' => 'ملاحظات وقرار'],
+    'team_added' => 'أُضيف تلقائياً إلى قائمة الزوار: :names. (حسابات المدينة التي يحق لها الزيارة)',
     'lists' => ['key_people' => 'الأشخاص المفتاحيون', 'team' => 'رأي الفريق', 'committee' => 'رأي اللجنة'],
     'fields' => [
         'has_social_media_training' => 'خضع لتدريب Social Media', 'social_media_trainer' => 'المدرّب', 'social_media_training_place' => 'المكان', 'social_media_training_date' => 'التاريخ', 'social_media_training_result' => 'النتيجة',

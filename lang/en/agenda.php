@@ -11,6 +11,7 @@ return [
     'more' => '+:n more', 'count' => ':n activities',
     'none_day' => 'No activities on this day.',
     'kind' => 'Activity', 'date' => 'Date', 'from' => 'From', 'to' => 'To', 'project' => 'Project', 'beneficiary' => 'Beneficiary',
+    'project_hint_required' => 'Type the number (444 is enough) or the beneficiary\'s name and pick from the list.',
     'project_hint' => 'Type the number (1184 is enough) or the beneficiary\'s name and pick from the list. Leave empty for an activity without a project.',
     'city' => 'City', 'city_hint' => 'For an activity without a project.', 'where' => 'Place', 'team' => 'Volunteers', 'team_city_first' => 'Choose the project or the city to see the team.',
     'status_label' => 'Status', 'result' => 'Result', 'note' => 'Note', 'inside_outside' => 'Inside / outside',

@@ -68,7 +68,13 @@ final class FinanceService
     }
 
     /** Refuses (and records the refusal) before any transaction, so the audit row is not rolled back. */
-    private function writable(WebAccount $account, int $projectId, bool $deleteLoan = false): object
+    /** Waiving instalments (X15, owner: the managers and the financial role) is its own capability, checked on top of the right to write. */
+    public function canWaive(WebAccount $account, int $city): bool
+    {
+        return $this->access->check($account, $city, 'finance.waive');
+    }
+
+    public function writable(WebAccount $account, int $projectId, bool $deleteLoan = false): object
     {
         $project = $this->project($account, $projectId);
         $city = (int) $project->city_id;
@@ -109,6 +115,7 @@ final class FinanceService
                 $row->is_paid = (bool) $row->is_paid;
                 $row->due_on = Fields::day($row->due_on);
                 $row->received_on = Fields::day($row->received_on);
+                $row->original_due_on = Fields::day($row->original_due_on ?? null);
 
                 return $row;
             });
@@ -122,7 +129,7 @@ final class FinanceService
         return hash('sha256', json_encode([
             $project->donor_id, $project->donor_group_id,
             $history->map(fn ($r) => [$r->id, $r->project_state_id, (bool) $r->is_current])->all(), $loanRow,
-            $installments->map(fn ($r) => [$r->id, $r->amount, $r->due_on, (bool) $r->is_paid, $r->received_on, $r->note])->all(),
+            $installments->map(fn ($r) => [$r->id, $r->amount, $r->due_on, (bool) $r->is_paid, $r->received_on, $r->note, $r->adjustment ?? null, $r->kind ?? null, $r->origin_id ?? null, $r->original_due_on ?? null])->all(),
         ], JSON_THROW_ON_ERROR));
     }
 
@@ -143,7 +150,7 @@ final class FinanceService
         return [
             'project' => $project, 'current' => $current, 'funded' => $funded, 'donor' => $donor, 'group' => $group,
             'ineligible' => $this->ineligible($current, $project->donor_id),
-            'canManage' => $canManage, 'canDeleteLoan' => $this->canDeleteLoan($account, $city),
+            'canManage' => $canManage, 'canWaive' => $canManage && $this->canWaive($account, $city), 'canDeleteLoan' => $this->canDeleteLoan($account, $city),
             'loan' => $loan, 'installments' => $installments, 'model' => $loan === null ? null : $this->model($loan, $installments),
             'version' => $this->version($project, $history, $loan, $installments),
             'visitNoticesMissing' => $loan !== null && ! $this->projectNotices->hasVisitNotices($project),
@@ -164,9 +171,9 @@ final class FinanceService
 
         return [
             'values' => $values,
-            'summary' => LoanMath::summary($values['returned'], $values['payment'], $installments->map(fn ($r) => ['amount' => $r->amount, 'paid' => $r->is_paid])->all()),
+            'summary' => LoanMath::summary($values['returned'], $values['payment'], $installments->whereNull('adjustment')->map(fn ($r) => ['amount' => $r->amount, 'paid' => $r->is_paid])->all()),
             'opposite' => Money::isZero($values['rate_exchange']) ? null : LoanMath::opposite((string) $loan->currency, $values['amount'], $values['rate_exchange']),
-            'last_paid' => $installments->isNotEmpty() && $installments->last()->is_paid,
+            'last_paid' => ($active = $installments->whereNull('adjustment'))->isNotEmpty() && $active->last()->is_paid,
         ];
     }
 
@@ -201,7 +208,7 @@ final class FinanceService
     }
 
     /** Why a loan or instalment write is refused (a finance.errors.ineligible_* key), or null. */
-    private function ineligible(?object $current, mixed $donorId): ?string
+    public function ineligible(?object $current, mixed $donorId): ?string
     {
         if ($current === null || ! in_array($current->state_en, self::FUNDED, true)) {
             return 'state';
@@ -212,13 +219,13 @@ final class FinanceService
 
     // ---------------------------------------------------------------- helpers for writes
 
-    private function fail(string $field, string $key, array $replace = []): never
+    public function fail(string $field, string $key, array $replace = []): never
     {
         throw ValidationException::withMessages([$field => __('finance.errors.'.$key, $replace)]);
     }
 
     /** Locks the project row, re-reads it and refuses a stale page. Returns [project, history, current, loan, installments]. */
-    private function begin(int $projectId, string $version): array
+    public function begin(int $projectId, string $version): array
     {
         $project = DB::table('projects')->where('id', $projectId)->lockForUpdate()->first();
         $history = $this->lifecycle->history($projectId);
@@ -296,6 +303,20 @@ final class FinanceService
             $payload = $this->loanPayload($input);
             $now = now();
             $details = AccountAuditTrail::changes($loan ?? [], $payload) ?? [];
+            // One save for the page: the donor group (of the donor chosen when the project was accepted) is stored with the loan.
+            if (array_key_exists('donor_group_id', $input)) {
+                $groupId = Fields::blank($input['donor_group_id']) ? null : (int) $input['donor_group_id'];
+                if ($groupId !== null) {
+                    $group = DB::table('donor_groups')->where('id', $groupId)->first(['id', 'donor_id']);
+                    $group === null && $this->fail('donor_group_id', 'group_missing');
+                    (int) $group->donor_id === (int) $project->donor_id || $this->fail('donor_group_id', 'group_other_donor');
+                }
+                $groupChange = AccountAuditTrail::changes(['donor_group' => $this->name('donor_groups', $project->donor_group_id)], ['donor_group' => $this->name('donor_groups', $groupId)]);
+                if ($groupChange !== null) {
+                    DB::table('projects')->where('id', $projectId)->update(['donor_group_id' => $groupId, 'updated_at' => $now]);
+                    $details = array_merge($details, $groupChange);
+                }
+            }
             if ($loan === null) {
                 $loanId = (int) DB::table('loans')->insertGetId($payload + ['city_id' => $project->city_id, 'project_id' => $projectId, 'created_at' => $now, 'updated_at' => $now]);
                 if ($current->state_en === LifecycleService::ACCEPTED && $this->lifecycle->enterNamed($project, LifecycleService::FINANCED)) {
@@ -470,6 +491,9 @@ final class FinanceService
                 if ($id !== null && $stored === null) {
                     $this->fail('rows', 'row_missing');
                 }
+                if ($stored !== null && $stored->adjustment !== null) {
+                    continue; // waived and canceled rows are changed only through their own actions
+                }
                 $payload = $this->rowPayload($row, $index);
                 $label = '#'.($index + 1);
                 if ($stored === null) {
@@ -522,7 +546,7 @@ final class FinanceService
     }
 
     /** SavePayments_button_Click:1125–1145: a paid last row with less than one and a half instalments left sends the clearance notices (once, by date). The state moves only with the clearance attachment. */
-    private function noticeWhenRepaid(object $project, ?object $current, object $loan, int $sender): bool
+    public function noticeWhenRepaid(object $project, ?object $current, object $loan, int $sender): bool
     {
         if ($current?->state_en !== LifecycleService::FINANCED) {
             return false;
@@ -533,7 +557,7 @@ final class FinanceService
         if (! $model['last_paid'] || ! $model['summary']['near_end']) {
             return false;
         }
-        $last = $installments->last();
+        $last = $installments->whereNull('adjustment')->last();
 
         return $this->projectNotices->clearance($project, $last->received_on ?: $last->due_on, $sender);
     }
@@ -547,6 +571,7 @@ final class FinanceService
             $row = $installments->firstWhere('id', $installmentId);
             $row === null && $this->fail('rows', 'row_missing');
             $row->is_paid && $this->fail('rows', 'installment_paid');
+            $row->adjustment !== null && $this->fail('rows', 'installment_adjusted');
             $now = now();
             DB::table('loan_installments')->where('id', $row->id)->update(['deleted_at' => $now, 'updated_at' => $now]);
             $this->projectNotices->ofInstallment($row)->delete();

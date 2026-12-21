@@ -90,6 +90,18 @@ class FinancePaperScenarioTest extends TestCase
             ->assertSee('INV-77')->assertSee('ماكينة خياطة')->assertSee('500,000')->assertSee('125,000')->assertSee('100%');
     }
 
+    public function test_the_contract_fills_the_lawyers_defaults_profession_monthly_profit_two_years(): void
+    {
+        $id = $this->project('DAM');
+        $career = (string) DB::table('careers')->where('id', DB::table('projects')->where('id', $id)->value('career_id'))->value('name_ar');
+        $this->assertNotSame('', $career);
+        DB::table('legal_queue_items')->insert(['city_id' => $this->city('DAM'), 'project_id' => $id, 'kind' => 'contract', 'scheduled_on' => '2027-01-10', 'created_at' => now(), 'updated_at' => now()]);
+        $this->signIn('super.admin');
+        $html = $this->get('/ar/applications/'.$id.'/finance-papers/partnership-contract')->assertOk()->assertSee('شهرياً')->assertSee('سنتين')->assertSee('2027/01/10')->assertSee('2029/01/09')
+            ->assertSee('عدد خاصة بمهنة '.$career)->getContent();
+        $this->assertGreaterThanOrEqual(3, substr_count($html, $career));
+    }
+
     public function test_the_partnership_contract_prints_two_sheets_with_the_stored_terms(): void
     {
         $id = $this->project('DAM');

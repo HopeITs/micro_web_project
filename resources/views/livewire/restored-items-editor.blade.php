@@ -1,51 +1,10 @@
-<div class="hc-grid">
+<div class="hc-grid ri-editor">
     @if($notice)<x-hc.alert type="success">{{ $notice }}</x-hc.alert>@endif
     @if($errors->any())<x-hc.alert type="danger"><ul>@foreach(array_unique($errors->all()) as $error)<li>{{ $error }}</li>@endforeach</ul></x-hc.alert>@endif
     <x-hc.alert type="info">{{ __('restored_editor.tracking_only') }}</x-hc.alert>
 
     @if(!$panel && $batch->isEmpty())
-        <x-hc.card>
-            <h2>{{ __('restored_editor.choose_project') }}</h2>
-            <x-hc.field :label="__('restored_editor.search_project')" for="search"><input class="hc-input" id="search" wire:model.live.debounce.300ms="search" autocomplete="off"></x-hc.field>
-            @foreach($projectResults as $result)
-                <x-hc.button variant="secondary" wire:click="chooseProject({{ $result['project'] }})">{{ $result['title'] }} · {{ $result['meta'] }}</x-hc.button>
-            @endforeach
-            @if($project)<p class="hc-label">{{ $project->display_number }} · {{ $project->beneficiary }} · {{ $project->name ?? '' }}</p>@endif
-        </x-hc.card>
-        @if($project)
-            <form wire:submit="saveRecovery" class="hc-grid">
-                @foreach($rows as $i => $row)
-                    <x-hc.card wire:key="recovery-row-{{ $i }}">
-                        <div class="hc-page-head"><h2>{{ __('restored_editor.material') }} {{ $i + 1 }}</h2><x-hc.button type="button" variant="ghost" wire:click="removeRow({{ $i }})">{{ __('restored_editor.remove') }}</x-hc.button></div>
-                        <x-hc.field :label="__('restored_editor.purchase')" :for="'rows.'.$i.'.selection'">
-                            <select id="rows.{{ $i }}.selection" class="hc-select" wire:model.live="rows.{{ $i }}.selection">
-                                <option value="">{{ __('restored_editor.missing_purchase') }}</option>
-                                @foreach($options as $option)<option value="{{ $option->source_disposition_id ? 'd:'.$option->source_disposition_id : 'p:'.$option->purchase_id }}" @disabled($option->available_quantity === null || $option->available_quantity <= 0)>{{ $option->item_name }} · {{ __('restored_editor.available') }} {{ $option->available_quantity ?? '—' }}@if($option->source_disposition_id) · {{ __('restored_editor.received') }}@endif</option>@endforeach
-                            </select>
-                        </x-hc.field>
-                        @if(($row['selection'] ?? '') === '')
-                            <div class="hc-form-grid">
-                                <x-hc.field :label="__('restored_editor.name')" :for="'rows.'.$i.'.item_name'"><input id="rows.{{ $i }}.item_name" class="hc-input" wire:model="rows.{{ $i }}.item_name" maxlength="255"></x-hc.field>
-                                <x-hc.field :label="__('restored_editor.category')" :for="'rows.'.$i.'.category_id'"><select id="rows.{{ $i }}.category_id" class="hc-select" wire:model="rows.{{ $i }}.category_id"><option value="">—</option>@foreach($categories as $category)<option value="{{ $category->id }}">{{ app()->isLocale('en') && $category->name_en ? $category->name_en : $category->name_ar }}</option>@endforeach</select></x-hc.field>
-                                <x-hc.field :label="__('restored_editor.purchase_quantity')" :for="'rows.'.$i.'.purchase_quantity'"><input id="rows.{{ $i }}.purchase_quantity" class="hc-input" inputmode="numeric" wire:model="rows.{{ $i }}.purchase_quantity"></x-hc.field>
-                                <x-hc.field :label="__('restored_editor.purchase_price')" :for="'rows.'.$i.'.purchase_price'" :hint="__('restored_editor.unknown_price')"><input id="rows.{{ $i }}.purchase_price" class="hc-input" inputmode="decimal" wire:model="rows.{{ $i }}.purchase_price"></x-hc.field>
-                                <x-hc.field :label="__('restored_editor.currency')" :for="'rows.'.$i.'.purchase_currency'"><select id="rows.{{ $i }}.purchase_currency" class="hc-select" wire:model="rows.{{ $i }}.purchase_currency"><option value="SYP">SYP</option><option value="USD">USD</option></select></x-hc.field>
-                                <x-hc.field :label="__('restored_editor.invoice_number')" :for="'rows.'.$i.'.invoice_number'"><input id="rows.{{ $i }}.invoice_number" class="hc-input" wire:model="rows.{{ $i }}.invoice_number"></x-hc.field>
-                                <x-hc.field :label="__('restored_editor.invoice_date')" :for="'rows.'.$i.'.invoice_date'"><input id="rows.{{ $i }}.invoice_date" class="hc-input" type="date" wire:model="rows.{{ $i }}.invoice_date"></x-hc.field>
-                                <x-hc.field :label="__('restored_editor.trader')" :for="'rows.'.$i.'.trader_name'"><input id="rows.{{ $i }}.trader_name" class="hc-input" wire:model="rows.{{ $i }}.trader_name"></x-hc.field>
-                            </div>
-                        @endif
-                        <div class="hc-form-grid">
-                            <x-hc.field :label="__('restored_editor.recovery_quantity')" :for="'rows.'.$i.'.quantity'"><input id="rows.{{ $i }}.quantity" class="hc-input" inputmode="numeric" wire:model="rows.{{ $i }}.quantity"></x-hc.field>
-                            <x-hc.field :label="__('restored_editor.recovered_on')" :for="'rows.'.$i.'.recovered_on'"><input id="rows.{{ $i }}.recovered_on" class="hc-input" type="date" wire:model="rows.{{ $i }}.recovered_on"></x-hc.field>
-                        </div>
-                        @include('restored-items.valuation-fields', ['path' => 'rows.'.$i])
-                    </x-hc.card>
-                @endforeach
-                <div><x-hc.button type="button" variant="secondary" icon="plus" wire:click="addRow">{{ __('restored_editor.add_material') }}</x-hc.button>
-                @if($rows !== [])<x-hc.button type="submit" wire:loading.attr="disabled">{{ __('restored_editor.save_recovery') }}</x-hc.button>@endif</div>
-            </form>
-        @endif
+        @include('restored-items.recovery-form')
     @else
         @if($panel)
             <x-hc.card>
@@ -76,20 +35,25 @@
             <x-hc.card>
                 <h2>{{ __('restored_editor.dispose') }}</h2>
                 <form wire:submit="saveDisposition">
-                    <div class="hc-form-grid">
+                    <div class="ri-dispose-grid">
                         <x-hc.field :label="__('restored_editor.kind')" for="disposition.kind"><select id="disposition.kind" class="hc-select" wire:model.live="disposition.kind">@foreach(['sale','free','destroy'] as $kind)<option value="{{ $kind }}">{{ __('restored_editor.'.$kind) }}</option>@endforeach</select></x-hc.field>
                         <x-hc.field :label="__('restored_editor.date')" for="disposition.occurred_on"><input id="disposition.occurred_on" class="hc-input" type="date" wire:model="disposition.occurred_on"></x-hc.field>
                         @if($disposition['kind'] !== 'destroy')
-                            <x-hc.field :label="__('restored_editor.target_project')" for="targetSearch"><input class="hc-input" id="targetSearch" wire:model.live.debounce.300ms="targetSearch" autocomplete="off"></x-hc.field>
-                            @if($targetProjectId)<p>{{ $targetLabel }} <x-hc.button type="button" variant="ghost" wire:click="clearTarget">{{ __('restored_editor.remove') }}</x-hc.button></p>@endif
-                            @foreach($targetResults as $result)<x-hc.button type="button" variant="secondary" wire:click="chooseTarget({{ $result['project'] }})">{{ $result['title'] }} · {{ $result['meta'] }}</x-hc.button>@endforeach
+                            <div class="ri-target-picker">
+                                @if($targetProjectId)
+                                    <div class="ri-selected-project"><strong>{{ $targetLabel }}</strong><x-hc.button type="button" variant="ghost" wire:click="clearTarget">{{ __('restored_editor.change_project') }}</x-hc.button></div>
+                                @else
+                                    <x-hc.field :label="__('restored_editor.target_project')" for="targetSearch"><input class="hc-input" id="targetSearch" wire:model.live.debounce.300ms="targetSearch" autocomplete="off"></x-hc.field>
+                                    @if($targetResults !== [])<div class="ri-project-results">@foreach($targetResults as $result)<button type="button" class="ri-project-option" wire:click="chooseTarget({{ $result['project'] }})"><strong>{{ $result['title'] }}</strong><small>{{ $result['meta'] }}</small></button>@endforeach</div>@endif
+                                @endif
+                            </div>
                             @if(!$targetProjectId)<x-hc.field :label="__('restored_editor.recipient')" for="disposition.recipient_name"><input id="disposition.recipient_name" class="hc-input" wire:model="disposition.recipient_name"></x-hc.field>@endif
                         @endif
                         @if($disposition['kind'] === 'sale')<x-hc.field :label="__('restored_editor.currency')" for="disposition.currency"><select id="disposition.currency" class="hc-select" wire:model="disposition.currency"><option value="SYP">SYP</option><option value="USD">USD</option></select></x-hc.field>@endif
                     </div>
                     @foreach($panel ? [$panel] : $batch as $entry)
                         @php($lotId = $entry['item']->id)
-                        <div class="hc-form-grid"><p>{{ $entry['item']->item_name }} · {{ __('restored_editor.available') }} {{ $entry['balance'] }}</p>
+                        <div class="ri-dispose-material"><p><strong>{{ $entry['item']->item_name }}</strong><small>{{ __('restored_editor.available') }} {{ $entry['balance'] }}</small></p>
                         <x-hc.field :label="__('restored_editor.quantity')" :for="'quantities.'.$lotId.'.quantity'"><input id="quantities.{{ $lotId }}.quantity" class="hc-input" inputmode="numeric" wire:model="quantities.{{ $lotId }}.quantity"></x-hc.field>
                         @if($disposition['kind'] === 'sale')<x-hc.field :label="__('restored_editor.amount')" :for="'quantities.'.$lotId.'.amount'"><input id="quantities.{{ $lotId }}.amount" class="hc-input" inputmode="decimal" wire:model="quantities.{{ $lotId }}.amount"></x-hc.field>@endif</div>
                     @endforeach

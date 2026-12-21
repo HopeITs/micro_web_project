@@ -470,20 +470,25 @@
     box-shadow: var(--shadow);
 }
 
-.hc-meeting-project-results > li {
+.hc-meeting-project-results > li > button {
     display: grid;
+    width: 100%;
     gap: 2px;
     padding: 8px 10px;
+    border: 0;
     border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    text-align: start;
     cursor: pointer;
     overflow-wrap: anywhere;
 }
 
-.hc-meeting-project-results > li[aria-selected="true"] {
+.hc-meeting-project-results > li[aria-selected="true"] > button {
     background: var(--brand-soft);
 }
 
-.hc-meeting-project-results > li > span {
+.hc-meeting-project-results > li > button > span {
     color: var(--muted);
 }
 

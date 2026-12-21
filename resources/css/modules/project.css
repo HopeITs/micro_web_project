@@ -27,8 +27,9 @@
     .hc-pj-titleline h1 { flex: 1 1 auto; font-size: var(--t-lg); }
     .hc-pj-contact { gap: 0 16px; }
     .hc-pj-contact li { min-height: 30px; }
-    .hc-pj-actions { width: 100%; flex-wrap: nowrap; }
-    .hc-pj-actions > * { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+    .hc-pj-actions { width: 100%; flex-wrap: wrap; }
+    .hc-pj-actions > * { flex: 1 1 auto; min-width: 0; }
+    .hc-pj-actions .hc-btn, .hc-pj-actions button, .hc-pj-actions a { white-space: nowrap; justify-content: center; width: 100%; }
 }
 
 .hc-pj-copy { display: inline-flex; flex: none; }
@@ -36,33 +37,22 @@
 .hc-pj-copy button:hover { background: var(--surface-2); color: var(--ink); }
 @media (pointer: coarse) { .hc-pj-copy button { width: 44px; height: 44px; } }
 
-/* X7 T1: the path is the spine of the page. Desktop: the path stands beside the work of the current stage, top to bottom, with the
-   day each stage was reached. Phone: one row above the work, naming the current stage only (the other names stay for screen readers). */
-.hc-pj-file { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 32px; align-items: start; }
-.hc-pj-file.has-path { grid-template-columns: 200px minmax(0, 1fr); }
-.hc-pj-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
-.hc-pj-stage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.hc-pj-stage-head h2 { font-size: var(--t-lg); line-height: 1.3; }
-.hc-pj-path { position: sticky; inset-block-start: calc(var(--header-h) + 16px); }
-.hc-pj-path .hc-stages { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
-.hc-pj-path .hc-stage { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; justify-items: start; text-align: start; padding: 0 0 20px; }
-.hc-pj-path .hc-stage-dot { grid-row: 1 / span 3; }
-.hc-pj-path .hc-stage-label { font-size: var(--t-sm); }
-.hc-pj-path .hc-stage::before, .hc-pj-path .hc-stage:first-child::before { content: ""; inset-block: 26px 2px; inset-inline-start: 10px; inset-inline-end: auto; width: 0; height: auto; background: none; border-inline-start: 2px dashed var(--line-strong); }
-.hc-pj-path .hc-stage.is-done::before { border-inline-start-style: solid; border-color: var(--ink-2); }
-.hc-pj-path .hc-stage:last-child::before { content: none; }
+/* The path above the work (design approved 17 Dec 2026): one horizontal bar with the day each stage was reached, once on the page.
+   On a phone only the current stage keeps its name (the other names stay for screen readers). */
+.hc-pj-stagebar .hc-stages { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 14px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-section); }
+.hc-pj-stagebar .hc-stage { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 0 2px; }
+.hc-pj-stagebar .hc-stage::before, .hc-pj-stagebar .hc-stage:first-child::before { inset-block: 10px auto; inset-inline-start: calc(-50% + 14px); inset-inline-end: calc(50% + 14px); width: auto; height: 0; border-inline-start: 0; border-block-start: 2px dashed var(--line-strong); }
+.hc-pj-stagebar .hc-stage:first-child::before { content: none; }
+.hc-pj-stagebar .hc-stage.is-done::before, .hc-pj-stagebar .hc-stage.is-here::before { border-block-start-style: solid; border-color: var(--ink-2); }
 .hc-stage-date { font-size: var(--t-xs); color: var(--muted); }
-@media (max-width: 860px) {
-    .hc-pj-file.has-path { grid-template-columns: minmax(0, 1fr); }
-    .hc-pj-path { position: static; }
-    .hc-pj-path .hc-stages { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 12px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-section); }
-    .hc-pj-path .hc-stage { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 0 2px; }
-    .hc-pj-path .hc-stage::before, .hc-pj-path .hc-stage:first-child::before { inset-block: 10px auto; inset-inline-start: calc(-50% + 14px); inset-inline-end: calc(50% + 14px); width: auto; height: 0; border-inline-start: 0; border-block-start: 2px dashed var(--line-strong); }
-    .hc-pj-path .hc-stage:first-child::before { content: none; }
-    .hc-pj-path .hc-stage.is-done::before, .hc-pj-path .hc-stage.is-here::before { border-block-start-style: solid; border-color: var(--ink-2); }
-    .hc-pj-path .hc-stage:not(.is-here) .hc-stage-label, .hc-pj-path .hc-stage-date { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .hc-pj-path .hc-stage.is-here .hc-stage-label { font-size: .8rem; white-space: nowrap; }
+@media (max-width: 600px) {
+    .hc-pj-stagebar .hc-stage:not(.is-here) .hc-stage-label, .hc-pj-stagebar .hc-stage-date { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .hc-pj-stagebar .hc-stage.is-here .hc-stage-label { font-size: .8rem; white-space: nowrap; }
 }
+/* the work: steps and state beside the overview, both always open */
+.hc-pj-core { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.hc-pj-core > * { min-width: 0; }
+.hc-pj-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 
 /* needs attention */
 .hc-pj-attention { display: grid; gap: 8px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid var(--warn); border-radius: var(--radius); }

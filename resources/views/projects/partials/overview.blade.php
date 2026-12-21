@@ -3,7 +3,7 @@
     $label = fn ($m) => $m ? ($en && $m->name_en ? $m->name_en : $m->name_ar) : __('hc.not_set');
     $loan = $page['loan'];
 @endphp
-<div class="hc-pj-columns">
+<div class="hc-pj-stack">
     <x-hc.card :title="__('hc.details')">
         <dl class="hc-dl">
             <div><dt>{{ __('hc.request_date') }}</dt><dd class="num">{{ $project->request_date?->format('Y-m-d') ?? __('hc.not_set') }}</dd></div>

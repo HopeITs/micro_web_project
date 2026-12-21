@@ -31,23 +31,30 @@ final class AccessRoles
             // tasks.manage (owner decision, 21 Nov 2026): data entry may be made responsible for study tasks and tick them.
             'tasks.view', 'tasks.manage', 'notifications.view', 'reports.export', 'attachments.personal', 'attachments.legal', 'lookups.manage',
             // M4.10 (owner decision, 21 Nov 2026): purchasing is the administrator's, data entry's and legal's, as in the desktop.
-            'purchasing.view', 'purchasing.manage', 'restored.view', 'restored.manage',
+            'purchasing.view', 'purchasing.manage', 'restored.view', 'restored.manage', 'complaints.manage',
         ],
         // The desktop's Financial role and its cashier duty are one role in the web (owner decision, 27 Oct 2026).
         'financial' => [
-            ...self::READ, 'attachments.download', 'attachments.financial', 'finance.view', 'finance.manage', 'finance.export', 'executive_files.view',
+            ...self::READ, 'attachments.download', 'attachments.financial', 'finance.view', 'finance.manage', 'finance.waive', 'finance.export', 'executive_files.view',
             'reports.export', 'restored.view', 'restored.manage', ...self::TASKS,
         ],
         'legal' => [...self::READ, 'attachments.download', 'attachments.legal', 'finance.view', 'executive_files.view', 'executive_files.manage', 'purchasing.view', 'purchasing.manage', ...self::TASKS, 'legal_queue.manage'],
-        'logistics' => [...self::READ, 'restored.view', 'restored.manage', 'reports.export', ...self::TASKS, 'logistics_queue.manage', 'purchasing.view', 'purchasing.manage'],
+        'logistics' => [...self::READ, 'restored.view', 'restored.manage', 'reports.export', ...self::TASKS, 'logistics_queue.manage', 'purchasing.view', 'purchasing.manage', 'complaints.manage', 'complaints.reply'],
         'media' => [...self::READ, ...self::TASKS, 'papers.manage'],
         'guest' => self::READ,
+        // X13 (owner, 16 Dec 2026): sees everything in a city and pulls any report or search, changes nothing. Assigned in every city to the general viewers.
+        // No `people.manage`, so the national number and mobile stay hidden from it (rule of 30 Nov 2026).
+        'national_viewer' => [
+            'projects.view', 'attachments.download', 'people.view', 'applications.view', 'assessments.view', 'finance.view', 'executive_files.view', 'purchasing.view', 'special_cases.view',
+            'visits.view', 'me_visits.view', 'profession_meetings.view', 'tasks.view', 'notifications.view', 'restored.view', 'reports.export', 'finance.export', 'visits.statistics',
+            'attachments.personal', 'attachments.legal', 'attachments.financial',
+        ],
         // Duties the desktop kept as flags on a user (IsME, IsCommunication); IsCashier maps to the financial role.
         'monitoring' => [
             'projects.view', 'applications.view', 'visits.view', 'visits.manage', 'me_visits.view', 'me_visits.manage', 'special_cases.view',
             'profession_meetings.view', 'profession_meetings.manage', 'reports.export', ...self::TASKS,
             // M4.12: the monitoring duty is chosen as a visitor (owner decision 1, 21 Nov 2026).
-            'visits.visitor',
+            'visits.visitor', 'complaints.manage',
             // M4.13 (owner decision 1, 21 Nov 2026): monitoring reads special cases; writing is the administrator's and data entry's, as on the desktop.
         ],
         // May read, never export.
@@ -59,6 +66,8 @@ final class AccessRoles
         'payment' => ['financial'],
         'communication' => ['communication'],
         'executive_file' => ['legal'],
+        // X13.6: a new complaint goes to the city's logistics, M&E and managers.
+        'complaint' => ['logistics', 'monitoring', 'administrator'],
         // Every role except Guest (the desktop excluded Guest and Out of Service users from state notices).
         'state' => ['administrator', 'data-entry', 'financial', 'legal', 'media', 'monitoring', 'communication'],
         'message' => ['administrator', 'data-entry', 'financial', 'legal', 'media', 'guest', 'monitoring', 'communication'],

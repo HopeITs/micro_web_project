@@ -50,7 +50,7 @@ final class LoansSearchDataset extends SearchTypeDataset
     protected function define(): array
     {
         $sqlite = DB::getDriverName() === 'sqlite';
-        $inst = fn (string $where) => "FROM loan_installments i WHERE i.loan_id = loans.id AND i.deleted_at IS NULL{$where}";
+        $inst = fn (string $where) => "FROM loan_installments i WHERE i.loan_id = loans.id AND i.deleted_at IS NULL AND i.adjustment IS NULL{$where}";
         $paid = '(SELECT COALESCE(SUM(i.amount), 0) '.$inst(' AND i.is_paid = 1').')';
         $returned = 'COALESCE(loans.returned_amount, 0)';
         $instalment = 'COALESCE(loans.installment_amount, 0)';

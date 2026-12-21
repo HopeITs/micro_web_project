@@ -130,6 +130,42 @@ class ProfessionMeetingForm extends Component
         }
     }
 
+    /** The attendee row whose project box is being typed in (a path under `state`, e.g. `attendees.2` or `part.14.0`). */
+    #[Locked]
+    public ?string $activeRow = null;
+
+    public function focusRow(string $path): void
+    {
+        abort_unless(preg_match('/\A(attendees\.\d{1,3}|part\.\d{1,4}\.\d{1,3})\z/', $path) === 1, 422);
+        abort_unless(is_array(data_get($this->state, $path)), 422);
+        $this->activeRow = $path;
+    }
+
+    /** Fill the row from a project eligible for the meeting. */
+    public function pickRow(string $path, string $project): void
+    {
+        abort_unless(app(AccountAccess::class)->check(auth()->user(), $this->city, 'profession_meetings.manage'), 403);
+        $this->focusRow($path);
+        $careerIds = array_map('intval', $this->state['careerIds'] ?? []);
+        $hit = app(ProfessionMeetingService::class)->beneficiaries(auth()->user(), $this->city, $careerIds, $project)->firstWhere('project', $project);
+        abort_if($hit === null, 422);
+          abort_if(in_array(strtoupper($hit->project), $this->otherSelectedProjects($path), true), 422);
+        data_set($this->state, $path.'.project', $hit->project);
+        data_set($this->state, $path.'.name', $hit->name);
+        data_set($this->state, $path.'.speciality', $hit->speciality);
+        $this->activeRow = null;
+        $this->recheckValidation();
+    }
+
+    private function otherSelectedProjects(string $path): array
+    {
+        $parts = explode('.', $path);
+        $index = (int) array_pop($parts);
+
+        return collect(data_get($this->state, implode('.', $parts), []))->except($index)
+            ->pluck('project')->map(fn ($value) => strtoupper(trim((string) $value)))->all();
+    }
+
     public function saveDraft(): void
     {
         $this->persist(false);
@@ -200,6 +236,14 @@ class ProfessionMeetingForm extends Component
             $meeting?->edited_by_account_id,
         ]))->pluck('username', 'id');
 
+        $rowHits = collect();
+        if ($canManage && $this->activeRow !== null && is_array(data_get($this->state, $this->activeRow))) {
+            $term = mb_substr(trim((string) data_get($this->state, $this->activeRow.'.project', '')), 0, 60);
+            $usedProjects = $this->otherSelectedProjects($this->activeRow);
+            $rowHits = ($term === '' ? $beneficiaries : $service->beneficiaries($account, $this->city, $careerIds, $term))
+                  ->reject(fn ($hit) => in_array(strtoupper($hit->project), $usedProjects, true))->take(6)->values();
+        }
+
         return view('livewire.profession-meeting-form', [
             'paperRegistrar' => $recorders->get($meeting?->paper_registrar_account_id),
             'paperRegistrars' => $canManage ? $service->paperRegistrars($this->city)->orderBy('a.username')->pluck('a.username', 'a.id') : collect(),
@@ -211,6 +255,8 @@ class ProfessionMeetingForm extends Component
             'canDelete' => $this->meetingId !== null && $access->check($account, $this->city, 'profession_meetings.delete') && (! $this->locked || $access->check($account, $this->city, 'accounts.manage')),
             'canReopen' => $this->locked && $access->check($account, $this->city, 'accounts.manage'),
             'beneficiaries' => $beneficiaries,
+            'activeRow' => $this->activeRow,
+            'rowHits' => $rowHits,
             // The table follows its search box; the project-number suggestions above keep the unsearched list.
             'eligible' => trim($this->beneficiarySearch) === '' ? $beneficiaries : $service->beneficiaries($account, $this->city, $careerIds, mb_substr($this->beneficiarySearch, 0, 100)),
         ]);

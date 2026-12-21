@@ -79,9 +79,9 @@ class MyDeskScenarioTest extends TestCase
     public function test_each_role_sees_exactly_the_tiles_its_capabilities_allow(): void
     {
         $expected = [
-            'administrator' => ['decisions', 'executive', 'installments', 'no_loan', 'notices', 'tasks', 'visits'],
+            'administrator' => ['decisions', 'executive', 'installments', 'no_loan', 'notices', 'story_returns', 'tasks', 'visits'],
             'financial' => ['executive', 'installments', 'no_loan', 'notices', 'tasks'],
-            'data-entry' => ['notices', 'tasks', 'visits'],
+            'data-entry' => ['notices', 'story_returns', 'tasks', 'visits'],
             'monitoring' => ['notices', 'tasks', 'visits'],
             'guest' => [],
         ];

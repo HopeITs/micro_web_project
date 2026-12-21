@@ -242,8 +242,11 @@ class AgendaScenarioTest extends TestCase
 
     private function teamMember(): int
     {
-        return (int) DB::table('checklist_members as m')->join('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')
+        $id = (int) DB::table('checklist_members as m')->join('checklist_positions as p', 'p.id', '=', 'm.checklist_position_id')
             ->where('m.city_id', DB::table('cities')->where('code', 'ALP')->value('id'))->where('p.type', 't')->where('m.is_active', true)->value('m.id');
+        DB::table('checklist_members')->where('id', $id)->update(['account_id' => DB::table('web_accounts')->where('username', 'role.monitoring')->value('id')]);
+
+        return $id;
     }
 
     private function church(int $city): int

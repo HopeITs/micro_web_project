@@ -21,6 +21,7 @@ class WebsiteStoryPanel extends Component
     public function mount(int $projectId): void
     {
         $this->projectId = $projectId;
+        app(StoryService::class)->syncReturns();
         $this->form = app(StoryService::class)->load(auth()->user(), $projectId)['form'];
     }
 

@@ -180,7 +180,7 @@ class HomePageScenarioTest extends TestCase
         $this->assertNotContains('design', collect($menu)->flatten(1)->pluck('key')->all());
         $this->assertSame(['home', 'data', 'new_application', 'reports'], array_column(Navigation::bottomBar($menu), 'key'));
         // On the Reports pages (X6.4: the quick summary and the documents) their own slot is the current one, not the data slot.
-        foreach (['/ar/reports/documents', '/ar/reports/summary'] as $address) {
+        foreach (['/ar/reports/documents'] as $address) {
             preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get($address)->assertOk()->getContent(), $current);
             $this->assertSame(['reports'], $current[1], $address);
         }

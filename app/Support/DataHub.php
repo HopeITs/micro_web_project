@@ -18,13 +18,13 @@ final class DataHub
 {
     /** The tabs of the Reports area, in order. */
     public const TABS = [
-        'summary' => ['route' => 'reports.summary', 'icon' => 'pie', 'match' => 'reports.summary'],
+        // W4: the quick summary became «البحث الذكي» (App\Support\SmartSearch); its old address redirects there.
         // X6.3 R3: the report documents (paged reports from a template or a question; ReportStore's rule: some dataset readable in some city).
         'reports' => ['route' => 'reports.documents', 'icon' => 'file', 'match' => 'reports.documents'],
     ];
 
     /** Route patterns of the data page (its menu item is current on any of them). */
-    public const DATA_ROUTES = ['explore.*', 'projects.*', 'data.*'];
+    public const DATA_ROUTES = SmartSearch::ROUTES;
 
     /** Route patterns of the Reports area. */
     public const REPORT_ROUTES = ['reports.*'];

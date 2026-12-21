@@ -24,6 +24,10 @@ return [
         'installments' => [
             'status_by_currency' => 'Instalment amounts by status', 'due_by_month' => 'Due by month', 'by_donor' => 'Instalments by donor',
             'by_state' => 'Project state by instalment status', 'by_city' => 'Instalments by city', 'overdue' => 'Overdue instalments', 'this_month' => 'Due this month',
+            'overdue_by_city' => 'Overdue by city', 'collected_by_month' => 'Collected by month',
+        ],
+        'search_loans' => [
+            'by_city_year' => 'Loans by city and year', 'amount_by_city' => 'Loan amounts by city',
         ],
     ],
 ];

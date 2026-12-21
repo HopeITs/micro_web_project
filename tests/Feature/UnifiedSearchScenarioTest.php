@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\ExplorePage;
+use App\Livewire\PivotWorkbench;
 use App\Livewire\ReportSummary;
 use App\Models\SavedView;
 use App\Models\WebAccount;
@@ -122,10 +123,9 @@ class UnifiedSearchScenarioTest extends TestCase
         // The summary (X6.4: under Reports) counts exactly the rows of the list; the search words reach it through the session only.
         $page->call('toSummary');
         $this->assertStringNotContainsString('ALP-', (string) $page->effects['redirect']);
-        $summary = $this->follow($page)->set('rows', 'state')->assertSet('search', 'ALP-'.$number);
-        $this->assertSame(1, (int) $summary->viewData('pivots')[0]['grand']);
-        $this->assertContains(__('data.calc_search'), $summary->viewData('calc')['filters']);
-        $this->assertStringNotContainsString('ALP-'.$number, json_encode($summary->viewData('calc')));
+        $summary = $this->follow($page)->assertSet('search', 'ALP-'.$number);
+        $this->assertSame(1, (int) $summary->viewData('slices')[0]['grand']['m1']['value']);
+        $this->assertSame(1, $summary->viewData('head')['total']);
 
         $page->call('clearAll')->assertSet('search', '')->assertSet('filters', []);
         $this->assertSame($this->projects()->count(), $page->viewData('rowsPage')->total());
@@ -137,7 +137,7 @@ class UnifiedSearchScenarioTest extends TestCase
         $url = (string) $component->effects['redirect'];
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-        $followed = Livewire::withQueryParams($query)->test(str_contains($url, '/reports/summary') ? ReportSummary::class : ExplorePage::class);
+        $followed = Livewire::withQueryParams($query)->test(str_contains($url, '/analyze') ? PivotWorkbench::class : ExplorePage::class);
         Livewire::withQueryParams([]); // the testing manager keeps them for the next component otherwise
 
         return $followed;
@@ -189,7 +189,7 @@ class UnifiedSearchScenarioTest extends TestCase
         $page->call('applyView', $old->id)->assertSet('show', 'list')->assertSet('viewNotice', null)->assertSet('error', null)
             ->assertSet('filters', ['stage' => ['op' => 'in', 'values' => ['full']]])->assertNoRedirect();
         $pivot = SavedView::where('kind', 'report')->sole();
-        $this->follow($page->call('applyView', $pivot->id))->assertSet('show', 'pivot')->assertSet('rows', 'city');
+        $this->assertSame('city', $this->follow($page->call('applyView', $pivot->id))->assertSet('activeViewId', $pivot->id)->get('rowFields')[0]['field']);
 
         // One default across both kinds, applied when the page opens without anything in the address.
         $page->call('toggleDefaultView', $pivot->id)->call('toggleDefaultView', $old->id);

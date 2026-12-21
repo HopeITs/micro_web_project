@@ -1,4 +1,4 @@
-<x-layouts.hc :title="__('pivot.title')">
-    {{-- M1 «تحليل»: the workbench over every source the account reads (no menu item yet; section tabs embed the same component). --}}
+<x-layouts.hc :title="__('smart.title')">
+    {{-- W4 «البحث الذكي», modes «جدول» and «رسم» (the records are /explore, the same head): every source the account reads. --}}
     <livewire:pivot-workbench />
 </x-layouts.hc>

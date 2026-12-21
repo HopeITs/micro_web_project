@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\ExplorePage;
+use App\Livewire\PivotWorkbench;
 use App\Livewire\ReportSummary;
 use App\Models\WebAccount;
 use App\Services\AccountProvisioner;
@@ -67,17 +68,17 @@ class ExploreScenarioTest extends TestCase
     public function test_the_page_opens_in_both_languages_and_the_sidebar_lists_it(): void
     {
         $admin = $this->as('role.administrator');
-        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class)->assertSee(__('data.title', [], 'ar'))->assertSee(__('data.to_report', [], 'ar'));
-        // X6.4: the ready questions are the summary's, under Reports.
-        $this->get('/en/explore')->assertOk()->assertDontSee('Ready questions', false)->assertSee(__('data.to_report', [], 'en'));
-        $this->get('/en/reports/summary')->assertOk()->assertSeeLivewire(ReportSummary::class)->assertSee('Ready questions', false);
+        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class)->assertSee(__('smart.title', [], 'ar'))->assertSee('data-mode="table"', false);
+        // W4: the ready views are «المحفوظة» of «البحث الذكي»; the old summary address opens it.
+        $this->get('/en/explore')->assertOk()->assertDontSee('Ready questions', false)->assertSee(__('smart.saved', [], 'en'));
+        $this->get('/en/reports/summary')->assertRedirect(route('analyze', ['locale' => 'en']));
         $items = array_merge(...array_values(Navigation::for($admin)));
         $keys = array_column($items, 'key');
         // X6.4: two items, "Data" (search and filter) and "Reports" (quick summary first, then the documents).
         $this->assertContains('data', $keys);
         $this->assertContains('reports', $keys);
         $this->assertNotContains('explore', $keys);
-        $this->assertSame('summary', DataHub::tabs($admin)[0]['key']);
+        $this->assertSame('reports', DataHub::tabs($admin)[0]['key']);
         // X4 W3c: the three old pages are removed; their addresses redirect (checked in DataWorkspaceScenarioTest).
         foreach (['search', 'statistics', 'reports'] as $old) {
             $this->get('/ar/'.$old)->assertStatus(301);
@@ -120,8 +121,8 @@ class ExploreScenarioTest extends TestCase
                 $list = $this->follow($drilled)->assertSet('show', 'list');
                 $this->assertSame((int) $value, $list->viewData('rowsPage')->total(), "state {$row['key']} x city {$city}");
                 $this->assertSame((int) $value, (int) $list->viewData('kpis')['count']);
-                $chart = $this->follow($list->call('setShow', 'chart'))->assertSet('show', 'chart');
-                $this->assertSame((float) $value, (float) $chart->viewData('pivots')[0]['grand']);
+                $chart = $this->follow($list->call('setShow', 'chart'))->assertSet('showChart', true);
+                $this->assertSame((float) $value, (float) $chart->viewData('slices')[0]['grand']['m1']['value']);
                 $checked++;
             }
         }
@@ -138,7 +139,7 @@ class ExploreScenarioTest extends TestCase
         $url = (string) $component->effects['redirect'];
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-        $followed = Livewire::withQueryParams($query)->test(str_contains($url, '/reports/summary') ? ReportSummary::class : ExplorePage::class);
+        $followed = Livewire::withQueryParams($query)->test(str_contains($url, '/analyze') ? PivotWorkbench::class : ExplorePage::class);
         Livewire::withQueryParams([]); // the testing manager keeps them for the next component otherwise
 
         return $followed;
@@ -150,17 +151,18 @@ class ExploreScenarioTest extends TestCase
         $page = Livewire::test(ExplorePage::class)->call('openFilter', 'stage')->call('toggleFilterValue', 'stage', 'full');
         $full = DB::table('projects')->whereNull('deleted_at')->where('application_stage', 'full')->count();
         $this->assertSame($full, $page->viewData('rowsPage')->total());
-        $summary = $this->follow($page->call('toSummary'))->assertSet('show', 'pivot')->assertSet('filters.stage.values', ['full']);
-        $this->assertSame($full, (int) $summary->viewData('pivots')[0]['grand']);
-        $summary->call('setShow', 'chart')->assertSet('filters.stage.values', ['full'])->assertSeeHtml('<canvas');
-        $back = $this->follow($summary->call('toData'))->assertSet('show', 'list');
+        $summary = $this->follow($page->call('toSummary'))->assertSet('showChart', false)->assertSet('filters.stage.values', ['full']);
+        $this->assertSame($full, (int) $summary->viewData('slices')[0]['grand']['m1']['value']);
+        $summary->call('setMode', 'chart')->assertSet('filters.stage.values', ['full'])->assertSeeHtml('<canvas');
+        $back = $this->follow($summary->call('setMode', 'records'))->assertSet('show', 'list');
         $this->assertSame($full, $back->viewData('rowsPage')->total());
         $this->assertSame($full, (int) $back->viewData('kpis')['count']);
     }
 
     public function test_every_ready_question_is_valid_for_its_dataset_and_has_both_labels(): void
     {
-        foreach (DatasetRegistry::DATASETS as $key => $class) {
+        // W4: the loans' ready views («المحفوظة») too.
+        foreach ([...array_keys(DatasetRegistry::DATASETS), 'search_loans'] as $key) {
             $dataset = DatasetRegistry::find($key);
             $this->assertNotEmpty(ExplorePresets::for($key));
             foreach (ExplorePresets::for($key) as $preset) {
@@ -268,7 +270,8 @@ class ExploreScenarioTest extends TestCase
         // With a report: the summary opens with the asked rows, columns and measure; the old filters are replaced.
         $asked = $page->dispatch('ask-applied', dataset: 'projects', spec: ['filters' => [['field' => 'sex', 'op' => 'in', 'values' => ['female']]]],
             report: ['rows' => 'state', 'columns' => 'city', 'measure' => 'count']);
-        $this->follow($asked)->assertSet('show', 'pivot')->assertSet('rows', 'state')->assertSet('columns', 'city')->assertSet('filters', ['sex' => ['op' => 'in', 'values' => ['female']]]);
+        $followed = $this->follow($asked)->assertSet('columnField.field', 'city')->assertSet('filters', ['sex' => ['op' => 'in', 'values' => ['female']]]);
+        $this->assertSame('state', $followed->get('rowFields')[0]['field']);
 
         // Another dataset the account may read; one it may not read, an unknown field and a tampered spec change nothing.
         $page = Livewire::test(ExplorePage::class);

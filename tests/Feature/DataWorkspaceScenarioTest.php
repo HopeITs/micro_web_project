@@ -69,22 +69,17 @@ class DataWorkspaceScenarioTest extends TestCase
         // X4 W3c: the old Statistics, Search and Report builder pages are gone; their addresses redirect for every signed-in account
         // (X6.4: statistics and the report builder were summaries, so they open the quick summary).
         foreach (['ar', 'en'] as $locale) {
-            $this->get('/'.$locale.'/statistics')->assertRedirect(route('reports.summary', ['locale' => $locale]))->assertStatus(301);
+            $this->get('/'.$locale.'/statistics')->assertRedirect(route('analyze', ['locale' => $locale]))->assertStatus(301);
             $this->get('/'.$locale.'/search')->assertRedirect(route('explore.index', ['locale' => $locale]))->assertStatus(301);
-            $this->get('/'.$locale.'/reports')->assertRedirect(route('reports.summary', ['locale' => $locale]))->assertStatus(301);
+            $this->get('/'.$locale.'/reports')->assertRedirect(route('reports.documents', ['locale' => $locale]))->assertStatus(301);
         }
-        // The Reports area: the quick summary first, the documents second, under one header; the data page has no tabs.
-        $this->assertSame(['summary', 'reports'], array_column(DataHub::tabs($admin), 'key'));
-        foreach (['reports.summary', 'reports.documents'] as $route) {
-            foreach (['ar', 'en'] as $locale) {
-                app()->setLocale($locale);
-                $this->get(route($route, ['locale' => $locale]))->assertOk()->assertSee(__('data.reports_title'))
-                    ->assertSee(route('reports.summary', ['locale' => $locale]), false)->assertSee(route('reports.documents', ['locale' => $locale]), false);
-            }
-        }
+        // W4: the Reports area keeps the documents; the quick summary is «البحث الذكي» (its address redirects there).
+        $this->assertSame(['reports'], array_column(DataHub::tabs($admin), 'key'));
         foreach (['ar', 'en'] as $locale) {
             app()->setLocale($locale);
-            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee(__('data.title'))->assertDontSee('data-hub-tab', false);
+            $this->get(route('reports.documents', ['locale' => $locale]))->assertOk()->assertSee(__('data.reports_title'));
+            $this->get(route('reports.summary', ['locale' => $locale]))->assertRedirect(route('analyze', ['locale' => $locale]));
+            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee(__('smart.title'))->assertDontSee('data-hub-tab', false);
         }
     }
 

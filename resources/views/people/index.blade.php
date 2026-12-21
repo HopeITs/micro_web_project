@@ -6,6 +6,9 @@
         @endif
     </div>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
-    @include('people._tabs', ['current' => 'individuals'])
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px">
+        @include('people._tabs', ['current' => 'individuals'])
+        @include('smart-search.analyze-button', ['ds' => 'people'])
+    </div>
     <livewire:people-index />
 </x-layouts.hc>

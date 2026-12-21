@@ -87,7 +87,7 @@ class ReportsPageScenarioTest extends TestCase
         $this->actingAs($nobody)->get(route('reports.documents', ['locale' => 'ar']))->assertForbidden();
         // X6.4: nor the quick summary, nor the data page, and neither menu item.
         $this->assertSame([], DataHub::tabs($nobody));
-        $this->get(route('reports.summary', ['locale' => 'ar']))->assertForbidden();
+        $this->get(route('analyze', ['locale' => 'ar']))->assertForbidden();
         $this->get(route('explore.index', ['locale' => 'ar']))->assertForbidden();
         $keys = collect(Navigation::for($nobody))->flatten(1)->pluck('key')->all();
         $this->assertNotContains('data', $keys);

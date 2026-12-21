@@ -4,6 +4,8 @@
     every applied filter is a chip, and each column filters under its header.
     X6.4 (owner, 3 Dec 2026): this page only searches, filters and downloads. The pivot, the chart, the statistics axes and the ready
     questions are the quick summary under Reports (livewire/report-summary); "Turn this result into a report" opens it with this state.
+    W4: this is the «سجلات» mode of «البحث الذكي». The head (source, the one box and its chips, cities, the view switch, saved views,
+    save, add to a report, download) is smart-search/head, shared with the workbench, so nothing is drawn twice.
 --}}
 @php
     $chips = $filterBar['chips'];
@@ -11,8 +13,8 @@
     $total = $show === 'list' ? $rowsPage->total() : (int) $kpis['count'];
     $mix = route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => 'all', 'g' => $source, 'sf' => $chosenCities !== [] ? ['city' => array_values($chosenCities)] : null]));
 @endphp
-<div class="hc-data" x-data="{
-        filtersOpen: false, downloadOpen: false, picked: { n: 0, sums: [] },
+<div class="hc-data" x-on:hc-open-download.window="downloadOpen = true" x-data="{
+        downloadOpen: false, picked: { n: 0, sums: [] },
         fmt(v) { return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }); },
         recalc() {
             const sums = {}; let n = 0;
@@ -24,18 +26,7 @@
         },
         clearPicked() { this.$root.querySelectorAll('input.hc-pick:checked, input.hc-pick-all:checked').forEach(i => i.checked = false); this.recalc(); }
     }" x-init="window.Livewire && Livewire.hook('commit', ({ succeed }) => succeed(() => queueMicrotask(() => recalc())))">
-    <div class="hc-data-head">
-        @include('explore.partials.sources')
-
-        <div class="hc-data-actions">
-            {{-- X6.4: counting, grouping and charts live under Reports; this one button opens the summary with exactly these results. --}}
-            <x-hc.button variant="secondary" size="sm" icon="chart" wire:click="toSummary" data-handoff="summary" title="{{ __('data.to_report_hint') }}"><span class="hc-act-text">{{ __('data.to_report') }}</span></x-hc.button>
-            @include('explore.partials.add-to-report')
-            @if($canDownload)
-                <x-hc.button size="sm" icon="download" x-on:click="downloadOpen = true" aria-haspopup="dialog" data-open="download" title="{{ __('data.download_button') }}"><span class="hc-act-text">{{ __('data.download_button') }}</span></x-hc.button>
-            @endif
-        </div>
-    </div>
+    @include('smart-search.head')
 
     {{-- Totals follow the source and every filter; the projects page shows project figures only, a loan list shows loan money. Ticked rows
          (this page) are added up in the bar under it, never across currencies. --}}
@@ -81,56 +72,9 @@
             </div>
         @endif
 
-        <div class="hc-data-bar">
-            <div class="hc-data-search">
-                <label class="sr-only" for="q">{{ __('hc.search') }}</label>
-                {{-- A column pasted from Excel arrives as lines and an input drops line breaks, so they become commas (OR). --}}
-                <div class="hc-search-input" x-data>
-                    <x-hc.icon name="search" :size="18"/>
-                    <input id="q" class="hc-input" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ $source === 'projects' ? __('data.search_projects_ask') : __('data.search_any_ask') }}" title="{{ __('hc.search_multi_hint') }}" autocomplete="off"
-                           x-on:paste="const t = ($event.clipboardData || window.clipboardData).getData('text'); if (/[\r\n]/.test(t)) { $event.preventDefault(); $el.setRangeText(t.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean).join(', '), $el.selectionStart, $el.selectionEnd, 'end'); $el.dispatchEvent(new Event('input', { bubbles: true })); }">
-                </div>
-                @if($canAsk)
-                    <x-hc.button variant="secondary" size="sm" icon="spark" wire:click="askSearch" title="{{ __('data.ask_hint') }}" data-ask="search">{{ __('data.ask_button') }}</x-hc.button>
-                @endif
-            </div>
-            @if(count($cityChips) > 1)
-                <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
-                    <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="true" data-open="cities">
-                        {{ $chosenCities === [] ? __('data.all_cities') : (count($chosenCities) === 1 ? ($cityChips[$chosenCities[0]] ?? __('data.cities_count', ['count' => 1])) : __('data.cities_count', ['count' => count($chosenCities)])) }} <span aria-hidden="true">▾</span>
-                    </button>
-                    <div class="hc-dropdown hc-city-menu" x-show="open" x-cloak role="group" aria-label="{{ __('hc.cities') }}">
-                        @foreach($cityChips as $id => $label)
-                            <label class="hc-city-check" wire:key="city-{{ $source }}-{{ $id }}">
-                                <input type="checkbox" @checked(in_array((string) $id, $chosenCities, true)) wire:click="toggleCity({{ (int) $id }})"> <span>{{ $label }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
-            <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" x-on:click="filtersOpen = true" aria-haspopup="dialog" data-open="filters">
-                <x-hc.icon name="filter" :size="16"/>{{ __('data.filters_button') }}@if($chips !== []) <b class="hc-count-dot">{{ count($chips) }}</b>@endif
-            </button>
-            @if($show === 'list')
+        @if($show === 'list')
+            <div class="hc-data-bar hc-ss-columns">
                 <x-hc.column-picker :picker="$columnPicker" :export="false"/>
-            @endif
-        </div>
-
-        @if($askNote !== '')
-            <p class="hc-hint hc-data-note" role="status">{{ $askNote }}</p>
-        @endif
-
-        @if($chips !== [] || $search !== '')
-            <div class="hc-applied" role="group" aria-label="{{ __('hc.filters') }}">
-                @foreach($chips as $chip)
-                    <span class="hc-filter-chip" wire:key="applied-{{ $chip['key'] }}">
-                        <button type="button" class="hc-filter-chip-main" x-on:click="filtersOpen = true; $wire.openFilter({{ \Illuminate\Support\Js::from($chip['key']) }})">
-                            <span class="hc-filter-chip-field">{{ $chip['label'] }}:</span> <span>{{ $chip['summary'] }}</span>
-                        </button>
-                        <button type="button" class="hc-filter-chip-x" wire:click="removeFilter({{ \Illuminate\Support\Js::from($chip['key']) }})" aria-label="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}" title="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}"><x-hc.icon name="x" :size="14"/></button>
-                    </span>
-                @endforeach
-                <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearAll">{{ __('hc.clear') }}</x-hc.button>
             </div>
         @endif
 
@@ -174,26 +118,6 @@
         </dl>
     </details>
 
-
-    {{-- Every condition and the saved views, in one side panel (the shared filter bar, without its own ask box: the search box asks). --}}
-    <div class="hc-drawer-root" x-show="filtersOpen" x-cloak x-on:keydown.escape.window="filtersOpen = false">
-        <div class="hc-overlay" x-on:click="filtersOpen = false" aria-hidden="true"></div>
-        <section class="hc-drawer" role="dialog" aria-modal="true" aria-label="{{ __('data.filters_title') }}" x-trap.noscroll="filtersOpen">
-            <header>
-                <h2>{{ __('data.filters_title') }}</h2>
-                <button type="button" class="hc-icon-btn" x-on:click="filtersOpen = false" aria-label="{{ __('data.close') }}" title="{{ __('data.close') }}"><x-hc.icon name="x"/></button>
-            </header>
-            <div class="hc-drawer-body">
-                <x-hc.filter-bar :bar="[...$filterBar, 'ask' => null]"/>
-            </div>
-            <footer>
-                <x-hc.button x-on:click="filtersOpen = false">{{ __('data.show_results', ['count' => number_format($total)]) }}</x-hc.button>
-                @if($chips !== [] || $search !== '')
-                    <x-hc.button variant="ghost" wire:click="clearAll">{{ __('hc.clear') }}</x-hc.button>
-                @endif
-            </footer>
-        </section>
-    </div>
 
     {{-- X5.5: every download of the source on screen, in one dialog. --}}
     @if($canDownload)

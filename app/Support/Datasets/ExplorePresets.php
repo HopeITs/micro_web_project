@@ -67,6 +67,13 @@ final class ExplorePresets
                 $q('by_city', 'chart', 'city', measure: 'sum', measureField: 'amount'),
                 $q('overdue', 'list', filters: [['field' => 'status', 'op' => 'in', 'values' => ['overdue']]]),
                 $q('this_month', 'list', filters: [['field' => 'due_on', 'op' => 'between', 'values' => ['this_month']]]),
+                // W4 (Smart search, «المحفوظة»): the finance views the former analysis tab of «القروض والأقساط» was opened for.
+                $q('overdue_by_city', 'pivot', 'city', measure: 'sum', measureField: 'amount', filters: [['field' => 'status', 'op' => 'in', 'values' => ['overdue']]]),
+                $q('collected_by_month', 'chart', 'received_on', chart: 'line', measure: 'sum', measureField: 'paid_amount', filters: [['field' => 'status', 'op' => 'in', 'values' => ['paid']]], rowGrain: 'month'),
+            ],
+            'search_loans' => [
+                $q('by_city_year', 'pivot', 'city', 'loan_date', columnGrain: 'year'),
+                $q('amount_by_city', 'pivot', 'city', measure: 'sum', measureField: 'amount'),
             ],
             default => [],
         };

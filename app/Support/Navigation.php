@@ -24,7 +24,8 @@ final class Navigation
             // X6.4 (owner, 3 Dec 2026): two places. "Data" searches, filters and downloads; "Reports" summarises (quick summary and
             // report documents, App\Support\DataHub). Both keep the single rule of the former "Data & reports" item: a dataset readable.
             ['key' => 'data', 'icon' => 'table', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
-            ['key' => 'reports', 'icon' => 'chart', 'route' => 'reports.summary', 'capability' => 'reports.view', 'gate' => 'hub'],
+            // W4: «البيانات» is «البحث الذكي» (records, table and chart in one screen); «التقارير» keeps the report documents.
+            ['key' => 'reports', 'icon' => 'chart', 'route' => 'reports.documents', 'capability' => 'reports.view', 'gate' => 'hub'],
         ],
         'applications' => [
             ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write'],

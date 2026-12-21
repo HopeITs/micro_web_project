@@ -1,0 +1,30 @@
+<?php
+
+// W4 "Smart search" (App\Support\SmartSearch): search and analysis on one screen.
+return [
+    'title' => 'Smart search',
+    'saved' => 'Saved',
+    'save' => 'Save',
+    'ask_label' => 'Type what you are looking for in your own words',
+    'ask_button' => 'Search',
+    'ask_placeholder' => 'Type in words: e.g. "funded projects in Damascus since 2023", a name or a project number',
+    'search_chip' => 'Search',
+    'search_remove' => 'Remove the search words',
+    'add_filter' => 'Filter',
+    'view' => 'View',
+    'mode_table' => 'Table',
+    'mode_chart' => 'Chart',
+    'mode_records' => 'Records',
+    'download' => 'Download',
+    'saved_title' => 'Saved',
+    'saved_find' => 'Find in saved',
+    'saved_none' => 'Nothing saved yet.',
+    'saved_mine' => 'My saved views',
+    'save_title' => 'Save this view',
+    'save_as_new' => 'Save under a new name',
+    'save_placeholder' => 'e.g. Overdue in Homs',
+    'save_hint' => 'Only the source, filters and analysis are saved, never the search words or names. Once saved you can add it to My desk.',
+    'filters_box_hint' => 'Simple filters are at the top of the page; here are the advanced conditions (and / or)',
+    'analyze' => 'Analyze',
+    'analyze_hint' => 'Open Smart search on this data: table, chart and records',
+];

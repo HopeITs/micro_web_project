@@ -133,7 +133,7 @@ class DataPageAddToReportTest extends TestCase
     public function test_an_account_without_the_reports_permission_sees_no_button_and_cannot_add(): void
     {
         $this->get(route('explore.index', ['locale' => 'ar']))->assertOk()->assertSee('data-add-report', false)->assertSee(__('data.add_to_report'));
-        $this->get(route('reports.summary', ['locale' => 'ar']))->assertOk()->assertSee('data-add-report', false);
+        $this->get(route('analyze', ['locale' => 'ar']))->assertOk()->assertSee('data-add-report', false);
 
         // The account's cities for the report documents are gone (the class is final): a stand-in that refuses.
         $this->app->instance(ReportStore::class, new class
@@ -144,7 +144,7 @@ class DataPageAddToReportTest extends TestCase
             }
         });
         $this->get(route('explore.index', ['locale' => 'ar']))->assertOk()->assertDontSee('data-add-report', false)->assertDontSee(__('data.add_to_report'));
-        $this->get(route('reports.summary', ['locale' => 'ar']))->assertOk()->assertDontSee('data-add-report', false);
+        $this->get(route('analyze', ['locale' => 'ar']))->assertOk()->assertDontSee('data-add-report', false);
         Livewire::test(ExplorePage::class)->call('addToReport', null)->assertForbidden();
         $this->assertSame(0, Report::query()->count());
     }

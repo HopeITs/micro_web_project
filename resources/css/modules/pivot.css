@@ -73,3 +73,39 @@
 @media (max-width: 560px) {
     .hc-pivot-x { min-width: 40px; min-height: 40px; }
 }
+
+/* W4 «البحث الذكي»: the one head shared by the table / chart (PivotWorkbench) and the records (ExplorePage). */
+.hc-ss { display: grid; gap: 12px; margin-block-end: 12px; min-width: 0; }
+.hc-ss-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.hc-ss-title { margin: 0; font-size: 1.5rem; line-height: 1.3; }
+.hc-ss-top-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hc-ss-active-name { display: inline-block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: 500; }
+.hc-ss-card { overflow: visible; }
+.hc-ss-source { padding: 12px 14px 0; min-width: 0; }
+.hc-ss-ask { display: flex; align-items: center; gap: 8px; padding: 10px 14px; min-width: 0; }
+.hc-ss-ask .hc-search-input { flex: 1; min-width: 0; }
+.hc-ss-ask .hc-search-input .hc-input { width: 100%; }
+.hc-ss-chips { padding-block-start: 0; border-block-end: 0; }
+.hc-ss-add { border-style: dashed; }
+.hc-ss-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.hc-ss-modes .hc-chip { min-height: 40px; }
+.hc-ss-columns { justify-content: flex-end; }
+.hc-ss-saved { display: grid; gap: 10px; align-content: start; }
+.hc-ss-group { border-block-end: 1px solid var(--line); padding-block-end: 6px; }
+.hc-ss-group > summary { display: flex; justify-content: space-between; gap: 8px; padding: 8px 2px; font-weight: 700; cursor: pointer; }
+.hc-ss-group ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.hc-ss-group a { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
+.hc-ss-group a:hover, .hc-ss-group a:focus-visible { background: var(--surface-2); }
+.hc-ss-group a > svg { flex: none; margin-block-start: 3px; color: var(--brand); }
+.hc-ss-group a small { display: block; font-size: .8rem; }
+.hc-ss-save-body { display: grid; gap: 12px; padding: 16px; }
+.hc-ss-current { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.hc-ss-current p { margin: 0; }
+.hc-ss-current-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+@media (max-width: 640px) {
+    .hc-ss-title { font-size: 1.25rem; }
+    .hc-ss-ask { flex-wrap: wrap; }
+    .hc-ss-ask .hc-btn { flex: 1 1 100%; justify-content: center; }
+    .hc-ss-modes { width: 100%; }
+    .hc-ss-modes .hc-chip { flex: 1; justify-content: center; }
+}

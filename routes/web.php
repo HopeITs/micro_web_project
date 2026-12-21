@@ -139,7 +139,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/payments', [FinanceController::class, 'payments'])->name('finance.payments');
             // X7 T7c: the list of all loans and funding of the account's finance cities, with the add (+) button in the head (like special cases).
             Route::get('/loans', [FinanceController::class, 'loans'])->name('finance.loans');
-            Route::view('/finance/analysis', 'finance.analysis')->name('finance.analysis');
+            // W4: the analysis tab of «القروض والأقساط» is now «البحث الذكي» on the loans (its old address keeps working).
+            Route::get('/finance/analysis', fn (string $locale) => redirect()->route('analyze', ['locale' => $locale, 'ds' => 'search_loans']))->name('finance.analysis');
             Route::get('/loans/export/{token}', LoansExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('loans.export');
             // X7 T12a: the list of all purchased items of the account's purchasing cities (applications.view + purchasing.view), with the add (+) button.
             Route::get('/purchases', PurchasesListController::class)->name('finance.purchases');
@@ -162,7 +163,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // link, a home card) opens the quick summary under Reports with the same address (keys and ids only, as before).
             Route::get('/explore', function (Request $request, string $locale) {
                 if (in_array($request->query('v'), ['pivot', 'chart'], true) && $request->query('ds') !== 'all') {
-                    return redirect()->route('reports.summary', ['locale' => $locale, ...$request->query()]);
+                    return redirect()->route('analyze', ['locale' => $locale, ...$request->query()]);
                 }
 
                 return view('explore.index');
@@ -179,10 +180,10 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/data/all/{token}', [DataDownloadController::class, 'allData'])
                 ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:12,1')->name('data.all');
             // X4 W3c: the old report builder address leads to the Reports page.
-            Route::get('/reports', fn (string $locale) => redirect()->route('reports.summary', ['locale' => $locale], 301));
-            // X6.4: the quick summary, first tab of Reports (ReportSummary: ExplorePage's rules, datasets and cities per account).
-            Route::view('/reports/summary', 'reports.summary')->name('reports.summary');
-            // M1 «تحليل»: the pivot workbench over every source the account reads (PivotWorkbench rechecks sources and cities per account).
+            Route::get('/reports', fn (string $locale) => redirect()->route('reports.documents', ['locale' => $locale], 301));
+            // W4: the quick summary became «البحث الذكي» (its addresses, saved links and desk cards open there with the same keys).
+            Route::get('/reports/summary', fn (Request $request, string $locale) => redirect()->route('analyze', ['locale' => $locale, ...$request->query()]))->name('reports.summary');
+            // M1 «تحليل» / W4 «البحث الذكي»: the pivot workbench over every source the account reads (PivotWorkbench rechecks sources and cities per account).
             Route::view('/analyze', 'analyze.index')->name('analyze');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // X6.3 R3 + R4b: the Reports page (ReportsPage: ReportStore rules, values computed per city at view time).
@@ -272,7 +273,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/special-cases/export', [SpecialCaseController::class, 'export'])->middleware('throttle:10,1')->name('special-cases.export');
             // X4 W3c: the old Search and Statistics pages were removed; their addresses lead to the data workspace (permanent redirects).
             Route::get('/search', fn (string $locale) => redirect()->route('explore.index', ['locale' => $locale], 301));
-            Route::get('/statistics', fn (string $locale) => redirect()->route('reports.summary', ['locale' => $locale], 301)); // X6.4: the axes are the summary's
+            Route::get('/statistics', fn (string $locale) => redirect()->route('analyze', ['locale' => $locale], 301)); // X6.4: the axes are the summary's
             // M4.20 official papers library (PaperLibrary rechecks projects.view per city).
             Route::get('/papers', [PaperLibraryController::class, 'index'])->name('papers.index');
             Route::get('/papers/download', [PaperLibraryController::class, 'download'])->middleware('throttle:60,1')->name('papers.download');

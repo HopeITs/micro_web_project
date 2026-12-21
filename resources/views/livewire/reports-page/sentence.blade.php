@@ -19,9 +19,9 @@
         <label class="sr-only" for="{{ $sid }}-m">{{ __('reports_page.measure_label') }}</label>
         <select id="{{ $sid }}-m" class="hc-select" wire:change="sentenceMeasure($event.target.value)">
             <optgroup label="{{ $sourceLabel }}">
-                @foreach($editOptions['types'] as $type)
-                    @if(in_array($type, \App\Support\Datasets\ReportSpec::FIELD_MEASURES, true))
-                        @foreach($editOptions['measureFields'] as $fkey => $flabel)
+                @foreach($editOptions['tableTypes'] as $type)
+                    @if(isset($editOptions['typeFields'][$type]))
+                        @foreach($editOptions['typeFields'][$type] as $fkey => $flabel)
                             <option value="{{ $type.'|'.$fkey }}" @selected($measureValue === $type.'|'.$fkey)>{{ __('report_builder.measure_'.$type) }} · {{ $flabel }}</option>
                         @endforeach
                     @else
@@ -103,11 +103,11 @@
             @foreach($draft['measures'] as $m => $measure)
                 <div class="rp-measure" wire:key="measure-{{ $m }}">
                     <select class="hc-select" wire:model.live="draft.measures.{{ $m }}.type" aria-label="{{ __('report_builder.measure') }}">
-                        @foreach($editOptions['types'] as $type)<option value="{{ $type }}">{{ __('report_builder.measure_'.$type) }}</option>@endforeach
+                        @foreach($editOptions['tableTypes'] as $type)<option value="{{ $type }}">{{ __('report_builder.measure_'.$type) }}</option>@endforeach
                     </select>
-                    @if(in_array($measure['type'], \App\Support\Datasets\ReportSpec::FIELD_MEASURES, true))
+                    @if(isset($editOptions['typeFields'][$measure['type']]))
                         <select class="hc-select" wire:model.live="draft.measures.{{ $m }}.field" aria-label="{{ __('report_builder.measure_field') }}">
-                            @foreach($editOptions['measureFields'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                            @foreach($editOptions['typeFields'][$measure['type']] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
                         </select>
                     @endif
                     @if(\App\Services\Reports\Builder\ReportItemEditor::percentable($measure['type']))

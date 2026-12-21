@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\Report;
+use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Ask\AskService;
@@ -29,12 +30,14 @@ use App\Support\Datasets\ReportSpec;
 use App\Support\Datasets\SearchTerms;
 use App\Support\Datasets\SearchTypeDataset;
 use App\Support\ProjectStatus;
+use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -65,6 +68,10 @@ use Throwable;
  * the 15 statistics axes, the ready questions and the summary's download. "Turn this result into a report" and "Edit filters" carry
  * the source, filters, columns, sort and grouping in the address (ids and keys only, as before); the search words and text filters
  * (names, national numbers, mobiles) go through the session under a short random token (handoffUrl / takeHandoff), never the address.
+ *
+ * W4 (owner, Dec 2026): the data page is the «سجلات» mode of «البحث الذكي» (App\Support\SmartSearch); «جدول» and «رسم» are the
+ * workbench (PivotWorkbench, /analyze), which replaces the quick summary. Both draw the same head (smart-search/head), and the switch
+ * carries the source, filters, cities, search words (session token) and the workbench's own analysis both ways.
  */
 class ExplorePage extends Component
 {
@@ -90,6 +97,14 @@ class ExplorePage extends Component
 
     #[Url(as: 'ds', except: '')]
     public string $source = '';
+
+    /** W4: a saved view opened from «المحفوظة» (`?view=ID`; read once on opening, then cleared). */
+    #[Url(as: 'view', except: 0)]
+    public int $openView = 0;
+
+    /** W4: the workbench's analysis (rows, columns, values: keys only) kept while the records are shown, so «جدول» brings it back. */
+    #[Locked]
+    public array $pivotState = [];
 
     /** list | pivot | chart */
     #[Url(as: 'v', except: 'list')]
@@ -442,7 +457,20 @@ class ExplorePage extends Component
     public function mount(): void
     {
         abort_if($this->readable() === [], 403);
+        if ($this->openView > 0 && ($view = $this->openableView($this->openView)) !== null) {
+            $this->source = $view->dataset;
+        }
         $this->normalizeSource();
+    }
+
+    /** A saved view of this page the account may open (its own or a shared one, of a source it reads). */
+    private function openableView(int $id): ?SavedView
+    {
+        $account = $this->account();
+        $view = SavedView::query()->whereKey($id)->whereIn('kind', SavedView::KINDS)
+            ->where(fn ($q) => $q->where('account_id', $account->id)->orWhere('is_shared', true))->first();
+
+        return $view !== null && isset($this->readable()[$view->dataset]) ? $view : null;
     }
 
     /**
@@ -455,6 +483,20 @@ class ExplorePage extends Component
         $this->filters = $this->sanitizeFilters($this->filters, false);
         $this->takeHandoff();
         $asked = $this->show;
+        $view = $this->openView > 0 ? $this->openableView($this->openView) : null;
+        $this->openView = 0;
+        if ($view !== null && $view->dataset === $this->source) {
+            if (SmartSearch::viewMode($view) !== 'records') {
+                $this->redirect(route('analyze', ['locale' => app()->getLocale(), 'view' => $view->id]));
+
+                return;
+            }
+            $this->traitApplyView($view->id);
+            $this->show = 'list';
+            $this->enforce(false);
+
+            return;
+        }
         if (! $this->filtersCameFromUrl()) {
             $this->applyDefaultView();
         }
@@ -463,7 +505,7 @@ class ExplorePage extends Component
             // stored one only gives its filters here.
             if (in_array($asked, ['pivot', 'chart'], true)) {
                 $this->enforce(false);
-                $this->redirect($this->handoffUrl('reports.summary'));
+                $this->redirect($this->handoffUrl('analyze'));
 
                 return;
             }
@@ -483,8 +525,8 @@ class ExplorePage extends Component
     {
         $query = array_filter([
             'ds' => $this->source,
-            'v' => $route === 'reports.summary' && $this->show === 'chart' ? 'chart' : null,
-            'rows' => $this->rows, 'rg' => $this->rowGrain, 'pc' => $this->columns, 'cg' => $this->columnGrain,
+            'v' => $route !== 'explore.index' && $this->show === 'chart' ? 'chart' : null,
+            'rows' => $route === 'analyze' && $this->pivotState !== [] ? '' : $this->rows, 'rg' => $this->rowGrain, 'pc' => $this->columns, 'cg' => $this->columnGrain,
             'm' => $this->measure !== 'count' ? $this->measure : null, 'mf' => $this->measureField,
             'chart' => $this->chart !== 'bar' ? $this->chart : null, 'o' => $this->order !== 'default' ? $this->order : null,
             'top' => $this->top !== 0 ? $this->top : null,
@@ -492,7 +534,10 @@ class ExplorePage extends Component
             'f' => $this->sanitizeFilters($this->filters, false),
         ], fn ($value) => $value !== null && $value !== '' && $value !== []);
         $private = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true)];
-        if ($private['search'] !== '' || $private['textFilters'] !== []) {
+        if ($route === 'analyze' && $this->pivotState !== []) {
+            $private['pivot'] = $this->pivotState;
+        }
+        if ($private['search'] !== '' || $private['textFilters'] !== [] || isset($private['pivot'])) {
             $token = Str::random(16);
             $kept = session(self::HANDOFF_KEY, []);
             $kept = is_array($kept) ? $kept : [];
@@ -518,13 +563,14 @@ class ExplorePage extends Component
         }
         $this->search = mb_substr((string) ($state['search'] ?? ''), 0, 1000);
         $this->textFilters = $this->sanitizeFilters(is_array($state['textFilters'] ?? null) ? $state['textFilters'] : [], true);
+        $this->pivotState = is_array($state['pivot'] ?? null) ? $state['pivot'] : [];
     }
 
     /** "Turn this result into a report": the summary with this list's source, filters, search and grouping. */
     public function toSummary(): void
     {
         $this->enforce(false);
-        $this->redirect($this->handoffUrl('reports.summary'));
+        $this->redirect($this->handoffUrl('analyze'));
     }
 
     /** "Edit filters" on the summary: the data page with the same state. */
@@ -542,7 +588,7 @@ class ExplorePage extends Component
             return true;
         }
         if (! $this->isSummary() && $this->show !== 'list') {
-            $this->redirect($this->handoffUrl('reports.summary'));
+            $this->redirect($this->handoffUrl('analyze'));
 
             return true;
         }
@@ -553,6 +599,13 @@ class ExplorePage extends Component
     /** A saved view that stored a pivot or chart opens on the summary; a plain list opens on the data page. */
     public function applyView(int $id): void
     {
+        // W4: a saved table or chart opens in the workbench by its id (it stays the open view there, for «حفظ» and «مكتبي»).
+        $view = $this->isSummary() ? null : $this->visibleViews()->firstWhere('id', $id);
+        if ($view !== null && SmartSearch::viewMode($view) !== 'records') {
+            $this->redirect(route('analyze', ['locale' => app()->getLocale(), 'view' => $view->id]));
+
+            return;
+        }
         $this->traitApplyView($id);
         $this->settleShow();
     }
@@ -688,6 +741,103 @@ class ExplorePage extends Component
         $this->chart = 'bar';
         $this->enforce(false);
         $this->dispatch('ask-cleared', dataset: $this->source);
+    }
+
+    // ---------------------------------------------------------------- W4: the head of «البحث الذكي»
+
+    /** The view switch: «سجلات» is this page; «جدول» and «رسم» open the workbench with this state. */
+    public function setMode(string $mode): void
+    {
+        match ($mode) {
+            'table' => $this->setShow('pivot'),
+            'chart' => $this->setShow('chart'),
+            default => null,
+        };
+    }
+
+    /** The source switch (chosen once in the head): the old one's columns, sort and filters do not apply. */
+    public function setSource(string $key): void
+    {
+        if ($key === $this->source || ! isset($this->readable()[$key])) {
+            return;
+        }
+        $this->source = $key;
+        $this->pivotState = [];
+        $this->updatedSource();
+    }
+
+    /**
+     * The one box: the words read by the ask parser (every source). What it understands is added as chips (filters, project numbers as
+     * the search); a grouping it names opens the workbench with it. When it understands nothing, the words are a plain search (a chip).
+     */
+    public function askWords(string $text = ''): void
+    {
+        $this->askNote = '';
+        $this->error = null;
+        $text = trim(mb_substr($text, 0, AskService::MAX_LENGTH));
+        if ($text === '') {
+            return;
+        }
+        $result = app(AskService::class)->parse($this->account(), $this->source, $text);
+        if ($result === null) {
+            return;
+        }
+        $this->activeViewId = null;
+        $this->resetPage();
+        if ($result->isEmpty()) {
+            $this->search = $text;
+
+            return;
+        }
+        try {
+            $checked = QuerySpec::fromArray(['filters' => $result->filters])->validate($this->dataset());
+        } catch (InvalidQuerySpec) {
+            $this->error = __('explore.ask_invalid');
+
+            return;
+        }
+        $this->putFilters($checked->filters);
+        $terms = array_filter(SearchTerms::split($result->search), fn ($t) => preg_match('/\d{10,}/', $t) !== 1);
+        if ($terms !== []) {
+            $this->search = implode(', ', $terms);
+        }
+        if ($result->unknown !== []) {
+            $this->askNote = __('ask.not_understood').' '.implode(app()->isLocale('en') ? ', ' : '، ', $result->unknown);
+        }
+        if ($result->report !== null) {
+            $report = $result->report;
+            $part = fn (mixed $v, string $key) => is_array($v) ? (string) ($v[$key] ?? '') : ($key === 'field' ? (string) $v : '');
+            $this->rows = $part($report['rows'] ?? '', 'field');
+            $this->rowGrain = $part($report['rows'] ?? '', 'grain');
+            $this->columns = $part($report['columns'] ?? '', 'field');
+            $this->columnGrain = $part($report['columns'] ?? '', 'grain');
+            $measure = $report['measure'] ?? 'count';
+            [$this->measure, $this->measureField] = is_array($measure) ? [(string) ($measure['type'] ?? 'count'), (string) ($measure['field'] ?? '')]
+                : [...explode(':', (string) $measure, 2), ''];
+            $this->pivotState = [];
+            $this->show = 'pivot';
+            $this->settleShow();
+
+            return;
+        }
+        $this->enforce(true);
+    }
+
+    public function clearSearch(): void
+    {
+        $this->search = '';
+        $this->askNote = '';
+        $this->resetPage();
+    }
+
+    /** «مسح» of the head: every filter, city and the search words (the columns stay). */
+    public function clearFilters(): void
+    {
+        $this->search = '';
+        $this->askNote = '';
+        $this->error = null;
+        $this->clearSmartFilters();
+        $this->resetPage();
     }
 
     // ---------------------------------------------------------------- ready questions, drill-down, ask box
@@ -1314,9 +1464,24 @@ class ExplorePage extends Component
         }
         $rows = $this->show === 'list' ? $this->tableQuery()->toBase()->paginate($this->perPage()) : null;
         $filterBar = $this->filterBar();
+        $downloads = $this->isSummary() ? null : $this->downloads($rows?->total());
+        $cityChips = $this->cityChips();
+        $chosenCities = ($this->filters['city']['op'] ?? null) === 'in' ? array_map('strval', $this->filters['city']['values']) : [];
+        $chips = array_values(array_filter($filterBar['chips'], fn ($c) => $c['key'] !== 'city' || count($cityChips) < 2)); // the city menu shows them
 
         return view($this->isSummary() ? 'livewire.report-summary' : 'livewire.explore-page', [
-            'downloads' => $this->isSummary() ? null : $this->downloads($rows?->total()),
+            'downloads' => $downloads,
+            // W4: the head of «البحث الذكي» (the same partial as the workbench's).
+            'head' => $this->isSummary() ? null : [
+                'mode' => 'records', 'source' => $this->source, 'summary' => false,
+                'sources' => ['datasets' => array_map(fn (Dataset $d) => $d->label(), array_filter($this->readable(), fn (Dataset $d) => $d->group() === '')), 'searchSources' => $this->searchSources()],
+                'coveredBy' => ($main = DatasetRegistry::UNLISTED[$this->source] ?? null) !== null && isset($this->readable()[$main]) ? $main : null,
+                'chips' => $chips, 'search' => $this->search, 'askNote' => $this->askNote,
+                'placeholder' => $this->source === 'projects' ? __('data.search_projects_ask') : __('data.search_any_ask'),
+                'cities' => $cityChips, 'chosen' => $chosenCities, 'total' => (int) ($rows?->total() ?? 0), 'showTotal' => false, // the figures and the pages count them
+                'filterBar' => $filterBar, 'views' => $filterBar['views'], 'saved' => SmartSearch::saved($account),
+                'export' => ($downloads['seen'] ?? null) || ($downloads['all'] ?? null) || ($downloads['forms'] ?? false) ? 'dialog' : null,
+            ],
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
             'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(ReachCounter::class)->count($this->filteredQuery()) : null,
             'fundedTotals' => $this->source === 'projects' && ! $this->isSummary() ? $this->fundedTotals() : [],
@@ -1356,8 +1521,8 @@ class ExplorePage extends Component
             'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
             'reportMenu' => $this->reportMenu(),
             'canAsk' => app(AskService::class)->allowed($account, $this->source),
-            'cityChips' => $this->cityChips(),
-            'chosenCities' => ($this->filters['city']['op'] ?? null) === 'in' ? array_map('strval', $this->filters['city']['values']) : [],
+            'cityChips' => $cityChips,
+            'chosenCities' => $chosenCities,
         ]);
     }
 }

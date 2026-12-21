@@ -15,7 +15,7 @@
 <div class="hc-source">
     <select class="hc-source-select" data-sources wire:key="sources-{{ $source }}" aria-label="{{ __('explore.dataset') }}" x-data
             @if($current !== '') aria-describedby="hc-source-desc" @endif
-            x-on:change="const to = $el.selectedOptions[0].dataset.href; if (to) window.location.assign(to); else $wire.set('source', $el.value)">
+            x-on:change="const to = $el.selectedOptions[0].dataset.href; if (to) window.location.assign(to); else $wire.setSource($el.value)">
         <optgroup label="{{ __('data.all.main') }}">
             @foreach($datasets as $key => $label)
                 <option value="{{ $key }}" title="{{ $describe($key) }}" @selected($source === $key) @if($links) data-href="{{ $address }}?ds={{ $key }}" @endif>{{ $label }}</option>

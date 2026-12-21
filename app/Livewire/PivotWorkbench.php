@@ -5,8 +5,10 @@ namespace App\Livewire;
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\Report;
+use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
+use App\Services\Ask\AskService;
 use App\Services\Reports\Builder\ReportItemEditor;
 use App\Services\Reports\ReportDrill;
 use App\Services\Reports\ReportExport;
@@ -19,9 +21,12 @@ use App\Services\Reports\TableExport;
 use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
+use App\Support\Datasets\ExplorePresets;
 use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
+use App\Support\Datasets\SearchTerms;
+use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -37,8 +42,8 @@ use Throwable;
  * beside the table holds four boxes: Rows (up to 3 fields), Columns (1), Values (up to 8 measures) and Filters; fields are added with "+",
  * removed, reordered and moved between boxes by drag or by buttons (keyboard and phone).
  *
- * Embedded as a tab of a section: <livewire:pivot-workbench :datasets="['search_loans', 'installments']"/>; with no list, every source the
- * account reads (the /analyze page). The numbers are ReportQuery::table()'s (every total computed by the database; money split by
+ * W4: the «جدول» and «رسم» modes of «البحث الذكي» (/analyze, every source the account reads; App\Support\SmartSearch). Its head (one box,
+ * chips, cities, view switch, saved views, the one download) is shared with the records (ExplorePage); sections link here with `?ds=`. The numbers are ReportQuery::table()'s (every total computed by the database; money split by
  * currency); this class only holds the choices, checks them and draws them.
  *
  * Rules: every field key the browser sends is checked against the source's own lists (ReportItemEditor: groupable, never sensitive or a
@@ -199,6 +204,14 @@ class PivotWorkbench extends Component
             'analyze' => ['sort' => $this->sortBy, 'dir' => $this->sortDir, 'top' => $this->top, 'chart' => $this->showChart, 'chart_type' => $this->chartType]];
     }
 
+    /** A view's filters; its `city` filter (a view saved on the records) becomes the city menu's choice. */
+    protected function loadViewFilters(array $filters): void
+    {
+        $this->filters = $filters;
+        $this->cities = [];
+        $this->cityFilterToCities();
+    }
+
     /** A stored dimension (field, grain and its groups, bands and "not set" choice) as the panel holds it. */
     private static function storedDimension(string $field, ?string $grain, array $options): array
     {
@@ -228,7 +241,7 @@ class PivotWorkbench extends Component
         $this->sortBy = is_string($extra['sort'] ?? null) ? $extra['sort'] : '';
         $this->sortDir = is_string($extra['dir'] ?? null) ? $extra['dir'] : 'desc';
         $this->top = is_int($extra['top'] ?? null) ? $extra['top'] : 0;
-        $this->showChart = ($extra['chart'] ?? false) === true;
+        $this->showChart = ($extra['chart'] ?? false) === true || ($extra === [] && ($spec['explore_view'] ?? null) === 'chart');
         $this->chartType = in_array($extra['chart_type'] ?? null, self::CHART_TYPES, true) ? $extra['chart_type'] : 'bar';
         $this->settle(true);
     }
@@ -242,8 +255,240 @@ class PivotWorkbench extends Component
         $keys = $datasets === [] ? array_keys($readable) : array_values(array_filter($datasets, fn ($k) => is_string($k) && isset($readable[$k])));
         abort_if($keys === [], 403);
         $this->allowed = array_values(array_unique($keys));
+        $source = $source !== '' ? $source : (is_string(request()->query('ds')) ? request()->query('ds') : '');
         $this->source = in_array($source, $this->allowed, true) ? $source : $this->allowed[0];
         $this->defaults();
+    }
+
+    /**
+     * W4 (Smart search): replaces the trait's mount hook (it runs after mount()). What the address asks for: a saved view (`view`: its own
+     * source, applied here so the account's default view never overrides it; a list opens in the records), a ready view (`preset`), or
+     * the state the records list or an old summary address hands over (`f`, `h`, `cities`, `rows`/`pc`/`m`, `v=chart`). Without any of
+     * them, the account's default analysis. Keys and ids only come through the address; the search words come through the session token.
+     */
+    public function mountHasSmartFilters(): void
+    {
+        $query = request()->query();
+        $viewId = is_numeric($query['view'] ?? null) ? (int) $query['view'] : 0;
+        if ($viewId > 0 && $this->openSavedView($viewId)) {
+            return;
+        }
+        if (! $this->takeIncoming($query)) {
+            $this->applyDefaultView();
+        }
+    }
+
+    /** A saved view the account may open (its own or a shared one) of a source it reads; a list goes to the records. */
+    private function openSavedView(int $id): bool
+    {
+        $account = $this->account();
+        $view = SavedView::query()->whereKey($id)->whereIn('kind', SavedView::KINDS)
+            ->where(fn ($q) => $q->where('account_id', $account->id)->orWhere('is_shared', true))->first();
+        if ($view === null || ! in_array($view->dataset, $this->allowed, true) || ! isset($this->sources()[$view->dataset])) {
+            return false;
+        }
+        if (SmartSearch::viewMode($view) === 'records') {
+            $this->redirect(route('explore.index', ['locale' => app()->getLocale(), 'ds' => $view->dataset, 'view' => $view->id]));
+
+            return true;
+        }
+        $this->source = $view->dataset;
+        $this->datasetInstance = null;
+        $this->defaults();
+        $this->applyView($view->id);
+
+        return true;
+    }
+
+    /** @return bool whether the address asked for anything (then the default view is not applied) */
+    private function takeIncoming(array $query): bool
+    {
+        $asked = false;
+        $token = $query['h'] ?? '';
+        if (is_string($token) && preg_match('/\A[A-Za-z0-9]{16}\z/', $token) === 1) {
+            $state = session(ExplorePage::HANDOFF_KEY, [])[$token] ?? null;
+            if (is_array($state) && ($state['source'] ?? null) === $this->source) {
+                if (is_array($state['pivot'] ?? null)) {
+                    $this->restoreViewExtra($state['pivot']);
+                    $this->error = null;
+                }
+                $this->search = mb_substr((string) ($state['search'] ?? ''), 0, 1000);
+                $this->textFilters = $this->sanitizeFilters(is_array($state['textFilters'] ?? null) ? $state['textFilters'] : [], true);
+                $asked = true;
+            }
+        }
+        $preset = is_string($query['preset'] ?? null) ? ExplorePresets::find($this->source, $query['preset']) : null;
+        if ($preset !== null) {
+            $this->useLayout($preset['rows'], $preset['rowGrain'], $preset['columns'], $preset['columnGrain'], $preset['measure'], $preset['measureField'], $preset['view'] === 'chart', $preset['chart']);
+            $this->putChecked($preset['filters']);
+            $asked = true;
+        } elseif (is_string($query['rows'] ?? null) && $query['rows'] !== '') {
+            // An old address of the quick summary (or a pivot of the records): its one row, column and measure.
+            $text = fn (string $key) => is_string($query[$key] ?? null) ? $query[$key] : '';
+            $this->useLayout($text('rows'), $text('rg'), $text('pc'), $text('cg'), $text('m') ?: 'count', $text('mf'), ($query['v'] ?? null) === 'chart', $text('chart'));
+            $asked = true;
+        } elseif (($query['v'] ?? null) === 'chart') {
+            $this->showChart = true;
+            $asked = true;
+        }
+        if (is_array($query['f'] ?? null)) {
+            $filters = $this->sanitizeFilters($query['f'], false);
+            $asked = $asked || $filters !== [];
+            $this->filters = [...$this->filters, ...$filters];
+        }
+        if (is_array($query['cities'] ?? null)) {
+            $this->cities = array_values(array_map('intval', array_filter($query['cities'], 'is_numeric')));
+            $asked = $asked || $this->cities !== [];
+        }
+        $this->cityFilterToCities();
+        $this->settle();
+
+        return $asked;
+    }
+
+    /** One row, column and measure (a ready view, an old summary address or a question) as the panel's rows, column and values. */
+    private function useLayout(string $rows, string $rowGrain, string $columns, string $columnGrain, string $measure, string $measureField, bool $chart, string $chartKind): void
+    {
+        if ($rows === '') {
+            return;
+        }
+        $value = $measure === 'share' ? ['type' => 'count', 'percent' => 'total'] : array_filter(['type' => $measure === '' ? 'count' : $measure, 'field' => $measureField === '' ? null : $measureField]);
+        $this->restoreViewExtra(array_filter([
+            'rows' => array_filter(['field' => $rows, 'grain' => $rowGrain === '' ? null : $rowGrain]),
+            'columns' => $columns === '' ? null : array_filter(['field' => $columns, 'grain' => $columnGrain === '' ? null : $columnGrain]),
+            'measures' => [['key' => 'm1', ...$value]],
+            'analyze' => ['chart' => $chart, 'chart_type' => match ($chartKind) {
+                'pie', 'doughnut' => 'pie', 'line' => 'line', default => 'bar'
+            }],
+        ], fn ($v) => $v !== null));
+        if ($this->error === __('pivot.invalid')) {
+            $this->error = null;
+            $this->defaults();
+        }
+    }
+
+    /** Filters that are already QuerySpec filters (a ready view, a question): checked again; a city goes to the city menu. */
+    private function putChecked(array $list): void
+    {
+        $dataset = $this->dataset();
+        foreach ($list as $filter) {
+            $field = is_array($filter) && is_string($filter['field'] ?? null) ? $dataset->field($filter['field']) : null;
+            if ($field === null || QuerySpec::filterErrors($dataset, $filter) !== []) {
+                continue;
+            }
+            $value = ['op' => (string) $filter['op'], 'values' => array_values((array) $filter['values'])];
+            if ($field->type === 'text' || $field->sensitive) {
+                $this->textFilters[$field->key] = $value;
+            } else {
+                $this->filters[$field->key] = $value;
+            }
+        }
+        $this->cityFilterToCities();
+    }
+
+    /** A `city` filter (from the records, a question or an address) becomes the city menu's choice: the cities have their own control here. */
+    private function cityFilterToCities(): void
+    {
+        $city = $this->filters['city'] ?? null;
+        unset($this->filters['city']);
+        if (is_array($city) && ($city['op'] ?? null) === 'in') {
+            $this->cities = array_values(array_unique([...array_map('intval', $this->cities), ...array_map('intval', array_filter((array) $city['values'], 'is_numeric'))]));
+        }
+    }
+
+    // ---------------------------------------------------------------- W4: the head (one box, the view switch)
+
+    /**
+     * The one box: the words read by the ask parser (every source). What it understands is added as chips (filters, the city menu,
+     * project numbers as the search) and a grouping it names fills the rows, column and value; words it cannot read are named under
+     * the box. When it understands nothing, the words are a plain search (a chip too).
+     */
+    public function askWords(string $text = ''): void
+    {
+        $this->settle();
+        $this->askNote = '';
+        $this->error = null;
+        $text = trim(mb_substr($text, 0, AskService::MAX_LENGTH));
+        if ($text === '') {
+            return;
+        }
+        $result = app(AskService::class)->parse($this->account(), $this->source, $text);
+        if ($result === null) {
+            return;
+        }
+        if ($result->isEmpty()) {
+            $this->search = $text;
+
+            return;
+        }
+        try {
+            $checked = QuerySpec::fromArray(['filters' => $result->filters])->validate($this->dataset());
+        } catch (InvalidQuerySpec) {
+            $this->error = __('explore.ask_invalid');
+
+            return;
+        }
+        $this->putChecked($checked->filters);
+        $terms = array_filter(SearchTerms::split($result->search), fn ($t) => preg_match('/\d{10,}/', $t) !== 1);
+        if ($terms !== []) {
+            $this->search = implode(', ', $terms);
+        }
+        if ($result->report !== null) {
+            $part = fn (mixed $v, string $key) => is_array($v) ? (string) ($v[$key] ?? '') : ($key === 'field' ? (string) $v : '');
+            $measure = $result->report['measure'] ?? 'count';
+            [$type, $field] = is_array($measure) ? [(string) ($measure['type'] ?? 'count'), (string) ($measure['field'] ?? '')]
+                : [...explode(':', (string) $measure, 2), ''];
+            $this->useLayout($part($result->report['rows'] ?? '', 'field'), $part($result->report['rows'] ?? '', 'grain'),
+                $part($result->report['columns'] ?? '', 'field'), $part($result->report['columns'] ?? '', 'grain'), $type, $field, $this->showChart, $this->chartType);
+        }
+        if ($result->unknown !== []) {
+            $this->askNote = __('ask.not_understood').' '.implode(app()->isLocale('en') ? ', ' : '، ', $result->unknown);
+        }
+        $this->activeViewId = null;
+        $this->settle(true);
+    }
+
+    public function clearSearch(): void
+    {
+        $this->search = '';
+        $this->askNote = '';
+    }
+
+    /** The view switch: «جدول» and «رسم» are this workbench; «سجلات» lists the same rows (source, filters, search, cities) on the records. */
+    public function setMode(string $mode): void
+    {
+        match ($mode) {
+            'table' => $this->showChart = false,
+            'chart' => $this->showChart = true,
+            'records' => $this->toRecords(),
+            default => null,
+        };
+    }
+
+    public function toRecords(): void
+    {
+        $this->settle();
+        $this->redirect($this->recordsUrl($this->sanitizeFilters($this->filters, false)));
+    }
+
+    /**
+     * The records list with these filters (plus the chosen cities as its `city` filter); the search words, the name filters and this
+     * analysis (rows, columns, values: keys only) travel through the session token, so «جدول» brings the same analysis back.
+     */
+    private function recordsUrl(array $filters): string
+    {
+        $dataset = $this->dataset();
+        if ($this->cities !== [] && isset($dataset->filterable()['city'])) {
+            $filters['city'] = ['op' => 'in', 'values' => array_map('strval', $this->cities)];
+        }
+        $token = Str::random(16);
+        $kept = session(ExplorePage::HANDOFF_KEY, []);
+        $kept = is_array($kept) ? $kept : [];
+        $kept[$token] = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true),
+            'pivot' => $this->savedViewExtra()];
+        session([ExplorePage::HANDOFF_KEY => array_slice($kept, -ExplorePage::HANDOFF_KEEP, null, true)]);
+
+        return route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => $this->source, 'f' => $filters, 'h' => $token], fn ($v) => $v !== []));
     }
 
     /**
@@ -299,14 +544,7 @@ class PivotWorkbench extends Component
     /** @return array<string, string> W1: every field whose recorded / not recorded rows a value may count (never sensitive or a contact number) */
     private function countableFields(): array
     {
-        $out = [];
-        foreach ($this->dataset()->fields() as $key => $f) {
-            if (! $f->sensitive && ! $f->contact) {
-                $out[$key] = $f->label();
-            }
-        }
-
-        return $out;
+        return app(ReportItemEditor::class)->countableFields($this->dataset());
     }
 
     /** Types that may carry a share of the row, the column or the total. */
@@ -842,6 +1080,7 @@ class PivotWorkbench extends Component
         $this->datasetInstance = null;
         $this->cities = [];
         $this->search = '';
+        $this->askNote = '';
         $this->error = null;
         $this->filters = $this->textFilters = [];
         $this->editingFilter = null;
@@ -1162,17 +1401,13 @@ class PivotWorkbench extends Component
 
             return;
         }
-        $query = ['locale' => app()->getLocale(), 'ds' => $this->source, 'f' => $filters];
-        $private = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true)];
-        if ($private['search'] !== '' || $private['textFilters'] !== []) {
-            $token = Str::random(16);
-            $kept = session(ExplorePage::HANDOFF_KEY, []);
-            $kept = is_array($kept) ? $kept : [];
-            $kept[$token] = $private;
-            session([ExplorePage::HANDOFF_KEY => array_slice($kept, -ExplorePage::HANDOFF_KEEP, null, true)]);
-            $query['h'] = $token;
+        $cities = $this->cities;
+        if (isset($filters['city'])) {
+            $this->cities = []; // the cell's own cities (or the chosen ones) are in the filters already
         }
-        $this->redirect(route('explore.index', array_filter($query, fn ($v) => $v !== [])));
+        $url = $this->recordsUrl($filters);
+        $this->cities = $cities;
+        $this->redirect($url);
     }
 
     /**
@@ -1310,8 +1545,7 @@ class PivotWorkbench extends Component
         }
         $chartMeasure = $this->sortBy !== '' ? $this->sortBy : 'm1';
         $dims = $this->dimensions();
-        $listBar = $this->listBar((int) $this->filteredQuery()->toBase()->reorder()->count());
-        $listBar['filter_bar']['views'] = null; // the saved analyses have their own row
+        $filterBar = $this->filterBar();
         $types = $this->valueTypes();
         $countable = $this->countableFields();
         $fieldOptions = [];
@@ -1345,9 +1579,16 @@ class PivotWorkbench extends Component
             'charts' => $this->showChart ? array_map(fn ($i) => $table->chart($i, $chartMeasure), array_keys($table->slices)) : [],
             'chartMeasure' => $chartMeasure,
             'maxCols' => $maxCols,
-            'listBar' => $listBar,
-            'filterBar' => $this->filterBar(),
-            'canExport' => $this->canExport(),
+            'head' => [
+                'mode' => $this->showChart ? 'chart' : 'table', 'source' => $this->source, 'summary' => true,
+                'sources' => SmartSearch::sourceOptions($this->sources(), $this->source, true),
+                'chips' => $filterBar['chips'], 'search' => $this->search, 'askNote' => $this->askNote, 'placeholder' => __('smart.ask_placeholder'),
+                'cities' => $this->listBarCities(), 'chosen' => array_map('strval', $this->cities),
+                'total' => (int) $this->filteredQuery()->toBase()->reorder()->count(),
+                'filterBar' => $filterBar, 'views' => $filterBar['views'], 'saved' => SmartSearch::saved($this->account()),
+                'export' => $this->canExport() ? 'pivot' : null,
+            ],
+            'filterBar' => $filterBar,
             'reportMenu' => ExplorePage::reportMenuFor($this->account()),
             'percentable' => array_map(fn ($t) => self::percentable($t), array_combine($types, $types)),
             'fieldOptions' => $fieldOptions,

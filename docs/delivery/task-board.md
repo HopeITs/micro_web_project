@@ -478,7 +478,10 @@ Plan approved by the user: a field-panel pivot («تحليل») as a tab in each
 |---|---|
 | M1 shared pivot workbench, `/analyze` | built; local tests pass; not deployed |
 | M2 «القروض والأقساط»: one menu item; tabs loans, instalments, analyze; `search_loans` leaves the data page list; a number opens that section's list | built; local tests pass; checked locally on a synthetic database as administrator (Arabic 1440px; English 375px on the analyze tab; refused role by test only); not deployed; waiting for the user's look |
-| M3 analyze tab in projects, visits, people; central entry replaces the quick summary | not started |
+| M3 analyze tab in projects, visits, people; central entry replaces the quick summary | replaced by W4 |
+| W4 «البحث الذكي» (owner, 21 Dec 2026): menu «البيانات» renamed; one head shared by `/analyze` (جدول / رسم, PivotWorkbench) and `/explore` (سجلات, ExplorePage): source once, one box read by the ask parser into chips, «+ فلتر», cities, view switch, one download; «المحفوظة» (presets, 15 axes, finance views, own and shared saved views) and «حفظ» (save, update, rename, share, default, delete, «أضف إلى مكتبي»); `/analyze?view=ID` opens the view; the finance analysis tab, the quick summary and `/statistics` redirect to it; «تحليل» buttons on loans, instalments, families, people, Kobo visits and the visit schedule; the report editor takes median and recorded / not recorded values | built; local tests pass; not checked in a browser; not deployed |
 | M4 ready reports per section | not started; the tab is not shown until then |
 
 Known limits of M1: no quarter grouping and no number bands in the panel; filters are lost on reload; a saved multi-value analysis opened in the old quick summary keeps only its first row and value (goes away with M3).
+
+W4 notes: the menu item still opens the records (`/explore`, the projects list staff use daily); the box searches on Enter (no longer while typing); the «how is this calculated» panel stays on the records only; the ReportSummary component remains in code (no route) until its tests are retired.

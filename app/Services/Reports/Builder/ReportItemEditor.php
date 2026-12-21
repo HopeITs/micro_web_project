@@ -120,10 +120,44 @@ final class ReportItemEditor
         ]));
     }
 
+    /**
+     * W4: every value a table may show, as the analysis workbench offers them: the measures above, the median of a number or money
+     * field and the counts of rows where a field is recorded / not recorded.
+     *
+     * @return list<string>
+     */
+    public function tableTypes(Dataset $dataset): array
+    {
+        return [...$this->measureTypes($dataset), ...($this->measureFields($dataset) === [] ? [] : ReportSpec::STAT_MEASURES), ...ReportSpec::VALUE_COUNTS];
+    }
+
+    /** @return array<string, string>|null the fields a value type reads (null: a count of rows, no field) */
+    public function fieldsFor(Dataset $dataset, string $type): ?array
+    {
+        return match (true) {
+            in_array($type, [...ReportSpec::FIELD_MEASURES, ...ReportSpec::STAT_MEASURES], true) => $this->measureFields($dataset),
+            in_array($type, ReportSpec::VALUE_COUNTS, true) => $this->countableFields($dataset),
+            default => null,
+        };
+    }
+
+    /** @return array<string, string> W4: every field whose recorded / not recorded rows a value may count (never sensitive or a contact number) */
+    public function countableFields(Dataset $dataset): array
+    {
+        $out = [];
+        foreach ($dataset->fields() as $key => $f) {
+            if (! $f->sensitive && ! $f->contact) {
+                $out[$key] = $f->label();
+            }
+        }
+
+        return $out;
+    }
+
     /** Types that may carry a share of the row, the column or the total. */
     public static function percentable(string $type): bool
     {
-        return in_array($type, ['count', 'distinct', 'sum', ...ReportSpec::KEY_MEASURES], true);
+        return in_array($type, ['count', 'distinct', 'sum', ...ReportSpec::KEY_MEASURES, ...ReportSpec::VALUE_COUNTS], true);
     }
 
     /**
@@ -502,13 +536,13 @@ final class ReportItemEditor
         if (count(array_unique($levelFields)) !== count($levelFields)) {
             $this->refuse(__('reports_page.edit_same_field_levels'));
         }
-        $types = $this->measureTypes($dataset);
-        $measureFields = $this->measureFields($dataset);
+        $types = $this->tableTypes($dataset);
         $measures = [];
         foreach (array_values((array) ($draft['measures'] ?? [])) as $m) {
             $type = (string) ($m['type'] ?? '');
             $field = (string) ($m['field'] ?? '');
-            if (! in_array($type, $types, true) || (in_array($type, ReportSpec::FIELD_MEASURES, true) ? ! isset($measureFields[$field]) : $field !== '')) {
+            $fields = $this->fieldsFor($dataset, $type);
+            if (! in_array($type, $types, true) || ($fields !== null ? ! isset($fields[$field]) : $field !== '')) {
                 $this->refuse(__('reports_page.edit_not_allowed'));
             }
             $percent = (string) ($m['percent'] ?? '');

@@ -1,7 +1,8 @@
 {{--
     M1 «تحليل» (App\Livewire\PivotWorkbench): the field panel (Rows, Columns, Values, Filters) beside the pivot table. Every chip moves by
     drag (pivotBox in resources/js/app.js, SortableJS) and by its own buttons, so the keyboard and a phone do everything without dragging.
-    The shared list bar (search, cities, filters drawer) and the saved-views row are the lists' own components.
+    W4: the head (source, the one box and its chips, cities, view switch, saved, save, download) is «البحث الذكي»'s own, shared with the
+    records (smart-search/head); the Filters box holds the AND / OR conditions, the simple filters being the head's chips.
 --}}
 @php
     $usedFields = [...array_column($rowFields, 'field'), ...($columnField !== null ? [$columnField['field']] : [])];
@@ -22,34 +23,10 @@
             array_filter($dims, fn ($f, $key) => ! in_array($key, $usedFields, true), ARRAY_FILTER_USE_BOTH));
     };@endphp
 <div class="hc-data hc-pivot" data-pivot="{{ $this->getId() }}">
-    <div class="hc-data-head">
-        <div class="hc-pivot-title">
-            <h2 class="hc-pivot-h">{{ __('pivot.title') }}</h2>
-            @if(count($sources) > 1)
-                <label class="hc-field hc-pivot-source"><span class="hc-label">{{ __('pivot.source') }}</span>
-                    <select class="hc-select" x-data x-on:change="$wire.setSource($el.value)" data-source>
-                        @foreach($sources as $key => $label)<option value="{{ $key }}" @selected($key === $source)>{{ $label }}</option>@endforeach
-                    </select>
-                </label>
-            @else
-                <span class="hc-hint">{{ $dataset->label() }}</span>
-            @endif
-        </div>
-        <div class="hc-data-actions">
-            @include('explore.partials.add-to-report')
-            @if($canExport)
-                <x-hc.button variant="secondary" size="sm" icon="download" wire:click="exportPivot('xlsx')" data-export="pivot">{{ __('pivot.export') }}</x-hc.button>
-            @endif
-        </div>
-    </div>
-
-    <x-hc.card :flush="true" class="hc-data-card">
-        <x-hc.list-bar :bar="$listBar" :export="false"/>
-        <x-hc.filter-bar :bar="$filterBar" :views-only="true" class="hc-summary-views"/>
-        @if($error)
-            <x-hc.alert type="warning" class="hc-data-error">{{ $error }}</x-hc.alert>
-        @endif
-    </x-hc.card>
+    @include('smart-search.head')
+    @if($error)
+        <x-hc.alert type="warning" class="hc-data-error">{{ $error }}</x-hc.alert>
+    @endif
 
     <div class="hc-pivot-layout">
         {{-- The field panel: on a phone it comes first, above the table. --}}
@@ -165,27 +142,12 @@
                 </ul>
             </section>
 
-            {{-- Filters: the shared filter bar's chips and menu; the editor opens in the list bar's drawer. --}}
+            {{-- Filters: the AND / OR conditions (the simple filters are the head's chips, so they are not drawn twice). --}}
             <section class="hc-pivot-box" aria-labelledby="pv-filters-{{ $this->getId() }}">
                 <header>
                     <h3 id="pv-filters-{{ $this->getId() }}">{{ __('pivot.filters') }}</h3>
-                    <span class="hc-hint">{{ __('pivot.filters_hint') }}</span>
-                    @include('livewire.partials.pivot-add', ['box' => 'filters', 'items' => collect($filterBar['menu'])->mapWithKeys(fn ($m) => [$m['key'] => $m['label']])->all()])
+                    <span class="hc-hint">{{ __('smart.filters_box_hint') }}</span>
                 </header>
-                <ul class="hc-pivot-list" x-data="pivotBox('filters', 'pivot-dims')" data-box="filters">
-                    @forelse($filterBar['chips'] as $chip)
-                        <li class="hc-pivot-item is-filter" wire:key="pv-filter-{{ $chip['key'] }}">
-                            <button type="button" class="hc-pivot-name hc-pivot-link" x-on:click="window.dispatchEvent(new CustomEvent('hc-open-filters')); $wire.openFilter({{ \Illuminate\Support\Js::from($chip['key']) }})">
-                                <strong>{{ $chip['label'] }}:</strong> {{ $chip['summary'] }}
-                            </button>
-                            <span class="hc-pivot-tools">
-                                <button type="button" wire:click="removeFilter({{ \Illuminate\Support\Js::from($chip['key']) }})" aria-label="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}" title="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}"><x-hc.icon name="x" :size="14"/></button>
-                            </span>
-                        </li>
-                    @empty
-                        <li class="hc-pivot-empty">{{ __('pivot.no_filters') }}</li>
-                    @endforelse
-                </ul>
                 @include('livewire.partials.pivot-conditions')
             </section>
 
@@ -209,12 +171,13 @@
                         @foreach(\App\Services\Reports\ReportResult::TOPS as $n)<option value="{{ $n }}" @selected($top === $n)>{{ $n === 0 ? __('pivot.top_all') : __('pivot.top_n', ['count' => $n]) }}</option>@endforeach
                     </select>
                 </x-hc.field>
+                @if($showChart)
                 <div class="hc-chips" role="group" aria-label="{{ __('pivot.chart') }}">
-                    <button type="button" class="hc-chip" @if($showChart) wire:click="toggleChart" @endif aria-pressed="{{ $showChart ? 'false' : 'true' }}" data-chart-type="none">{{ __('pivot.chart_none') }}</button>
                     @foreach(\App\Livewire\PivotWorkbench::CHART_TYPES as $kind)
                         <button type="button" class="hc-chip" wire:click="setChartType('{{ $kind }}')" aria-pressed="{{ $showChart && $chartType === $kind ? 'true' : 'false' }}" data-chart-type="{{ $kind }}"><x-hc.icon name="chart" :size="15"/>{{ __('pivot.chart_'.$kind) }}</button>
                     @endforeach
                 </div>
+                @endif
             </div>
 
             @if($table->isEmpty())

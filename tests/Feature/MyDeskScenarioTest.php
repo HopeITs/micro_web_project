@@ -244,7 +244,7 @@ class MyDeskScenarioTest extends TestCase
         $this->assertNotNull($report);
         $this->assertNotEmpty($report['rows']);
         $this->assertLessThanOrEqual(5, count($report['rows']));
-        $this->assertStringContainsString('/reports/summary?', $report['href']);
+        $this->assertStringContainsString('/analyze?', $report['href']);
 
         // The other account sees only what it owns.
         $this->as('financial');

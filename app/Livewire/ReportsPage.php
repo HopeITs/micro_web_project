@@ -907,10 +907,13 @@ class ReportsPage extends Component
             $this->draft = $this->editor()->withField($this->draft, $m[1], $dataset);
         } elseif (preg_match('/\A((?:entries|measures)\.\d+)\.type\z/', (string) $key, $m) === 1 && is_array(Arr::get($this->draft, $m[1]))) {
             $measure = Arr::get($this->draft, $m[1]);
-            if (! in_array($measure['type'], ReportSpec::FIELD_MEASURES, true)) {
+            // W4: the median reads a number field, recorded / not recorded any field (the table only; the numbers keep their own types).
+            $fields = str_starts_with($m[1], 'measures.') ? $this->editor()->fieldsFor($dataset, (string) $measure['type'])
+                : (in_array($measure['type'], ReportSpec::FIELD_MEASURES, true) ? $this->editor()->measureFields($dataset) : null);
+            if ($fields === null) {
                 $measure['field'] = '';
-            } elseif ($measure['field'] === '') {
-                $measure['field'] = (string) array_key_first($this->editor()->measureFields($dataset));
+            } elseif (! isset($fields[$measure['field']])) {
+                $measure['field'] = (string) array_key_first($fields);
             }
             if (array_key_exists('percent', $measure) && ! ReportItemEditor::percentable($measure['type'])) {
                 $measure['percent'] = '';
@@ -1523,6 +1526,9 @@ class ReportsPage extends Component
                 'fields' => $editor->dimensionFields($dataset),
                 'types' => $editor->measureTypes($dataset),
                 'measureFields' => $editor->measureFields($dataset),
+                // W4: a table's values (median, recorded / not recorded too) and the fields each reads.
+                'tableTypes' => $tableTypes = $editor->tableTypes($dataset),
+                'typeFields' => array_filter(array_combine($tableTypes, array_map(fn ($t) => $editor->fieldsFor($dataset, $t), $tableTypes)), fn ($f) => $f !== null),
                 'conditionFields' => $editor->conditionFields($dataset),
                 'relations' => $editor->relations($account, $dataset),
                 'values' => $values,
@@ -1538,6 +1544,8 @@ class ReportsPage extends Component
             'fields' => $main['fields'] ?? [],
             'types' => $main['types'] ?? [],
             'measureFields' => $main['measureFields'] ?? [],
+            'tableTypes' => $main['tableTypes'] ?? [],
+            'typeFields' => $main['typeFields'] ?? [],
         ];
     }
 

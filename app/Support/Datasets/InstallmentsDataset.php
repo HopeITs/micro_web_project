@@ -141,7 +141,7 @@ final class InstallmentsDataset extends Dataset
             new Field('status', 'finance.payments.columns.status', 'enum', $status, sortable: false, groupable: true,
                 options: fn () => ['paid' => __('finance.installments.paid'), 'overdue' => __('finance.installments.overdue'), 'unpaid' => __('finance.installments.not_paid')],
                 cell: fn (object $row) => ['badge' => true, 'tone' => ['paid' => 'ok', 'overdue' => 'danger'][$row->col_status] ?? 'wait']),
-            new Field('received_on', 'finance.payments.columns.received', 'date', 'loan_installments.received_on',
+            new Field('received_on', 'finance.payments.columns.received', 'date', 'loan_installments.received_on', groupable: true, // W4: «المحصَّل حسب الشهر»
                 cell: fn (object $row) => $row->row_paid ? [] : ['text' => '', 'export' => null]),
             new Field('paid_amount', 'hc.paid_amount', 'money', 'CASE WHEN loan_installments.is_paid = 1 THEN loan_installments.amount ELSE 0 END', sortable: false, aggregatable: true),
             new Field('loan_amount', 'finance.payments.columns.loan_amount', 'money', 'l.amount', aggregatable: true),

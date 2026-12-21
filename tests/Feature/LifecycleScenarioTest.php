@@ -95,10 +95,8 @@ class LifecycleScenarioTest extends TestCase
         $this->assertSame($volunteer, (string) DB::table('projects')->where('id', $project->id)->value('responsible_account_id'));
         $this->assertSame('Under Review', $this->current($project->id));
         $this->assertSame(1, DB::table('project_state_history')->where('project_id', $project->id)->where('is_current', true)->count());
-        // Every staff role of the city is told, guests are not.
-        $guest = WebAccount::where('username', 'role.guest')->value('id');
-        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->count());
-        $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('account_id', $guest)->count());
+        // State changes are not notices (owner, 21 December 2026); the desk card lists them.
+        $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->count());
         $event = DB::table('account_audit_events')->where('event_type', 'lifecycle.transitioned')->latest('id')->first();
         $this->assertStringContainsString('قيد الدراسة', (string) $event->details);
 
@@ -146,9 +144,8 @@ class LifecycleScenarioTest extends TestCase
             ->set('change.state_id', (string) $this->state('Withdrew'))->set('change.reason_id', $reason)->call('changeState')->assertHasNoErrors();
         $this->assertSame('Withdrew', $this->current($project->id));
         $this->assertNull(DB::table('projects')->where('id', $project->id)->value('donor_id'));
-        // The earlier notices are cleared; the "state changed" notice is then sent, unseen, as the desktop did.
-        $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', '<>', 'state')->where('seen', false)->count());
-        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->where('seen', false)->count());
+        // The earlier notices are cleared and no new one is sent.
+        $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('seen', false)->count());
         $this->assertSame((int) $reason, (int) DB::table('project_state_history')->where('project_id', $project->id)->where('is_current', true)->value('state_reason_id'));
     }
 
@@ -290,14 +287,12 @@ class LifecycleScenarioTest extends TestCase
         $donor = (int) DB::table('donors')->orderBy('id')->value('id');
         Livewire::test(ProjectLifecycle::class, ['projectId' => $project->id])
             ->set('change.state_id', (string) $this->state('Accepted'))->set('change.donor_id', (string) $donor)->call('changeState')->assertHasNoErrors();
-        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->count());
 
         Livewire::test(ProjectLifecycle::class, ['projectId' => $project->id])->assertSee(__('lifecycle.undo.button', ['state' => 'قيد الدراسة'], 'ar'))
             ->call('undoLast')->assertHasNoErrors()->assertRedirect();
         $this->assertSame('Under Review', $this->current($project->id));
         $this->assertNull(DB::table('projects')->where('id', $project->id)->value('donor_id'), 'The donor goes back to what it was.');
         $this->assertSame(0, DB::table('project_tasks')->where('project_id', $project->id)->whereNull('deleted_at')->count());
-        $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->count());
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'lifecycle.undone')->where('subject_id', $project->id)->exists());
         // Nothing more to undo: the earlier state was not a manager's change.
         $this->assertNull(Livewire::test(ProjectLifecycle::class, ['projectId' => $project->id])->viewData('panel')['undo']);

@@ -37,6 +37,18 @@ class MyDeskArrangementTest extends TestCase
         return array_column(array_filter(app(DeskArrangement::class)->layout($account), fn ($item) => ! $item['hidden']), 'key');
     }
 
+    public function test_the_state_changes_card_lists_the_last_week_only(): void
+    {
+        $this->as('administrator');
+        DB::table('project_state_history')->update(['changed_on' => now()->subDays(30)->toDateString()]);
+        // Through the page: its middleware sets the account's cities.
+        $this->get('/ar')->assertOk()->assertSee(__('desk.card.states'))->assertSee(__('desk.states_empty', ['days' => 7]));
+        $row = DB::table('project_state_history')->where('is_current', true)->whereNull('deleted_at')->first();
+        DB::table('project_state_history')->where('id', $row->id)->update(['changed_on' => now()->toDateString(),
+            'project_state_id' => DB::table('project_states')->where('name_en', 'Accepted')->value('id')]);
+        $this->get('/ar')->assertDontSee(__('desk.states_empty', ['days' => 7]))->assertSee('wire:key="state-'.$row->project_id.'"', false);
+    }
+
     public function test_hiding_moving_and_presets_are_saved_per_account(): void
     {
         $other = WebAccount::where('username', 'role.financial')->firstOrFail();
@@ -47,11 +59,11 @@ class MyDeskArrangementTest extends TestCase
         $page = Livewire::test(MyDesk::class)->call('edit')->assertSeeHtml('data-desk-preset="work"')
             ->call('hide', 'cities')->assertSeeHtml('data-desk-show="cities"')->assertDontSee(__('hc.collected'))
             ->call('move', 'facts', -1);
-        $this->assertSame(['facts', 'waiting', 'files', 'agenda', 'recent'], $this->shown($me));
+        $this->assertSame(['waiting', 'facts', 'states', 'files', 'agenda', 'recent'], $this->shown($me));
         $this->assertSame(DeskArrangement::CARDS, $this->shown($other));
 
         $page->call('reorder', ['recent', 'waiting', 'nonsense', 'facts']);
-        $this->assertSame(['recent', 'waiting', 'facts', 'files', 'agenda'], $this->shown($me));
+        $this->assertSame(['recent', 'waiting', 'facts', 'states', 'files', 'agenda'], $this->shown($me));
 
         $page->call('preset', 'numbers');
         $this->assertSame(['facts', 'cities'], $this->shown($me));

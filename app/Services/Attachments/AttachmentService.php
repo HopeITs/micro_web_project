@@ -9,7 +9,6 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\People\PeopleService;
-use App\Services\Staff\ProjectNotices;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Database\Query\Builder;
@@ -43,7 +42,7 @@ final class AttachmentService
     /** The clearance paper ("براءة ذمة"): adding it to a Financed project moves the project to Finished (owner decision, 1 Dec 2026). */
     public const CLEARANCE = 'Clearance';
 
-    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private LifecycleService $lifecycle, private ProjectNotices $projectNotices) {}
+    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private LifecycleService $lifecycle) {}
 
     // ---------------------------------------------------------------- access
 
@@ -469,7 +468,6 @@ final class AttachmentService
             return [];
         }
         $state = DB::table('project_states')->where('name_en', LifecycleService::FINISHED)->first();
-        $state !== null && $this->projectNotices->stateChanged($owner, $state, $account->id);
 
         return [['field' => 'state', 'before' => $current->state_ar, 'after' => $state?->name_ar]];
     }

@@ -144,7 +144,7 @@ class FinanceScenarioTest extends TestCase
         [$paper] = app(AttachmentService::class)->upload($legal, 'project', $project->id, $type, [UploadedFile::fake()->createWithContent('clearance.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")]);
         $this->assertSame('Finished', $this->current($project->id));
         $this->assertSame(1, DB::table('project_state_history')->where('project_id', $project->id)->whereIn('project_state_id', DB::table('project_states')->where('name_en', 'Finished')->select('id'))->count());
-        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->where('body', 'like', '%منتهي%')->count());
+        $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->count());
         $this->assertStringContainsString('"field":"state"', (string) DB::table('account_audit_events')->where('event_type', 'attachments.uploaded')->latest('id')->value('details'));
 
         // Complete instalments, Finished, the notice and the paper: no note. A loan with no instalment amount and nothing left to pay is complete too.

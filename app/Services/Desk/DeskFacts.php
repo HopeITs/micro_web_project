@@ -82,6 +82,27 @@ final class DeskFacts
         return Project::with(['city', 'projectApplicants.person'])->orderByDesc('request_date')->limit(6)->get();
     }
 
+    /** The state changes of the last days shown on the desk. */
+    public const STATE_DAYS = 7;
+
+    /**
+     * Newest first; a new application (Waiting) is in "latest applications", not here.
+     *
+     * @return Collection<int, Project> each with its new state (`state_en`, `state_name`) and `changed_on`
+     */
+    public function stateChanges(): Collection
+    {
+        $changes = $this->currentStates()->join('projects as p', 'p.id', '=', 'h.project_id')->whereNull('p.deleted_at')
+            ->where('h.changed_on', '>=', now()->subDays(self::STATE_DAYS - 1)->toDateString())->where('s.name_en', '<>', 'Waiting')
+            ->orderByDesc('h.changed_on')->orderByDesc('h.id')->limit(10)->get(['h.project_id', 'h.changed_on', 's.name_en', 's.name_ar']);
+        $projects = Project::with(['city', 'projectApplicants.person'])->whereIn('id', $changes->pluck('project_id'))->get()->keyBy('id');
+
+        return $changes->map(fn ($change) => $projects->get($change->project_id)
+            ?->setAttribute('state_en', $change->name_en)
+            ->setAttribute('state_name', app()->isLocale('en') ? $change->name_en : $change->name_ar)
+            ->setAttribute('changed_on', substr((string) $change->changed_on, 0, 10)))->filter()->values();
+    }
+
     /** @return array<int, Project> the followed projects by id, each with its current state */
     public function followed(array $ids): array
     {

@@ -17,7 +17,7 @@ return [
     ],
     // M4.8
     'undo' => [
-        'button' => 'Undo the last change (back to «:state»)', 'confirm' => 'The project goes back to «:state», and the tasks and unread notices the change created are removed. Continue?',
+        'button' => 'Undo the last change (back to «:state»)', 'confirm' => 'The project goes back to «:state», and the tasks the change created are removed. Continue?',
         'hint' => 'Only for your last change made today.', 'done' => 'The last state change was undone.',
         'tasks_started' => 'Acceptance cannot be undone once its follow-up tasks have started.', 'not_possible' => 'There is no change to undo.',
     ],

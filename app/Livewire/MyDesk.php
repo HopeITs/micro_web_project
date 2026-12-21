@@ -95,6 +95,7 @@ class MyDesk extends Component
             'hidden' => $hidden,
             'overview' => in_array('facts', $shown, true) ? $facts->overview() : null,
             'cities' => in_array('cities', $shown, true) ? $facts->cities() : null,
+            'states' => in_array('states', $shown, true) ? $facts->stateChanges() : null,
             'recent' => in_array('recent', $shown, true) ? $facts->recent() : null,
             'files' => in_array('files', $shown, true) ? app(FollowPath::class)->files($account, $this->allFiles ?? true) : null,
             // X13.2: the account's activities of the coming week and the late ones.

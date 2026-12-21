@@ -165,6 +165,20 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertSame('draft', DB::table('profession_meetings')->where('id', $meeting->id)->value('record_state'));
     }
 
+    public function test_the_specialization_boxes_suggest_the_stored_specializations(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        DB::table('projects')->where('id', $project->id)->update(['speciality' => '  تصليح موبايلات ']);
+        DB::table('projects')->where('id', '<>', $project->id)->limit(2)->update(['speciality' => '—']);
+        $suggested = app(ProfessionMeetingService::class)->specialities();
+        $this->assertContains('تصليح موبايلات', $suggested, 'Stored values are trimmed.');
+        $this->assertNotContains('—', $suggested, 'Dash-only values are not suggested.');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => (int) $project->city_id])
+            ->assertSeeHtml('<script type="application/json" id="meeting-specialities">')->assertSeeHtml('x-data="meetingSuggest(')
+            ->assertViewHas('specialities', fn (array $values) => in_array('تصليح موبايلات', $values, true));
+    }
+
     public function test_eligibility_check_and_unknown_project_numbers(): void
     {
         $this->as('role.data-entry');

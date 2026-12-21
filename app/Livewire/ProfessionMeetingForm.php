@@ -260,6 +260,7 @@ class ProfessionMeetingForm extends Component
             // The table follows its search box; the project-number suggestions above keep the unsearched list.
             'eligible' => trim($this->beneficiarySearch) === '' ? $beneficiaries : $service->beneficiaries($account, $this->city, $careerIds, mb_substr($this->beneficiarySearch, 0, 100)),
             'answered' => $this->answeredQuestions($service->catalog()),
+            'specialities' => $canManage ? $service->specialities() : [],
         ]);
     }
 

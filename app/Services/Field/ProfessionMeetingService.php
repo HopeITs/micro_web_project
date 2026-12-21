@@ -179,6 +179,28 @@ final class ProfessionMeetingService
     }
 
     /** Professions for the selector, with the sub-category name. */
+    /**
+     * The specializations already stored, for the form's autocomplete: from the projects and from earlier meetings
+     * (attendees, survey participants and equipment rows), most used first. Blank, dash-only and deleted values are left out.
+     *
+     * @return list<string>
+     */
+    public function specialities(int $limit = 500): array
+    {
+        $sources = [['projects', 'speciality'], ['profession_meeting_attendees', 'speciality'], ['profession_meeting_participants', 'speciality'], ['profession_meeting_equipment', 'specialization']];
+        $union = null;
+        foreach ($sources as [$table, $column]) {
+            $part = DB::table($table)->selectRaw("TRIM({$column}) as value")->whereNull('deleted_at')->whereNotNull($column)->whereRaw("TRIM({$column}) <> ''");
+            $union = $union === null ? $part : $union->unionAll($part);
+        }
+
+        return DB::query()->fromSub($union, 'u')->selectRaw('value, COUNT(*) as uses')->groupBy('value')
+            ->orderByDesc('uses')->orderBy('value')->limit($limit)->pluck('value')
+            ->map(fn ($value) => (string) $value)
+            ->reject(fn (string $value) => preg_match('/^[\p{Pd}\s.]+$/u', $value) === 1)
+            ->values()->all();
+    }
+
     public function careers(): Collection
     {
         return DB::table('careers as c')->leftJoin('project_subcategories as s', 's.id', '=', 'c.project_subcategory_id')->where('c.is_active', 1)->orderBy('c.sort_order')->orderBy('c.id')

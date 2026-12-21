@@ -140,6 +140,8 @@
         </div>
     </dialog>
     <span class="sr-only" role="status" x-text="saveMessage"></span>
+    {{-- Suggestions for every specialization box: the values already stored in projects and earlier meetings. --}}
+    <script type="application/json" id="meeting-specialities">@json($specialities)</script>
     <template x-teleport="body">
         <div class="hc-meeting-save-toast" x-show="saveMessage" x-cloak aria-hidden="true"
             x-bind:style="saveMessageY === null ? {} : { '--meeting-toast-y': saveMessageY + 'px' }">
@@ -332,7 +334,7 @@
                 @elseif($q->answer_type === 'equipment_table')
                     @foreach($state['equipment'] ?? [] as $i => $row)
                         <div class="hc-toolbar hc-meeting-table-row" style="padding:4px 0;gap:8px;align-items:center" wire:key="equip-{{ $i }}">
-                            <input class="hc-input" style="width:12rem" placeholder="{{ __('field.meeting.spec') }}" wire:model.blur="state.equipment.{{ $i }}.spec" @disabled($dis)>
+                            @include('livewire.partials.meeting-speciality-input', ['path' => 'equipment.'.$i.'.spec', 'placeholder' => __('field.meeting.spec'), 'width' => '12rem'])
                             <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.items') }}" wire:model.blur="state.equipment.{{ $i }}.items" @disabled($dis)>
                             @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('equipment', {{ $i }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
                         </div>
@@ -350,10 +352,10 @@
                     @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('challenges')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
                 @elseif($q->answer_type === 'participant_table')
                     @foreach($state['part'][$q->id] ?? [] as $i => $row)
-                        <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="part-{{ $q->id }}-{{ $i }}">
+                        <div class="hc-toolbar hc-meeting-person-row" wire:key="part-{{ $q->id }}-{{ $i }}">
                             @include('livewire.partials.meeting-project-input', ['path' => 'part.'.$q->id.'.'.$i])
-                            <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.name" @disabled($dis)>
-                            <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.speciality" @disabled($dis)>
+                            <input class="hc-input hc-meeting-person-name" placeholder="{{ __('field.meeting.name') }}" aria-label="{{ __('field.meeting.name') }}" wire:model.blur="state.part.{{ $q->id }}.{{ $i }}.name" @disabled($dis)>
+                            @include('livewire.partials.meeting-speciality-input', ['path' => 'part.'.$q->id.'.'.$i.'.speciality', 'placeholder' => __('field.meeting.speciality'), 'width' => 'auto'])
                             @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('part', {{ $i }}, {{ $q->id }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
                         </div>
                     @endforeach
@@ -380,10 +382,10 @@
         <h2 class="hc-h2">{{ __('field.meeting.attendees') }}</h2>
         <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong></p>
         @foreach($state['attendees'] ?? [] as $i => $row)
-            <div class="hc-toolbar hc-meeting-attendee-row" style="padding:4px 0;gap:8px;align-items:center;flex-wrap:wrap" wire:key="att-{{ $i }}">
+            <div class="hc-toolbar hc-meeting-attendee-row hc-meeting-person-row" wire:key="att-{{ $i }}">
                 @include('livewire.partials.meeting-project-input', ['path' => 'attendees.'.$i])
-                <input class="hc-input" style="flex:1;min-width:10rem" placeholder="{{ __('field.meeting.name') }}" wire:model.blur="state.attendees.{{ $i }}.name" @disabled($dis)>
-                <input class="hc-input" style="width:11rem" placeholder="{{ __('field.meeting.speciality') }}" wire:model.blur="state.attendees.{{ $i }}.speciality" @disabled($dis)>
+                <input class="hc-input hc-meeting-person-name" placeholder="{{ __('field.meeting.name') }}" aria-label="{{ __('field.meeting.name') }}" wire:model.blur="state.attendees.{{ $i }}.name" @disabled($dis)>
+                @include('livewire.partials.meeting-speciality-input', ['path' => 'attendees.'.$i.'.speciality', 'placeholder' => __('field.meeting.speciality'), 'width' => 'auto'])
                 @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="x" data-confirm-message="{{ __('people.confirm_delete_row') }}" data-confirm-label="{{ __('field.meeting.confirm_delete_row_action') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.removeRow('attendees', {{ $i }}), $el.dataset.confirmLabel)" aria-label="{{ __('field.meeting.remove') }}"/>@endif
             </div>
         @endforeach
@@ -407,10 +409,10 @@
             {{-- Sorting in the browser only while every match is on the page. --}}
             @php($attendeeProjects = collect($state['attendees'] ?? [])->pluck('project')->map(fn ($project) => strtoupper(trim((string) $project)))->flip())
             <div class="hc-table-wrap hc-stack-on-phone" @if($eligible->isEmpty()) hidden @endif><table class="hc-table" data-smart="{{ $cut ? 'off' : 'sort' }}">
-                <thead><tr><th>{{ __('field.meeting.project') }}</th><th>{{ __('field.meeting.name') }}</th><th>{{ __('staff.tasks.state') }}</th><th>{{ __('field.meeting.funded') }}</th><th></th></tr></thead>
+                <thead><tr><th>{{ __('field.meeting.project') }}</th><th>{{ __('field.meeting.name') }}</th><th>{{ __('staff.tasks.state') }}</th><th></th></tr></thead>
                 <tbody>@foreach($eligible as $b)
                     @php($added = $attendeeProjects->has(strtoupper($b->project)))
-                    <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="num ltr" data-label="{{ __('field.meeting.project') }}">{{ $b->project }}</td><td data-label="{{ __('field.meeting.name') }}">{{ $b->name ?: '—' }}</td><td data-label="{{ __('staff.tasks.state') }}">{{ $b->state }}</td><td data-label="{{ __('field.meeting.funded') }}">{{ $b->funded ? __('field.meeting.yes') : __('field.meeting.no') }}</td>
+                    <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="num ltr" data-label="{{ __('field.meeting.project') }}">{{ $b->project }}</td><td data-label="{{ __('field.meeting.name') }}">{{ $b->name ?: '—' }}</td><td data-label="{{ __('staff.tasks.state') }}">{{ $b->state }}</td>
                         <td class="hc-stack-action">
                             @if($added)
                                 <x-hc.badge icon="check">{{ __('field.meeting.attendee_added') }}</x-hc.badge>

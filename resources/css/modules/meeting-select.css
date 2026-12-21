@@ -822,3 +822,129 @@
         min-height: 44px;
     }
 }
+
+/* Specialization suggestions: the app's own list instead of the browser's, matched part marked. */
+.hc-suggest {
+    position: relative;
+    max-width: 100%;
+}
+
+.hc-suggest > .hc-input {
+    width: 100%;
+}
+
+.hc-suggest-list {
+    position: absolute;
+    z-index: 22;
+    inset-block-start: calc(100% + 4px);
+    inset-inline-start: 0;
+    width: max(100%, min(18rem, calc(100vw - 48px)));
+    max-height: 288px;
+    overflow: auto;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-lg, var(--shadow));
+}
+
+.hc-suggest-list.is-flipped {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+
+.hc-suggest-list > li > button {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    unicode-bidi: plaintext;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+/* Latin values line up with the Arabic ones on the page's side. */
+[dir="rtl"] .hc-suggest-list > li > button {
+    text-align: right;
+}
+
+.hc-suggest-list > li[aria-selected="true"] > button {
+    background: var(--brand-soft);
+}
+
+.hc-suggest-list mark {
+    padding: 0;
+    background: transparent;
+    color: var(--brand);
+    font-weight: 700;
+}
+
+@media (pointer: coarse) {
+    .hc-suggest-list > li > button {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 639px) {
+    .hc-suggest {
+        flex: 1 1 10rem;
+    }
+}
+
+/* Attendee and participant rows: project number, then name and specialization sharing the width almost evenly. */
+.hc-toolbar.hc-meeting-person-row {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1.15fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.hc-meeting-person-row > .hc-meeting-project-picker,
+.hc-meeting-person-row > .hc-suggest {
+    width: auto;
+    min-width: 0;
+}
+
+.hc-meeting-person-row > .hc-meeting-person-name {
+    width: 100%;
+    min-width: 0;
+}
+
+/* Phones: number and remove on the first line, then the name, then the specialization, each full width. */
+@media (max-width: 639px) {
+    .hc-toolbar.hc-meeting-person-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding-block: 10px;
+    }
+
+    .hc-meeting-person-row > .hc-meeting-project-picker {
+        grid-column: 1;
+        grid-row: 1;
+        width: 100%;
+        max-width: none;
+    }
+
+    .hc-meeting-person-row > .hc-btn {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .hc-meeting-person-row > .hc-meeting-person-name,
+    .hc-meeting-person-row > .hc-suggest {
+        grid-column: 1 / -1;
+    }
+
+    .hc-meeting-person-row + .hc-meeting-person-row {
+        border-block-start: 1px solid var(--line);
+    }
+}

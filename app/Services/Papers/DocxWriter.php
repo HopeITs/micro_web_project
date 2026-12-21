@@ -7,24 +7,26 @@ namespace App\Services\Papers;
 use ZipArchive;
 
 /**
- * A minimal Word (.docx) writer for the printed papers: headings, labelled lines, bordered tables, ticked lines; right-to-left in Arabic.
- * No library: a .docx is a zip of a few XML parts, and the papers need nothing more. Text is escaped; nothing is ever read from the user's
- * input as markup.
+ * Writes editable Word documents using the official paper layout.
  */
 final class DocxWriter
 {
     private string $body = '';
 
+    private const PAGE_WIDTH = 10546; // A4 with 12 mm margins on each side, in twips.
+
     public function __construct(private bool $rtl) {}
 
     private static function esc(string $text): string
     {
-        return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8');
     }
 
-    private function run(string $text, bool $bold = false, int $size = 22): string
+    private function run(string $text, bool $bold = false, int $size = 18, string $color = '231F20', ?bool $rtl = null): string
     {
-        $rpr = ($bold ? '<w:b/><w:bCs/>' : '').'<w:sz w:val="'.$size.'"/><w:szCs w:val="'.$size.'"/>'.($this->rtl ? '<w:rtl/>' : '');
+        $rpr = '<w:rFonts w:ascii="Somar Sans" w:hAnsi="Somar Sans" w:cs="Somar Sans"/>'
+            .($bold ? '<w:b/><w:bCs/>' : '').'<w:color w:val="'.$color.'"/><w:sz w:val="'.$size.'"/><w:szCs w:val="'.$size.'"/>'
+            .(($rtl ?? $this->rtl) ? '<w:rtl/>' : '');
         $out = '';
         foreach (preg_split('/\R/u', $text) as $i => $line) {
             $out .= '<w:r><w:rPr>'.$rpr.'</w:rPr>'.($i > 0 ? '<w:br/>' : '').'<w:t xml:space="preserve">'.self::esc($line).'</w:t></w:r>';
@@ -33,82 +35,183 @@ final class DocxWriter
         return $out;
     }
 
-    private function p(string $runs, string $ppr = ''): string
+    private function p(string $runs, string $layout = '', string $alignment = '', string $flow = ''): string
     {
-        return '<w:p><w:pPr>'.($this->rtl ? '<w:bidi/>' : '').$ppr.'</w:pPr>'.$runs.'</w:p>';
+        // Word mirrors legacy w:jc left/right values when w:bidi is enabled.
+        // "left" is the leading edge for both LTR and bidi paragraphs.
+        $alignment = $alignment ?: 'left';
+
+        return '<w:p><w:pPr>'.$flow.($this->rtl ? '<w:bidi/>' : '').$layout.'<w:jc w:val="'.$alignment.'"/></w:pPr>'.$runs.'</w:p>';
     }
 
     public function title(string $text): self
     {
-        $this->body .= $this->p($this->run($text, true, 34), '<w:jc w:val="center"/><w:spacing w:after="160"/>');
+        $this->body .= $this->p($this->run($text, true, 34), '<w:spacing w:before="57" w:after="227"/>',
+            'center', '<w:keepNext/>');
 
         return $this;
     }
 
-    /** A shaded section bar. */
-    public function bar(string $text): self
+    public function bar(string $text, bool $newPage = false): self
     {
-        $this->body .= $this->p($this->run($text, true, 24), '<w:shd w:val="clear" w:color="auto" w:fill="E8E8E8"/><w:keepNext/><w:spacing w:before="200" w:after="80"/>');
+        $this->body .= $this->p($this->run($text, true, 24, 'FFFFFF'),
+            '<w:shd w:val="clear" w:fill="B9382B"/><w:spacing w:before="113" w:after="170"/>',
+            'center', '<w:keepNext/>'.($newPage ? '<w:pageBreakBefore/>' : ''));
 
         return $this;
     }
 
-    public function text(string $text, bool $bold = false): self
+    public function question(string $text): self
     {
-        $this->body .= $this->p($this->run($text, $bold), '<w:spacing w:after="60"/>');
+        $this->body .= $this->p($this->run($text, true), '<w:spacing w:before="170" w:after="28"/>', flow: '<w:keepNext/>');
 
         return $this;
     }
 
-    public function field(string $label, string $value): self
+    /** @param list<array{string, string|int|null}> $fields */
+    public function fields(array $fields): self
     {
-        $this->body .= $this->p($this->run($label.': ', true).$this->run($value), '<w:spacing w:after="40"/>');
+        $cells = array_map(fn (array $field) => $this->cell(
+            $this->p($this->run($field[0].' ').$this->run((string) $field[1]),
+                '<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:color="444444"/></w:pBdr><w:spacing w:after="62"/>', 'center'),
+        ), $fields);
+        $this->body .= $this->grid(array_fill(0, count($cells), self::PAGE_WIDTH / count($cells)), $this->row($cells));
 
         return $this;
     }
 
-    /** @param  list<string>  $header  @param  list<list<string>>  $rows  @param  int  $min  blank rows are added up to this count */
-    public function table(array $header, array $rows, int $min = 0): self
+    public function lined(string $text, int $min): self
     {
-        $cols = count($header);
-        $width = (int) floor(9000 / max(1, $cols));
-        $cell = fn (string $t, bool $bold) => '<w:tc><w:tcPr><w:tcW w:w="'.$width.'" w:type="dxa"/></w:tcPr>'.$this->p($this->run($t, $bold, 20)).'</w:tc>';
-        $tr = fn (array $cells, bool $bold) => '<w:tr>'.implode('', array_map(fn ($c) => $cell((string) $c, $bold), $cells)).'</w:tr>';
-        $xml = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>'.($this->rtl ? '<w:bidiVisual/>' : '').'<w:tblBorders>';
-        foreach (['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as $edge) {
-            $xml .= '<w:'.$edge.' w:val="single" w:sz="4" w:space="0" w:color="808080"/>';
+        $lines = preg_split('/\R/u', $text);
+        $rows = '';
+        foreach (array_pad($lines, $min, '') as $line) {
+            $rows .= $this->row([$this->cell($this->p($this->run($line), '<w:spacing w:line="340" w:lineRule="atLeast"/>'),
+                borders: '<w:bottom w:val="single" w:sz="4" w:color="999999"/>')]);
         }
-        $xml .= '</w:tblBorders></w:tblPr><w:tblGrid>'.str_repeat('<w:gridCol w:w="'.$width.'"/>', $cols).'</w:tblGrid>'.$tr($header, true);
-        foreach ($rows as $row) {
-            $xml .= $tr(array_values($row), false);
-        }
-        for ($i = count($rows); $i < $min; $i++) {
-            $xml .= $tr(array_fill(0, $cols, ''), false);
-        }
-        $this->body .= $xml.'</w:tbl>'.$this->p('');
+
+        $this->body .= $this->grid([self::PAGE_WIDTH], $rows);
 
         return $this;
     }
 
-    public function pageBreak(): self
+    public function option(string $label, string $mark): self
     {
-        $this->body .= '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+        $borders = $this->borders(['top', 'left', 'bottom', 'right']);
+        $this->body .= $this->grid([self::PAGE_WIDTH - 910, 230, 680], $this->row([
+            $this->cell($this->p($this->run($label))),
+            $this->cell($this->p('')),
+            $this->cell($this->p($this->run($mark, size: 18, rtl: false), '<w:spacing w:line="284" w:lineRule="atLeast"/>', 'center'), borders: $borders),
+        ]));
 
         return $this;
+    }
+
+    /** @param list<string> $header @param list<list<string>> $rows @param list<int> $percentages */
+    public function table(array $header, array $rows, int $min, array $percentages): self
+    {
+        $widths = array_map(fn (int $percent) => self::PAGE_WIDTH * $percent / 100, $percentages);
+        $tableRow = fn (array $values, bool $heading) => $this->row(array_map(fn ($value) => $this->cell(
+            $this->p($this->run((string) $value, $heading, 16), '<w:spacing w:before="28" w:after="28"/>', 'center'),
+            $heading ? 'E7E7E8' : '',
+        ), $values), '<w:trHeight w:val="340" w:hRule="atLeast"/>'.($heading ? '<w:tblHeader/>' : ''));
+
+        $content = $tableRow($header, true);
+        foreach (array_pad($rows, $min, array_fill(0, count($header), '')) as $row) {
+            $content .= $tableRow(array_values($row), false);
+        }
+        $this->body .= $this->grid($widths, $content, $this->borders(['top', 'left', 'bottom', 'right', 'insideH', 'insideV']));
+
+        return $this;
+    }
+
+    private function borders(array $edges): string
+    {
+        return implode('', array_map(fn ($edge) => '<w:'.$edge.' w:val="single" w:sz="4" w:color="8A8A8A"/>', $edges));
+    }
+
+    private function cell(string $paragraph, string $fill = '', string $borders = ''): string
+    {
+        return '<w:tc><w:tcPr>'.($borders === '' ? '' : '<w:tcBorders>'.$borders.'</w:tcBorders>')
+            .($fill === '' ? '' : '<w:shd w:val="clear" w:fill="'.$fill.'"/>').'<w:vAlign w:val="center"/></w:tcPr>'.$paragraph.'</w:tc>';
+    }
+
+    private function row(array $cells, string $properties = ''): string
+    {
+        return '<w:tr><w:trPr><w:cantSplit/>'.$properties.'</w:trPr>'.implode('', $cells).'</w:tr>';
+    }
+
+    private function grid(array $widths, string $rows, string $borders = ''): string
+    {
+        $columns = implode('', array_map(fn ($width) => '<w:gridCol w:w="'.round($width).'"/>', $widths));
+
+        return '<w:tbl><w:tblPr>'.($this->rtl ? '<w:bidiVisual/>' : '').'<w:tblW w:w="5000" w:type="pct"/>'
+            .($borders === '' ? '' : '<w:tblBorders>'.$borders.'</w:tblBorders>')
+            .'<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'.$columns.'</w:tblGrid>'.$rows.'</w:tbl>'
+            .$this->p('', '<w:spacing w:after="0" w:line="50" w:lineRule="exact"/>');
+    }
+
+    private function header(): string
+    {
+        // The print letterhead is a 2480 × 425 PNG, scaled to the 186 mm text area.
+        return <<<'XML'
+            <w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                <w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline>
+                    <wp:extent cx="6696000" cy="1147500"/><wp:docPr id="1" name="Hope Center letterhead" descr="Hope Center"/>
+                    <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>
+                        <pic:nvPicPr><pic:cNvPr id="0" name="checklist-header.png"/><pic:cNvPicPr/></pic:nvPicPr>
+                        <pic:blipFill><a:blip r:embed="rIdImage"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+                        <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6696000" cy="1147500"/></a:xfrm>
+                            <a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+                    </pic:pic></a:graphicData></a:graphic>
+                </wp:inline></w:drawing></w:r></w:p>
+            </w:hdr>
+            XML;
+    }
+
+    private function footer(string $ns): string
+    {
+        $pages = $this->run('PAGE: ', size: 14, color: '6D6E71', rtl: false).'<w:fldSimple w:instr="PAGE"/>'
+            .$this->run('/', size: 14, color: '6D6E71', rtl: false).'<w:fldSimple w:instr="NUMPAGES"/>';
+        $paragraph = '<w:p><w:pPr><w:bidi w:val="0"/><w:spacing w:after="36"/><w:jc w:val="center"/></w:pPr>';
+
+        return '<w:ftr '.$ns.'>'.$paragraph.$pages.'</w:p></w:ftr>';
     }
 
     /** The .docx bytes. */
     public function toString(): string
     {
         $ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-        $document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '.$ns.'><w:body>'.$this->body
-            .'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/>'.($this->rtl ? '<w:bidi/>' : '').'</w:sectPr></w:body></w:document>';
+        $relationship = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+        $relationships = 'http://schemas.openxmlformats.org/package/2006/relationships';
+        $contentType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.';
+        $document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '.$ns.' xmlns:r="'.$relationship.'"><w:body>'.$this->body
+            .'<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/>'
+            .'<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2400" w:right="680" w:bottom="950" w:left="680" w:header="454" w:footer="340" w:gutter="0"/>'
+            .($this->rtl ? '<w:bidi/>' : '').'</w:sectPr></w:body></w:document>';
         $zip = new ZipArchive;
         $path = tempnam(sys_get_temp_dir(), 'docx');
         $zip->open($path, ZipArchive::OVERWRITE);
-        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
-        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+        $zip->addFromString('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'
+            .'<Override PartName="/word/document.xml" ContentType="'.$contentType.'document.main+xml"/>'
+            .'<Override PartName="/word/header1.xml" ContentType="'.$contentType.'header+xml"/>'
+            .'<Override PartName="/word/footer1.xml" ContentType="'.$contentType.'footer+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<Relationships xmlns="'.$relationships.'">'
+            .'<Relationship Id="rId1" Type="'.$relationship.'/officeDocument" Target="word/document.xml"/></Relationships>');
         $zip->addFromString('word/document.xml', $document);
+        $zip->addFromString('word/_rels/document.xml.rels', '<Relationships xmlns="'.$relationships.'">'
+            .'<Relationship Id="rIdHeader" Type="'.$relationship.'/header" Target="header1.xml"/>'
+            .'<Relationship Id="rIdFooter" Type="'.$relationship.'/footer" Target="footer1.xml"/></Relationships>');
+        $zip->addFromString('word/header1.xml', $this->header());
+        $zip->addFromString('word/_rels/header1.xml.rels', '<Relationships xmlns="'.$relationships.'">'
+            .'<Relationship Id="rIdImage" Type="'.$relationship.'/image" Target="media/checklist-header.png"/></Relationships>');
+        $zip->addFile(public_path('assets/brand/checklist-header.png'), 'word/media/checklist-header.png');
+        $zip->addFromString('word/footer1.xml', $this->footer($ns));
         $zip->close();
         $bytes = (string) file_get_contents($path);
         @unlink($path);

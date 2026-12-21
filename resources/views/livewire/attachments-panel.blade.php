@@ -4,10 +4,14 @@
         $en = app()->getLocale() === 'en';
         $locale = app()->getLocale();
         $name = fn ($t) => $en && $t->name_en ? $t->name_en : $t->name_ar;
-        $kinds = implode(', ', array_keys(config('attachments.upload.types')));
+        $extensions = array_keys(\App\Services\Attachments\AttachmentService::uploadFormats($owner));
+        $kinds = implode(', ', $extensions);
         $maxMb = (int) config('attachments.upload.max_kb') / 1024;
         $size = fn (?int $b) => $b === null ? '—' : ($b >= 1048576 ? number_format($b / 1048576, 1).' MB' : max(1, (int) round($b / 1024)).' KB');
     @endphp
+    @if($owner === 'meeting')
+        @include('livewire.partials.meeting-attachments')
+    @else
     <x-hc.card :title="__('attachments.panel')" :subtitle="$counted ? trans_choice('attachments.count', $total, ['count' => $total]) : null" :flush="true" id="attachments">
         @if($message !== '')<div style="padding:12px 20px 0"><x-hc.alert type="success">{{ $message }}</x-hc.alert></div>@endif
 
@@ -115,27 +119,7 @@
                             @endforeach
                         </select>
                     </x-hc.field>
-                    <div class="hc-field">
-                        <span class="hc-label">{{ __('attachments.files') }}<span class="req" aria-hidden="true">*</span></span>
-                        <div @class(['hc-drop', 'is-invalid' => $filesError !== '']) :class="{ 'is-over': over }"
-                            @dragenter.prevent="over = true" @dragover.prevent="over = true" @dragleave="leave($event)" @drop.prevent="drop($event)">
-                            <x-hc.icon name="upload" :size="26"/>
-                            <p class="hc-drop-text" x-text="over ? $el.dataset.over : $el.dataset.idle" data-idle="{{ __('attachments.drop') }}" data-over="{{ __('attachments.drop_now') }}">{{ __('attachments.drop') }}</p>
-                            <label class="hc-btn hc-btn-secondary hc-btn-sm hc-drop-button">
-                                <x-hc.icon name="plus" :size="16"/>{{ __('attachments.choose_files') }}
-                                <input id="att-files-{{ $owner }}" x-ref="input" class="hc-drop-input" type="file" multiple wire:model="files"
-                                    accept="{{ collect(array_keys(config('attachments.upload.types')))->map(fn ($k) => '.'.$k)->implode(',') }}"
-                                    aria-describedby="att-files-{{ $owner }}-hint att-files-{{ $owner }}-error" aria-invalid="{{ $filesError !== '' ? 'true' : 'false' }}">
-                            </label>
-                            {{-- The kinds are Latin: isolated so their order survives a right-to-left sentence. --}}
-                            <p class="hc-hint" id="att-files-{{ $owner }}-hint">{{ __('attachments.hint', ['kinds' => "\u{2066}".$kinds."\u{2069}", 'max' => $maxMb, 'files' => config('attachments.upload.max_files')]) }}</p>
-                        </div>
-                        <div class="hc-drop-progress" x-show="uploading" x-cloak role="status">
-                            <div class="hc-progress" role="progressbar" aria-label="{{ __('attachments.upload_progress') }}" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="progress"><span :style="'width: ' + progress + '%'"></span></div>
-                            <span>{{ __('attachments.uploading') }} <span class="num" dir="ltr" x-text="progress + '%'"></span></span>
-                        </div>
-                        @if($filesError !== '')<p class="hc-error" id="att-files-{{ $owner }}-error" role="alert">{{ $filesError }}</p>@endif
-                    </div>
+                    @include('livewire.partials.attachment-drop-zone')
                 </div>
                 @if($files)
                     <div class="hc-picked">
@@ -165,5 +149,6 @@
         </x-slot:footer>
         @endif
     </x-hc.card>
+    @endif
 @endif
 </div>

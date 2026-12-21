@@ -11,12 +11,14 @@ use App\Services\ProjectNumberAllocator;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
  * M4.15 user scenarios: data entry saves a draft with only the profession and the date, then completes it and saves it final (every
- * answer, totals equal to the attendance); a final meeting is locked and only the administrator reopens it; participants link to the
+ * required answers); final edits keep the status and only the administrator reopens it; participants link to the
  * projects of the profession (eligibility check); monitoring reads but cannot write; the report counts final meetings only and lists the
  * participants' interests; a stale page and a delete are handled; a meeting takes attachments.
  */
@@ -41,7 +43,10 @@ class ProfessionMeetingScenarioTest extends TestCase
     /** A project that has a profession: its city, the profession and the display number. */
     private function project(): object
     {
-        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNotNull('p.career_id')->whereNull('p.deleted_at')->orderBy('p.id')
+        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNotNull('p.career_id')->whereNull('p.deleted_at')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+                ->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')->whereIn('s.name_en', ['Funded', 'Finished']))
+            ->orderBy('p.id')
             ->first(['p.id', 'p.city_id', 'p.career_id', 'p.project_number', 'c.code']);
         $this->assertNotNull($project, 'The synthetic data has projects with a profession.');
         $project->display = ProjectNumberAllocator::display((string) $project->code, (int) $project->project_number);
@@ -56,6 +61,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         $s = $service->blank();
         $s['careerIds'] = [(int) $project->career_id];
         $s['place'] = 'قاعة الكنيسة';
+        $s['date'] = now()->toDateString();
         $s['invited'] = (string) ($attendance + 1);
         $s['attendance'] = (string) $attendance;
         foreach ($service->catalog()['questions'] as $q) {
@@ -88,50 +94,91 @@ class ProfessionMeetingScenarioTest extends TestCase
         return $s;
     }
 
-    public function test_data_entry_saves_a_draft_then_finalises_and_it_locks(): void
+    public function test_data_entry_saves_a_draft_then_edits_a_final_meeting(): void
     {
         $me = $this->as('role.data-entry');
         $project = $this->project();
         $this->get('/ar/profession-meetings')->assertOk()->assertSee(__('field.meeting.title', [], 'ar'));
         $this->get('/ar/profession-meetings/new?city='.$project->city_id)->assertOk()->assertSeeLivewire(ProfessionMeetingForm::class);
 
-        // A draft needs only the profession and the date.
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [])->call('saveDraft')->assertHasErrors('careerIds');
-        $page = Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])
+            ->call('saveDraft')->assertHasErrors(['careerIds', 'date', 'place'])
+            ->assertDispatched('meeting-validation-failed')
+            ->set('state.place', 'Test venue')->assertHasNoErrors('place')->assertHasErrors(['careerIds', 'date'])
+            ->call('toggleCareer', (int) $project->career_id)->assertHasNoErrors('careerIds')->assertHasErrors('date')
+            ->set('state.date', now()->toDateString())->assertHasNoErrors();
+        $this->assertSame(0, DB::table('profession_meetings')->count());
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])
+            ->set('state.careerIds', [(int) $project->career_id])
+            ->set('state.date', now()->toDateString())
+            ->set('state.place', 'Test venue')
+            ->call('saveDraft')->assertHasNoErrors();
         $meeting = DB::table('profession_meetings')->first();
         $this->assertSame('draft', $meeting->record_state);
-        $this->assertSame((int) $project->career_id, (int) $meeting->career_id);
+        $this->assertSame('Test venue', $meeting->place);
         $this->assertSame($me->id, (int) $meeting->program_registrar_account_id);
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'profession_meetings.saved')->where('subject_id', $meeting->id)->exists());
 
         // Final: an incomplete draft is refused with the reasons, nothing becomes final.
-        $page = Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->call('saveFinal')->assertHasErrors();
+        $fields = app(ProfessionMeetingService::class)->catalog()['questions']->mapWithKeys(fn ($q) => [
+            (int) $q->number => match ((int) $q->number) {
+                6 => 'competition', 8 => 'season', 10 => 'brands', 12 => 'equipment', 16 => 'challenge', default => 'question'.$q->id,
+            },
+        ]);
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->call('saveFinal')
+            ->assertHasErrors($fields->only(range(1, 18))->values()->all())
+            ->assertHasNoErrors($fields->only(range(19, 22))->values()->all());
         $this->assertSame('draft', DB::table('profession_meetings')->where('id', $meeting->id)->value('record_state'));
 
-        // Totals that do not add up to the attendance are refused.
+        // Invalid numeric values are still refused.
         $bad = $this->complete($project);
-        $bad['challenges'][0]['n'] = '1';
+        $bad['challenges'][0]['n'] = '-1';
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->set('state', $bad)->call('saveFinal')->assertHasErrors('challenge');
 
         // A complete meeting saves as final and links the participant to the project.
-        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
+        $complete = $this->complete($project);
+        $complete['challenges'][0]['n'] = '1';
+        $complete['comp'][1]['n'] = '4';
+        array_pop($complete['attendees']);
+        array_pop($complete['minutes']);
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->set('state', $complete)->call('saveFinal')->assertHasNoErrors();
         $final = DB::table('profession_meetings')->where('id', $meeting->id)->first();
         $this->assertSame('final', $final->record_state);
         $this->assertSame([3, 2, 1], [(int) $final->invited_count, (int) $final->attendance_count, (int) $final->absence_count]);
-        $this->assertSame(2, DB::table('profession_meeting_attendees')->where('profession_meeting_id', $meeting->id)->count());
+        $this->assertSame(1, DB::table('profession_meeting_attendees')->where('profession_meeting_id', $meeting->id)->count());
         $this->assertSame((int) $project->id, (int) DB::table('profession_meeting_participants')->where('profession_meeting_id', $meeting->id)->value('project_id'));
         $this->assertSame(2, DB::table('profession_meeting_brands')->where('profession_meeting_id', $meeting->id)->count());
-        $this->assertSame(5, DB::table('profession_meeting_minutes')->where('profession_meeting_id', $meeting->id)->count());
+        $this->assertSame(4, DB::table('profession_meeting_minutes')->where('profession_meeting_id', $meeting->id)->count());
         $this->assertGreaterThan(8, DB::table('profession_meeting_option_answers')->where('profession_meeting_id', $meeting->id)->count());
 
-        // Locked: data entry cannot change it, cannot reopen it; the page says so.
-        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->assertSee(__('field.meeting.locked'))->assertDontSee(__('field.meeting.reopen'))
+        // Data entry can edit it as final but cannot downgrade or reopen it.
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->assertSee(__('field.meeting.final_edit_hint'))->assertDontSee(__('field.meeting.reopen'))
             ->call('saveDraft')->assertHasErrors('state');
+
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])
+            ->set('state.place', 'Updated after finalization')->call('saveFinal')->assertHasNoErrors();
+        $saved = DB::table('profession_meetings')->where('id', $meeting->id)->first();
+        $this->assertSame('final', $saved->record_state);
+        $this->assertSame('Updated after finalization', $saved->place);
 
         // The administrator reopens it as a draft; data entry can edit again.
         $this->as('role.administrator');
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meeting->id])->assertSee(__('field.meeting.reopen'))->call('reopen');
         $this->assertSame('draft', DB::table('profession_meetings')->where('id', $meeting->id)->value('record_state'));
+    }
+
+    public function test_the_specialization_boxes_suggest_the_stored_specializations(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        DB::table('projects')->where('id', $project->id)->update(['speciality' => '  تصليح موبايلات ']);
+        DB::table('projects')->where('id', '<>', $project->id)->limit(2)->update(['speciality' => '—']);
+        $suggested = app(ProfessionMeetingService::class)->specialities();
+        $this->assertContains('تصليح موبايلات', $suggested, 'Stored values are trimmed.');
+        $this->assertNotContains('—', $suggested, 'Dash-only values are not suggested.');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => (int) $project->city_id])
+            ->assertSeeHtml('<script type="application/json" id="meeting-specialities">')->assertSeeHtml('x-data="meetingSuggest(')
+            ->assertViewHas('specialities', fn (array $values) => in_array('تصليح موبايلات', $values, true));
     }
 
     public function test_eligibility_check_and_unknown_project_numbers(): void
@@ -143,6 +190,8 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         $list = $service->beneficiaries($account, (int) $project->city_id, [(int) $project->career_id]);
         $this->assertTrue($list->contains('project', $project->display));
+        $prefix = substr((string) $project->project_number, 0, -1);
+        $this->assertTrue($service->beneficiaries($account, (int) $project->city_id, [(int) $project->career_id], $prefix)->contains('project', $project->display));
         $this->assertSame(0, $service->beneficiaries($account, (int) $project->city_id, [])->count());
 
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->assertSee($project->display)
@@ -156,8 +205,17 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         $state = $this->complete($project);
         $state['attendees'][1]['project'] = 'ZZZ-9999';
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveFinal')->assertHasErrors('project');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveFinal')->assertHasErrors('attendees');
         $this->assertSame(0, DB::table('profession_meetings')->count());
+
+        $state = $this->complete($project);
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasNoErrors();
+        $meetingId = DB::table('profession_meetings')->value('id');
+        DB::table('project_state_history')->where('project_id', $project->id)->update(['is_current' => false]);
+
+        $this->assertFalse($service->beneficiaries($account, (int) $project->city_id, [(int) $project->career_id])->contains('project', $project->display));
+        Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $meetingId])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasErrors('attendees');
     }
 
     public function test_monitoring_works_like_the_desktop_flag_and_others_are_refused(): void
@@ -167,10 +225,10 @@ class ProfessionMeetingScenarioTest extends TestCase
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
         $id = (int) DB::table('profession_meetings')->value('id');
 
-        // The monitoring duty (desktop IsME) holds profession_meetings.manage already; a final meeting is locked for it too.
+        // The monitoring duty (desktop IsME) holds profession_meetings.manage already; may also edit a final meeting.
         $this->as('role.monitoring');
         $this->get('/ar/profession-meetings')->assertOk();
-        $this->get('/ar/profession-meetings/'.$id)->assertOk()->assertSee(__('field.meeting.locked', [], 'ar'));
+        $this->get('/ar/profession-meetings/'.$id)->assertOk()->assertSee(__('field.meeting.final_edit_hint', [], 'ar'));
         $this->get('/ar/profession-meetings/new?city='.$project->city_id)->assertOk();
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $id])->call('saveDraft')->assertHasErrors('state')->assertDontSee(__('field.meeting.reopen'));
         $this->assertSame(0, DB::table('profession_meetings')->whereNotNull('deleted_at')->count());
@@ -189,7 +247,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->as('role.data-entry');
         $project = $this->project();
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project, 3))->call('saveFinal')->assertHasNoErrors();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
 
         $this->as('role.administrator');
         $page = $this->get('/ar/profession-meetings/report')->assertOk();
@@ -201,6 +259,8 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertSame($project->display, $report['interests'][0]->people[0]->project);
         $page->assertSee('مشارك أول');
         $this->get('/en/profession-meetings/report?year='.now()->year)->assertOk()->assertSee('Statistics and interests');
+        $this->get('/ar/profession-meetings/report/print')->assertOk()->assertSee('تقرير إحصاءات لقاءات المهن')->assertSee('ماركة أ');
+        $this->get('/ar/profession-meetings/report/print?question=8')->assertOk()->assertSee('حزيران')->assertSee('آب');
         $this->get('/ar/profession-meetings?state=draft')->assertOk();
     }
 
@@ -242,7 +302,28 @@ class ProfessionMeetingScenarioTest extends TestCase
         Livewire::withQueryParams(['year' => 2023, 'career' => (int) $project->career_id, 'cities' => [(int) $project->city_id]])->test(ProfessionMeetingReport::class)
             ->assertSet('years', [2023])->assertSet('careers', [(int) $project->career_id])->assertSet('cities', [(int) $project->city_id]);
         $this->get('/ar/profession-meetings/report?year=2023&career='.$project->career_id)->assertOk()->assertSee(__('field.meeting.back', [], 'ar'))->assertSee(route('meetings.index', ['locale' => 'ar']), false);
-        $this->get('/ar/profession-meetings/report/export?years[]=2023&years[]=2024')->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $full = $this->get('/ar/profession-meetings/report/export?years[]=2023&years[]=2024')->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringStartsWith('PK', $full->streamedContent());
+        $question = $this->get('/en/profession-meetings/report/export?question=4&from=2024-05-01&to=2024-05-01')->assertOk()
+            ->assertDownload('profession-meetings-question-4.xlsx');
+        $path = tempnam(sys_get_temp_dir(), 'meeting-export-');
+        file_put_contents($path, $question->streamedContent());
+        $zip = new \ZipArchive;
+        try {
+            $this->assertTrue($zip->open($path));
+            $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $this->assertStringContainsString('Share of selections (%)', $sheet);
+            $xml = simplexml_load_string($sheet);
+            $xml->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+            // Title, scope line and a spacer above the red header row (row 4); the first option is on row 5.
+            $this->assertSame('1', (string) $xml->xpath('//x:c[@r="B5"]/x:v')[0]);
+            $this->assertSame('100', (string) $xml->xpath('//x:c[@r="C5"]/x:v')[0]);
+            $this->assertStringStartsWith('A4:C', (string) ($xml->xpath('//x:autoFilter/@ref')[0] ?? ''));
+        } finally {
+            $zip->close();
+            unlink($path);
+        }
 
         foreach (['role.financial', 'role.guest'] as $username) {
             $this->as($username);
@@ -257,7 +338,7 @@ class ProfessionMeetingScenarioTest extends TestCase
         $project = $this->project();
         $service = app(ProfessionMeetingService::class);
         Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
         $final = DB::table('profession_meetings')->where('record_state', 'final')->first();
         $other = (int) DB::table('careers')->where('id', '<>', $project->career_id)->value('id');
         $this->assertGreaterThan(0, $other);
@@ -301,7 +382,7 @@ class ProfessionMeetingScenarioTest extends TestCase
     {
         $me = $this->as('role.data-entry');
         $project = $this->project();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
         $id = (int) DB::table('profession_meetings')->value('id');
 
         // Two editors: the second save is refused because the page is older than the stored meeting.
@@ -320,5 +401,105 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertNotNull(DB::table('profession_meetings')->where('id', $id)->value('deleted_at'));
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'profession_meetings.deleted')->where('subject_id', $id)->exists());
         $this->get('/ar/profession-meetings/'.$id)->assertNotFound();
+    }
+
+    public function test_the_guild_none_choice_excludes_the_other_guild_options(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $guild = app(ProfessionMeetingService::class)->catalog()['questions']->firstWhere('number', ProfessionMeetingService::GUILD_QUESTION);
+        $none = ProfessionMeetingService::exclusiveOption($guild);
+        $this->assertNotNull($none, 'Q9 has a plain "none" option.');
+        $first = (int) $guild->options->firstWhere('id', '<>', $none)->id;
+
+        // As on the desktop: ticking "none" unticks the others, and ticking another option unticks "none".
+        $form = Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))
+            ->set('state.opt.'.$first.'.on', true)->set('state.opt.'.$first.'.text', 'نقابة النجارين')->set('state.opt.'.$none.'.on', true)
+            ->assertSet('state.opt.'.$none.'.on', true)->assertSet('state.opt.'.$first.'.on', false)->assertSet('state.opt.'.$first.'.text', '')
+            ->set('state.opt.'.$first.'.on', true)->assertSet('state.opt.'.$first.'.on', true)->assertSet('state.opt.'.$none.'.on', false);
+        $form->set('state.opt.'.$first.'.text', 'نقابة النجارين')->call('saveFinal')->assertHasNoErrors();
+
+        // A request that ticks "none" but still carries a name beside an unticked option does not keep it.
+        $state = $this->complete($project);
+        $state['opt'][$first] = ['on' => false, 'n' => '', 'text' => 'نقابة قديمة'];
+        $state['opt'][$none] = ['on' => true, 'n' => '', 'text' => ''];
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasNoErrors();
+        $this->assertSame(0, DB::table('profession_meeting_option_answers')->where('other_text', 'نقابة قديمة')->count());
+
+        // A request that still sends both is refused, draft or final.
+        $state = $this->complete($project);
+        $state['opt'][$first] = ['on' => true, 'n' => '', 'text' => 'نقابة'];
+        $state['opt'][$none] = ['on' => true, 'n' => '', 'text' => ''];
+        $this->expectException(ValidationException::class);
+        app(ProfessionMeetingService::class)->validateForm(auth()->user(), (int) $project->city_id, null, $state, false);
+    }
+
+    public function test_written_answers_interest_export_and_city_comparison(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project, 3))->call('saveFinal')->assertHasNoErrors();
+        $meeting = (int) DB::table('profession_meetings')->value('id');
+        $person = DB::table('people')->where('city_id', $project->city_id)->orderBy('id')->first(['id']);
+        DB::table('people')->where('id', $person->id)->update(['mobile' => '0999111222']);
+        DB::table('profession_meeting_participants')->where('profession_meeting_id', $meeting)->update(['person_id' => $person->id]);
+
+        $this->as('role.administrator');
+        $service = app(ProfessionMeetingService::class);
+        $stored = DB::table('profession_meeting_option_answers')->whereNotNull('other_text')->first(['profession_option_id', 'other_text']);
+        $this->assertContains($stored->other_text, $service->optionTexts()[(int) $stored->profession_option_id] ?? [], 'A written text is suggested again for its option.');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->assertSee('meeting-option-texts', false);
+        $report = $service->report(auth()->user(), []);
+
+        // The texts written beside "Other" / details are listed per question, and the page lets the bar open them.
+        $guild = $report['chartQuestions']->firstWhere('number', ProfessionMeetingService::GUILD_QUESTION);
+        $this->assertSame('تفاصيل', $guild->written->first()->text);
+        $this->assertSame($meeting, $guild->written->first()->meeting);
+        Livewire::test(ProfessionMeetingReport::class)->set('question', ProfessionMeetingService::GUILD_QUESTION)
+            ->assertSeeHtml('id="meeting-written-answers"')->assertSeeHtml('data-keys=')->assertSee('تفاصيل');
+
+        // The interested people come with their mobile numbers, one row per person.
+        $this->assertSame('0999111222', $report['interests'][0]->people[0]->mobile);
+        $this->get('/ar/profession-meetings/report')->assertOk()->assertSee('0999111222');
+        $sheets = $this->workbook($this->get('/ar/profession-meetings/report/interests?interest=19')->assertOk()->assertDownload('profession-meetings-interests-q19.xlsx'));
+        $this->assertCount(1, $sheets, 'One sheet per kind of participation, nothing else.');
+        $this->assertStringContainsString('0999111222', $sheets[0]);
+        $this->assertStringContainsString('مشارك أول', $sheets[0]);
+        $none = $this->workbook($this->get('/ar/profession-meetings/report/interests?people[]=p999999')->assertOk());
+        $this->assertStringNotContainsString('0999111222', $none[0], 'Only the ticked people are exported.');
+        $this->get('/ar/profession-meetings/report/interests?interest=7')->assertSessionHasErrors('interest');
+
+        // Two cities side by side: each city's totals, and the meeting city has every answer.
+        $this->as('role.administrator');
+        $otherCity = (int) DB::table('cities')->where('id', '<>', $project->city_id)->orderBy('id')->value('id');
+        $comparison = $service->compareCities(auth()->user(), [], [(int) $project->city_id, $otherCity]);
+        $this->assertNotNull($comparison);
+        $this->assertSame([1, 0], [(int) $comparison['totals'][0]->meetings, (int) $comparison['totals'][1]->meetings]);
+        $first = $comparison['charts']->firstWhere('number', 1)->options->first();
+        $this->assertSame([3, 0], $first['counts']);
+        $this->assertNull($service->compareCities(auth()->user(), [], [(int) $project->city_id, (int) $project->city_id]), 'The two cities must differ.');
+        Livewire::test(ProfessionMeetingReport::class)->set('compare', true)->assertSet('pair', fn ($pair) => count($pair) === 2)
+            ->call('setPair', 0, (int) $project->city_id)->call('setPair', 1, $otherCity)
+            ->assertSee(__('field.meeting.difference'))->assertViewHas('comparedChart', fn ($chart) => $chart !== null);
+        $compared = $this->workbook($this->get('/ar/profession-meetings/report/export?question=1&pair[]='.$project->city_id.'&pair[]='.$otherCity)->assertOk()
+            ->assertDownload('profession-meetings-compare-1.xlsx'));
+        $this->assertStringContainsString(__('field.meeting.difference', [], 'ar'), $compared[0]);
+    }
+
+    /** @return list<string> the XML of every sheet of a downloaded workbook, with the shared strings written in */
+    private function workbook(TestResponse $response): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'meeting-book-');
+        file_put_contents($path, $response->streamedContent());
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $sheets = [];
+        for ($n = 1; ($xml = $zip->getFromName('xl/worksheets/sheet'.$n.'.xml')) !== false; $n++) {
+            $sheets[] = $xml;
+        }
+        $zip->close();
+        unlink($path);
+
+        return $sheets;
     }
 }

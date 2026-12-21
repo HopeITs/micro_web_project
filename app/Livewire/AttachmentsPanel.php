@@ -92,17 +92,24 @@ class AttachmentsPanel extends Component
         }
     }
 
-    public function saveFiles(): void
+    public function saveFiles(): ?string
     {
         $ids = [];
         $ok = $this->attempt(function () use (&$ids) {
-            $ids = app(AttachmentService::class)->upload(auth()->user(), $this->owner, $this->ownerId, $this->uploadType === '' ? null : (int) $this->uploadType, $this->files);
+            $service = app(AttachmentService::class);
+            $account = auth()->user();
+            $type = $this->owner === 'meeting' || $this->uploadType === '' ? null : (int) $this->uploadType;
+            $ids = $service->upload($account, $this->owner, $this->ownerId, $type, $this->files);
         }, 'files');
         if ($ok) {
             $this->files = [];
-            $this->message = trans_choice('attachments.saved', count($ids), ['count' => count($ids)]);
+            $message = trans_choice('attachments.saved', count($ids), ['count' => count($ids)]);
             $this->announce();
+
+            return $this->successMessage($message);
         }
+
+        return null;
     }
 
     public function updatedPhoto(): void
@@ -122,11 +129,23 @@ class AttachmentsPanel extends Component
         $this->files = array_values($this->files);
     }
 
-    public function delete(int $id): void
+    public function delete(int $id): ?string
     {
         app(AttachmentService::class)->delete(auth()->user(), $id);
-        $this->message = __('attachments.deleted');
         $this->announce();
+
+        return $this->successMessage(__('attachments.deleted'));
+    }
+
+    private function successMessage(string $message): ?string
+    {
+        if ($this->owner === 'meeting') {
+            return $message;
+        }
+
+        $this->message = $message;
+
+        return null;
     }
 
     public function render(AttachmentService $service): View
@@ -141,7 +160,7 @@ class AttachmentsPanel extends Component
 
         // "Read the identity document": for staff who may change the person (the beneficiary of a project, or the person themselves).
         $identityPerson = null;
-        if ($visible && app(PeopleService::class)->canManage($account, $city)) {
+        if ($visible && $this->owner !== 'meeting' && app(PeopleService::class)->canManage($account, $city)) {
             $identityPerson = $person ? $this->ownerId : DB::table('project_applicants')->where('project_id', $this->ownerId)->whereNull('deleted_at')
                 ->orderByRaw('CASE WHEN role = ? THEN 0 ELSE 1 END', [ApplicationService::BENEFICIARY])->orderBy('id')->value('person_id');
         }
@@ -150,6 +169,7 @@ class AttachmentsPanel extends Component
             'identityPerson' => $identityPerson ? (int) $identityPerson : null,
             'visible' => $visible, 'rows' => $list['rows'], 'counts' => $list['counts'], 'hidden' => $list['hidden'],
             'total' => array_sum($list['counts']), 'types' => $types,
+            'canUploadMinutes' => $this->owner === 'meeting' && $visible && $service->meetingMinutesType($account, $city) !== null,
             // Filter chips: only the types that hold files the account may see (an empty type would be noise, especially on a phone).
             'chips' => $visible ? DB::table('attachment_types')
                 ->whereIn('id', array_keys($list['counts']))->orderBy('sort_order')->orderBy('id')->get() : collect(),

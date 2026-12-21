@@ -156,7 +156,7 @@ final class SvgChart
         $legend = count($series) > 1 ? 30 : 0;
         $height = $legend + 20 + $rowHeight * count($categories) + 10;
         $labelWidth = 240;
-        $valueRoom = 70;
+        $valueRoom = 100;
         $plotWidth = self::WIDTH - $labelWidth - $valueRoom - 20;
         $out = self::open($height, (string) $chart->title).self::legend($chart, 18, $rtl);
         foreach ($categories as $c => $category) {
@@ -170,8 +170,8 @@ final class SvgChart
                 $x = $rtl ? self::WIDTH - $labelWidth - $w : $labelWidth;
                 $out .= '<rect x="'.round($x, 1).'" y="'.$y.'" width="'.round(max(0, $w), 1).'" height="'.($barHeight - 2).'" fill="'.self::color($i).'"/>';
                 if ($s->values[$c] !== null) {
-                    $tx = $rtl ? $x - 6 : $x + $w + 6;
-                    $out .= '<text x="'.round($tx, 1).'" y="'.($y + $barHeight - 5).'" text-anchor="'.($rtl ? 'end' : 'start').'" font-size="11" fill="#231F20">'
+                    $tx = $rtl ? $x - 9 : $x + $w + 9;
+                    $out .= '<text x="'.round($tx, 1).'" y="'.($y + ($barHeight - 2) / 2).'" direction="ltr" dominant-baseline="central" text-anchor="'.($rtl ? 'end' : 'start').'" font-size="16" font-weight="700" fill="#231F20">'
                         .self::e($chart->format->text($s->values[$c])).'</text>';
                 }
             }

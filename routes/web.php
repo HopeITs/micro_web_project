@@ -224,6 +224,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/profession-meetings/new', [ProfessionMeetingController::class, 'create'])->name('meetings.create');
             Route::get('/profession-meetings/report', [ProfessionMeetingController::class, 'report'])->name('meetings.report');
             Route::get('/profession-meetings/report/export', [ProfessionMeetingController::class, 'export'])->middleware('throttle:10,1')->name('meetings.report.export');
+            Route::get('/profession-meetings/report/interests', [ProfessionMeetingController::class, 'exportInterests'])->middleware('throttle:10,1')->name('meetings.report.interests');
+            Route::get('/profession-meetings/report/print', [ProfessionMeetingController::class, 'printReport'])->middleware('throttle:10,1')->name('meetings.report.print');
             Route::get('/profession-meetings/{meeting}', [ProfessionMeetingController::class, 'show'])->whereNumber('meeting')->name('meetings.show');
             // M4.18: printed minutes and survey of a final meeting (MeetingPaper rechecks profession_meetings.view in the city and audits papers.printed).
             Route::get('/profession-meetings/{meeting}/print/{kind}', [MeetingPaperController::class, 'show'])->whereNumber('meeting')->where('kind', 'minutes|survey')->name('meetings.print');

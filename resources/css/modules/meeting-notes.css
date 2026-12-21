@@ -1,0 +1,10 @@
+.hc-meeting-notes-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.hc-meeting-notes-toolbar .hc-btn {
+    min-width: 2rem;
+    padding-inline: 6px;
+}

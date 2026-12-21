@@ -39,7 +39,10 @@ class MeetingPaperScenarioTest extends TestCase
     /** A project that has a profession: its city, the profession and the display number. */
     private function project(): object
     {
-        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNotNull('p.career_id')->whereNull('p.deleted_at')->orderBy('p.id')
+        $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereNotNull('p.career_id')->whereNull('p.deleted_at')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+                ->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')->whereIn('s.name_en', ['Funded', 'Finished']))
+            ->orderBy('p.id')
             ->first(['p.id', 'p.city_id', 'p.career_id', 'p.project_number', 'c.code']);
         $this->assertNotNull($project, 'The synthetic data has projects with a profession.');
         $project->display = ProjectNumberAllocator::display((string) $project->code, (int) $project->project_number);
@@ -52,6 +55,7 @@ class MeetingPaperScenarioTest extends TestCase
     {
         $service = app(ProfessionMeetingService::class);
         $s = $service->blank();
+        $s['date'] = now()->toDateString();
         $s['careerIds'] = [(int) $project->career_id];
         $s['place'] = 'قاعة الكنيسة';
         $s['invited'] = (string) ($attendance + 1);
@@ -125,7 +129,7 @@ class MeetingPaperScenarioTest extends TestCase
     {
         $this->as('role.data-entry');
         $project = $this->project();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
         $draft = (int) DB::table('profession_meetings')->value('id');
         $this->get("/ar/profession-meetings/$draft/print/minutes")->assertStatus(409);
         Livewire::test(ProfessionMeetingForm::class, ['meetingId' => $draft])->assertDontSee(__('paper_meeting.print_minutes', [], 'ar'));
@@ -178,7 +182,7 @@ class MeetingPaperScenarioTest extends TestCase
     {
         $this->as('role.data-entry');
         $project = $this->project();
-        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->call('saveDraft')->assertHasNoErrors();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state.careerIds', [(int) $project->career_id])->set('state.date', now()->toDateString())->set('state.place', 'Test venue')->call('saveDraft')->assertHasNoErrors();
         $draft = (int) DB::table('profession_meetings')->value('id');
         $this->get("/ar/profession-meetings/$draft/word/minutes")->assertStatus(409);
 

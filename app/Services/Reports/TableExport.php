@@ -72,6 +72,42 @@ final class TableExport
         ]);
     }
 
+    /**
+     * Several tables in one workbook, one sheet each (Excel only).
+     *
+     * @param  list<array{name: string, headings: list<string>, rows: iterable<list<scalar|null>>, numeric?: list<int>}>  $sheets
+     */
+    public function streamSheets(string $name, array $sheets, bool $rightToLeft = false): StreamedResponse
+    {
+        return new StreamedResponse(function () use ($sheets, $rightToLeft) {
+            $writer = new Writer(new Options);
+            $writer->openToFile('php://output');
+            $bold = new Style(fontBold: true);
+            foreach (array_values($sheets) as $index => $sheet) {
+                $current = $index === 0 ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent();
+                $current->setName(mb_substr(str_replace(['\\', '/', '?', '*', ':', '[', ']'], ' ', $sheet['name']), 0, 31))
+                    ->setSheetView((new SheetView(rightToLeft: $rightToLeft))->withFreezeRow(2));
+                foreach (array_values($sheet['headings']) as $column => $heading) {
+                    $current->setColumnWidth(max(12, min(40, mb_strlen($heading) + 6)), $column + 1);
+                }
+                $writer->addRow(new Row(array_map(fn ($heading) => $this->text($heading, $bold), array_values($sheet['headings']))));
+                foreach ($sheet['rows'] as $values) {
+                    $cells = [];
+                    foreach (array_values($values) as $column => $value) {
+                        $cells[] = $this->cell($value, in_array($column, $sheet['numeric'] ?? [], true));
+                    }
+                    $writer->addRow(new Row($cells));
+                }
+            }
+            $writer->close();
+        }, 200, [
+            'Content-Type' => self::XLSX_TYPE,
+            'Content-Disposition' => 'attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/', '_', $name).'.xlsx"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     /** Text stays text (a worksheet never runs it as a formula); only flagged plain decimals become numbers. */
     public function cell(mixed $value, bool $numeric): Cell
     {

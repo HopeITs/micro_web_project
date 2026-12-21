@@ -356,24 +356,6 @@
     right: calc(100% + 8px);
 }
 
-@media (min-width: 1100px) {
-    [dir="ltr"] .hc-meeting-action-bar {
-        margin-right: 0;
-    }
-
-    [dir="ltr"] .hc-meeting-scroll-controls {
-        left: calc(100% + 52px);
-    }
-
-    [dir="rtl"] .hc-meeting-action-bar {
-        margin-left: 0;
-    }
-
-    [dir="rtl"] .hc-meeting-scroll-controls {
-        right: calc(100% + 52px);
-    }
-}
-
 .hc-meeting-scroll-controls > button {
     width: 48px;
     height: 48px;
@@ -948,3 +930,29 @@
         border-block-start: 1px solid var(--line);
     }
 }
+
+/* Statistics: export of the people interested in taking part (Q19–22). */
+.hc-meeting-interest-export {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px 12px;
+    margin-block: 8px 12px;
+}
+.hc-meeting-interest-export .hc-field { min-width: min(100%, 18rem); }
+.hc-meeting-interest-export .hc-hint { flex-basis: 100%; margin: 0; }
+.hc-meeting-pick { width: 2.5rem; }
+
+/* Statistics: two cities side by side. */
+.hc-meeting-compare-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    font-weight: 600;
+}
+.hc-meeting-compare-table td:last-child,
+.hc-meeting-compare-table th:last-child { font-weight: 600; }
+.hc-meeting-compare-table { min-width: 34rem; }
+.hc-meeting-compare-table thead th:not(:first-child) { width: 13%; }
+.hc-meeting-compare .hc-meeting-count-table thead th:not(:first-child) { width: 22%; }

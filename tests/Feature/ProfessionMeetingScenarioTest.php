@@ -11,6 +11,8 @@ use App\Services\ProjectNumberAllocator;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -397,5 +399,95 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertNotNull(DB::table('profession_meetings')->where('id', $id)->value('deleted_at'));
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'profession_meetings.deleted')->where('subject_id', $id)->exists());
         $this->get('/ar/profession-meetings/'.$id)->assertNotFound();
+    }
+
+    public function test_the_guild_none_choice_excludes_the_other_guild_options(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $guild = app(ProfessionMeetingService::class)->catalog()['questions']->firstWhere('number', ProfessionMeetingService::GUILD_QUESTION);
+        $none = ProfessionMeetingService::exclusiveOption($guild);
+        $this->assertNotNull($none, 'Q9 has a plain "none" option.');
+        $first = (int) $guild->options->firstWhere('id', '<>', $none)->id;
+
+        // As on the desktop: ticking "none" unticks the others, and ticking another option unticks "none".
+        $form = Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))
+            ->set('state.opt.'.$first.'.on', true)->set('state.opt.'.$none.'.on', true)
+            ->assertSet('state.opt.'.$none.'.on', true)->assertSet('state.opt.'.$first.'.on', false)
+            ->set('state.opt.'.$first.'.on', true)->assertSet('state.opt.'.$first.'.on', true)->assertSet('state.opt.'.$none.'.on', false);
+        $form->call('saveFinal')->assertHasNoErrors();
+
+        // A request that still sends both is refused, draft or final.
+        $state = $this->complete($project);
+        $state['opt'][$first] = ['on' => true, 'n' => '', 'text' => 'نقابة'];
+        $state['opt'][$none] = ['on' => true, 'n' => '', 'text' => ''];
+        $this->expectException(ValidationException::class);
+        app(ProfessionMeetingService::class)->validateForm(auth()->user(), (int) $project->city_id, null, $state, false);
+    }
+
+    public function test_written_answers_interest_export_and_city_comparison(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project, 3))->call('saveFinal')->assertHasNoErrors();
+        $meeting = (int) DB::table('profession_meetings')->value('id');
+        $person = DB::table('people')->where('city_id', $project->city_id)->orderBy('id')->first(['id']);
+        DB::table('people')->where('id', $person->id)->update(['mobile' => '0999111222']);
+        DB::table('profession_meeting_participants')->where('profession_meeting_id', $meeting)->update(['person_id' => $person->id]);
+
+        $this->as('role.administrator');
+        $service = app(ProfessionMeetingService::class);
+        $report = $service->report(auth()->user(), []);
+
+        // The texts written beside "Other" / details are listed per question, and the page lets the bar open them.
+        $guild = $report['chartQuestions']->firstWhere('number', ProfessionMeetingService::GUILD_QUESTION);
+        $this->assertSame('تفاصيل', $guild->written->first()->text);
+        $this->assertSame($meeting, $guild->written->first()->meeting);
+        Livewire::test(ProfessionMeetingReport::class)->set('question', ProfessionMeetingService::GUILD_QUESTION)
+            ->assertSeeHtml('id="meeting-written-answers"')->assertSeeHtml('data-keys=')->assertSee('تفاصيل');
+
+        // The interested people come with their mobile numbers, one row per person.
+        $this->assertSame('0999111222', $report['interests'][0]->people[0]->mobile);
+        $this->get('/ar/profession-meetings/report')->assertOk()->assertSee('0999111222');
+        $sheets = $this->workbook($this->get('/ar/profession-meetings/report/interests?interest=19')->assertOk()->assertDownload('profession-meetings-interests-q19.xlsx'));
+        $this->assertCount(3, $sheets);
+        $this->assertStringContainsString('0999111222', $sheets[0]);
+        $this->assertStringContainsString('مشارك أول', $sheets[1]);
+        $none = $this->workbook($this->get('/ar/profession-meetings/report/interests?people[]=p999999')->assertOk());
+        $this->assertStringNotContainsString('0999111222', $none[0], 'Only the ticked people are exported.');
+        $this->get('/ar/profession-meetings/report/interests?interest=7')->assertSessionHasErrors('interest');
+
+        // Two cities side by side: each city's totals, and the meeting city has every answer.
+        $this->as('role.administrator');
+        $otherCity = (int) DB::table('cities')->where('id', '<>', $project->city_id)->orderBy('id')->value('id');
+        $comparison = $service->compareCities(auth()->user(), [], [(int) $project->city_id, $otherCity]);
+        $this->assertNotNull($comparison);
+        $this->assertSame([1, 0], [(int) $comparison['totals'][0]->meetings, (int) $comparison['totals'][1]->meetings]);
+        $first = $comparison['charts']->firstWhere('number', 1)->options->first();
+        $this->assertSame([3, 0], $first['counts']);
+        $this->assertNull($service->compareCities(auth()->user(), [], [(int) $project->city_id, (int) $project->city_id]), 'The two cities must differ.');
+        Livewire::test(ProfessionMeetingReport::class)->set('compare', true)->assertSet('pair', fn ($pair) => count($pair) === 2)
+            ->call('setPair', 0, (int) $project->city_id)->call('setPair', 1, $otherCity)
+            ->assertSee(__('field.meeting.difference'))->assertViewHas('comparedChart', fn ($chart) => $chart !== null);
+        $compared = $this->workbook($this->get('/ar/profession-meetings/report/export?question=1&pair[]='.$project->city_id.'&pair[]='.$otherCity)->assertOk()
+            ->assertDownload('profession-meetings-compare-1.xlsx'));
+        $this->assertStringContainsString(__('field.meeting.difference', [], 'ar'), $compared[0]);
+    }
+
+    /** @return list<string> the XML of every sheet of a downloaded workbook, with the shared strings written in */
+    private function workbook(TestResponse $response): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'meeting-book-');
+        file_put_contents($path, $response->streamedContent());
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $sheets = [];
+        for ($n = 1; ($xml = $zip->getFromName('xl/worksheets/sheet'.$n.'.xml')) !== false; $n++) {
+            $sheets[] = $xml;
+        }
+        $zip->close();
+        unlink($path);
+
+        return $sheets;
     }
 }

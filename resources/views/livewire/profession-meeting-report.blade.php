@@ -76,6 +76,22 @@
                     <span>{{ __('field.meeting.report_date_to') }}</span>
                     <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="to">
                 </label>
+                @if($permitted->count() > 1)
+                    <label class="hc-meeting-compare-toggle"><input type="checkbox" wire:model.live="compare" style="width:20px;height:20px"> {{ __('field.meeting.compare_cities') }}</label>
+                    @if($compare)
+                        @foreach([0, 1] as $side)
+                            <label class="hc-field" wire:key="compare-side-{{ $side }}">
+                                <span>{{ __('field.meeting.compare_city_'.$side) }}</span>
+                                <select class="hc-select" x-on:change="$wire.setPair({{ $side }}, Number($el.value))">
+                                    <option value="0">—</option>
+                                    @foreach($cityNames as $id => $name)
+                                        <option value="{{ $id }}" @selected($pairChosen[$side] === (int) $id)>{{ $name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endforeach
+                    @endif
+                @endif
             </div>
             @if($chips !== [] || $from !== '' || $to !== '')
                 <div class="hc-applied" role="group" aria-label="{{ __('hc.filters') }}">
@@ -96,6 +112,33 @@
         <x-hc.stat :label="__('field.meeting.attendance')" :value="number_format($totals->attending)"/>
         <x-hc.stat :label="__('field.meeting.absent')" :value="number_format($totals->absent)"/>
     </div>
+    @if($compare && $permitted->count() > 1)
+        @if($comparison === null)
+            <x-hc.alert type="warning" style="margin-block-end:16px">{{ __('field.meeting.compare_pick') }}</x-hc.alert>
+        @else
+            @php
+                [$cityA, $cityB] = $comparison['cities'];
+                [$totalA, $totalB] = $comparison['totals'];
+                $compareRows = ['stat_meetings' => 'meetings', 'invited' => 'invited', 'attendance' => 'attending', 'absent' => 'absent'];
+            @endphp
+            <x-hc.card class="hc-meeting-compare" style="margin-block-end:16px">
+                <h2 class="hc-h2">{{ __('field.meeting.compare_title', ['a' => $cityA->name, 'b' => $cityB->name]) }}</h2>
+                <p class="hc-hint">{{ __('field.meeting.compare_hint') }}</p>
+                <div class="hc-table-wrap"><table class="hc-table hc-meeting-count-table">
+                    <thead><tr><th scope="col">{{ __('field.meeting.item') }}</th><th scope="col">{{ $cityA->name }}</th><th scope="col">{{ $cityB->name }}</th><th scope="col">{{ __('field.meeting.difference') }}</th></tr></thead>
+                    <tbody>
+                        @foreach($compareRows as $label => $field)
+                            @php
+                                $gap = (int) $totalA->{$field} - (int) $totalB->{$field};
+                            @endphp
+                            <tr><td>{{ __('field.meeting.'.$label) }}</td><td><span class="num">{{ number_format($totalA->{$field}) }}</span></td><td><span class="num">{{ number_format($totalB->{$field}) }}</span></td>
+                                <td><bdi class="num">{{ $gap > 0 ? '+' : '' }}{{ number_format($gap) }}</bdi></td></tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+            </x-hc.card>
+        @endif
+    @endif
     @if($drafts > 0)<x-hc.alert type="info" style="margin-block-end:16px">{{ __('field.meeting.drafts_note', ['count' => $drafts]) }}</x-hc.alert>@endif
 
     <x-hc.card class="hc-meeting-chart-card" style="margin-block-end:16px">
@@ -122,7 +165,41 @@
                     @endforeach
                 </select>
             </label>
-            @if($chartHasAnswers)
+            @if($comparedChart)
+                @php
+                    $cmpShares = $comparedChart->metric !== 'participants';
+                    $cmpType = in_array($chartType, ['pie', 'doughnut'], true) ? 'bar' : $chartType;
+                    $cmpRows = $comparedChart->options;
+                    $cmpSets = [];
+                    foreach ($comparison['cities'] as $index => $city) {
+                        $cmpSets[] = ['label' => $city->name, 'data' => $cmpRows->map(fn ($row) => $cmpShares ? $row['shares'][$index] : $row['counts'][$index])->all()];
+                    }
+                    $fmtShare = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.').'%';
+                @endphp
+                <p class="hc-hint">{{ __('field.meeting.chart_'.$comparedChart->metric.'_basis') }}</p>
+                @if($cmpRows->sum(fn ($row) => array_sum($row['counts'])) > 0)
+                    <x-hc.chart :type="$cmpType" :data-horizontal="$chartHorizontal ? '1' : '0'"
+                        :data-height="$chartHorizontal ? max(200, 80 + $cmpRows->count() * 64) : 340"
+                        :labels="$cmpRows->pluck('label')->all()" :title="$comparedChart->label" :datasets="$cmpSets" :percent="$cmpShares"/>
+                @else
+                    <p class="hc-hint">{{ __('field.meeting.chart_no_answers') }}</p>
+                @endif
+                <div class="hc-table-wrap"><table class="hc-table hc-meeting-count-table hc-meeting-compare-table">
+                    <thead><tr><th scope="col">{{ __('field.meeting.option') }}</th>
+                        @foreach($comparison['cities'] as $city)<th scope="col">{{ $city->name }}</th>@if($cmpShares)<th scope="col">%</th>@endif @endforeach
+                        <th scope="col">{{ __('field.meeting.difference') }}</th></tr></thead>
+                    <tbody>
+                        @foreach($cmpRows as $row)
+                            @php
+                                $gap = $cmpShares ? (($row['shares'][0] ?? 0) - ($row['shares'][1] ?? 0)) : $row['counts'][0] - $row['counts'][1];
+                            @endphp
+                            <tr><td>{{ $row['label'] }}</td>
+                                @foreach([0, 1] as $index)<td><span class="num">{{ number_format($row['counts'][$index]) }}</span></td>@if($cmpShares)<td><bdi class="num">{{ $fmtShare($row['shares'][$index]) }}</bdi></td>@endif @endforeach
+                                <td><bdi class="num">{{ $gap > 0 ? '+' : '' }}{{ $cmpShares ? $fmtShare(round($gap, 2)) : number_format($gap) }}</bdi></td></tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+            @elseif($chartHasAnswers)
                 @php
                     $countLabel = __('field.meeting.chart_'.$chartMetric.'_count');
                     $shareLabel = $chartUsesShares ? __('field.meeting.chart_'.$chartMetric.'_share') : null;
@@ -130,7 +207,13 @@
                     $datasets = [['label' => $shareLabel ?? $countLabel, 'data' => $chartRows->pluck($chartUsesShares ? 'share' : 'count')->all()]];
                 @endphp
                 <p class="hc-hint">{{ __('field.meeting.chart_'.$chartMetric.'_basis') }}</p>
+                @php
+                    $writtenKeys = $chartQuestion->written->isNotEmpty() ? $chartRows->map(fn ($row) => ($row['written'] ?? false) ? 'written' : '')->all() : null;
+                @endphp
+                @if($writtenKeys !== null && in_array('written', $writtenKeys, true))<p class="hc-hint">{{ __('field.meeting.written_answers_hint') }}</p>@endif
                 <x-hc.chart :type="$chartType" :data-horizontal="$chartHorizontal ? '1' : '0'"
+                    :data-keys="$writtenKeys !== null ? json_encode($writtenKeys) : null"
+                    x-on:hc-chart-pick="const box = document.getElementById('meeting-written-answers'); if (box) { box.open = true; box.scrollIntoView({ block: 'start', behavior: 'smooth' }) }"
                     :data-height="$chartHorizontal ? max(180, 70 + $chartRows->count() * 42) : 320"
                     :labels="$labels" :title="$chartQuestion->label" :datasets="$datasets" :percent="$chartUsesShares"/>
                 <div class="hc-table-wrap">
@@ -149,6 +232,20 @@
                 </div>
             @else
                 <p class="hc-hint">{{ __('field.meeting.chart_no_answers') }}</p>
+            @endif
+            @if($chartQuestion->written->isNotEmpty())
+                <details id="meeting-written-answers" class="hc-meeting-anchor" wire:key="chart-written-{{ $chartQuestion->number }}">
+                    <summary>{{ __('field.meeting.written_answers') }} (<span class="num">{{ $chartQuestion->written->count() }}</span>)</summary>
+                    <div class="hc-table-wrap hc-stack-on-phone"><table class="hc-table">
+                        <thead><tr><th scope="col">{{ __('field.meeting.option') }}</th><th scope="col">{{ __('field.meeting.written_text') }}</th><th scope="col">{{ __('staff.tasks.city') }}</th><th scope="col">{{ __('field.meeting.date') }}</th></tr></thead>
+                        <tbody>
+                            @foreach($chartQuestion->written as $row)
+                                <tr><td data-label="{{ __('field.meeting.option') }}">{{ $row->label }}</td><td data-label="{{ __('field.meeting.written_text') }}">{{ $row->text }}</td><td data-label="{{ __('staff.tasks.city') }}">{{ $row->city }}</td>
+                                    <td data-label="{{ __('field.meeting.date') }}" class="num ltr"><a href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $row->meeting]) }}">{{ $row->date }}</a></td></tr>
+                            @endforeach
+                        </tbody>
+                    </table></div>
+                </details>
             @endif
             @if($chartQuestion->details->isNotEmpty())
                 <details wire:key="chart-details-{{ $chartQuestion->number }}">
@@ -180,12 +277,40 @@
             <tbody>@foreach($perCareer as $r)<tr><td>{{ $r->label }}</td><td><span class="num">{{ $r->meetings }}</span></td><td><span class="num">{{ $r->attending }}</span></td></tr>@endforeach</tbody></table></div>@endif
     </x-hc.card>
 
-    <x-hc.card class="hc-meeting-report-section" style="margin-block-end:16px"><h2 class="hc-h2">{{ __('field.meeting.interests') }}</h2><p class="muted">{{ __('field.meeting.interests_hint') }}</p>
+    @php
+        $interestsUrl = route('meetings.report.interests', ['locale' => $locale] + $exportQuery);
+    @endphp
+    <x-hc.card class="hc-meeting-report-section" style="margin-block-end:16px">
+        <div x-data="{ picked: [], kind: '', url() { const u = new URL(@js($interestsUrl)); this.kind && u.searchParams.set('interest', this.kind); this.picked.forEach((k) => u.searchParams.append('people[]', k)); return u.toString() } }">
+        <h2 class="hc-h2">{{ __('field.meeting.interests') }}</h2><p class="muted">{{ __('field.meeting.interests_hint') }}</p>
+        @if($interests !== [])
+            <div class="hc-meeting-interest-export">
+                <label class="hc-field"><span>{{ __('field.meeting.interest_kind') }}</span>
+                    <select class="hc-select" x-model="kind">
+                        <option value="">{{ __('field.meeting.all_interests') }}</option>
+                        @foreach($interests as $i)<option value="{{ $i->number }}">{{ $i->number }}. {{ $i->label }} ({{ $i->count }})</option>@endforeach
+                    </select>
+                </label>
+                <a class="hc-btn hc-btn-secondary" x-bind:href="url()" href="{{ $interestsUrl }}" download><x-hc.icon name="download" :size="16"/>
+                    <span x-show="picked.length === 0">{{ __('field.meeting.export_interests') }}</span>
+                    <span x-show="picked.length > 0" x-cloak x-text="@js(__('field.meeting.export_selected', ['count' => '__N__'])).replace('__N__', new Set(picked).size)"></span></a>
+                <button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" x-show="picked.length > 0" x-cloak x-on:click="picked = []">{{ __('field.meeting.clear_selection') }}</button>
+                <p class="hc-hint">{{ __('field.meeting.export_interests_hint') }}</p>
+            </div>
+        @endif
         @forelse($interests as $i)
-            <details><summary><strong>{{ $i->number }}. {{ $i->label }}</strong> — <span class="num">{{ $i->count }}</span></summary>
-                <div class="hc-table-wrap"><table class="hc-table"><thead><tr><th>{{ __('field.meeting.name') }}</th><th>{{ __('field.meeting.speciality') }}</th><th>{{ __('field.meeting.project') }}</th><th>{{ __('staff.tasks.city') }}</th><th>{{ __('field.meeting.date') }}</th></tr></thead>
-                    <tbody>@foreach($i->people as $p)<tr><td>{{ $p->name }}</td><td>{{ $p->speciality ?: '—' }}</td><td class="num ltr">{{ $p->project ?? '—' }}</td><td>{{ $p->city }}</td><td class="num ltr"><a href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $p->meeting]) }}">{{ $p->date }}</a></td></tr>@endforeach</tbody></table></div></details>
+            <details wire:key="interest-{{ $i->number }}"><summary><strong>{{ $i->number }}. {{ $i->label }}</strong> — <span class="num">{{ $i->count }}</span></summary>
+                <div class="hc-table-wrap hc-stack-on-phone"><table class="hc-table"><thead><tr><th scope="col"><span class="sr-only">{{ __('field.meeting.selected_people') }}</span></th><th scope="col">{{ __('field.meeting.name') }}</th><th scope="col">{{ __('field.meeting.mobile') }}</th><th scope="col">{{ __('field.meeting.speciality') }}</th><th scope="col">{{ __('field.meeting.project') }}</th><th scope="col">{{ __('staff.tasks.city') }}</th><th scope="col">{{ __('field.meeting.date') }}</th></tr></thead>
+                    <tbody>@foreach($i->people as $p)<tr>
+                        <td class="hc-meeting-pick"><input type="checkbox" value="{{ $p->key }}" x-model="picked" aria-label="{{ __('field.meeting.select_person', ['name' => $p->name]) }}" style="width:20px;height:20px"></td>
+                        <td data-label="{{ __('field.meeting.name') }}">{{ $p->name }}</td>
+                        <td data-label="{{ __('field.meeting.mobile') }}" class="num ltr">{{ $p->mobile ?: '—' }}</td>
+                        <td data-label="{{ __('field.meeting.speciality') }}">{{ $p->speciality ?: '—' }}</td>
+                        <td data-label="{{ __('field.meeting.project') }}" class="num ltr">{{ $p->project ?? '—' }}</td>
+                        <td data-label="{{ __('staff.tasks.city') }}">{{ $p->city }}</td>
+                        <td data-label="{{ __('field.meeting.date') }}" class="num ltr"><a href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $p->meeting]) }}">{{ $p->date }}</a></td></tr>@endforeach</tbody></table></div></details>
         @empty<p class="muted">{{ __('field.meeting.report_none') }}</p>@endforelse
+        </div>
     </x-hc.card>
 
     <x-hc.card class="hc-meeting-report-section"><h2 class="hc-h2">{{ __('field.meeting.answers') }}</h2>

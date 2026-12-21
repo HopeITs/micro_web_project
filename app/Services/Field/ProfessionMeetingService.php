@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
 use App\Services\ProjectNumberAllocator;
+use App\Support\ContactAccess;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -44,6 +45,9 @@ final class ProfessionMeetingService
 
     /** Participant questions: who can provide content, trainers, trainees, bazaar (the participants' interests). */
     public const INTEREST_QUESTIONS = [19, 20, 21, 22];
+
+    /** Q9 (as on the desktop): its plain "no guild and no clear reference" option cannot be ticked with the other two. */
+    public const GUILD_QUESTION = 9;
 
     private const MAX_ROWS = 200;
 
@@ -176,6 +180,17 @@ final class ProfessionMeetingService
         });
 
         return ['sections' => $sections, 'questions' => $questions];
+    }
+
+    /** The option of a question that excludes the others (Q9's "none"), or null when the question has none. */
+    public static function exclusiveOption(object $question): ?int
+    {
+        if ((int) $question->number !== self::GUILD_QUESTION || $question->answer_type !== 'multi_option') {
+            return null;
+        }
+        $plain = $question->options->filter(fn ($option) => ! $option->has_details && ! $option->is_other);
+
+        return $plain->count() === 1 ? (int) $plain->first()->id : null;
     }
 
     /** Professions for the selector, with the sub-category name. */
@@ -571,6 +586,10 @@ final class ProfessionMeetingService
                 if ($final && $chosen === 0) {
                     $reject($field, 'answer', ['n' => $n]);
                 }
+                $exclusive = self::exclusiveOption($q);
+                $ticked = $exclusive === null ? [] : array_keys(array_filter($opt, fn ($row, $id) => is_array($row) && ! empty($row['on'])
+                    && $q->options->contains('id', (int) $id), ARRAY_FILTER_USE_BOTH));
+                ($exclusive === null || ! in_array($exclusive, array_map('intval', $ticked), true) || count($ticked) === 1) || $reject($field, 'guild_none', ['n' => $n]);
             } elseif ($q->answer_type === 'text') {
                 $value = $this->text($tx[$q->id] ?? '');
                 ($value !== '' || ! $final) || $reject($field, 'answer', ['n' => $n]);
@@ -825,22 +844,42 @@ final class ProfessionMeetingService
 
             return (object) ['number' => $q->number, 'label' => $q->label, 'counted' => $counted, 'options' => $q->options->map(fn ($option) => (object) [
                 'label' => $this->name($option),
+                'written' => (bool) ($option->is_other || $option->has_details),
                 'meetings' => (int) ($answers[$option->id]->meetings ?? 0),
                 'persons' => (int) ($answers[$option->id]->persons ?? 0),
             ])];
         })->values();
 
+        // The texts written beside "Other" (and Q9's guild and reference names), per question: on the desktop a press on the "Other" bar lists them.
+        $optionQuestion = [];
+        foreach ($catalog['questions'] as $q) {
+            foreach ($q->options as $o) {
+                $optionQuestion[(int) $o->id] = (int) $q->number;
+            }
+        }
+        $writtenAnswers = DB::table('profession_meeting_option_answers as oa')->join('profession_meetings as m', 'm.id', '=', 'oa.profession_meeting_id')
+            ->join('cities as ci', 'ci.id', '=', 'm.city_id')->whereIn('oa.profession_meeting_id', $in)->whereNull('oa.deleted_at')
+            ->whereNotNull('oa.other_text')->where('oa.other_text', '<>', '')->orderBy('m.meeting_date')->orderBy('oa.id')
+            ->get(['oa.profession_option_id', 'oa.other_text', 'm.id as meeting', 'm.meeting_date', 'ci.name_ar as city_ar', 'ci.name_en as city_en'])
+            ->map(fn ($r) => (object) ['question' => $optionQuestion[(int) $r->profession_option_id] ?? 0, 'option' => (int) $r->profession_option_id, 'text' => $r->other_text,
+                'meeting' => (int) $r->meeting, 'date' => Fields::day($r->meeting_date), 'city' => app()->isLocale('en') ? $r->city_en : $r->city_ar])
+            ->groupBy('question');
+
         $interests = [];
         $byId = $catalog['questions']->keyBy('id');
         $people = DB::table('profession_meeting_participants as pp')->join('profession_meetings as m', 'm.id', '=', 'pp.profession_meeting_id')->join('cities as ci', 'ci.id', '=', 'm.city_id')
-            ->leftJoin('projects as p', 'p.id', '=', 'pp.project_id')->whereIn('pp.profession_meeting_id', $in)->whereNull('pp.deleted_at')
+            ->leftJoin('projects as p', 'p.id', '=', 'pp.project_id')->leftJoin('people as pe', 'pe.id', '=', 'pp.person_id')
+            ->whereIn('pp.profession_meeting_id', $in)->whereNull('pp.deleted_at')
             ->orderBy('pp.profession_question_id')->orderBy('m.meeting_date')->orderBy('pp.id')
-            ->get(['pp.id as participant_id', 'pp.person_id', 'pp.profession_question_id', 'pp.person_name', 'pp.speciality', 'm.id as meeting', 'm.meeting_date', 'ci.code', 'ci.name_ar as city_ar', 'ci.name_en as city_en', 'p.project_number'])
+            ->get(['pp.id as participant_id', 'pp.person_id', 'pp.profession_question_id', 'pp.person_name', 'pp.speciality', 'm.id as meeting', 'm.meeting_date', 'ci.code', 'ci.name_ar as city_ar', 'ci.name_en as city_en', 'p.project_number',
+                // The mobile numbers only where the account manages people in the person's city (ContactAccess, rule of 30 Nov 2026).
+                DB::raw(ContactAccess::sql('pe.mobile', 'pe.city_id', $account).' as mobile'), DB::raw(ContactAccess::sql('pe.mobile_2', 'pe.city_id', $account).' as mobile_2')])
             ->groupBy('profession_question_id');
         foreach ($people as $questionId => $group) {
             $q = $byId[$questionId] ?? null;
             $q !== null && $interests[] = (object) ['number' => $q->number, 'label' => $q->label, 'count' => $group->count(), 'people' => $group->map(fn ($r) => (object) [
-                'name' => $r->person_name ?: '—', 'speciality' => $r->speciality, 'meeting' => (int) $r->meeting, 'date' => Fields::day($r->meeting_date),
+                'name' => $r->person_name ?: '—', 'speciality' => $r->speciality, 'meeting' => (int) $r->meeting, 'date' => Fields::day($r->meeting_date), 'day' => (string) $r->meeting_date,
+                'key' => $r->person_id > 0 ? 'p'.$r->person_id : 'r'.$r->participant_id, 'mobile' => $r->mobile, 'mobile_2' => $r->mobile_2,
                 'city' => app()->isLocale('en') ? $r->city_en : $r->city_ar, 'project' => $r->project_number ? ProjectNumberAllocator::display((string) $r->code, (int) $r->project_number) : null])->all()];
         }
         usort($interests, fn ($a, $b) => $a->number <=> $b->number);
@@ -862,7 +901,47 @@ final class ProfessionMeetingService
                 'label' => $section->label,
                 'questions' => $section->questions->pluck('number')->map(fn ($number) => (int) $number)->all(),
             ]),
-            'chartQuestions' => $this->reportCharts($catalog['questions'], $questions, $people, $in)];
+            'chartQuestions' => $this->reportCharts($catalog['questions'], $questions, $people, $in)->each(function ($chart) use ($catalog, $writtenAnswers) {
+                $options = $catalog['questions']->firstWhere('number', $chart->number)?->options->keyBy('id');
+                $chart->written = $writtenAnswers->get($chart->number, collect())->map(fn ($row) => (object) ((array) $row + [
+                    'label' => $options?->get($row->option) ? $this->name($options->get($row->option)) : '—',
+                ]))->values();
+            })];
+    }
+
+    /**
+     * Two permitted cities side by side under the same filters (owner request, 21 Dec 2026): the totals and every chart question with each city's
+     * count and share. Null unless both cities are different and permitted.
+     *
+     * @param  list<int>  $pair
+     * @return array{cities: list<object{id: int, name: string}>, totals: list<object>, charts: Collection}|null
+     */
+    public function compareCities(WebAccount $account, array $filters, array $pair): ?array
+    {
+        $permitted = $this->cities($account)->keyBy(fn ($city) => (int) $city->id);
+        $pair = array_values(array_unique(array_map('intval', $pair)));
+        if (count($pair) !== 2 || ! $permitted->has($pair[0]) || ! $permitted->has($pair[1])) {
+            return null;
+        }
+        $reports = array_map(fn (int $city) => $this->report($account, ['cities' => [$city]] + $filters), $pair);
+        // Matched by the option's label: the competition levels and challenges are grouped from what each city wrote, so the two lists can differ.
+        $charts = $reports[0]['chartQuestions']->map(function ($chart) use ($reports) {
+            $sides = [$chart->options->keyBy('label'), ($reports[1]['chartQuestions']->firstWhere('number', $chart->number)?->options ?? collect())->keyBy('label')];
+            $labels = $sides[0]->keys()->merge($sides[1]->keys())->unique()->values();
+
+            return (object) ['number' => $chart->number, 'label' => $chart->label, 'metric' => $chart->metric,
+                'options' => $labels->map(fn ($label) => [
+                    'label' => (string) $label,
+                    'counts' => [(int) ($sides[0][$label]['count'] ?? 0), (int) ($sides[1][$label]['count'] ?? 0)],
+                    'shares' => [$sides[0][$label]['share'] ?? null, $sides[1][$label]['share'] ?? null],
+                ])];
+        });
+
+        return [
+            'cities' => array_map(fn (int $id) => (object) ['id' => $id, 'name' => $this->name($permitted[$id])], $pair),
+            'totals' => array_map(fn (array $report) => $report['totals'], $reports),
+            'charts' => $charts,
+        ];
     }
 
     private function reportCharts(Collection $catalog, Collection $questions, Collection $people, array $meetingIds): Collection
@@ -872,9 +951,10 @@ final class ProfessionMeetingService
             'label' => $question->label,
             'metric' => $question->counted ? 'persons' : 'selections',
             'options' => $question->options->map(fn ($option) => [
-                'label' => $option->label, 'count' => $question->counted ? $option->persons : $option->meetings,
+                'label' => $option->label, 'count' => $question->counted ? $option->persons : $option->meetings, 'written' => $option->written,
             ])->values(),
             'details' => collect(),
+            'written' => collect(),
         ]);
 
         foreach ($catalog as $question) {

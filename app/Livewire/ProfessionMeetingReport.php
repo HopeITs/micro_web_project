@@ -42,6 +42,14 @@ class ProfessionMeetingReport extends Component
 
     public string $chartStyle = 'bar';
 
+    /** Two cities side by side under the same filters (owner request, 21 Dec 2026). */
+    #[Url]
+    public bool $compare = false;
+
+    /** @var list<int> the two compared cities */
+    #[Url]
+    public array $pair = [];
+
     /** Old addresses (?year=, ?career=, ?cities[]=) become the equivalent choices once, when the page opens. */
     public function mount(): void
     {
@@ -64,6 +72,23 @@ class ProfessionMeetingReport extends Component
         $this->{$group} = in_array($value, $chosen, true) ? array_values(array_diff($chosen, [$value])) : [...$chosen, $value];
     }
 
+    /** Turning the comparison on starts with the first two permitted cities, so a chart shows at once. */
+    public function updatedCompare(bool $on): void
+    {
+        if ($on && count(array_filter($this->pair)) < 2) {
+            $this->pair = app(ProfessionMeetingService::class)->cities(auth()->user())->pluck('id')->map(fn ($id) => (int) $id)->take(2)->values()->all();
+        }
+    }
+
+    public function setPair(int $side, int $city): void
+    {
+        if (in_array($side, [0, 1], true)) {
+            $pair = array_map('intval', array_pad(array_values($this->pair), 2, 0));
+            $pair[$side] = $city;
+            $this->pair = $pair;
+        }
+    }
+
     public function clearFilters(): void
     {
         $this->reset(['years', 'careers', 'cities', 'from', 'to']);
@@ -79,6 +104,7 @@ class ProfessionMeetingReport extends Component
             }
         }
         $data = $meetings->report(auth()->user(), $filters);
+        $comparison = $this->compare && $data['permitted']->count() > 1 ? $meetings->compareCities(auth()->user(), $filters, $this->pair) : null;
         $chartQuestions = $data['chartQuestions'];
         $writtenQuestions = $data['writtenQuestions'];
         $reportQuestions = $chartQuestions->concat($writtenQuestions)->sortBy('number')->values();
@@ -99,11 +125,13 @@ class ProfessionMeetingReport extends Component
             'yearOptions' => $data['years'], 'cityNames' => $cityNames, 'careerNames' => $careerNames,
             'chosenCities' => array_values(array_intersect(array_map('intval', $this->cities), $allowed)),
             'chosenYears' => array_map('intval', $this->years), 'chosenCareers' => array_map('intval', $this->careers),
-            'exportQuery' => $filters,
+            'exportQuery' => $filters + ($comparison ? ['pair' => array_map(fn ($city) => $city->id, $comparison['cities'])] : []),
             'reportQuestions' => $reportQuestions, 'reportQuestion' => $reportQuestion, 'chartQuestion' => $chartQuestion, 'chartRows' => $chartRows,
             'chartMetric' => $metric, 'chartHasAnswers' => $chartTotal > 0, 'chartUsesShares' => $chartUsesShares,
             'chartStyles' => array_keys(self::CHART_STYLES), 'chartStyle' => $chartStyle,
             'chartType' => $chartType, 'chartHorizontal' => $chartHorizontal,
+            'comparison' => $comparison, 'comparedChart' => $comparison ? $comparison['charts']->firstWhere('number', $reportQuestion?->number) : null,
+            'pairChosen' => array_map('intval', array_pad(array_values($this->pair), 2, 0)),
         ]);
     }
 }

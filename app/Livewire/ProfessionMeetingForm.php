@@ -111,9 +111,29 @@ class ProfessionMeetingForm extends Component
         $this->recheckValidation();
     }
 
-    public function updatedState(): void
+    public function updatedState(mixed $value = null, ?string $key = null): void
     {
+        if ($value && preg_match('/\Aopt\.(\d+)\.on\z/', (string) $key, $match)) {
+            $this->keepGuildChoiceExclusive((int) $match[1]);
+        }
         $this->recheckValidation();
+    }
+
+    /** Q9, as on the desktop: ticking "none" unticks the other options, and ticking another option unticks "none". */
+    private function keepGuildChoiceExclusive(int $ticked): void
+    {
+        foreach (app(ProfessionMeetingService::class)->catalog()['questions'] as $question) {
+            $exclusive = ProfessionMeetingService::exclusiveOption($question);
+            if ($exclusive === null || ! $question->options->contains('id', $ticked)) {
+                continue;
+            }
+            foreach ($question->options as $option) {
+                $id = (int) $option->id;
+                if ($id !== $ticked && ($ticked === $exclusive || $id === $exclusive) && isset($this->state['opt'][$id])) {
+                    $this->state['opt'][$id]['on'] = false;
+                }
+            }
+        }
     }
 
     private function recheckValidation(): void

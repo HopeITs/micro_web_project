@@ -61,7 +61,7 @@
                 <tbody>
                 @foreach($result['external'] as $e)
                     <tr>
-                        <td data-label="{{ __('national.program') }}"><strong>{{ strtoupper($e['program']) }}</strong> · {{ __('national.cities.'.$e['city']) }}</td>
+                        <td data-label="{{ __('national.program') }}"><strong>{{ $e['program'] === 'relief' ? __('national.relief') : strtoupper($e['program']) }}</strong>@if($e['city']) · {{ __('national.cities.'.$e['city']) }}@endif</td>
                         <td data-label="{{ __('national.result') }}">
                             @switch($e['status'])
                                 @case('found')

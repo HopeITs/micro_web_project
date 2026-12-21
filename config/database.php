@@ -47,6 +47,22 @@ return [
             'options' => [PDO::ATTR_TIMEOUT => 3],
         ],
 
+        // The relief database, checked by the national number check. It may live elsewhere, so it has its own settings; an empty
+        // host, port, user or password falls back to the NATIONAL_CHECK_* value.
+        'national_check_relief' => [
+            'driver' => 'mysql',
+            'host' => env('NATIONAL_CHECK_RELIEF_HOST') ?: env('NATIONAL_CHECK_HOST', '127.0.0.1'),
+            'port' => env('NATIONAL_CHECK_RELIEF_PORT') ?: env('NATIONAL_CHECK_PORT', '3306'),
+            'database' => '',
+            'username' => env('NATIONAL_CHECK_RELIEF_USERNAME') ?: env('NATIONAL_CHECK_USERNAME'),
+            'password' => env('NATIONAL_CHECK_RELIEF_PASSWORD') ?: env('NATIONAL_CHECK_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'options' => [PDO::ATTR_TIMEOUT => 3],
+        ],
+
         // M3 transfer: a restored desktop city database, read with a SELECT-only account.
         // The database name is chosen per run (unified:import --source-db=...).
         'source' => [

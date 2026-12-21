@@ -38,7 +38,7 @@ final class NationalNumberCheck
     }
 
     /**
-     * @return array{micro: list<object>, external: list<array{source: string, program: string, city: string, status: string, matches: list<object>}>}
+     * @return array{micro: list<object>, external: list<array{source: string, program: string, city: ?string, status: string, matches: list<object>}>}
      */
     public function check(WebAccount $account, string $number, bool $external = true): array
     {
@@ -84,16 +84,16 @@ final class NationalNumberCheck
         ])->all();
     }
 
-    /** DISC and F2F: one entry per source, `status` = found | none | unavailable | off. */
+    /** DISC, F2F and relief: one entry per source, `status` = found | none | unavailable | off. */
     private function external(string $key): array
     {
         $config = config('national_check');
         $out = [];
         foreach ($config['sources'] as $name => $source) {
             $entry = ['source' => $name, 'program' => $source['program'], 'city' => $source['city'], 'status' => 'off', 'matches' => []];
-            if ($config['enabled']) {
+            if ($config['enabled'] && $source['database'] && $source['table'] && $source['number'] && $source['names']) {
                 try {
-                    $entry['matches'] = $this->lookup($config['connection'], $source, $key);
+                    $entry['matches'] = $this->lookup($source['connection'] ?? $config['connection'], $source, $key);
                     $entry['status'] = $entry['matches'] === [] ? 'none' : 'found';
                 } catch (Throwable $e) {
                     report($e);
@@ -112,7 +112,7 @@ final class NationalNumberCheck
         $db = DB::connection($connection);
         $table = $source['database'].'.'.$source['table'];
         $rows = $db->table($table)->where($source['number'], 'like', '%'.substr($key, -5).'%')->limit(50)
-            ->get([$source['id'].' as id', $source['number'].' as number', ...array_map(fn ($c, $i) => $c.' as n'.$i, $source['names'], array_keys($source['names']))])
+            ->get([...(isset($source['id']) ? [$source['id'].' as id'] : []), $source['number'].' as number', ...array_map(fn ($c, $i) => $c.' as n'.$i, $source['names'], array_keys($source['names']))])
             ->filter(fn ($r) => PeopleService::nationalKey((string) $r->number) === $key)->values();
         $matches = [];
         foreach ($rows as $row) {

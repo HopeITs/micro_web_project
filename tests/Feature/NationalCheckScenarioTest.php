@@ -80,6 +80,25 @@ class NationalCheckScenarioTest extends TestCase
         $this->assertNull($event->decision_locator);
     }
 
+    public function test_relief_beneficiary_is_found_once_relief_is_configured(): void
+    {
+        $this->damascusClerk();
+        // Unconfigured: the relief row says it is not enabled.
+        Livewire::test(NationalCheck::class)->set('number', self::NUMBER)->call('check')
+            ->assertSee(__('national.relief', [], 'ar'))->assertSee(__('national.off', [], 'ar'));
+
+        config(['database.connections.national_check_relief' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        $db = DB::connection('national_check_relief');
+        $db->statement("ATTACH DATABASE ':memory:' AS relief_db");
+        $db->statement('CREATE TABLE relief_db.beneficiary (full_name TEXT, nat_no TEXT)');
+        $db->table('relief_db.beneficiary')->insert(['full_name' => 'مستفيد تجريبي إغاثة', 'nat_no' => '4012345678']);
+        config(['national_check.sources.relief' => ['program' => 'relief', 'city' => null, 'connection' => 'national_check_relief',
+            'database' => 'relief_db', 'table' => 'beneficiary', 'number' => 'nat_no', 'names' => ['full_name']]]);
+
+        Livewire::test(NationalCheck::class)->set('number', self::NUMBER)->call('check')->assertHasNoErrors()
+            ->assertSee('مستفيد تجريبي إغاثة')->assertDontSee(__('national.off', [], 'ar'));
+    }
+
     public function test_unknown_number_and_invalid_input(): void
     {
         $this->damascusClerk();

@@ -380,6 +380,11 @@ final class DeskSummary
      */
     public function savedItems(WebAccount $account): Collection
     {
+        $all = SavedView::query()->where('account_id', $account->id)->orderByDesc('is_default')->orderBy('kind')->orderBy('name')->orderBy('id')->get();
+        if ($all->count() <= self::SAVED_LIMIT) {
+            return $all->values();
+        }
+        // The layout is only needed past the limit: what the account added itself shows too.
         $layout = json_decode((string) DB::table('desk_layouts')->where('account_id', $account->id)->value('layout'), true);
         $added = [];
         foreach (is_array($layout) ? $layout : [] as $item) {
@@ -387,7 +392,6 @@ final class DeskSummary
                 $added[] = (int) substr($item['key'], 6);
             }
         }
-        $all = SavedView::query()->where('account_id', $account->id)->orderByDesc('is_default')->orderBy('kind')->orderBy('name')->orderBy('id')->get();
 
         return $all->take(self::SAVED_LIMIT)->merge($all->slice(self::SAVED_LIMIT)->whereIn('id', $added))->values();
     }

@@ -172,6 +172,6 @@ class SearchTypeParityTest extends TestCase
         $this->assertNull(Cache::get('workspace-list-export:'.$token));
         $admin = WebAccount::where('username', 'role.administrator')->first();
         $this->assertTrue(DataHub::allows($admin, 'data'));
-        $this->assertContains('summary', array_column(DataHub::tabs($admin), 'key'));
+        $this->assertContains('reports', array_column(DataHub::tabs($admin), 'key'));
     }
 }

@@ -84,6 +84,13 @@ class RequestsAndIdFillScenarioTest extends TestCase
             ->assertSet('form.grids.family.0.first_name', 'نبيل')->assertSet('form.grids.family.0.national_number', '01020304050');
     }
 
+    public function test_without_a_reading_engine_the_button_is_shown_off(): void
+    {
+        config(['identity_reader.api_key' => null]);
+        Livewire::actingAs($this->admin())->test(PersonForm::class)->assertSee(__('identity.errors.disabled'));
+        Livewire::actingAs($this->admin())->test(ApplicationForm::class)->call('addRow', 'family')->assertDontSeeHtml('idUploads.family-0');
+    }
+
     public function test_an_account_that_cannot_manage_people_cannot_read_a_scan(): void
     {
         $viewer = WebAccount::all()->first(fn (WebAccount $a) => app(PeopleService::class)->cityIds($a, 'people.manage') === []);

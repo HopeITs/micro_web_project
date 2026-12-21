@@ -32,7 +32,7 @@
                 @endforeach
                 @if($kind === 'materials')@php($n = fn ($v) => is_numeric(str_replace(',', '', (string) $v)) ? str_replace(',', '', (string) $v) : '0')<td data-label="{{ __('applications.budget.row_total') }}"><strong class="num">{{ rtrim(rtrim(number_format((float) bcmul($n($row['quantity'] ?? ''), $n($row['price'] ?? ''), 4), 4, '.', ','), '0'), '.') }}</strong></td>@endif
                 <td style="white-space:nowrap">
-                    @if($kind === 'family')@include('people._id-scan-button', ['target' => 'family-'.$i])@endif
+                    @if($kind === 'family' && app(\App\Services\Identity\IdentityReviewService::class)->enabled())@include('people._id-scan-button', ['target' => 'family-'.$i])@endif
                     <button type="button" class="hc-icon-btn" wire:click="removeRow('{{ $kind }}', {{ $i }})" wire:confirm="{{ __('people.confirm_delete_row') }}" aria-label="{{ __('applications.remove_row') }}" title="{{ __('applications.remove_row') }}"><x-hc.icon name="x" :size="16"/></button></td>
             </tr>
         @endforeach

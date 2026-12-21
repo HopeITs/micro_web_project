@@ -74,7 +74,7 @@ class DataWorkspaceScenarioTest extends TestCase
             $this->get('/'.$locale.'/reports')->assertRedirect(route('reports.documents', ['locale' => $locale]))->assertStatus(301);
         }
         // W4: the Reports area keeps the documents; the quick summary is «البحث الذكي» (its address redirects there).
-        $this->assertSame(['reports'], array_column(DataHub::tabs($admin), 'key'));
+        $this->assertSame(['analysis', 'reports'], array_column(DataHub::tabs($admin), 'key'));
         foreach (['ar', 'en'] as $locale) {
             app()->setLocale($locale);
             $this->get(route('reports.documents', ['locale' => $locale]))->assertOk()->assertSee(__('data.reports_title'));

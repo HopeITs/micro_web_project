@@ -247,7 +247,6 @@ class VisitScenarioTest extends TestCase
         $this->assertSame('Finished', $this->state($project->id));
         $this->assertSame(1, $this->task($project->id, 'Clearance'));
         $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'visit')->where('seen', false)->count(), 'Every notice is seen.');
-        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->count(), 'Staff get the state notice.');
         $this->assertStringContainsString('"field":"state"', (string) DB::table('account_audit_events')->where('event_type', 'visits.saved')->latest('id')->value('details'));
         // An edit does not record Finished again; a second closing is refused.
         $page->set('indicators', 'ملاحظة')->call('save')->assertHasNoErrors();

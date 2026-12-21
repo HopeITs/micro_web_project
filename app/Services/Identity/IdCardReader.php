@@ -61,6 +61,37 @@ final class IdCardReader
         return self::merge($reads) + ['input_tokens' => $tokens['in'], 'output_tokens' => $tokens['out'], 'passes' => count($reads)];
     }
 
+    /**
+     * The two sides of one document (front and back) read separately: each field comes from the side that read it best; a different
+     * value from the other side is kept as an alternative for the reviewer.
+     *
+     * @param  list<array<string, mixed>>  $sides
+     * @return array<string, mixed>
+     */
+    public static function combine(array $sides): array
+    {
+        $out = $sides[0];
+        foreach (array_slice($sides, 1) as $side) {
+            if (in_array($out['type'], ['other', 'not_an_identity_document'], true) && $side['type'] !== 'not_an_identity_document') {
+                $out['type'] = $side['type'];
+            }
+            foreach (self::FIELDS as $field) {
+                $have = $out['fields'][$field];
+                $new = $side['fields'][$field];
+                if ($new['value'] === null) {
+                    continue;
+                }
+                $better = $have['value'] === null || self::RANK[$new['confidence']] > self::RANK[$have['confidence']];
+                $kept = $better ? $new : $have;
+                $others = [...$have['alternatives'], ...$new['alternatives'], $better ? $have['value'] : $new['value']];
+                $kept['alternatives'] = array_values(array_unique(array_filter($others, fn ($v) => $v !== null && $v !== $kept['value'])));
+                $out['fields'][$field] = $kept;
+            }
+        }
+
+        return $out;
+    }
+
     // ---------------------------------------------------------------- local checks
 
     /**

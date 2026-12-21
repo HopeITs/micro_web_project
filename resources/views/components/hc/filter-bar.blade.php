@@ -4,7 +4,7 @@
     One removable chip per active filter, "+ filter" lists the dataset's filterable fields, and the editor below
     offers multi-select with in-list search and counts, ranges for dates and amounts, and relative date presets.
 --}}
-@props(['bar', 'viewsOnly' => false])
+@props(['bar', 'viewsOnly' => false, 'singleChoiceFilter' => null])
 {{-- viewsOnly: the saved views row alone (the quick summary under Reports: its filters are edited on the data page). --}}
 @php($editor = $viewsOnly ? null : $bar['editor'])
 @php($views = $bar['views'] ?? null)
@@ -104,6 +104,7 @@
 
     @if($editor)
         @php($k = \Illuminate\Support\Js::from($editor['key']))
+        @php($singleChoice = ($singleChoiceFilter['field'] ?? null) === $editor['key'])
         @php($ranged = in_array($editor['type'], ['date', 'money', 'number'], true))
         @php($from = $editor['op'] === 'between' && count($editor['values']) === 2 ? $editor['values'][0] : '')
         @php($to = $editor['op'] === 'between' && count($editor['values']) === 2 ? $editor['values'][1] : '')
@@ -112,7 +113,7 @@
              @keydown.escape.stop="$wire.closeFilter()">
             <div class="hc-filter-editor-head">
                 <strong>{{ $editor['label'] }}</strong>
-                @if(isset($editor['options']) && ($editor['ops'] ?? true) !== [])
+                @if(! $singleChoice && isset($editor['options']) && ($editor['ops'] ?? true) !== [])
                     <div class="hc-filter-ops" role="group" aria-label="{{ __('hc.filter_operator') }}">
                         @foreach($editor['ops'] ?? ['in', 'not_in', 'empty', 'not_empty'] as $op)
                             <button type="button" class="hc-chip @if($editor['op'] === $op) is-active @endif" aria-pressed="{{ $editor['op'] === $op ? 'true' : 'false' }}" wire:click="setFilterOp({{ $k }}, '{{ $op }}')">{{ __('hc.filter_op_'.$op) }}</button>
@@ -128,7 +129,18 @@
                 <x-hc.button variant="secondary" size="sm" icon="check" class="hc-filter-editor-done" wire:click="closeFilter">{{ __('hc.filter_done') }}</x-hc.button>
             </div>
 
-            @if(isset($editor['options']))
+            @if($singleChoice)
+                <select class="hc-select" aria-label="{{ $editor['label'] }}" wire:key="single-{{ $editor['key'] }}-{{ $singleChoiceFilter['value'] }}"
+                    x-on:change="$wire.setColumnFilter({{ $k }}, $el.value)">
+                    <option value="">{{ __('data.col_all') }}</option>
+                    @if($singleChoiceFilter['value'] === '__multi')
+                        <option value="__multi" selected disabled>{{ $singleChoiceFilter['summary'] }}</option>
+                    @endif
+                    @foreach($singleChoiceFilter['options'] as $value => $label)
+                        <option value="{{ $value }}" @selected($singleChoiceFilter['value'] === (string) $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            @elseif(isset($editor['options']))
                 @if(! in_array($editor['op'], ['empty', 'not_empty'], true))
                     @if(count($editor['options']) > 6)
                         <input type="search" class="hc-input" x-model="q" placeholder="{{ __('hc.filter_find_value') }}" aria-label="{{ __('hc.filter_find_value') }}" autocomplete="off">

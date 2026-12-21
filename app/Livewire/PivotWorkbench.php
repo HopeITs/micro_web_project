@@ -26,6 +26,7 @@ use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use App\Support\Datasets\SearchTerms;
+use App\Support\Sections;
 use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -288,7 +289,7 @@ class PivotWorkbench extends Component
             return false;
         }
         if (SmartSearch::viewMode($view) === 'records') {
-            $this->redirect(route('explore.index', ['locale' => app()->getLocale(), 'ds' => $view->dataset, 'view' => $view->id]));
+            $this->redirect(route('explore.index', ['locale' => app()->getLocale(), 'ds' => $view->dataset, 's' => Sections::sectionForSource($view->dataset), 'view' => $view->id]));
 
             return true;
         }
@@ -490,7 +491,7 @@ class PivotWorkbench extends Component
             'pivot' => $this->savedViewExtra()];
         session([ExplorePage::HANDOFF_KEY => array_slice($kept, -ExplorePage::HANDOFF_KEEP, null, true)]);
 
-        return route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => $this->source, 'f' => $filters, 'h' => $token], fn ($v) => $v !== []));
+        return route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => $this->source, 's' => Sections::sectionForSource($this->source), 'f' => $filters, 'h' => $token], fn ($v) => $v !== []));
     }
 
     /**

@@ -32,6 +32,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SyntheticSearchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -314,6 +315,26 @@ class TableToolsScenarioTest extends TestCase
         $this->assertCount($all + 1, $this->csv($this->get('/ar/kobo/export?format=csv&q=zzz')->assertOk()->streamedContent()));
     }
 
+    public function test_select_all_follows_the_filters_and_mark_all_seen_keeps_shared_and_future_notices(): void
+    {
+        Storage::fake('local');
+        $me = $this->as('role.administrator');
+        $city = $this->city('DAM');
+        $add = fn (?int $account, string $kind, string $date) => $this->notice(['city_id' => $city, 'account_id' => $account, 'kind' => $kind, 'notice_date' => $date, 'title' => $kind.$date, 'body' => 'x']);
+        $add($me->id, 'message', '2026-01-05');
+        $add($me->id, 'state', '2026-02-05');
+        Livewire::test(NotificationList::class)->assertSee(__('staff.notifications.select_all'))->call('selectAll')->assertCount('selected', 2)
+            ->call('selectTab', 'state')->assertCount('selected', 0)->call('selectAll')->assertCount('selected', 1);
+
+        $add(null, 'visit', '2026-01-05');
+        $add($me->id, 'payment', now()->addDays(30)->toDateString());
+        $this->artisan('notices:mark-all-seen')->assertOk();
+        $this->assertSame(0, DB::table('web_notices')->where('seen', true)->count());
+        $this->artisan('notices:mark-all-seen', ['--apply' => true])->assertOk();
+        $this->assertSame(['message', 'state'], DB::table('web_notices')->where('seen', true)->orderBy('kind')->pluck('kind')->all());
+        $this->assertCount(1, Storage::disk('local')->files('notices-seen'));
+    }
+
     public function test_notification_list_searches_live_keeps_the_search_private_and_exports_what_is_shown(): void
     {
         $me = $this->as('role.administrator');
@@ -369,7 +390,12 @@ class TableToolsScenarioTest extends TestCase
     {
         $this->as('super.admin');
         $project = DB::table('projects as p')->whereNotNull('p.career_id')->whereNull('p.deleted_at')
-            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_applicants as a')->whereColumn('a.project_id', 'p.id')->whereNull('a.deleted_at'))->orderBy('p.id')->first(['p.*']);
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_applicants as a')->whereColumn('a.project_id', 'p.id')->whereNull('a.deleted_at'))
+            // Only funded or finished projects are eligible for a meeting, as on the desktop.
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')
+                ->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')->whereIn('s.name_en', ['Funded', 'Finished']))
+            ->orderBy('p.id')->first(['p.*']);
+        $this->assertNotNull($project, 'The fixture has a funded or finished project with an applicant.');
         $service = app(ProfessionMeetingService::class);
         $all = $service->beneficiaries(auth()->user(), (int) $project->city_id, [(int) $project->career_id]);
         $code = DB::table('cities')->where('id', $project->city_id)->value('code');

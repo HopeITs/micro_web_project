@@ -26,5 +26,5 @@ return [
     'save_hint' => 'Only the source, filters and analysis are saved, never the search words or names. Once saved you can add it to My desk.',
     'filters_box_hint' => 'Simple filters are at the top of the page; here are the advanced conditions (and / or)',
     'analyze' => 'Analyze',
-    'analyze_hint' => 'Open Smart search on this data: table, chart and records',
+    'analyze_hint' => 'Analyze this data in Reports: table and chart',
 ];

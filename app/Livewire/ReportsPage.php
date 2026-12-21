@@ -248,7 +248,7 @@ class ReportsPage extends Component
         if ($this->editable()) {
             session([ExplorePage::TARGET_KEY => ['id' => (int) $this->reportId]]);
         }
-        $this->redirect(route('explore.index', ['locale' => app()->getLocale()]));
+        $this->redirect(route('analyze', ['locale' => app()->getLocale()]));
     }
 
     /** The open report may be changed here: the viewer's own. */

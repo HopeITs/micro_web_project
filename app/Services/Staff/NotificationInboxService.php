@@ -31,6 +31,9 @@ final class NotificationInboxService
 
     public const AHEAD_DAYS = 3;
 
+    /** The most notices one "select all" ticks. */
+    public const SELECT_LIMIT = 500;
+
     /** The sortable columns of the box. */
     public const KINDS = ['message', 'visit', 'clearance', 'payment', 'trophy', 'executive_file', 'state', 'purchases'];
 
@@ -81,6 +84,14 @@ final class NotificationInboxService
         }));
 
         return ['rows' => $rows, 'cities' => $permitted];
+    }
+
+    /** @return list<int> ids of the notices the box lists under these filters, in its order, up to SELECT_LIMIT */
+    public function matchingIds(WebAccount $account, array $filters): array
+    {
+        [, $ids] = $this->scope($account, $filters, null);
+
+        return $this->listed($account, $ids, $filters)->limit(self::SELECT_LIMIT)->pluck('n.id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**

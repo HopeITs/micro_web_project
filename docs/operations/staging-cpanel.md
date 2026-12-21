@@ -76,6 +76,7 @@ Role accounts: `super.admin`, `judy`, and one `role.<role>` per role; the same s
 ## 4. Optional on the same server
 - **Official papers** (167 blank files, 50 MB, not in git): **installed 3 Dec 2026** from `~/private/mp-papers/papers` with `php artisan papers:import <folder>`. They live in `storage/app/private/papers`, which a change of database does not touch.
 - **ID reading:** needs Tesseract with Arabic data; ask the host first. Without it the "read" button reports that the engine is off.
+- Set up on 21 December 2026: Arabic data in `~/private/tessdata`, `TESSERACT_DATA` points there, `ID_READER_DRIVER=tesseract` (no administrator rights needed).
 - **Queue and scheduler:** nothing needs them yet (`QUEUE_CONNECTION=sync`). Kobo scheduling arrives with M7.2.
 
 ## 5. Update after each accepted change
@@ -108,4 +109,5 @@ Checked 26 Nov without signing in: both login pages 200, `http://` answers 301 t
 - After every change of database delete the session files, so that no old session lands on another account's id.
 - Accounts are unified after the load (3 Dec 2026): `php artisan accounts:unify-desktop-names --decisions=<private csv>` first as a dry run, then `--apply`; see `account-unification.md`. The decisions file goes to `~/private/mp-real/` only for the run and is deleted afterwards.
 - Accounts: desktop users still in service are enabled with their transferred roles and permissions; each signs in once with the desktop user name (exact capitals) and the desktop password and must then add an institution e-mail. Passwords are never read or changed.
+- Notification boxes are emptied after the load, last (owner, 21 Dec 2026; **repeat at every transfer, including the final cut-over**): `php artisan notices:mark-all-seen` (dry run), then `--apply`. Shared visit/clearance copies (seen = visit done) and future-dated reminders stay; the changed ids are listed in `storage/app/private/notices-seen/`.
 - SSH from outside sometimes times out for a minute after several connections in a row; wait and retry.

@@ -68,9 +68,9 @@ class ExploreScenarioTest extends TestCase
     public function test_the_page_opens_in_both_languages_and_the_sidebar_lists_it(): void
     {
         $admin = $this->as('role.administrator');
-        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class)->assertSee(__('smart.title', [], 'ar'))->assertSee('data-mode="table"', false);
-        // W4: the ready views are «المحفوظة» of «البحث الذكي»; the old summary address opens it.
-        $this->get('/en/explore')->assertOk()->assertDontSee('Ready questions', false)->assertSee(__('smart.saved', [], 'en'));
+        $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class)->assertSee('data-handoff="summary"', false);
+        // The ready views are «المحفوظة» of the analysis screen; the old summary address opens it.
+        $this->get('/en/explore')->assertOk()->assertDontSee('Ready questions', false);
         $this->get('/en/reports/summary')->assertRedirect(route('analyze', ['locale' => 'en']));
         $items = array_merge(...array_values(Navigation::for($admin)));
         $keys = array_column($items, 'key');
@@ -78,7 +78,7 @@ class ExploreScenarioTest extends TestCase
         $this->assertContains('data', $keys);
         $this->assertContains('reports', $keys);
         $this->assertNotContains('explore', $keys);
-        $this->assertSame('reports', DataHub::tabs($admin)[0]['key']);
+        $this->assertSame('analysis', DataHub::tabs($admin)[0]['key']);
         // X4 W3c: the three old pages are removed; their addresses redirect (checked in DataWorkspaceScenarioTest).
         foreach (['search', 'statistics', 'reports'] as $old) {
             $this->get('/ar/'.$old)->assertStatus(301);

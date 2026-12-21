@@ -17,7 +17,7 @@ return [
     'currency_note' => 'المبالغ لا تُجمع عبر العملات: لكل عملة جدولها ورسمها.',
     'in_currency' => 'بعملة :currency',
     'no_links' => 'فلتر نصي (اسم أو رقم وطني) في التقرير يمنع روابط الأرقام، فهذه القيم لا تُوضع في العنوان.',
-    'truncated' => 'يعرض الجدول أول :rows صفاً و:cols عموداً؛ الإجماليات تشمل كل القيم.',
+    'truncated' => 'يعرض الجدول أول :rows صفاً و:cols عموداً. يشمل الحساب جميع القيم.',
     'chart_table' => 'جدول بديل للرسم',
     // X6.3 R1: statistical report measures, bands and fields.
     'measure_persons' => 'عدد المستفيدين (دون تكرار)', 'measure_families' => 'عدد العائلات (دون تكرار)',

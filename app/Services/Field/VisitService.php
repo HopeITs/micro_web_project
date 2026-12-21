@@ -278,8 +278,6 @@ final class VisitService
             // Owner decision 3: only a Financed project moves to Finished, and only on this first save.
             if ($current?->state_en === LifecycleService::FINANCED && $this->lifecycle->enterNamed($project, LifecycleService::FINISHED)) {
                 $details[] = ['field' => 'state', 'before' => $current->state_ar, 'after' => $this->support->stateName(LifecycleService::FINISHED)];
-                $state = DB::table('project_states')->where('name_en', LifecycleService::FINISHED)->first();
-                $state !== null && $this->projectNotices->stateChanged($project, $state, $account->id);
             }
         }
         if ($seen > 0) {

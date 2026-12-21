@@ -1,6 +1,6 @@
 {{--
     Chart (smart-search phase 3): <x-hc.chart type="bar" :labels="['Damascus', 'Aleppo']" :datasets="[['label' => 'Projects', 'data' => [12, 7]]]" :height="320" title="Projects by city"/>
-      type      bar | stacked | line | pie | doughnut (anything else draws bars). pie / doughnut draw the first dataset only.
+      type      bar | stacked | line | area | point | step | pie | doughnut. pie / doughnut draw the first dataset only.
       labels    the categories (x axis, or the slices)
       datasets  list of {label, data[]}: one series each; a null value is a gap
       height    pixels of the drawing area (default 320)
@@ -14,7 +14,7 @@
 --}}
 @props(['type' => 'bar', 'labels' => [], 'datasets' => [], 'height' => 320, 'title' => null, 'percent' => false, 'totalLabel' => null, 'colors' => []])
 @php
-    $type = in_array($type, ['bar', 'stacked', 'line', 'pie', 'doughnut'], true) ? $type : 'bar';
+    $type = in_array($type, ['bar', 'stacked', 'line', 'area', 'point', 'step', 'pie', 'doughnut'], true) ? $type : 'bar';
     $pie = in_array($type, ['pie', 'doughnut'], true);
     $labels = array_values(array_map('strval', (array) $labels));
     $series = [];
@@ -33,22 +33,22 @@
     </div>
     {{-- The same numbers as text: read by screen readers, and what shows when scripts cannot run. --}}
     <div class="sr-only">
-    <table>
-        @if($title)<caption>{{ $title }}</caption>@endif
-        <thead>
-            <tr>
-                <th scope="col">&nbsp;</th>
-                @foreach($series as $set)<th scope="col">{{ $set['label'] }}</th>@endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($labels as $i => $label)
+        <table>
+            @if($title)<caption>{{ $title }}</caption>@endif
+            <thead>
                 <tr>
-                    <th scope="row">{{ $label }}</th>
-                    @foreach($series as $set)<td>{{ $show($set['data'][$i] ?? null) }}</td>@endforeach
+                    <th scope="col">&nbsp;</th>
+                    @foreach($series as $set)<th scope="col">{{ $set['label'] }}</th>@endforeach
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach($labels as $i => $label)
+                    <tr>
+                        <th scope="row">{{ $label }}</th>
+                        @foreach($series as $set)<td>{{ $show($set['data'][$i] ?? null) }}</td>@endforeach
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
     </div>
 </figure>

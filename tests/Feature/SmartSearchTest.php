@@ -41,22 +41,39 @@ class SmartSearchTest extends TestCase
         return (int) DB::table('cities')->where('code', 'DAM')->value('id');
     }
 
-    public function test_the_menu_item_is_smart_search_and_each_control_is_on_the_screen_once(): void
+    public function test_reports_groups_analysis_and_documents_without_the_general_records_mode(): void
     {
         $account = $this->as('administrator');
         $items = collect(Navigation::for($account))->flatten(1)->keyBy('key');
-        $this->assertStringContainsString('/explore', $items['data']['url']);
-        $this->assertStringContainsString('/reports/documents', $items['reports']['url']);
-        $this->assertSame('البحث الذكي', __('hc.nav_data'));
-
-        foreach (['/ar/analyze', '/ar/explore?ds=projects'] as $url) {
-            $html = $this->get($url)->assertOk()->assertSee('البحث الذكي')->getContent();
-            foreach (['data-smart-ask', 'data-open="saved"', 'data-open="save"', 'data-mode="table"', 'data-mode="chart"', 'data-mode="records"', 'data-sources', 'data-open="filters"'] as $once) {
-                $this->assertSame(1, substr_count($html, $once), $url.' '.$once);
+        $this->assertTrue($items['data']['hidden']);
+        $this->assertStringContainsString('/analyze', $items['reports']['url']);
+        foreach (['ar', 'en'] as $locale) {
+            $html = $this->get('/'.$locale.'/analyze')->assertOk()->getContent();
+            foreach (['data-hub-tab="analysis"', 'data-hub-tab="reports"', 'data-mode="table"', 'data-mode="chart"'] as $marker) {
+                $this->assertSame(1, substr_count($html, $marker));
             }
-            $this->assertLessThanOrEqual(1, substr_count($html, 'data-open="download"') + substr_count($html, 'data-export="pivot"'), $url);
+            $this->assertStringNotContainsString('data-mode="records"', $html);
+            $this->assertStringContainsString('/'.$locale.'/reports/documents', $html);
+            $this->get('/'.$locale.'/reports/documents')->assertOk()->assertSeeHtml('data-hub-tab="analysis"');
         }
-        $this->get('/en/analyze')->assertOk()->assertSee('Smart search');
+    }
+
+    public function test_language_switch_preserves_real_query_without_route_view_defaults(): void
+    {
+        $this->as('administrator');
+        foreach (['/analyze?ds=people&view=123', '/reports/documents'] as $path) {
+            $url = '/ar'.$path;
+            foreach (['en', 'ar'] as $locale) {
+                $html = $this->get($url)->assertOk()->getContent();
+                preg_match('/data-language-switch href="([^"]+)"/', $html, $match);
+                $this->assertArrayHasKey(1, $match);
+                $url = html_entity_decode($match[1], ENT_QUOTES);
+                $this->assertSame('/'.$locale.parse_url($path, PHP_URL_PATH), parse_url($url, PHP_URL_PATH));
+                $this->assertLessThanOrEqual(1, substr_count($url, '?'));
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+                $this->assertSame(str_starts_with($path, '/analyze') ? ['ds' => 'people', 'view' => '123'] : [], $query);
+            }
+        }
     }
 
     public function test_old_addresses_open_smart_search(): void
@@ -102,6 +119,7 @@ class SmartSearchTest extends TestCase
         parse_str((string) parse_url($component->effects['redirect'], PHP_URL_QUERY), $query);
 
         $this->assertSame(['2026-01-01', ''], $query['f']['loan_date']['values']);
+        $this->assertSame('finance', $query['s']);
     }
 
     public function test_switching_keeps_the_source_filters_search_and_the_analysis_both_ways(): void
@@ -111,6 +129,8 @@ class SmartSearchTest extends TestCase
             ->call('addField', 'rows', 'sex')->set('search', 'Ali')->call('setMode', 'records');
         $url = $component->effects['redirect'];
         $this->assertStringContainsString('ds=people', $url);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $sectionQuery);
+        $this->assertSame('people', $sectionQuery['s']);
         $this->assertStringNotContainsString('Ali', $url);
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 

@@ -5,6 +5,8 @@ import './modules/people';
 import './modules/tables';
 import './modules/insights';
 import './modules/reports';
+import './modules/meeting-select';
+import './modules/meeting-notes';
 
 // Column picker (x-hc.column-picker, smart-search phase 2): drag or arrow buttons reorder, checkboxes show/hide;
 // every change sends the ticked keys in their order to the Livewire list's setColumns(). At least one stays shown.
@@ -89,7 +91,8 @@ document.addEventListener('alpine:init', () => {
 
             const figure = this.$el;
             const pie = cfg.type === 'pie' || cfg.type === 'doughnut';
-            const kind = pie ? 'doughnut' : (cfg.type === 'line' ? 'line' : 'bar'); // X4: every round chart is a doughnut with its total in the centre
+            const lineChart = ['line', 'area', 'point', 'step'].includes(cfg.type);
+            const kind = pie ? 'doughnut' : (lineChart ? 'line' : 'bar');
             const horizontal = kind === 'bar' && figure.dataset.horizontal === '1';
             const pickable = figure.dataset.keys !== undefined;
             const other = figure.dataset.other || '';
@@ -100,7 +103,9 @@ document.addEventListener('alpine:init', () => {
             const ink = css('--ink-2', '#555');
             const grid = css('--line', '#ddd');
             const surface = css('--surface', '#fff');
-            const palette = FALLBACK.map((fallback, i) => css(`--chart-${i + 1}`, fallback));
+            // Read on the figure, so a page section can set its own series colours (the meeting statistics use the Hope Center palette).
+            const own = getComputedStyle(figure);
+            const palette = FALLBACK.map((fallback, i) => own.getPropertyValue(`--chart-${i + 1}`).trim() || css(`--chart-${i + 1}`, fallback));
             const number = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 2 });
             const fmt = (value) => (value === null || value === undefined ? '—' : number.format(value) + (cfg.percent ? '%' : ''));
             const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -127,9 +132,13 @@ document.addEventListener('alpine:init', () => {
                     return { label: set.label, data: set.data, backgroundColor: cfg.labels.map((_, j) => slice(j)), hoverBackgroundColor: cfg.labels.map((_, j) => slice(j)), borderColor: surface, borderWidth: 3, borderRadius: kind === 'doughnut' ? 6 : 0, hoverOffset: 6, spacing: kind === 'doughnut' ? 1 : 0 };
                 }
                 if (kind === 'line') {
-                    return { label: set.label, data: set.data, borderColor: color, backgroundColor: color, fill: false,
+                    const pointsOnly = cfg.type === 'point';
+                    // Flat colours (Hope Center identity): no fill except an area chart, the second line dashed.
+                    const filled = cfg.type === 'area';
+                    return { label: set.label, data: set.data, borderColor: color, backgroundColor: filled ? tint(color, 0.2) : color, fill: filled ? 'origin' : false,
                         borderDash: i % 2 ? [6, 4] : [],
-                        tension: 0.35, borderWidth: 2.5, pointStyle: POINTS[i % POINTS.length], pointRadius: cfg.labels.length > 24 ? 0 : 3.5, pointHoverRadius: 6,
+                        showLine: !pointsOnly, stepped: cfg.type === 'step', tension: cfg.type === 'line' ? 0.35 : 0,
+                        borderWidth: 2.5, pointStyle: POINTS[i % POINTS.length], pointRadius: cfg.labels.length > 24 && !pointsOnly ? 0 : 3.5, pointHoverRadius: 6,
                         pointBackgroundColor: surface, pointBorderColor: color, pointBorderWidth: 2, spanGaps: false };
                 }
                 const stacked = cfg.type === 'stacked';
@@ -174,7 +183,7 @@ document.addEventListener('alpine:init', () => {
                     const stacked = chart.options.scales?.x?.stacked || chart.options.scales?.y?.stacked;
                     const marks = chart.data.labels.length * chart.data.datasets.length;
                     const lying = chart.options.indexAxis === 'y';
-                    if (!look || chart.config.type === 'pie' || chart.config.type === 'doughnut' || stacked || marks > (lying ? 60 : 36)) return;
+                    if (!look || chart.config.type === 'pie' || chart.config.type === 'doughnut' || (stacked && chart.data.datasets.length > 1) || marks > (lying ? 60 : 36)) return;
                     const { ctx } = chart;
                     ctx.save();
                     ctx.fillStyle = look.ink;
@@ -183,29 +192,44 @@ document.addEventListener('alpine:init', () => {
                     ctx.font = `600 11px ${Chart.defaults.font.family}`;
                     const placed = [];
                     chart.data.datasets.forEach((set, i) => {
-                        chart.getDatasetMeta(i).data.forEach((element, j) => {
+                        const points = chart.getDatasetMeta(i).data;
+                        points.forEach((element, j) => {
                             const value = set.data[j];
                             if (value === null || value === undefined) return;
-                            if (lying) return ctx.fillText(look.fmt(value), element.x + (look.rtl ? -6 : 6), element.y);
+                            const label = look.fmt(value);
+                            if (lying) return ctx.fillText(label, element.x + (look.rtl ? -6 : 6), element.y);
+                            const { left, right, bottom } = chart.chartArea;
+                            const width = ctx.measureText(label).width;
+                            // Kept inside the plot so the first and last values are not cut off.
+                            const cx = Math.max(left + width / 2, Math.min(element.x, right - width / 2));
+                            if (set.stepped === true) {
+                                // A step line: the value sits on a small plate, below the step when the line came down to it.
+                                const showBelow = points[j - 1]?.y < element.y && element.y + 21 <= bottom;
+                                const y = element.y + (showBelow ? 19 : -7);
+                                ctx.fillStyle = look.surface;
+                                ctx.fillRect(cx - width / 2 - 3, y - 11, width + 6, 13);
+                                ctx.fillStyle = look.ink;
+                                ctx.fillText(label, cx, y);
+                                return;
+                            }
                             // Bars too close (phones): a number that cannot lie flat stands upright over its own bar.
                             // On bars thinner than a line of text it stays flat and climbs until it is clear of its neighbours.
-                            const pitch = element.width / 0.86;
-                            const width = ctx.measureText(look.fmt(value)).width;
+                            const pitch = (element.width ?? 0) / 0.86;
                             if (pitch >= 11 && pitch < width + 3) {
                                 ctx.save();
                                 ctx.translate(element.x, element.y - 4);
                                 ctx.rotate(-Math.PI / 2);
                                 ctx.textAlign = 'left';
                                 ctx.textBaseline = 'middle';
-                                ctx.fillText(look.fmt(value), 0, 0);
+                                ctx.fillText(label, 0, 0);
                                 ctx.restore();
                                 return;
                             }
                             let y = element.y - 4;
-                            const hit = () => placed.find((box) => Math.abs(box.x - element.x) < (box.width + width) / 2 + 2 && Math.abs(box.y - y) < 11);
+                            const hit = () => placed.find((box) => Math.abs(box.x - cx) < (box.width + width) / 2 + 2 && Math.abs(box.y - y) < 11);
                             for (let other = hit(); other; other = hit()) y = other.y - 11;
-                            placed.push({ x: element.x, y, width });
-                            ctx.fillText(look.fmt(value), element.x, y);
+                            placed.push({ x: cx, y, width });
+                            ctx.fillText(label, cx, y);
                         });
                     });
                     ctx.restore();
@@ -285,7 +309,7 @@ document.addEventListener('alpine:init', () => {
                 };
             }
 
-            looks.set(canvas, { ink, rtl, fmt, muted, strong: css('--ink', '#1d2025'), totalLabel: figure.dataset.totalLabel || '' });
+            looks.set(canvas, { ink, rtl, fmt, muted, surface, strong: css('--ink', '#1d2025'), totalLabel: figure.dataset.totalLabel || '' });
             const existing = charts.get(this.$el);
             if (existing && this.kind === shape && !rebuild) {
                 existing.data.labels = cfg.labels;

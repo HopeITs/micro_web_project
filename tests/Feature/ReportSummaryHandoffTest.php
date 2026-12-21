@@ -63,16 +63,15 @@ class ReportSummaryHandoffTest extends TestCase
         return (float) $pivot->viewData('slices')[0]['grand']['m1']['value'];
     }
 
-    public function test_the_records_offer_the_view_switch_and_no_second_set_of_summary_tools(): void
+    public function test_the_records_offer_one_analyze_button_and_no_second_set_of_summary_tools(): void
     {
         foreach (['ar', 'en'] as $locale) {
             app()->setLocale($locale);
             $html = $this->get(route('explore.index', ['locale' => $locale]))->assertOk()
-                ->assertSee('data-mode="table"', false)->assertSee('data-mode="chart"', false)
+                ->assertSee('data-handoff="summary"', false)
                 ->assertDontSee('id="ex-rows"', false)->assertDontSee('data-ready', false)->getContent();
             $this->assertStringNotContainsString('openQuestion(', $html);
             $this->assertStringNotContainsString('exportReport(', $html);
-            $this->assertStringNotContainsString('data-handoff="summary"', $html);
 
             $this->get(route('analyze', ['locale' => $locale]))->assertOk()->assertSeeLivewire(PivotWorkbench::class)
                 ->assertSee(__('data.add_to_report'))->assertSee('data-add-report', false)->assertSee('data-export="pivot"', false);
@@ -164,7 +163,7 @@ class ReportSummaryHandoffTest extends TestCase
             $keys = collect(Navigation::for($account))->flatten(1)->pluck('key')->all();
             $this->assertContains('data', $keys, $role);
             $this->assertContains('reports', $keys, $role);
-            $this->assertSame(['reports'], array_column(DataHub::tabs($account), 'key'), $role);
+            $this->assertSame(['analysis', 'reports'], array_column(DataHub::tabs($account), 'key'), $role);
             $this->get(route('explore.index', ['locale' => 'ar']))->assertOk();
             $this->get(route('analyze', ['locale' => 'ar']))->assertOk();
         }
@@ -179,7 +178,7 @@ class ReportSummaryHandoffTest extends TestCase
         $this->actingAs($one->fresh());
         $pivot = Livewire::test(PivotWorkbench::class, ['source' => 'projects'])->call('addField', 'rows', 'city')->call('removeField', 'rows', 0);
         $this->assertSame([(string) $dam], array_map('strval', array_column($pivot->viewData('slices')[0]['rows'], 'key')));
-        $this->assertSame(['home', 'data', 'reports'], array_column(Navigation::bottomBar(Navigation::for($one->fresh())), 'key'));
+        $this->assertSame(['home', 'requests', 'reports'], array_column(Navigation::bottomBar(Navigation::for($one->fresh())), 'key'));
 
         $none = $provisioner->createPlain('no.data', 'no.data@hcsyria.org', Hash::make('a-long-test-password'), 'test:x64');
         $provisioner->grant($none->fresh(), $dam, 'tasks.view', 'test:x64');

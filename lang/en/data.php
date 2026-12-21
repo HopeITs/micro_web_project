@@ -9,11 +9,13 @@ return [
     'reports_title' => 'Reports',
     'reports_intro' => 'Count, compare and chart the results, and make report documents.',
     'tab' => [
+        'analysis' => 'Data analysis',
         'explore' => 'Data',
         'summary' => 'Quick summary',
         'reports' => 'Report documents',
     ],
     'tab_hint' => [
+        'analysis' => 'Choose a source and fields for a table or chart, save it or add it to a report document.',
         'explore' => 'Pick the data and narrow it with filters, then look at the table or download it.',
         'summary' => 'Count the results by what you choose: a table or a chart, the fifteen statistics axes and ready questions.',
         'reports' => 'Reports of pages: start from a template or a question, preview, save and share, and download PDF, PowerPoint, Word and Excel.',

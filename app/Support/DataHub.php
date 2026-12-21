@@ -18,16 +18,17 @@ final class DataHub
 {
     /** The tabs of the Reports area, in order. */
     public const TABS = [
+        'analysis' => ['route' => 'analyze', 'icon' => 'chart', 'match' => 'analyze'],
         // W4: the quick summary became «البحث الذكي» (App\Support\SmartSearch); its old address redirects there.
         // X6.3 R3: the report documents (paged reports from a template or a question; ReportStore's rule: some dataset readable in some city).
         'reports' => ['route' => 'reports.documents', 'icon' => 'file', 'match' => 'reports.documents'],
     ];
 
     /** Route patterns of the data page (its menu item is current on any of them). */
-    public const DATA_ROUTES = SmartSearch::ROUTES;
+    public const DATA_ROUTES = ['explore.*', 'projects.*', 'data.*'];
 
     /** Route patterns of the Reports area. */
-    public const REPORT_ROUTES = ['reports.*'];
+    public const REPORT_ROUTES = ['reports.*', 'analyze'];
 
     /** @return list<array{key: string, url: string, icon: string, current: bool}> the Reports tabs the account may open, in order */
     public static function tabs(WebAccount $account): array
@@ -50,7 +51,7 @@ final class DataHub
     public static function allows(WebAccount $account, string $key): bool
     {
         return match ($key) {
-            'data', 'summary', 'reports' => DatasetRegistry::readableBy($account) !== [],
+            'data', 'summary', 'reports', 'analysis' => DatasetRegistry::readableBy($account) !== [],
             default => false,
         };
     }

@@ -22,7 +22,7 @@ class PageQueryBudgetTest extends TestCase
     public static function pages(): array
     {
         return [
-            'home' => ['', 59],
+            'home' => ['', 61], // +2 with the requests menu item and the analysis cards
             'data: projects' => ['explore?ds=projects', 38],
             'project' => ['projects/1', 88],
             'people' => ['people', 25],

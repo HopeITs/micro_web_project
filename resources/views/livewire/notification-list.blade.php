@@ -13,6 +13,16 @@
             @if($rows->total() === 0)
                 <x-hc.empty :title="__('staff.notifications.empty')" icon="bell"/>
             @else
+            {{-- One slim line: "select all", and the action only once something is ticked. --}}
+            @php($all = min($rows->total(), \App\Services\Staff\NotificationInboxService::SELECT_LIMIT))
+            <div class="hc-toolbar" style="align-items:center;padding-block:4px;min-height:54px" x-data>
+                <label style="display:inline-flex;gap:10px;align-items:center;min-height:44px;font-weight:700;font-size:.88rem;cursor:pointer">
+                    <input type="checkbox" style="width:22px;height:22px" x-bind:checked="$wire.selected.length >= {{ $all }}" x-on:change="$event.target.checked ? $wire.selectAll() : ($wire.selected = [])">
+                    {{ __('staff.notifications.select_all') }} <span class="muted num">({{ $all }})</span>
+                </label>
+                <span class="muted" x-cloak x-show="$wire.selected.length">{{ __('staff.notifications.selected') }} <span class="num" x-text="$wire.selected.length"></span></span>
+                <x-hc.button type="button" variant="secondary" size="sm" icon="check" wire:click="markSeen" style="margin-inline-start:auto" x-cloak x-show="$wire.selected.length">{{ __('staff.notifications.mark_seen') }}</x-hc.button>
+            </div>
             <div class="hc-table-wrap"><table class="hc-table" data-smart="off">
                 <thead><tr><th>{{ __('staff.notifications.mark') }}</th>
                     <x-hc.sort-th column="project" :label="__('staff.notifications.project')" :sort="$sortKey" :dir="$sortDir"/>
@@ -38,7 +48,6 @@
                 @endforeach
                 </tbody>
             </table></div>
-            <div class="hc-toolbar"><x-hc.button type="button" icon="check" wire:click="markSeen">{{ __('staff.notifications.mark_seen') }}</x-hc.button></div>
             @endif
         </div>
         @if($rows->lastPage() > 1)

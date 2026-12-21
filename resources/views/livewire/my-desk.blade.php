@@ -103,6 +103,8 @@
                     @include('desk.facts')
                 @elseif($kind === 'cities')
                     @include('desk.cities')
+                @elseif($kind === 'states')
+                    @include('desk.states')
                 @elseif($kind === 'recent')
                     @include('desk.recent')
                 @elseif($kind === 'project' && isset($followed[(int) $id]))

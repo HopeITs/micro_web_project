@@ -82,6 +82,12 @@ class NotificationList extends Component
         $this->resetPage();
     }
 
+    /** Ticks every notice the tab, search, cities and filters match, all pages (up to SELECT_LIMIT). */
+    public function selectAll(NotificationInboxService $inbox): void
+    {
+        $this->selected = array_map('strval', $inbox->matchingIds(auth()->user(), $this->filters() + $this->sortFilters()));
+    }
+
     protected function sortableKeys(): array
     {
         return NotificationInboxService::SORT_KEYS;

@@ -170,7 +170,7 @@ class HomePageScenarioTest extends TestCase
         $page = $this->get('/en')->assertOk()->assertSee('data-home-stage="on_hold"', false)->assertSee('data-reach="reached"', false);
         preg_match('~href="([^"]+)" data-home-stage="financed"~', $page->getContent(), $link);
         $this->assertNotEmpty($link);
-        $this->followingRedirects()->get(html_entity_decode($link[1]))->assertOk()->assertSee('data-sources', false);
+        $this->followingRedirects()->get(html_entity_decode($link[1]))->assertOk()->assertSee('data-section-tab', false);
     }
 
     public function test_sidebar_groups_are_folded_except_the_current_one_and_the_phone_has_a_bottom_bar(): void
@@ -178,14 +178,14 @@ class HomePageScenarioTest extends TestCase
         $admin = $this->as('administrator');
         $menu = Navigation::for($admin);
         $this->assertNotContains('design', collect($menu)->flatten(1)->pluck('key')->all());
-        $this->assertSame(['home', 'data', 'new_application', 'reports'], array_column(Navigation::bottomBar($menu), 'key'));
+        $this->assertSame(['home', 'requests', 'new_application', 'reports'], array_column(Navigation::bottomBar($menu), 'key'));
         // On the Reports pages (X6.4: the quick summary and the documents) their own slot is the current one, not the data slot.
         foreach (['/ar/reports/documents'] as $address) {
             preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get($address)->assertOk()->getContent(), $current);
             $this->assertSame(['reports'], $current[1], $address);
         }
         preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get('/ar/explore')->assertOk()->getContent(), $current);
-        $this->assertSame(['data'], $current[1]);
+        $this->assertSame([], $current[1]); // the data page left the menus: no slot of its own
 
         $html = $this->get('/ar/payments')->assertOk()->getContent();
         preg_match_all('~<div class="hc-nav-section( is-open)?" data-nav-group="([a-z]+)"~', $html, $groups, PREG_SET_ORDER);
@@ -200,7 +200,7 @@ class HomePageScenarioTest extends TestCase
         $this->get('/ar/design')->assertOk();
 
         $guest = $this->as('guest');
-        $this->assertSame(['home', 'data', 'reports'], array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'));
+        $this->assertSame(['home', 'requests', 'reports'], array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'));
         $this->assertNotContains('new_application', array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'));
     }
 }

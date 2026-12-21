@@ -8,6 +8,20 @@ return [
     'upload' => [
         // The desktop accepted jpg/jpeg/png (and opened pdf); the content is checked, not only the name.
         'types' => ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'pdf' => 'application/pdf'],
+        // Meeting documents are download-only. Some text formats have more than one valid fileinfo result.
+        'meeting_document_types' => [
+            'doc' => ['application/msword'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+            'odt' => ['application/vnd.oasis.opendocument.text'],
+            'rtf' => ['application/rtf', 'text/rtf'],
+            'txt' => ['text/plain'],
+            'md' => ['text/plain', 'text/markdown'],
+            'csv' => ['text/plain', 'text/csv'],
+            'tsv' => ['text/plain', 'text/tab-separated-values'],
+            'log' => ['text/plain'],
+            'json' => ['application/json', 'text/plain'],
+            'xml' => ['application/xml', 'text/xml', 'text/plain'],
+        ],
         'max_kb' => 10 * 1024,
         'max_files' => 10,
     ],

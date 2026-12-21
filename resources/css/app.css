@@ -278,7 +278,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 /* ------------------------------------------------------------------ F1 install the app */
 .hc-dropdown .hc-install-item[hidden], [data-pwa-install][hidden] { display: none; }
 .hc-install-dialog { margin: auto; width: min(420px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 24px; box-shadow: var(--shadow); }
-.hc-install-dialog::backdrop { background: rgb(20 19 21 / .45); }
+.hc-install-dialog::backdrop, .hc-meeting-delete-dialog::backdrop { background: rgb(20 19 21 / .45); }
 .hc-install-dialog h2 { margin: 0 0 12px; font-size: 1.15rem; }
 .hc-install-dialog ol { margin: 0 0 20px; padding-inline-start: 22px; display: grid; gap: 8px; }
 .hc-install-dialog form { display: flex; justify-content: flex-end; }

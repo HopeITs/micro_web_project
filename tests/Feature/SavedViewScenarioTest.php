@@ -211,6 +211,6 @@ class SavedViewScenarioTest extends TestCase
         $list = Livewire::test(ExplorePage::class)->assertOk()->assertSet('filters', [])->assertSet('viewNotice', __('hc.view_filters_dropped'));
         $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), $list->viewData('rowsPage')->total());
 
-        $this->get('/ar/explore')->assertOk()->assertSee(__('smart.saved_mine'));
+        $this->get('/ar/explore')->assertOk()->assertSee(__('hc.views_mine'));
     }
 }

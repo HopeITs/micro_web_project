@@ -4,7 +4,9 @@
     $locale = app()->getLocale();
     $other = $locale === 'ar' ? 'en' : 'ar';
     $route = request()->route();
-    $languageUrl = $route?->getName() ? route($route->getName(), array_merge($route->parameters(), ['locale' => $other]) ) . (request()->getQueryString() ? '?'.request()->getQueryString() : '') : url($other);
+    // Route::view includes internal defaults (view/status); only URL placeholders are path parameters.
+    $pathParameters = $route ? array_intersect_key($route->parameters(), array_flip($route->parameterNames())) : [];
+    $languageUrl = $route?->getName() ? route($route->getName(), array_merge(request()->query(), $pathParameters, ['locale' => $other])) : url($other);
     $nav = $account ? \App\Support\Navigation::for($account) : [];
 @endphp
 <!DOCTYPE html>
@@ -52,7 +54,7 @@
                 <button type="button" @click="setTheme('auto'); open = false"><x-hc.icon name="settings" :size="18"/>{{ __('hc.theme_auto') }}</button>
             </div>
         </div>
-        <a class="hc-icon-btn" href="{{ $languageUrl }}" lang="{{ $other }}" title="{{ $other === 'en' ? 'English' : 'العربية' }}" aria-label="{{ $other === 'en' ? 'English' : 'العربية' }}"><x-hc.icon name="globe"/></a>
+        <a class="hc-icon-btn" data-language-switch href="{{ $languageUrl }}" lang="{{ $other }}" title="{{ $other === 'en' ? 'English' : 'العربية' }}" aria-label="{{ $other === 'en' ? 'English' : 'العربية' }}"><x-hc.icon name="globe"/></a>
         @if($account)
         <div style="position:relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
             <button class="hc-icon-btn" type="button" @click="open = !open" :aria-expanded="open" aria-label="{{ __('hc.account') }}"><x-hc.icon name="user"/></button>

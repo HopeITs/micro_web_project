@@ -1,5 +1,44 @@
 # Delivery task board
 
+## Profession Survey UX
+
+- Meeting list headcounts use the same alignment and sort indicators as the other columns in both languages. City selection is available under the City column, so the duplicate toolbar menu is hidden on this list.
+- The meeting list shows removable chips for individual cities and professions. The first three professions are visible and the +N button reveals the rest. The table and Filters drawer offer one status at a time: All, Draft or Final. Local changes pending browser verification.
+- Adjusted the meeting export button alignment, aligned statistics counts with their column headers, and gave Question 9 labels more room on wider screens. Verification is paused at the user's request.
+- Updated the survey and minutes Word exports to use the print letterhead, city footer, grouped fields, colored section bars, ruled writing areas, and matching table proportions. The survey starts each section on a new page. Visual verification in Word is pending.
+- Meeting saves, no-change notices, and successful attachment uploads and deletions use the same toast with a three-second countdown. Browser verification is pending.
+- The meeting table's Profession dropdown hides dash-only labels. Existing selections can still be removed through their filter chips.
+- Meeting Statistics includes horizontal charts for survey questions with answer options, with counts and percentages in a table. The chart follows the city, profession, year and date filters for final meetings. The Excel report follows the same date range. Verification is pending.
+- Meeting Statistics adds chart styles from the desktop, uses share of selections for checkbox questions, and allocates rounding to total 100.00%. Competition and challenge charts include written responses. The participation chart shows counts for Questions 19–22, deduplicated by linked person per question. Verification is pending.
+- Meeting Statistics aligns the date controls with the filter row and right-aligns the date text in Arabic. Charts combine the selected cities, with individual cities available through the filter. Removed both stacked chart options and increased spacing around the controls, chart results and section rows.
+- Locally browser-checked in Arabic and English: chart styles, checkbox shares, competition reasons, challenge solutions, participation counts, city/year/profession/date filters, empty results and responsive layout. Fixed horizontal scrolling caused by the accessible chart table and rechecked both languages. The filtered Excel link included the date, but the browser did not confirm the download.
+- The Meeting Statistics Excel menu exports either the current question or the full report. Both use the active filters and the chart's counts and percentages. The downloads include competition reasons, challenge solutions and participation details where applicable.
+- The Meeting Statistics PDF menu opens a Hope Center A4 report for the current question or the full filtered report. It includes the report scope, totals, charts and exact values, written details where available, and participation records. The browser's Print / Save as PDF dialog handles the file. Verification is pending.
+- The PDF also includes free-text answers, seasons, brands and equipment grouped by meeting. The question selector makes these available in the current-question PDF as well as the full report.
+- The meeting statistics PDF and the survey and minutes print and Word exports omit the address and phone footer.
+- Meeting list rows open the meeting on click. The date remains a keyboard-accessible link, including a placeholder link for undated drafts.
+- Browser-checked the survey at phone and tablet widths in Arabic and English: no persistent horizontal overflow, searchable profession selection, draft validation and focus, section notes, the minutes and attachment controls, numeric input, numbered lists, unsaved changes, and unchanged-save notifications. No test meeting was saved.
+- On phones, the meeting save panel sits at the end of the form. The scroll arrow stays above the bottom navigation. Checked on a draft at phone width in Arabic and English.
+
+- The profession picker uses Select2 for search. The asset build and survey scenarios pass. Browser acceptance is pending sign-in.
+- The Select2 picker uses the shared form control height and color tokens. Verification is paused at the user's request.
+- The meeting header groups fields side by side on wider screens and includes a searchable profession subcategory filter. The absent count remains calculated.
+- Draft saves require a profession, meeting date and place. Validation messages appear with their fields, and a failed save moves focus to the first error. Verification remains paused.
+- After a failed save, edits recheck the same draft or final rules and clear corrected errors without saving or scrolling again.
+- Minutes attachments appear below general notes in the meeting minutes tab. Files can be uploaded after saving the meeting with no written minutes. Verification remains paused.
+- Minutes attachments use the shared drag-and-drop uploader and a file table. The automatic minutes type is a lookup added by a migration and uses existing legal attachment access.
+
+- Desktop parity 1. Survey answer counts and attendee rows can differ from headcount. Numeric formats and required-answer checks still apply. Verified locally.
+- Desktop parity 2. Incomplete drafts can be saved before choosing a profession or date. Unselected option details can be retained in drafts. Verified local blank-draft save.
+- Desktop parity 3. Survey and minutes have separate panels. Minutes are optional for finalization. Verified local panel switching preserves edits.
+- Desktop parity 4. New beneficiary links require a currently funded or finished project in a selected profession. Existing associations can be retained. Verified locally.
+- Desktop parity 5. Staff with existing meeting management permission can edit a final meeting in place. Only administrators can explicitly reopen it as a draft. Browser acceptance and online verification are pending.
+
+- Language switching asks before discarding unsaved survey answers. Verified locally in the browser with the administrator account.
+- Final validation shows all errors in one submission. Verified on an incomplete local draft, which stayed a draft. Online verification is pending.
+
+- Save actions at narrow widths use the shared action bar offset above the bottom navigation. Browser acceptance and online verification are pending.
+
 ## X14: Restored Items — 14 December 2026
 
 Plan: [x14-restored-items](../planning/x14-restored-items/plan.md). The owner corrected the implementation path to `MicroProjects-Web`; `micro-projects-website` is not the target.
@@ -485,3 +524,17 @@ Plan approved by the user: a field-panel pivot («تحليل») as a tab in each
 Known limits of M1: no quarter grouping and no number bands in the panel; filters are lost on reload; a saved multi-value analysis opened in the old quick summary keeps only its first row and value (goes away with M3).
 
 W4 notes: the menu item still opens the records (`/explore`, the projects list staff use daily); the box searches on Enter (no longer while typing); the «how is this calculated» panel stays on the records only; the ReportSummary component remains in code (no route) until its tests are retired.
+## Profession meetings statistics on the shared bar (owner, 21 December 2026)
+
+- Karam's `profession-survey-ux` merged into `rebuild`. The list page no longer repeats the statistics button (it stays in the sidebar).
+- The statistics page uses the shared list bar (cities menu, filters drawer with years, professions and meeting dates, chips, clear), the shared back button, and «لقاءات» as the one Arabic word. Left out on this page by the owner's choice: columns, row height and «اسأل»; there is no list to search.
+- Checked locally on synthetic data: desktop dark, phone and tablet, Arabic and English; meeting scenarios pass.
+## Requests list and filling from an ID image — 21 December 2026
+
+Owner request. Sidebar "كل الطلبات" opens the data page's projects source (stage tabs = the application path) with a "new request" button. "Fill from the ID image" on the new/edit person form, the application's beneficiary and each family row: the values are reviewed before they go into the fields; the image is attached on save (to the person, or to the project for an application). Tests: `tests/Feature/RequestsAndIdFillScenarioTest.php` and the related scenario files pass locally; checked in the browser at desktop and phone width, Arabic, with the Tesseract engine and an invented image.
+
+Follow-up, same day (owner): "كل الطلبات" is no longer the whole data page. The requests and people sections carry their own data sources as tabs (`App\Support\Sections`, `explore.index?s=requests|people`), with the source list hidden there; the general data page is unchanged for now (first step towards retiring it). "طلب جديد" left the sidebar (still on the requests list, My desk and the phone's bottom bar). An identity document can be read from several images (front and back). Known limit: Tesseract reads real card photos poorly (tried on the server with up-scaling and grey-scale, no dependable gain).
+
+### W5 — Reports consolidation (owner, 21 December 2026)
+
+Owner decision: «سميه التقارير وابني». The Reports sidebar now groups analysis (tables/charts and saved analyses) and report documents. Record lists remain inside their section tabs; the general data entry is hidden. Integrated the section-source work and the newer meetings/identity changes. Local verification in progress; not deployed. Remaining: confirm loan outstanding totals, browser/role/phone checks, then push and online verification.

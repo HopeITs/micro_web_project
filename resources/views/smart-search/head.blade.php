@@ -16,7 +16,8 @@
 @endphp
 <div class="hc-ss" x-data="{ filtersOpen: false, savedOpen: false, saveOpen: false, words: '' }" x-on:hc-open-filters.window="filtersOpen = true" data-smart-head="{{ $mode }}" data-list-bar="lb-{{ $this->getId() }}">
     <div class="hc-ss-top">
-        <h1 class="hc-ss-title">{{ __('smart.title') }}</h1>
+        {{-- The page or its «التقارير» tab already names the screen; the heading is for screen readers only. --}}
+        @if($mode !== 'records')<h2 class="sr-only">{{ __('data.tab.analysis') }}</h2>@endif
         <div class="hc-ss-top-actions">
             <x-hc.button variant="secondary" size="sm" icon="layers" x-on:click="savedOpen = true" aria-haspopup="dialog" data-open="saved">{{ __('smart.saved') }}</x-hc.button>
             <x-hc.button variant="secondary" size="sm" icon="check" x-on:click="saveOpen = true" aria-haspopup="dialog" data-open="save">{{ __('smart.save') }}@if($active) <span class="hc-ss-active-name">· {{ $active['name'] }}</span>@endif</x-hc.button>

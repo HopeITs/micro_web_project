@@ -243,19 +243,4 @@ final class ProjectNotices
 
         return $query->update(['seen' => 1]);
     }
-
-    /**
-     * The state-change notice every account of the city's staff roles receives (`AdminPanel_From`): "تم تبديل حالة المشروع إلى: <state>".
-     * Not sent for Rejected or Waiting. `$state` is a `project_states` row.
-     */
-    public function stateChanged(object $project, object $state, ?int $sender): int
-    {
-        $en = $state->name_en ?? $state->c_Name_en ?? '';
-        if (in_array($en, ['Rejected', 'Waiting'], true)) {
-            return 0;
-        }
-        $body = 'تم تبديل حالة المشروع إلى: '.($state->name_ar ?? $state->c_Name_ar ?? $en);
-
-        return $this->notices->broadcast((int) $project->city_id, 0, $project, 'state', NoticeService::STATE, now()->toDateString(), $this->beneficiary($project), $body, $sender);
-    }
 }

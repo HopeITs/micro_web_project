@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ReadsIdScan;
 use App\Services\Applications\ApplicationFields;
 use App\Services\Applications\ApplicationService;
 use App\Services\Attachments\AttachmentService;
 use App\Services\Drafts\ApplicationDraftStore;
+use App\Services\Identity\IdCardReader;
 use App\Services\People\PeopleService;
 use App\Services\People\PersonFields;
 use App\Services\ProjectNumberAllocator;
@@ -16,7 +18,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
@@ -25,7 +26,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class ApplicationForm extends Component
 {
-    use WithFileUploads;
+    use ReadsIdScan;
 
     /**
      * The sections in the order of the desktop Application_New_Form (Main_panel top to bottom): the project block, the story (full only),
@@ -359,8 +360,33 @@ class ApplicationForm extends Component
         $this->form['grids']['goals'][] = ['id' => null, 'goal_id' => (string) $goalId];
     }
 
+    protected function idScanCity(): int
+    {
+        return (int) $this->form['city'];
+    }
+
+    /** The beneficiary, or one row of the family table. */
+    protected function idScanTarget(string $target): ?array
+    {
+        if ($target === 'beneficiary') {
+            return ['form.person', [...IdCardReader::FIELDS, 'nationality', 'id_document_type']];
+        }
+        if (preg_match('/\Afamily-(\d+)\z/', $target, $m) === 1 && isset($this->form['grids']['family'][(int) $m[1]])) {
+            return ['form.grids.family.'.$m[1], ApplicationFields::FAMILY_PERSON];
+        }
+
+        return null;
+    }
+
+    protected function idScanApplied(): void
+    {
+        $this->dirty = true;
+    }
+
     public function removeRow(string $kind, int $index): void
     {
+        $this->idReading = []; // row numbers move
+        $this->idScanTarget = '';
         $this->dirty = true;
         $row = $this->form['grids'][$kind][$index] ?? null;
         if ($row === null) {
@@ -443,6 +469,8 @@ class ApplicationForm extends Component
                 session()->flash('warning', __('applications.budget.failed'));
             }
         }
+        // The identity scans read on this form belong to the request, as on the desktop ("IDs: personal, family, military").
+        $this->attachIdScans('project', $id, (int) $this->form['city']);
         app(ApplicationDraftStore::class)->discard(auth()->user(), $this->draftId);
         session()->flash('status', $this->projectId ? __('applications.updated') : __('applications.created'));
         $this->redirectRoute('projects.show', ['locale' => app()->getLocale(), 'project' => $id]);

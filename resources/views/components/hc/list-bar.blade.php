@@ -8,12 +8,14 @@
     Props: cityAction (default toggleCity), clearAction (default clearFilters), searchModel (default search), export (the one Excel button: the picker's, or alone when the list has no picker; shown only when bar.can_export; default on).
     tabsOnly draws the tabs alone. (T10c: bar.with_search / bar.with_filters = false hide the search box / the filters button and drawer for a tab that has none.) Slots: `columns` replaces the column picker; `actions` adds buttons at the end of the row. The window event `hc-open-filters` (dispatched by the column filters of the table header) opens the drawer. `can_ask` shows «اسأل» (HasListBar: datasets; AsksInWords: lists with their own query). Slot `drawer` replaces the drawer's <x-hc.filter-bar> for lists without a registered dataset (X7 T10b, App\Livewire\Concerns\HasPlainListBar).
 --}}
-@props(['bar', 'picker' => null, 'export' => true, 'cityAction' => 'toggleCity', 'clearAction' => 'clearFilters', 'searchModel' => 'search', 'columns' => null, 'actions' => null, 'drawer' => null, 'tabsOnly' => false])
+@props(['bar', 'picker' => null, 'export' => true, 'showCityMenu' => true, 'cityAction' => 'toggleCity', 'clearAction' => 'clearFilters', 'searchModel' => 'search', 'columns' => null, 'actions' => null, 'drawer' => null, 'tabsOnly' => false, 'individualFilter' => null, 'singleChoiceFilter' => null])
 @php
     $id = $bar['id'];
     $chips = $bar['chips'];
     $cities = $bar['cities'];
     $chosen = $bar['chosen_cities'];
+    $selectedOptions = array_intersect_key($individualFilter['options'] ?? [], array_flip($individualFilter['selected'] ?? []));
+    $extraOptions = count($selectedOptions) - 3;
     $filtered = $chips !== [] || $bar['search'] !== '' || $chosen !== [];
 @endphp
 <div class="hc-list-bar" x-data="{ filtersOpen: false }" x-on:hc-open-filters.window="filtersOpen = true" data-list-bar="{{ $id }}">
@@ -43,7 +45,7 @@
             @endif
         </div>
         @endif
-        @if(count($cities) > 1)
+        @if($showCityMenu && count($cities) > 1)
             <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
                 <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="true" aria-controls="{{ $id }}-cities" data-open="cities">
                     {{ $chosen === [] ? __('hc.list_bar.all_cities') : (count($chosen) === 1 ? ($cities[$chosen[0]] ?? __('hc.list_bar.cities_count', ['count' => 1])) : __('hc.list_bar.cities_count', ['count' => count($chosen)])) }} <span aria-hidden="true">▾</span>
@@ -80,8 +82,40 @@
     @endif
 
     @if($filtered)
-        <div class="hc-applied" role="group" aria-label="{{ __('hc.filters') }}">
+        <div class="hc-applied" role="group" aria-label="{{ __('hc.filters') }}" x-data="{ expanded: false }">
+            @unless($showCityMenu)
+                @foreach($chosen as $cityId)
+                    @continue(! isset($cities[$cityId]))
+                    @php($removeCityLabel = __('hc.filter_remove', ['field' => $cities[$cityId]]))
+                    <span class="hc-filter-chip" wire:key="{{ $id }}-applied-city-{{ $cityId }}">
+                        <span class="hc-filter-chip-main">
+                            <span class="hc-filter-chip-field">{{ __('staff.tasks.city') }}:</span> <span>{{ $cities[$cityId] }}</span>
+                        </span>
+                        <button type="button" class="hc-filter-chip-x" wire:click="{{ $cityAction }}({{ (int) $cityId }})"
+                            aria-label="{{ $removeCityLabel }}" title="{{ $removeCityLabel }}"><x-hc.icon name="x" :size="14"/></button>
+                    </span>
+                @endforeach
+            @endunless
             @foreach($chips as $chip)
+                @if($selectedOptions !== [] && $chip['key'] === $individualFilter['field'])
+                    @foreach($selectedOptions as $value => $label)
+                        @php($removeLabel = __('hc.filter_remove', ['field' => $label]))
+                        <span class="hc-filter-chip" wire:key="{{ $id }}-applied-{{ $chip['key'] }}-{{ $value }}"
+                            @if($loop->index >= 3) x-show="expanded" x-cloak @endif>
+                            <span class="hc-filter-chip-main">
+                                <span class="hc-filter-chip-field">{{ $chip['label'] }}:</span> <span>{{ $label }}</span>
+                            </span>
+                            <button type="button" class="hc-filter-chip-x"
+                                wire:click="toggleColumnValue({{ \Illuminate\Support\Js::from($chip['key']) }}, {{ \Illuminate\Support\Js::from((string) $value) }})"
+                                aria-label="{{ $removeLabel }}" title="{{ $removeLabel }}"><x-hc.icon name="x" :size="14"/></button>
+                        </span>
+                    @endforeach
+                    @if($extraOptions > 0)
+                        <button type="button" class="hc-chip" x-on:click="expanded = !expanded" x-bind:aria-expanded="expanded"
+                            aria-label="{{ __('hc.list_bar.extra_filters', ['count' => $extraOptions, 'field' => $chip['label']]) }}">+{{ $extraOptions }}</button>
+                    @endif
+                    @continue
+                @endif
                 <span class="hc-filter-chip" wire:key="{{ $id }}-applied-{{ $chip['key'] }}">
                     <button type="button" class="hc-filter-chip-main" x-on:click="filtersOpen = true; $wire.openFilter({{ \Illuminate\Support\Js::from($chip['key']) }})">
                         <span class="hc-filter-chip-field">{{ $chip['label'] }}:</span> <span>{{ $chip['summary'] }}</span>
@@ -104,7 +138,7 @@
                 <button type="button" class="hc-icon-btn" x-on:click="filtersOpen = false" aria-label="{{ __('hc.list_bar.close') }}" title="{{ __('hc.list_bar.close') }}"><x-hc.icon name="x"/></button>
             </header>
             <div class="hc-drawer-body">
-                @if($drawer){{ $drawer }}@else<x-hc.filter-bar :bar="$bar['filter_bar']"/>@endif
+                @if($drawer){{ $drawer }}@else<x-hc.filter-bar :bar="$bar['filter_bar']" :single-choice-filter="$singleChoiceFilter"/>@endif
             </div>
             <footer>
                 <x-hc.button x-on:click="filtersOpen = false">{{ __('hc.list_bar.show_results', ['count' => number_format($bar['total'])]) }}</x-hc.button>

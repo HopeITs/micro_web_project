@@ -24,7 +24,7 @@ final class SmartSearch
     public const ROUTES = ['analyze', 'explore.*', 'projects.*', 'data.*'];
 
     /** The modes of the view switch: the workbench draws «جدول» and «رسم», the records list «سجلات». */
-    public const MODES = ['table', 'chart', 'records'];
+    public const MODES = ['table', 'chart'];
 
     /**
      * @return list<array{key: string, label: string, items: list<array{label: string, href: string, mode: string, hint: ?string}>}>
@@ -87,7 +87,7 @@ final class SmartSearch
             }
 
             return ['label' => $label, 'mode' => 'records', 'hint' => null,
-                'href' => route('explore.index', ['locale' => $locale, 'ds' => $dataset->key(), ...($filters === [] ? [] : ['f' => $filters])])];
+                'href' => route('explore.index', ['locale' => $locale, 'ds' => $dataset->key(), 's' => Sections::sectionForSource($dataset->key()), ...($filters === [] ? [] : ['f' => $filters])])];
         }
 
         return ['label' => $label, 'mode' => $preset['view'] === 'chart' ? 'chart' : 'table', 'hint' => null,

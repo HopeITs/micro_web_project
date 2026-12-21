@@ -167,7 +167,7 @@ class DataPageAddToReportTest extends TestCase
 
         // "A result from the data page" in the builder remembers the report.
         $builder = Livewire::test(ReportsPage::class, [])->call('openReport', $ids[0])->call('chooseFromData');
-        $this->assertStringContainsString('/ar/explore', (string) $builder->effects['redirect']);
+        $this->assertStringContainsString('/ar/analyze', (string) $builder->effects['redirect']);
         $page = Livewire::test(ExplorePage::class);
         $this->assertSame($ids[0], $page->viewData('reportMenu')['target']['id']);
         $page->assertSee(__('data.add_to_target', ['name' => 'تقرير 1']));

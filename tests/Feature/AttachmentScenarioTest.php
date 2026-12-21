@@ -154,7 +154,7 @@ class AttachmentScenarioTest extends TestCase
         $this->as('role.legal');
         [$id] = $this->upload('project', $project->id, $this->type('Clearance'), [$this->pdf('براءة.pdf')]);
         $this->assertSame('Finished', $this->state($project->id));
-        $this->assertGreaterThan(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->where('body', 'like', '%منتهي%')->count());
+        $this->assertSame(0, DB::table('web_notices')->where('project_id', $project->id)->where('kind', 'state')->count());
         $event = DB::table('account_audit_events')->where('event_type', 'attachments.uploaded')->where('decision_locator', 'attachment:'.$id)->first();
         $this->assertStringContainsString('"field":"state"', (string) $event->details);
 

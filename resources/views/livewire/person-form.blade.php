@@ -31,6 +31,8 @@
             @endif
             @error('confirm')<x-hc.alert type="danger">{{ $message }}</x-hc.alert>@enderror
 
+            @include('people._id-scan', ['target' => 'person'])
+
             @foreach($groups as $group => $fields)
                 @continue($group === 'military' && ($person['sex'] ?? '') !== 'male')
                 <x-hc.section :title="__('people.groups.'.$group)" :step="$loop->iteration">

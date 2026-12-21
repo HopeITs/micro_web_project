@@ -9,7 +9,6 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\People\PeopleService;
-use App\Services\Staff\ProjectNotices;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Database\Query\Builder;
@@ -40,10 +39,12 @@ final class AttachmentService
     /** The desktop's personal photo type (`imagetype.Name_en` "Profile"): set from the person page only, never from the list. */
     public const PHOTO = 'Profile';
 
+    public const MEETING_MINUTES = 'Meeting minutes';
+
     /** The clearance paper ("براءة ذمة"): adding it to a Financed project moves the project to Finished (owner decision, 1 Dec 2026). */
     public const CLEARANCE = 'Clearance';
 
-    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private LifecycleService $lifecycle, private ProjectNotices $projectNotices) {}
+    public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private LifecycleService $lifecycle) {}
 
     // ---------------------------------------------------------------- access
 
@@ -91,8 +92,17 @@ final class AttachmentService
         $categories = $this->categories($account, $city);
 
         return DB::table('attachment_types')->where('is_active', true)->whereIn('category', $categories ?: ['-'])
-            ->where(fn ($q) => $q->whereNull('name_en')->orWhere('name_en', '!=', self::PHOTO))
+            ->where(fn ($q) => $q->whereNull('name_en')->orWhereNotIn('name_en', [self::PHOTO, self::MEETING_MINUTES]))
             ->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en', 'category']);
+    }
+
+    public function meetingMinutesType(WebAccount $account, int $city): ?int
+    {
+        $id = DB::table('attachment_types')->where('is_active', true)
+            ->where('name_en', self::MEETING_MINUTES)->whereIn('category', $this->categories($account, $city))
+            ->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     /** An attachment the account may open (404 for anything else, including other cities and hidden categories). */
@@ -336,6 +346,13 @@ final class AttachmentService
         return config('attachments.upload.types')[strtolower((string) $row->extension)] ?? null;
     }
 
+    public static function uploadFormats(string $owner): array
+    {
+        $formats = config('attachments.upload.types');
+
+        return $owner === 'meeting' ? $formats + config('attachments.upload.meeting_document_types', []) : $formats;
+    }
+
     public function audit(WebAccount $account, object $row, string $event): void
     {
         $this->audit->record($account->id, $event, 'succeeded', (int) $row->city_id, subjectType: self::OWNERS[$row->owner_kind]['subject'],
@@ -355,6 +372,10 @@ final class AttachmentService
         $owner = $this->owner($account, $kind, $id);
         $city = (int) $owner->city_id;
         $this->canSee($account, $city) || $this->deny($account);
+        $minutesType = $kind === 'meeting' && $typeId === null ? $this->meetingMinutesType($account, $city) : null;
+        if ($minutesType !== null) {
+            return $this->store($account, $kind, $owner, $minutesType, $files);
+        }
         $type = $this->uploadTypes($account, $city)->firstWhere('id', $typeId);
         if ($type === null) {
             throw ValidationException::withMessages(['type' => __('attachments.errors.type')]);
@@ -390,7 +411,7 @@ final class AttachmentService
     /** @param list<UploadedFile> $files */
     private function store(WebAccount $account, string $kind, object $owner, int $type, array $files, string $field = 'files'): array
     {
-        $types = config('attachments.upload.types');
+        $types = self::uploadFormats($kind);
         $max = (int) config('attachments.upload.max_kb') * 1024;
         $files = array_values(array_filter($files, fn ($f) => $f instanceof UploadedFile));
         if ($files === []) {
@@ -409,7 +430,7 @@ final class AttachmentService
                 throw ValidationException::withMessages([$field => __('attachments.errors.size', ['name' => $name, 'max' => (int) config('attachments.upload.max_kb') / 1024])]);
             }
             // The content must be what the name says (a renamed program is refused).
-            if ((new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath()) !== $types[$ext]) {
+            if (! in_array((new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath()), (array) $types[$ext], true)) {
                 throw ValidationException::withMessages([$field => __('attachments.errors.content', ['name' => $name])]);
             }
         }
@@ -469,7 +490,6 @@ final class AttachmentService
             return [];
         }
         $state = DB::table('project_states')->where('name_en', LifecycleService::FINISHED)->first();
-        $state !== null && $this->projectNotices->stateChanged($owner, $state, $account->id);
 
         return [['field' => 'state', 'before' => $current->state_ar, 'after' => $state?->name_ar]];
     }

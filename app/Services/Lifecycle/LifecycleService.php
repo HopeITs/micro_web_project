@@ -21,8 +21,8 @@ use Illuminate\Validation\ValidationException;
  * as in the desktop (roles 1 and 8); accepting needs the donor in the same step (the desktop only warned afterwards).
  * Desktop rules kept: On Hold is only recorded by a preliminary application, Waiting only follows the full application, an
  * Accepted project becomes Financed only when finance records its loan; Accepted opens the "f" tasks once; Withdrew removes the
- * donor; Withdrew, Canceled, Finished and Closed mark every notice of the project seen; every change except Rejected and Waiting
- * sends a state notice to the city's staff roles.
+ * donor; Withdrew, Canceled, Finished and Closed mark every notice of the project seen.
+ * No change sends a notice (owner, 21 December 2026): "My desk" lists the latest changes.
  */
 final class LifecycleService
 {
@@ -50,9 +50,6 @@ final class LifecycleService
 
     /** States whose arrival marks every notice of the project seen. */
     private const CLEARING = [self::WITHDREW, self::CANCELED, self::FINISHED, self::CLOSED];
-
-    /** States that send no state notice. */
-    private const SILENT = [self::REJECTED, self::WAITING];
 
     /**
      * The application path (owner decision, 21 Nov 2026): from each state, the states a manager may choose. Waiting after the preliminary
@@ -251,10 +248,6 @@ final class LifecycleService
             if (in_array($state->name_en, self::CLEARING, true)) {
                 $this->notices->ofProject($project)->update(['seen' => 1]);
             }
-            if (! in_array($state->name_en, self::SILENT, true)) {
-                $body = 'تم تبديل حالة المشروع إلى: '.$state->name_ar;
-                $this->notices->broadcast($city, 0, $project, 'state', NoticeService::STATE, now()->toDateString(), $this->beneficiaryName($projectId), $body, $account->id);
-            }
             // What an undo needs, kept with the event: the history row it added, the donor before, whether it opened the follow-up tasks.
             $decision = 'lifecycle:row/'.$row.':donor/'.($previousDonor ?? 'none').':tasks/'.($opened > 0 ? 1 : 0);
             $this->audit->record($account->id, 'lifecycle.transitioned', 'succeeded', $city, subjectType: 'application_entity', subjectId: $projectId, decision: $decision, details: $details);
@@ -292,7 +285,7 @@ final class LifecycleService
         return ['back_ar' => $previous->state_ar, 'back_en' => $previous->state_en, 'blocked' => $blocked, 'decision' => $decision];
     }
 
-    /** Undoes the last state change: the previous state is in force again, with the donor it had; the tasks and notices it made go. */
+    /** Undoes the last state change: the previous state is in force again, with the donor it had; the tasks it made go. */
     public function undo(WebAccount $account, int $projectId, string $version): void
     {
         $this->authorizeManage($account, $projectId);
@@ -322,9 +315,6 @@ final class LifecycleService
                     ->whereIn('task_definition_id', DB::table('task_definitions')->where('type', 'f')->select('id'))->update(['deleted_at' => $now, 'updated_at' => $now]);
                 $details[] = ['field' => 'tasks_opened', 'before' => $removed, 'after' => 0];
             }
-            // The "state changed" notices of the change are withdrawn if nobody read them yet.
-            $this->notices->ofProject($project)->where('kind', NoticeService::STATE)->where('seen', false)
-                ->where('body', 'تم تبديل حالة المشروع إلى: '.$current->state_ar)->where('notice_date', $now->toDateString())->delete();
             $this->audit->record($account->id, 'lifecycle.undone', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: $projectId, details: $details);
         });
     }
@@ -389,15 +379,6 @@ final class LifecycleService
     private function donorName(?int $donorId): ?string
     {
         return $donorId === null ? null : DB::table('donors')->where('id', $donorId)->value('name_ar');
-    }
-
-    /** "first last ابن/ة father" of the beneficiary (the desktop's notice title), or ''. */
-    public function beneficiaryName(int $projectId): string
-    {
-        $person = DB::table('project_applicants as a')->join('people as p', 'p.id', '=', 'a.person_id')->where('a.project_id', $projectId)->whereNull('a.deleted_at')
-            ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->first(['p.first_name', 'p.last_name', 'p.father_name']);
-
-        return $person === null ? '' : trim(trim(($person->first_name ?? '').' '.($person->last_name ?? '')).' ابن/ة '.($person->father_name ?? ''));
     }
 
     /** Ends the current state and records the new one; returns the new row's id. The caller holds the project lock. */

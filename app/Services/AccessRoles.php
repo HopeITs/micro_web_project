@@ -68,8 +68,6 @@ final class AccessRoles
         'executive_file' => ['legal'],
         // X13.6: a new complaint goes to the city's logistics, M&E and managers.
         'complaint' => ['logistics', 'monitoring', 'administrator'],
-        // Every role except Guest (the desktop excluded Guest and Out of Service users from state notices).
-        'state' => ['administrator', 'data-entry', 'financial', 'legal', 'media', 'monitoring', 'communication'],
         'message' => ['administrator', 'data-entry', 'financial', 'legal', 'media', 'guest', 'monitoring', 'communication'],
     ];
 

@@ -11,7 +11,7 @@ return [
         'title' => 'Notifications', 'intro' => 'Unseen notices addressed to your account. Marking one seen clears every copy of it.',
         'no_identity' => 'Your account is not linked to a staff identity in the selected cities, so it has no notices there. An administrator links identities after review.',
         'mark' => 'Seen', 'project' => 'Project', 'city' => 'City', 'about' => 'About', 'body' => 'Notice', 'date' => 'Date', 'sent_by' => 'Sent by', 'open' => 'Open',
-        'finance' => 'Finance', 'visits' => 'Visits', 'empty' => 'No unseen notices.', 'mark_seen' => 'Mark selected as seen', 'marked' => ':count notice(s) marked as seen.',
+        'finance' => 'Finance', 'visits' => 'Visits', 'empty' => 'No unseen notices.', 'mark_seen' => 'Mark selected as seen', 'select_all' => 'Select all', 'selected' => 'Selected:', 'marked' => ':count notice(s) marked as seen.',
         'send_title' => 'Send a message', 'send_intro' => 'Send a notice to one staff member or to everyone in a city. It appears in their notification box.', 'to' => 'To', 'everyone' => 'Everyone', 'send' => 'Send',
         'choose_city' => 'Choose city', 'sent' => 'Message sent to :count staff member(s).',
         'errors' => ['body' => 'Write the message.', 'title' => 'The subject is too long (255 bytes at most).', 'date' => 'Enter a valid date.', 'to' => 'Choose who receives the message.', 'project' => 'Enter a project number of this city.', 'project_admin' => 'Only administrators can attach a project.'],

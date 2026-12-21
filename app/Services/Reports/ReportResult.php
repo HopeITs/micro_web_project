@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Reports;
 
+use App\Models\ProjectState;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\ReportSpec;
+use App\Support\ProjectStatus;
 
 /**
  * The answer of ReportQuery: one slice per currency (a single slice, currency null, when no money is measured), each holding
@@ -101,7 +103,7 @@ final class ReportResult
      * Series for <x-hc.chart>: the rows are the labels; each column is one series (a single series when there are no columns,
      * or for a pie / doughnut, which shows the row totals).
      *
-     * @return array{labels: list<string>, datasets: list<array{label: string, data: list<float|int|null>}>}
+     * @return array{labels: list<string>, datasets: list<array{label: string, data: list<float|int|null>}>, colors?: list<?string>}
      */
     public function chart(int $slice = 0, string $type = 'bar', int $maxLabels = 30, int $maxSeries = 10): array
     {
@@ -111,11 +113,20 @@ final class ReportResult
         $number = fn (?float $v) => $v === null ? null : round($v, 2);
         $measure = $this->measureLabel();
         if (! $this->hasColumns || in_array($type, ['pie', 'doughnut'], true)) {
-            return ['labels' => $labels, 'datasets' => [['label' => $measure, 'data' => array_map(fn ($row) => $number($row['total']), $rows)]]];
+            $chart = ['labels' => $labels, 'datasets' => [['label' => $measure, 'data' => array_map(fn ($row) => $number($row['total']), $rows)]]];
+            if ($this->spec->rows === 'state') {
+                // Each state keeps the hue of its chip in the lists (null = the "others" / not set row, drawn grey).
+                $states = ProjectState::query()->pluck('name_en', 'id');
+                $chart['colors'] = array_map(fn ($row) => ProjectStatus::tone($states[$row['key']] ?? null), $rows);
+            }
+
+            return $chart;
         }
         $datasets = [];
+        $states = $this->spec->columns === 'state' ? ProjectState::query()->pluck('name_en', 'id') : null;
         foreach (array_slice($pivot['cols'], 0, $maxSeries) as $col) {
-            $datasets[] = ['label' => $col['label'], 'data' => array_map(fn ($row) => $number($row['cells'][$col['key']] ?? null), $rows)];
+            $datasets[] = ['label' => $col['label'], 'data' => array_map(fn ($row) => $number($row['cells'][$col['key']] ?? null), $rows)]
+                + ($states === null ? [] : ['tone' => ProjectStatus::tone($states[$col['key']] ?? null)]);
         }
 
         return ['labels' => $labels, 'datasets' => $datasets];

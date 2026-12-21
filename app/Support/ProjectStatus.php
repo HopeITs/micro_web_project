@@ -36,17 +36,17 @@ final class ProjectStatus
 
     /** name_en => [tone, icon, stage, mode] */
     private const MAP = [
-        'On Hold' => [null, null, 'intake', self::NOW],
-        'Waiting' => ['warn', 'clock', 'intake', self::NOW],
-        'Under Review' => ['warn', 'clock', 'assessment', self::NOW],
+        'On Hold' => ['draft', 'edit', 'intake', self::NOW],
+        'Waiting' => ['wait', 'clock', 'intake', self::NOW],
+        'Under Review' => ['review', 'search', 'assessment', self::NOW],
         'Delayed' => ['warn', 'pause', 'decision', self::PAUSED],
         'Rejected' => ['danger', 'x', 'decision', self::STOPPED],
-        'Accepted' => ['info', 'check', 'funding', self::NOW],
+        'Accepted' => ['accepted', 'check', 'funding', self::NOW],
         'Financed' => ['ok', 'wallet', 'followup', self::NOW],
-        'Canceled' => ['danger', 'x', 'followup', self::STOPPED],
-        'Finished' => ['ok', 'check', 'closing', self::COMPLETE],
-        'Closed' => [null, 'flag', 'closing', self::COMPLETE],
-        'Withdrew' => [null, 'x', null, self::WITHDRAWN],
+        'Canceled' => ['canceled', 'x', 'followup', self::STOPPED],
+        'Finished' => ['done', 'flag', 'closing', self::COMPLETE],
+        'Closed' => ['closed', 'lock', 'closing', self::COMPLETE],
+        'Withdrew' => ['withdrawn', 'user', null, self::WITHDRAWN],
     ];
 
     public static function tone(?string $stateEn): ?string

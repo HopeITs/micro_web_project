@@ -962,7 +962,6 @@
 .hc-meeting-report {
     --chart-1: #BE1F24; --chart-2: #414042; --chart-3: #939598; --chart-4: #BCBEC0;
     --chart-5: #6D6E71; --chart-6: #E6E7E8; --chart-7: #BE1F24; --chart-8: #939598;
-    --chart-flat: 1;
     --hc-neutral-ink: #414042; --hc-neutral-muted: #6D6E71; --hc-neutral-line: #BCBEC0; --hc-neutral-soft: #E6E7E8;
 }
 @media (prefers-color-scheme: dark) {

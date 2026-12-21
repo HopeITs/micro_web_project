@@ -1,0 +1,110 @@
+/* Hope Center identity fit (19 Dec 2026). Owner decisions: neutrals are the six official greys; the brand red has no
+ * tint; every status, message and chip is an OUTLINE (no filled chips), each state with its own hue; the primary action
+ * button stays a solid red. Four hues (gold, violet, green, plum, brown) extend the identity palette and are an
+ * exception approved by the owner. Colour is never alone: every state also carries an icon and its word.
+ * Loaded after refresh.css. */
+:root {
+    --canvas: color-mix(in srgb, #e6e7e8 45%, #fff);
+    --surface: #fff;
+    --surface-2: color-mix(in srgb, #e6e7e8 25%, #fff);
+    --surface-3: #e6e7e8;
+    --ink: #414042; --ink-2: #414042; --muted: #6d6e71;
+    --line: #e6e7e8; --line-strong: #bcbec0;
+    --brand: #be1f24; --brand-hover: #be1f24; --brand-soft: #e6e7e8;
+    --ok: #1d7a43; --warn: #f99e1e; --info: #023d55; --danger: #be1f24;
+    --ok-soft: var(--surface-2); --warn-soft: var(--surface-2); --info-soft: var(--surface-2); --danger-soft: var(--surface-2);
+    /* one hue per state */
+    --c-draft: #939598; --c-wait: #c79a00; --c-review: #6b4e9b; --c-warn: #f99e1e; --c-accepted: #3ba5af; --c-ok: #1d7a43;
+    --c-done: #023d55; --c-closed: #414042; --c-danger: #be1f24; --c-canceled: #a12a6b; --c-withdrawn: #9a6a4f; --c-info: #023d55;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --canvas: #232324; --surface: #2e2d2f; --surface-2: #3a393b; --surface-3: #3a393b;
+        --ink: #f1f1f2; --ink-2: #bcbec0; --muted: #939598; --line: #3a393b; --line-strong: #6d6e71;
+        --brand-soft: #3a393b;
+        --ok: #4fb57a; --warn: #f99e1e; --info: #6fa8c0; --danger: #f58b80;
+        --c-wait: #e8c547; --c-review: #a58bd6; --c-ok: #4fb57a; --c-done: #6fa8c0; --c-closed: #bcbec0; --c-danger: #e8575c;
+        --c-canceled: #d86aa8; --c-withdrawn: #c79274; --c-info: #6fa8c0;
+    }
+}
+:root[data-theme="dark"] {
+    --canvas: #232324; --surface: #2e2d2f; --surface-2: #3a393b; --surface-3: #3a393b;
+    --ink: #f1f1f2; --ink-2: #bcbec0; --muted: #939598; --line: #3a393b; --line-strong: #6d6e71;
+    --brand-soft: #3a393b;
+    --ok: #4fb57a; --warn: #f99e1e; --info: #6fa8c0; --danger: #f58b80;
+    --c-wait: #e8c547; --c-review: #a58bd6; --c-ok: #4fb57a; --c-done: #6fa8c0; --c-closed: #bcbec0; --c-danger: #e8575c;
+    --c-canceled: #d86aa8; --c-withdrawn: #c79274; --c-info: #6fa8c0;
+}
+
+/* ---- tone -> hue */
+.hc-badge-draft, .hc-stage-tag.hc-tone-draft, .hc-stage-tab-dot.is-draft { --t: var(--c-draft); }
+.hc-badge-wait, .hc-stage-tag.hc-tone-wait, .hc-stage-tab-dot.is-wait { --t: var(--c-wait); }
+.hc-badge-review, .hc-stage-tag.hc-tone-review, .hc-stage-tab-dot.is-review { --t: var(--c-review); }
+.hc-badge-warn, .hc-stage-tag.hc-tone-warn, .hc-stage-tab-dot.is-warn { --t: var(--c-warn); }
+.hc-badge-accepted, .hc-stage-tag.hc-tone-accepted, .hc-stage-tab-dot.is-accepted { --t: var(--c-accepted); }
+.hc-badge-ok, .hc-stage-tag.hc-tone-ok, .hc-stage-tab-dot.is-ok { --t: var(--c-ok); }
+.hc-badge-done, .hc-stage-tag.hc-tone-done, .hc-stage-tab-dot.is-done { --t: var(--c-done); }
+.hc-badge-closed, .hc-stage-tag.hc-tone-closed, .hc-stage-tab-dot.is-closed { --t: var(--c-closed); }
+.hc-badge-danger, .hc-stage-tag.hc-tone-danger, .hc-stage-tab-dot.is-danger { --t: var(--c-danger); }
+.hc-badge-canceled, .hc-stage-tag.hc-tone-canceled, .hc-stage-tab-dot.is-canceled { --t: var(--c-canceled); }
+.hc-badge-withdrawn, .hc-stage-tag.hc-tone-withdrawn, .hc-stage-tab-dot.is-withdrawn { --t: var(--c-withdrawn); }
+.hc-badge-info, .hc-stage-tag.hc-tone-info, .hc-stage-tab-dot.is-info { --t: var(--c-info); }
+.hc-badge-brand { --t: #be1f24; }
+
+/* ---- chips: outline only, text in ink, icon in the hue */
+:is(.hc-badge-draft, .hc-badge-wait, .hc-badge-review, .hc-badge-warn, .hc-badge-accepted, .hc-badge-ok, .hc-badge-done, .hc-badge-closed,
+    .hc-badge-danger, .hc-badge-canceled, .hc-badge-withdrawn, .hc-badge-info, .hc-badge-brand,
+    .hc-stage-tag.hc-tone-draft, .hc-stage-tag.hc-tone-wait, .hc-stage-tag.hc-tone-review, .hc-stage-tag.hc-tone-warn,
+    .hc-stage-tag.hc-tone-accepted, .hc-stage-tag.hc-tone-ok, .hc-stage-tag.hc-tone-done, .hc-stage-tag.hc-tone-closed,
+    .hc-stage-tag.hc-tone-danger, .hc-stage-tag.hc-tone-canceled, .hc-stage-tag.hc-tone-withdrawn, .hc-stage-tag.hc-tone-info) {
+    background: transparent; color: var(--ink); border: 2px solid var(--t); box-shadow: none;
+}
+:is(.hc-badge-draft, .hc-badge-canceled, .hc-stage-tag.hc-tone-draft, .hc-stage-tag.hc-tone-canceled) { border-style: dashed; }
+.hc-badge[class*="hc-badge-"]::before { background: var(--t, currentColor); }
+.hc-badge[class*="hc-badge-"] svg { color: var(--t); }
+.hc-badge-brand { color: var(--brand); }
+
+/* ---- tab and bar markers take the same hues */
+.hc-stage-tab-dot[class*="is-"] { background: var(--t, var(--line-strong)); }
+.hc-stage-bars b.is-warn { background: var(--c-warn); } .hc-stage-bars b.is-info { background: var(--c-info); }
+.hc-stage-bars b.is-ok { background: var(--c-ok); } .hc-stage-bars b.is-danger { background: var(--c-danger); }
+.hc-stage-bars b.is-wait { background: var(--c-wait); } .hc-stage-bars b.is-review { background: var(--c-review); }
+.hc-stage-bars b.is-accepted { background: var(--c-accepted); } .hc-stage-bars b.is-done { background: var(--c-done); }
+.hc-stage-bars b.is-closed { background: var(--c-closed); } .hc-stage-bars b.is-canceled { background: var(--c-canceled); }
+.hc-stage-bars b.is-draft { background: var(--c-draft); } .hc-stage-bars b.is-withdrawn { background: var(--c-withdrawn); }
+
+/* ---- count tiles: the tone is the border, the number stays in ink */
+.hc-count[class*="hc-count-"] strong { color: var(--ink); }
+.hc-count-ok { border: 2px solid var(--c-ok); } .hc-count-warn { border: 2px solid var(--c-warn); }
+.hc-count-info { border: 2px solid var(--c-info); } .hc-count-danger { border: 2px solid var(--c-danger); }
+.hc-count-wait { border: 2px solid var(--c-wait); } .hc-count-review { border: 2px solid var(--c-review); }
+.hc-count-accepted { border: 2px solid var(--c-accepted); } .hc-count-done { border: 2px solid var(--c-done); }
+.hc-count-closed { border: 2px solid var(--c-closed); } .hc-count-canceled { border: 2px solid var(--c-canceled); }
+.hc-count-draft { border: 2px solid var(--c-draft); } .hc-count-withdrawn { border: 2px solid var(--c-withdrawn); }
+
+/* ---- messages: full outline, icon in the hue, text in ink */
+.hc-alert { background: var(--surface); color: var(--ink); border-width: 1.5px; }
+.hc-alert-info { border-color: var(--c-info); } .hc-alert-info svg { color: var(--c-info); }
+.hc-alert-success { border-color: var(--c-ok); } .hc-alert-success svg { color: var(--c-ok); }
+.hc-alert-warning { border-color: var(--c-warn); } .hc-alert-warning svg { color: var(--c-warn); }
+.hc-alert-danger { border-color: var(--c-danger); border-width: 2px; } .hc-alert-danger svg { color: var(--c-danger); }
+
+/* ---- rows that need attention: a marker at the start, no wash */
+.hc-fin-overdue td:first-child, .hc-files-urgent td:first-child { box-shadow: inset 3px 0 0 var(--c-danger); }
+[dir="rtl"] .hc-fin-overdue td:first-child, [dir="rtl"] .hc-files-urgent td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); }
+.person-facts li.is-missing, .ins-chip.is-excluded, .hc-dup-note, .rpb-fig-fail { color: var(--ink); }
+
+/* ---- buttons: the primary action stays solid red, the destructive one is an outline */
+.hc-btn-primary:hover:not(:disabled) { background: var(--brand); opacity: .88; }
+.hc-btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+.hc-btn-danger:hover:not(:disabled) { background: var(--surface-2); }
+
+/* ---- charts (owner, 21 Dec 2026): identity hues first, then the state hues; flat; the last one is "others" grey */
+:root { --chart-1: #023d55; --chart-2: #f99e1e; --chart-3: #3ba5af; --chart-4: #be1f24; --chart-5: #6b4e9b; --chart-6: #1d7a43; --chart-7: #c79a00; --chart-8: #939598; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --chart-1: #6fa8c0; --chart-2: #f99e1e; --chart-3: #3ba5af; --chart-8: #939598; --chart-4: #e8575c; --chart-5: #a58bd6; --chart-6: #4fb57a; --chart-7: #e8c547; }
+}
+:root[data-theme="dark"] { --chart-1: #6fa8c0; --chart-2: #f99e1e; --chart-3: #3ba5af; --chart-8: #939598; --chart-4: #e8575c; --chart-5: #a58bd6; --chart-6: #4fb57a; --chart-7: #e8c547; }
+/* the old chart-4 violet tinted these two; keep them violet */
+.hc-ask-toggle, .hc-ask-toggle:hover, .hc-ask-toggle[aria-pressed="true"] { color: var(--c-review); }
+.hc-reach-item[data-unit="reached"] .hc-reach-icon { color: var(--c-review); }

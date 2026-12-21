@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
  * Who in Micro Projects carries a national number: a project owner (with each project's current state), a member of a
  * beneficiary's family (with that beneficiary and their projects) or only registered. Self-contained on purpose (query builder
  * only) so the relief project can copy it for the reverse search, pointing it at the Micro database.
+ * To copy with it: components/hc/person-match.blade.php, the national.php language files and the `hc.stage_*` words (projects without a state).
  *
  * A family row belongs to its `provider_person_id`; without one, only a row whose relation is "مستفيد" heads its own household.
  *

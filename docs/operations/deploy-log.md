@@ -78,3 +78,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-21 | Claude | d9e6546 | start — second pass on narrow bar labels, found with online data (JS only): git pull, npm run build, perms |
 | 2026-12-21 | Claude | d9e6546 | end — online: DEPLOY-OK, no migration; phone width AR, city × sex bar chart on real data: every value readable, no horizontal scroll (also covers the c478c88 start line) |
 | 2026-12-21 | Claude | d2ebda8 | start — national number check shows relief state (current / not active, family role) and Micro family role; no migration, no CSS change |
+| 2026-12-21 | Claude | d2ebda8 | end — online: deploy done, no migration; checked from the server on real data without printing names: a supported relief family shows current beneficiary, a stopped one not active, a Micro family member shows as member of a beneficiary's family, card renders; login 200. Signed-in page not checked by me |

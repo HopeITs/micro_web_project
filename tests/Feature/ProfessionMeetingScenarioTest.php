@@ -446,6 +446,9 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         $this->as('role.administrator');
         $service = app(ProfessionMeetingService::class);
+        $stored = DB::table('profession_meeting_option_answers')->whereNotNull('other_text')->first(['profession_option_id', 'other_text']);
+        $this->assertContains($stored->other_text, $service->optionTexts()[(int) $stored->profession_option_id] ?? [], 'A written text is suggested again for its option.');
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->assertSee('meeting-option-texts', false);
         $report = $service->report(auth()->user(), []);
 
         // The texts written beside "Other" / details are listed per question, and the page lets the bar open them.

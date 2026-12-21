@@ -142,6 +142,7 @@
     <span class="sr-only" role="status" x-text="saveMessage"></span>
     {{-- Suggestions for every specialization box: the values already stored in projects and earlier meetings. --}}
     <script type="application/json" id="meeting-specialities">@json($specialities)</script>
+    <script type="application/json" id="meeting-option-texts">@json((object) $optionTexts)</script>
     <template x-teleport="body">
         <div class="hc-meeting-save-toast" x-show="saveMessage" x-cloak aria-hidden="true"
             x-bind:style="saveMessageY === null ? {} : { '--meeting-toast-y': saveMessageY + 'px' }">
@@ -294,7 +295,7 @@
                             <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" aria-label="{{ $en && $o->name_en ? $o->name_en : $o->name_ar }}" wire:model="state.opt.{{ $o->id }}.n"
                                 x-on:blur="if ($wire.validateAsFinal !== null) $wire.$commit()" @disabled($dis)>
                             <span>{{ $en && $o->name_en ? $o->name_en : $o->name_ar }}</span>
-                            @if($o->has_details || $o->is_other)<input class="hc-input" style="flex:1;min-width:10rem" maxlength="255" placeholder="{{ __('field.meeting.details') }}" wire:model.blur="state.opt.{{ $o->id }}.text" @disabled($dis)>@endif
+                            @if($o->has_details || $o->is_other)@include('livewire.partials.meeting-speciality-input', ['path' => 'opt.'.$o->id.'.text', 'placeholder' => __('field.meeting.details'), 'boxStyle' => 'flex:1;min-width:10rem', 'source' => $o->id, 'max' => 255])@endif
                         </div>
                     @endforeach
                 @elseif($q->answer_type === 'multi_option')
@@ -302,7 +303,7 @@
                     @foreach($q->options as $o)
                         <div @class(['hc-meeting-choice-row', 'hc-meeting-choice-other' => (int) $q->number === 4 && $o->is_other])>
                             <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" wire:model.live="state.opt.{{ $o->id }}.on" @disabled($dis) style="width:20px;height:20px"> {{ $en && $o->name_en ? $o->name_en : $o->name_ar }}</label>
-                            @if($o->has_details || $o->is_other)<input class="hc-input" maxlength="255" placeholder="{{ __('field.meeting.details') }}" wire:model.blur="state.opt.{{ $o->id }}.text" @disabled($dis)>@endif
+                            @if($o->has_details || $o->is_other)@include('livewire.partials.meeting-speciality-input', ['path' => 'opt.'.$o->id.'.text', 'placeholder' => __('field.meeting.details'), 'boxStyle' => 'width:100%', 'source' => $o->id, 'max' => 255])@endif
                         </div>
                     @endforeach
                     </div>

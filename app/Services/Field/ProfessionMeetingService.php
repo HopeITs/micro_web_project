@@ -216,6 +216,30 @@ final class ProfessionMeetingService
             ->values()->all();
     }
 
+    /**
+     * The "other" and details texts already written for each option, most used first (owner, 21 Dec 2026): one grouped query on the
+     * indexed option column, at most $perOption values each, so the form can suggest them while typing.
+     *
+     * @return array<int, list<string>>
+     */
+    public function optionTexts(int $perOption = 30): array
+    {
+        $texts = [];
+        DB::table('profession_meeting_option_answers as oa')
+            ->join('profession_meetings as m', 'm.id', '=', 'oa.profession_meeting_id')
+            ->whereNull('oa.deleted_at')->whereNull('m.deleted_at')->whereNotNull('oa.other_text')->whereRaw("TRIM(oa.other_text) <> ''")
+            ->selectRaw('oa.profession_option_id as option_id, TRIM(oa.other_text) as value, COUNT(*) as uses')
+            ->groupBy('oa.profession_option_id', DB::raw('TRIM(oa.other_text)'))
+            ->orderByDesc('uses')->orderBy('value')->limit(5000)->get()
+            ->each(function ($row) use (&$texts, $perOption) {
+                $list = &$texts[(int) $row->option_id];
+                $list ??= [];
+                count($list) < $perOption && $list[] = (string) $row->value;
+            });
+
+        return $texts;
+    }
+
     public function careers(): Collection
     {
         return DB::table('careers as c')->leftJoin('project_subcategories as s', 's.id', '=', 'c.project_subcategory_id')->where('c.is_active', 1)->orderBy('c.sort_order')->orderBy('c.id')

@@ -283,6 +283,7 @@ class ProfessionMeetingForm extends Component
             'eligible' => trim($this->beneficiarySearch) === '' ? $beneficiaries : $service->beneficiaries($account, $this->city, $careerIds, mb_substr($this->beneficiarySearch, 0, 100)),
             'answered' => $this->answeredQuestions($service->catalog()),
             'specialities' => $canManage ? $service->specialities() : [],
+            'optionTexts' => $canManage ? $service->optionTexts() : [],
         ]);
     }
 

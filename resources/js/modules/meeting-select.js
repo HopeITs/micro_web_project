@@ -12,13 +12,17 @@ const foldForSearch = (text) => text.toLocaleLowerCase()
 
 document.addEventListener('alpine:init', () => {
     // A specialization box with suggestions from the stored values (#meeting-specialities, filled by the form).
-    window.Alpine.data('meetingSuggest', (path) => ({
+    // With a source (an option id), the texts already written for that option (#meeting-option-texts) instead.
+    window.Alpine.data('meetingSuggest', (path, source = null) => ({
         open: false,
         active: -1,
         items: [],
         limit: 8,
         all() {
             try {
+                if (source !== null) {
+                    return JSON.parse(document.getElementById('meeting-option-texts')?.textContent || '{}')[source] || [];
+                }
                 return JSON.parse(document.getElementById('meeting-specialities')?.textContent || '[]');
             } catch {
                 return [];

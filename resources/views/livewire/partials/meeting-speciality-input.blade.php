@@ -1,7 +1,8 @@
-{{-- A specialization box with suggestions from the values already stored ($path: the row's key in the meeting state, e.g. attendees.0.speciality). --}}
-<div class="hc-suggest" style="width:{{ $width ?? '11rem' }}" x-data="meetingSuggest(@js($path))" x-id="['meeting-suggest']"
+{{-- A box with suggestions from the values already stored ($path: the row's key in the meeting state, e.g. attendees.0.speciality).
+     Specializations by default; with $source (an option id) the texts already written for that option. --}}
+<div class="hc-suggest" style="{{ $boxStyle ?? 'width:'.($width ?? '11rem') }}" x-data="meetingSuggest(@js($path), @js($source ?? null))" x-id="['meeting-suggest']"
     x-on:click.outside="close()" x-on:focusout="if (!$el.contains($event.relatedTarget)) close()">
-    <input class="hc-input" x-ref="input" placeholder="{{ $placeholder }}" aria-label="{{ $placeholder }}" autocomplete="off" maxlength="200"
+    <input class="hc-input" x-ref="input" placeholder="{{ $placeholder }}" aria-label="{{ $placeholder }}" autocomplete="off" maxlength="{{ $max ?? 200 }}"
         role="combobox" aria-autocomplete="list" x-bind:aria-expanded="open ? 'true' : 'false'" x-bind:aria-controls="$id('meeting-suggest')"
         x-bind:aria-activedescendant="open && active >= 0 ? $id('meeting-suggest') + '-' + active : null"
         x-on:focus="refresh()" x-on:input="refresh()"

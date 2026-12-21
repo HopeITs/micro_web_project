@@ -32,14 +32,14 @@ return [
 
     'connections' => [
 
-        // M4.4: read-only connection to the DISC and F2F databases for the national number check (column-level SELECT only).
-        'national_check' => [
+        // M4.4: the relief database, read by the national number check (a read-only user is enough).
+        'national_check_relief' => [
             'driver' => 'mysql',
-            'host' => env('NATIONAL_CHECK_HOST', '127.0.0.1'),
-            'port' => env('NATIONAL_CHECK_PORT', '3306'),
+            'host' => env('NATIONAL_CHECK_RELIEF_HOST') ?: '127.0.0.1',
+            'port' => env('NATIONAL_CHECK_RELIEF_PORT') ?: '3306',
             'database' => '',
-            'username' => env('NATIONAL_CHECK_USERNAME'),
-            'password' => env('NATIONAL_CHECK_PASSWORD', ''),
+            'username' => env('NATIONAL_CHECK_RELIEF_USERNAME'),
+            'password' => env('NATIONAL_CHECK_RELIEF_PASSWORD', ''),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',

@@ -14,8 +14,8 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * M4.4 user scenarios: a data-entry employee checks a national number in every city and in DISC/F2F. DISC and F2F are simulated
- * with an in-memory SQLite connection whose attached schemas carry the same table and column names as the real databases.
+ * M4.4 user scenarios: a data-entry employee checks a national number in every city and in relief. The relief database is
+ * simulated with an in-memory SQLite connection whose attached schema carries the same table and column names as the real one.
  */
 class NationalCheckScenarioTest extends TestCase
 {
@@ -27,22 +27,15 @@ class NationalCheckScenarioTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        config(['database.connections.national_check' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''], 'national_check.enabled' => true]);
-        $db = DB::connection('national_check');
-        foreach (['hcsyria_disc_a', 'hcsyria_disc_d', 'hcsyria_disc_h', 'hcsyria_f2f_ajudy'] as $schema) {
-            $db->statement("ATTACH DATABASE ':memory:' AS $schema");
-        }
-        foreach (['hcsyria_disc_a', 'hcsyria_disc_d', 'hcsyria_disc_h'] as $schema) {
-            $db->statement("CREATE TABLE $schema.student (ID INTEGER PRIMARY KEY, FirstName TEXT, FatherName TEXT, LastName TEXT, NationalNumber TEXT, Mobile TEXT)");
-        }
-        $db->statement('CREATE TABLE hcsyria_f2f_ajudy.person (id INTEGER PRIMARY KEY, first_name TEXT, father_name TEXT, last_name TEXT, national_Number TEXT)');
-        $db->statement('CREATE TABLE hcsyria_f2f_ajudy.person_family (id INTEGER PRIMARY KEY, person_id INTEGER, family_id INTEGER)');
-        $db->statement('CREATE TABLE hcsyria_f2f_ajudy.family_partner (id INTEGER PRIMARY KEY, family_id INTEGER, IsActive INTEGER)');
-        // DISC Homs holds the number without its leading zero; F2F with it, in an active partnership.
-        $db->table('hcsyria_disc_h.student')->insert(['ID' => 1, 'FirstName' => 'طالبة', 'FatherName' => 'تجريبي', 'LastName' => 'ديسك', 'NationalNumber' => '4012345678']);
-        $db->table('hcsyria_f2f_ajudy.person')->insert(['id' => 7, 'first_name' => 'شريك', 'father_name' => 'تجريبي', 'last_name' => 'فاميلي', 'national_Number' => self::NUMBER]);
-        $db->table('hcsyria_f2f_ajudy.person_family')->insert(['id' => 1, 'person_id' => 7, 'family_id' => 3]);
-        $db->table('hcsyria_f2f_ajudy.family_partner')->insert([['id' => 1, 'family_id' => 3, 'IsActive' => 0], ['id' => 2, 'family_id' => 3, 'IsActive' => 1]]);
+        config(['database.connections.national_check_relief' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''],
+            'national_check.enabled' => true,
+            'national_check.sources.relief' => ['connection' => 'national_check_relief', 'database' => 'relief_db', 'table' => 'people',
+                'number' => 'national_number', 'names' => ['first_name', 'father_name', 'last_name']]]);
+        $db = DB::connection('national_check_relief');
+        $db->statement("ATTACH DATABASE ':memory:' AS relief_db");
+        $db->statement('CREATE TABLE relief_db.people (first_name TEXT, father_name TEXT, last_name TEXT, national_number TEXT)');
+        // Held without its leading zero.
+        $db->table('relief_db.people')->insert(['first_name' => 'مستفيد', 'father_name' => 'تجريبي', 'last_name' => 'إغاثة', 'national_number' => '4012345678']);
     }
 
     private function city(string $code): int
@@ -60,7 +53,7 @@ class NationalCheckScenarioTest extends TestCase
         return $account->fresh();
     }
 
-    public function test_number_found_in_another_city_and_in_disc_and_f2f(): void
+    public function test_number_found_in_another_city_and_in_relief(): void
     {
         $this->damascusClerk();
         // An Aleppo beneficiary with a project carries the number with two leading zeros.
@@ -69,11 +62,11 @@ class NationalCheckScenarioTest extends TestCase
 
         $this->get('/ar/national-check')->assertOk()->assertSeeLivewire(NationalCheck::class);
         Livewire::test(NationalCheck::class)->set('number', '4012-345-678')->call('check')->assertHasNoErrors()
-            ->assertSee(__('national.found_title', ['count' => 3], 'ar'))
+            ->assertSee(__('national.found_title', ['count' => 2], 'ar'))
             ->assertSee($aleppo->first_name)->assertSee(__('national.other_city', [], 'ar'))
             // Another city's record is named but not linked.
             ->assertDontSee(route('people.show', ['locale' => 'ar', 'person' => $aleppo->id]))
-            ->assertSee('طالبة تجريبي ديسك')->assertSee('شريك تجريبي فاميلي')->assertSee(__('national.f2f_active', [], 'ar'));
+            ->assertSee('مستفيد تجريبي إغاثة')->assertDontSee('DISC')->assertDontSee('F2F');
         // The check is logged, the number is not.
         $event = DB::table('account_audit_events')->where('event_type', 'national.checked')->first();
         $this->assertNotNull($event);
@@ -87,12 +80,12 @@ class NationalCheckScenarioTest extends TestCase
             ->set('number', '99999999991')->call('check')->assertHasNoErrors()->assertSee(__('national.none_title', [], 'ar'));
     }
 
-    public function test_unreachable_programme_is_reported_not_fatal(): void
+    public function test_unreachable_relief_is_reported_not_fatal(): void
     {
         $this->damascusClerk();
-        DB::connection('national_check')->statement('DROP TABLE hcsyria_disc_a.student');
+        DB::connection('national_check_relief')->statement('DROP TABLE relief_db.people');
         Livewire::test(NationalCheck::class)->set('number', self::NUMBER)->call('check')->assertHasNoErrors()
-            ->assertSee(__('national.unavailable', [], 'ar'))->assertSee('طالبة تجريبي ديسك');
+            ->assertSee(__('national.unavailable', [], 'ar'));
     }
 
     public function test_check_from_a_person_page_and_permitted_link(): void
@@ -120,7 +113,7 @@ class NationalCheckScenarioTest extends TestCase
         $component->call('check')->assertHasErrors('number');
     }
 
-    public function test_disabled_programmes_show_not_enabled(): void
+    public function test_disabled_relief_shows_not_enabled(): void
     {
         config(['national_check.enabled' => false]);
         $this->damascusClerk();

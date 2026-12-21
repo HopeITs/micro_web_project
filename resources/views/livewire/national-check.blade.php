@@ -55,27 +55,19 @@
             @endif
         </x-hc.card>
 
-        <x-hc.card :title="__('national.other_programs')" :flush="true">
-            <div class="hc-table-wrap"><table class="hc-table stack">
-                <thead><tr><th>{{ __('national.program') }}</th><th>{{ __('national.result') }}</th></tr></thead>
-                <tbody>
+        <x-hc.card :title="__('national.relief')" :flush="true">
+            <div style="padding:16px 20px">
                 @foreach($result['external'] as $e)
-                    <tr>
-                        <td data-label="{{ __('national.program') }}"><strong>{{ strtoupper($e['program']) }}</strong> · {{ __('national.cities.'.$e['city']) }}</td>
-                        <td data-label="{{ __('national.result') }}">
-                            @switch($e['status'])
-                                @case('found')
-                                    @foreach($e['matches'] as $x)<div><x-hc.badge tone="warn">{{ __('national.registered') }}</x-hc.badge> {{ $x['name'] }}@if($x['state']) · <x-hc.badge :tone="$x['state'] === __('national.f2f_active') ? 'ok' : null">{{ $x['state'] }}</x-hc.badge>@endif</div>@endforeach
-                                    @break
-                                @case('none')<span class="muted">{{ __('national.no_match') }}</span>@break
-                                @case('unavailable')<x-hc.badge tone="danger">{{ __('national.unavailable') }}</x-hc.badge>@break
-                                @default<x-hc.badge>{{ __('national.off') }}</x-hc.badge>
-                            @endswitch
-                        </td>
-                    </tr>
+                    @switch($e['status'])
+                        @case('found')
+                            @foreach($e['matches'] as $x)<div><x-hc.badge tone="warn">{{ __('national.registered') }}</x-hc.badge> {{ $x['name'] }}</div>@endforeach
+                            @break
+                        @case('none')<span class="muted">{{ __('national.no_match') }}</span>@break
+                        @case('unavailable')<x-hc.badge tone="danger">{{ __('national.unavailable') }}</x-hc.badge>@break
+                        @default<x-hc.badge>{{ __('national.off') }}</x-hc.badge>
+                    @endswitch
                 @endforeach
-                </tbody>
-            </table></div>
+            </div>
         </x-hc.card>
     </div>
     @endif

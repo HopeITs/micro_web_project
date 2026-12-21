@@ -144,7 +144,7 @@ document.addEventListener('alpine:init', () => {
                 const stacked = cfg.type === 'stacked';
                 return { label: set.label, data: set.data, backgroundColor: hues ?? color, hoverBackgroundColor: hues ?? color,
                     borderColor: stacked ? surface : (hues ?? color), borderWidth: stacked ? 1 : 0, borderRadius: stacked ? 4 : 8, borderSkipped: stacked ? 'start' : false,
-                    maxBarThickness: 44, categoryPercentage: 0.72, barPercentage: 0.86 };
+                    maxBarThickness: 44, categoryPercentage: figure.clientWidth < 480 ? 0.88 : 0.72, barPercentage: 0.86 };
             });
 
             // A doughnut names its total in the hole (the legend carries each slice and its value).
@@ -187,40 +187,70 @@ document.addEventListener('alpine:init', () => {
                     const { ctx } = chart;
                     ctx.save();
                     ctx.fillStyle = look.ink;
-                    ctx.textAlign = lying && look.rtl ? 'right' : 'left';
+                    ctx.textAlign = lying ? (look.rtl ? 'right' : 'left') : 'center';
                     ctx.textBaseline = lying ? 'middle' : 'bottom';
                     ctx.font = `600 11px ${Chart.defaults.font.family}`;
+                    const placed = [];
                     chart.data.datasets.forEach((set, i) => {
                         const points = chart.getDatasetMeta(i).data;
                         points.forEach((element, j) => {
                             const value = set.data[j];
                             if (value === null || value === undefined) return;
                             const label = look.fmt(value);
-                            if (lying) {
-                                ctx.fillText(label, element.x + (look.rtl ? -6 : 6), element.y);
-                            } else {
-                                const { left, right, bottom } = chart.chartArea;
-                                const width = ctx.measureText(label).width;
-                                const stepped = set.stepped === true;
-                                const padding = stepped ? 3 : 0;
-                                const x = Math.max(left + padding, Math.min(element.x - width / 2, right - width - padding));
-                                if (stepped) {
-                                    const showBelow = points[j - 1]?.y < element.y && element.y + 21 <= bottom;
-                                    const y = element.y + (showBelow ? 19 : -7);
-                                    ctx.fillStyle = look.surface;
-                                    ctx.fillRect(x - padding, y - 11, width + 2 * padding, 13);
-                                    ctx.fillStyle = look.ink;
-                                    ctx.fillText(label, x, y);
-                                } else {
-                                    ctx.fillText(label, x, element.y - 4);
-                                }
+                            if (lying) return ctx.fillText(label, element.x + (look.rtl ? -6 : 6), element.y);
+                            const { left, right, bottom } = chart.chartArea;
+                            const width = ctx.measureText(label).width;
+                            // Kept inside the plot so the first and last values are not cut off.
+                            const cx = Math.max(left + width / 2, Math.min(element.x, right - width / 2));
+                            if (set.stepped === true) {
+                                // A step line: the value sits on a small plate, below the step when the line came down to it.
+                                const showBelow = points[j - 1]?.y < element.y && element.y + 21 <= bottom;
+                                const y = element.y + (showBelow ? 19 : -7);
+                                ctx.fillStyle = look.surface;
+                                ctx.fillRect(cx - width / 2 - 3, y - 11, width + 6, 13);
+                                ctx.fillStyle = look.ink;
+                                ctx.fillText(label, cx, y);
+                                return;
                             }
+                            // Bars too close (phones): a number that cannot lie flat stands upright over its own bar.
+                            // On bars thinner than a line of text it stays flat and climbs until it is clear of its neighbours.
+                            const pitch = (element.width ?? 0) / 0.86;
+                            if (pitch >= 11 && pitch < width + 3) {
+                                ctx.save();
+                                ctx.translate(element.x, element.y - 4);
+                                ctx.rotate(-Math.PI / 2);
+                                ctx.textAlign = 'left';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(label, 0, 0);
+                                ctx.restore();
+                                return;
+                            }
+                            let y = element.y - 4;
+                            const hit = () => placed.find((box) => Math.abs(box.x - cx) < (box.width + width) / 2 + 2 && Math.abs(box.y - y) < 11);
+                            for (let other = hit(); other; other = hit()) y = other.y - 11;
+                            placed.push({ x: cx, y, width });
+                            ctx.fillText(label, cx, y);
                         });
                     });
                     ctx.restore();
                 },
             };
 
+            // Room between a top legend and the plot, so the value over the tallest mark never runs into it.
+            const legendGap = {
+                id: 'hcLegendGap',
+                beforeInit(chart) {
+                    const fit = chart.legend?.fit;
+                    if (!fit) return;
+                    chart.legend.fit = function () {
+                        fit.call(this);
+                        if (this.options.display && this.options.position === 'top') this.height += 14;
+                    };
+                },
+            };
+
+            const marks = cfg.labels.length * cfg.datasets.length;
+            const longest = Math.max(0, ...cfg.datasets.flatMap((set) => set.data.map((v) => fmt(v).length)));
             const options = {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -260,7 +290,10 @@ document.addEventListener('alpine:init', () => {
                     y: { stacked: cfg.type === 'stacked', position: rtl ? 'right' : 'left', grid: { display: false }, border: { display: false }, ticks: { color: ink, autoSkip: false, padding: 6 } },
                 } : {
                     x: { stacked: cfg.type === 'stacked', reverse: rtl, grid: { display: false }, border: { color: grid }, ticks: { color: ink, padding: 6 } },
-                    y: { stacked: cfg.type === 'stacked', beginAtZero: true, position: rtl ? 'right' : 'left', grid: { color: tint(grid, 0.9), drawTicks: false }, border: { display: false, dash: [4, 4] }, ticks: { color: muted, padding: 8, callback: (value) => fmt(value) } },
+                    y: { stacked: cfg.type === 'stacked', beginAtZero: true,
+                        // Headroom over the tallest bar when the numbers will be raised or stood upright (narrow cards).
+                        grace: cfg.type === 'bar' && marks <= 36 && (figure.clientWidth - 60) / marks < longest * 7 + 4 ? '18%' : 0,
+                        position: rtl ? 'right' : 'left', grid: { color: tint(grid, 0.9), drawTicks: false }, border: { display: false, dash: [4, 4] }, ticks: { color: muted, padding: 8, callback: (value) => fmt(value) } },
                 }),
             };
             if (pickable) {
@@ -287,7 +320,7 @@ document.addEventListener('alpine:init', () => {
             }
             existing?.destroy();
             this.kind = shape;
-            charts.set(this.$el, new Chart(canvas, { type: kind, data: { labels: cfg.labels, datasets }, options, plugins: [valueLabels, centreTotal] }));
+            charts.set(this.$el, new Chart(canvas, { type: kind, data: { labels: cfg.labels, datasets }, options, plugins: [legendGap, valueLabels, centreTotal] }));
         },
     }));
 });

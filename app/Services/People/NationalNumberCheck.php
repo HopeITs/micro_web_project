@@ -15,10 +15,10 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * M4.4: is this national number known anywhere at Hope Center? Like the desktop Check_NationalNumber_Form it looks in every Micro
- * Projects city and in the DISC and F2F databases (read-only connection, config/national_check.php) and gives the name, the programme
- * and the state. Owner decision (20 Nov 2026): the name, city and state are shown for every city, as the desktop did; a link to the
- * record only where the account may read people. Numbers are compared without leading zeros. The number itself is never logged.
+ * M4.4: is this national number known anywhere at Hope Center? It looks in every Micro Projects city and in the relief database
+ * (read-only connection, config/national_check.php). Owner decision (20 Nov 2026): the name, city and state are shown for every
+ * city, as the desktop did; a link to the record only where the account may read people. Numbers are compared without leading
+ * zeros. The number itself is never logged.
  */
 final class NationalNumberCheck
 {
@@ -38,7 +38,7 @@ final class NationalNumberCheck
     }
 
     /**
-     * @return array{micro: list<object>, external: list<array{source: string, program: string, city: string, status: string, matches: list<object>}>}
+     * @return array{micro: list<object>, external: list<array{source: string, status: string, matches: list<object>}>}
      */
     public function check(WebAccount $account, string $number, bool $external = true): array
     {
@@ -84,16 +84,16 @@ final class NationalNumberCheck
         ])->all();
     }
 
-    /** DISC and F2F: one entry per source, `status` = found | none | unavailable | off. */
+    /** Relief: one entry per source, `status` = found | none | unavailable | off. */
     private function external(string $key): array
     {
         $config = config('national_check');
         $out = [];
         foreach ($config['sources'] as $name => $source) {
-            $entry = ['source' => $name, 'program' => $source['program'], 'city' => $source['city'], 'status' => 'off', 'matches' => []];
-            if ($config['enabled']) {
+            $entry = ['source' => $name, 'status' => 'off', 'matches' => []];
+            if ($config['enabled'] && $source['database'] && $source['table'] && $source['number'] && $source['names']) {
                 try {
-                    $entry['matches'] = $this->lookup($config['connection'], $source, $key);
+                    $entry['matches'] = $this->lookup($source, $key);
                     $entry['status'] = $entry['matches'] === [] ? 'none' : 'found';
                 } catch (Throwable $e) {
                     report($e);
@@ -106,25 +106,14 @@ final class NationalNumberCheck
         return $out;
     }
 
-    /** @return list<object{name: string, state: ?string}> */
-    private function lookup(string $connection, array $source, string $key): array
+    /** @return list<object{name: string}> */
+    private function lookup(array $source, string $key): array
     {
-        $db = DB::connection($connection);
-        $table = $source['database'].'.'.$source['table'];
-        $rows = $db->table($table)->where($source['number'], 'like', '%'.substr($key, -5).'%')->limit(50)
-            ->get([$source['id'].' as id', $source['number'].' as number', ...array_map(fn ($c, $i) => $c.' as n'.$i, $source['names'], array_keys($source['names']))])
-            ->filter(fn ($r) => PeopleService::nationalKey((string) $r->number) === $key)->values();
-        $matches = [];
-        foreach ($rows as $row) {
-            $state = null;
-            if ($source['partner_state'] ?? false) {
-                $active = $db->table($source['database'].'.family_partner as fp')->join($source['database'].'.person_family as pf', 'pf.family_id', '=', 'fp.family_id')
-                    ->where('pf.person_id', $row->id)->orderByDesc('fp.id')->value('fp.IsActive');
-                $state = $active === null ? null : ((int) $active === 1 ? __('national.f2f_active') : __('national.f2f_inactive'));
-            }
-            $matches[] = (object) ['name' => trim(preg_replace('/\s+/u', ' ', implode(' ', array_map(fn ($i) => (string) $row->{'n'.$i}, array_keys($source['names'])))) ?? ''), 'state' => $state];
-        }
-
-        return $matches;
+        return DB::connection($source['connection'])->table($source['database'].'.'.$source['table'])
+            ->where($source['number'], 'like', '%'.substr($key, -5).'%')->limit(50)
+            ->get([$source['number'].' as number', ...array_map(fn ($c, $i) => $c.' as n'.$i, $source['names'], array_keys($source['names']))])
+            ->filter(fn ($r) => PeopleService::nationalKey((string) $r->number) === $key)
+            ->map(fn ($r) => (object) ['name' => trim(preg_replace('/\s+/u', ' ', implode(' ', array_map(fn ($i) => (string) $r->{'n'.$i}, array_keys($source['names'])))) ?? '')])
+            ->values()->all();
     }
 }

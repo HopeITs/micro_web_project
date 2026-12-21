@@ -23,6 +23,9 @@ final class IdentityReview extends Component
 
     public ?int $attachmentId = null;
 
+    /** The other side of the same document, when it is a second attachment. */
+    public ?int $backId = null;
+
     /** @var array<string, mixed> the reader's result, empty until "read" */
     public array $reading = [];
 
@@ -56,6 +59,11 @@ final class IdentityReview extends Component
         $this->confirmed = $this->needsConfirm = false;
     }
 
+    public function updatedBackId(): void
+    {
+        $this->updatedAttachmentId();
+    }
+
     public function read(): void
     {
         $service = app(IdentityReviewService::class);
@@ -67,6 +75,9 @@ final class IdentityReview extends Component
         }
         try {
             $this->reading = $service->read(auth()->user(), $this->personId, (int) $this->attachmentId);
+            if ($this->backId !== null && $this->backId !== $this->attachmentId) {
+                $this->reading = IdCardReader::combine([$this->reading, $service->read(auth()->user(), $this->personId, (int) $this->backId)]);
+            }
         } catch (IdentityReadException $e) {
             $this->error = $e->getMessage();
             $this->reading = [];

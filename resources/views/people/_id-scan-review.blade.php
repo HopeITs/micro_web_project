@@ -6,13 +6,17 @@
         <x-hc.alert type="success">{{ __('identity.applied') }}</x-hc.alert>
     @elseif($idReading !== [])
         @php($reading = $idReading['reading'])
-        @php($scan = $idUploads[$idReading['target']] ?? null)
+        @php($sides = $idFiles[$idReading['target']] ?? [])
         @php($tone = ['high' => 'ok', 'medium' => 'warn', 'low' => 'danger'])
         <x-hc.card :title="__('identity.document_type').': '.__('identity.types.'.$reading['type'])">
             <p class="muted" style="font-size:.85rem;margin-block:0 10px">{{ __('identity.check_hint') }}</p>
-            @if(is_object($scan) && $scan->isPreviewable() && ! str_ends_with(strtolower($scan->getClientOriginalName()), '.pdf'))
-                <img src="{{ $scan->temporaryUrl() }}" alt="{{ __('identity.scan') }}" style="width:100%;max-height:360px;object-fit:contain;margin-block-end:12px;border:1px solid var(--line);border-radius:var(--radius-sm)">
-            @endif
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-block-end:12px">
+                @foreach($sides as $scan)
+                    @if(is_object($scan) && $scan->isPreviewable() && ! str_ends_with(strtolower($scan->getClientOriginalName()), '.pdf'))
+                        <img src="{{ $scan->temporaryUrl() }}" alt="{{ __('identity.scan') }}" style="flex:1 1 280px;min-width:0;max-height:360px;object-fit:contain;border:1px solid var(--line);border-radius:var(--radius-sm)">
+                    @endif
+                @endforeach
+            </div>
             <div class="hc-table-wrap">
                 <table class="hc-table stack">
                     <thead><tr><th>{{ __('identity.col_field') }}</th><th>{{ __('identity.col_read') }}</th><th>{{ __('identity.col_conf') }}</th><th>{{ __('identity.col_use') }}</th></tr></thead>

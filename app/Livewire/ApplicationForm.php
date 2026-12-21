@@ -385,7 +385,8 @@ class ApplicationForm extends Component
 
     public function removeRow(string $kind, int $index): void
     {
-        $this->cancelIdScan(); // row numbers move
+        $this->idReading = []; // row numbers move
+        $this->idScanTarget = '';
         $this->dirty = true;
         $row = $this->form['grids'][$kind][$index] ?? null;
         if ($row === null) {

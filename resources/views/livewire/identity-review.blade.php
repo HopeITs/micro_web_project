@@ -36,6 +36,15 @@
                     @foreach($scans as $scan)<option value="{{ $scan->id }}">{{ $scan->original_name ?: '#'.$scan->id }}{{ $scan->is_id ? ' · '.__('identity.is_id') : '' }}</option>@endforeach
                 </select>
             </div>
+            @if(count($scans) > 1)
+                <div class="hc-field" style="margin-block-end:12px">
+                    <label class="hc-label" for="scan-back">{{ __('identity.other_side') }}</label>
+                    <select id="scan-back" class="hc-select" wire:model.live="backId">
+                        <option value="">—</option>
+                        @foreach($scans as $scan)@if((int) $scan->id !== (int) $attachmentId)<option value="{{ $scan->id }}">{{ $scan->original_name ?: '#'.$scan->id }}{{ $scan->is_id ? ' · '.__('identity.is_id') : '' }}</option>@endif@endforeach
+                    </select>
+                </div>
+            @endif
             @if($url)
                 @if($isPdf)<iframe src="{{ $url }}" title="{{ __('identity.scan') }}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff"></iframe>
                 @else<img src="{{ $url }}" alt="{{ __('identity.scan') }}" style="width:100%;max-height:72vh;object-fit:contain;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff">@endif

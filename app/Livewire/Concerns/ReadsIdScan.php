@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Livewire\Concerns;
 
 use App\Services\Attachments\AttachmentService;
+use App\Services\Identity\IdCardReader;
 use App\Services\Identity\IdentityReadException;
 use App\Services\Identity\IdentityReviewService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Livewire\WithFileUploads;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -21,8 +23,16 @@ trait ReadsIdScan
 {
     use WithFileUploads;
 
-    /** @var array<string, mixed> target => the chosen scan */
+    /** @var array<string, mixed> target => the files just chosen (the input's binding) */
     public array $idUploads = [];
+
+    /** @var array<string, list<mixed>> target => the sides chosen so far (front, back), attached on save */
+    public array $idFiles = [];
+
+    /** @var array<string, list<array<string, mixed>>> target => the reading of each side */
+    public array $idSides = [];
+
+    private const ID_MAX_SIDES = 4;
 
     /** @var array<string, mixed> the reading under review: target, reading, values, use; empty when none */
     public array $idReading = [];
@@ -41,25 +51,35 @@ trait ReadsIdScan
 
     protected function idScanApplied(): void {}
 
-    public function updatedIdUploads(mixed $file, string $target): void
+    public function updatedIdUploads(mixed $value, string $key): void
     {
+        $target = explode('.', $key)[0];
+        $files = array_values(array_filter(Arr::wrap($this->idUploads[$target] ?? null), 'is_object'));
+        unset($this->idUploads[$target]);
         $this->idReading = [];
         $this->idScanError = '';
         $this->idScanDone = false;
         $this->idScanTarget = $target;
         $spec = $this->idScanTarget($target);
-        if ($spec === null || ! is_object($file)) {
+        if ($spec === null || $files === []) {
             return;
         }
         [$path, $fields] = $spec;
-        try {
-            $reading = app(IdentityReviewService::class)->readUpload(auth()->user(), $this->idScanCity(), $file);
-        } catch (IdentityReadException $e) {
-            $this->idScanError = str_starts_with($e->getMessage(), 'http_') ? 'http' : $e->getMessage();
-            unset($this->idUploads[$target]);
+        // Each choice adds sides (front, then back), up to a small number; "cancel" starts over.
+        foreach (array_slice($files, 0, self::ID_MAX_SIDES - count($this->idFiles[$target] ?? [])) as $file) {
+            try {
+                $this->idSides[$target][] = app(IdentityReviewService::class)->readUpload(auth()->user(), $this->idScanCity(), $file);
+            } catch (IdentityReadException $e) {
+                $this->idScanError = str_starts_with($e->getMessage(), 'http_') ? 'http' : $e->getMessage();
 
+                return;
+            }
+            $this->idFiles[$target][] = $file;
+        }
+        if (($this->idSides[$target] ?? []) === []) {
             return;
         }
+        $reading = IdCardReader::combine($this->idSides[$target]);
         $current = [];
         foreach ($fields as $field) {
             $current[$field] = (string) data_get($this, $path.'.'.$field, '');
@@ -99,7 +119,8 @@ trait ReadsIdScan
 
     public function cancelIdScan(): void
     {
-        unset($this->idUploads[$this->idReading['target'] ?? $this->idScanTarget]);
+        $target = $this->idReading['target'] ?? $this->idScanTarget;
+        unset($this->idUploads[$target], $this->idFiles[$target], $this->idSides[$target]);
         $this->idReading = [];
         $this->idScanTarget = $this->idScanError = '';
         $this->idScanDone = false;
@@ -108,7 +129,7 @@ trait ReadsIdScan
     /** After the save: the scans used on the form become attachments of the person or the project. */
     protected function attachIdScans(string $kind, int $id, int $city): void
     {
-        $files = array_values(array_filter($this->idUploads, 'is_object'));
+        $files = array_values(array_filter(Arr::flatten($this->idFiles, 1), 'is_object'));
         if ($files === []) {
             return;
         }
@@ -117,6 +138,6 @@ trait ReadsIdScan
         } catch (ValidationException|AuthorizationException|HttpException) {
             session()->flash('warning', __('identity.attach_failed'));
         }
-        $this->idUploads = [];
+        $this->idUploads = $this->idFiles = $this->idSides = [];
     }
 }

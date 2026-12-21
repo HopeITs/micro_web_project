@@ -25,7 +25,9 @@
         clearPicked() { this.$root.querySelectorAll('input.hc-pick:checked, input.hc-pick-all:checked').forEach(i => i.checked = false); this.recalc(); }
     }" x-init="window.Livewire && Livewire.hook('commit', ({ succeed }) => succeed(() => queueMicrotask(() => recalc())))">
     <div class="hc-data-head">
-        @include('explore.partials.sources')
+        @if(! isset(\App\Support\Sections::SOURCES[$section]))
+            @include('explore.partials.sources')
+        @endif
 
         <div class="hc-data-actions">
             @if($canAddRequest)

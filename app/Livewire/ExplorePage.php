@@ -92,6 +92,10 @@ class ExplorePage extends Component
     #[Url(as: 'ds', except: '')]
     public string $source = '';
 
+    /** The section whose tab this is (App\Support\Sections); empty on the data page itself, which offers every source. */
+    #[Url(as: 's', except: '')]
+    public string $section = '';
+
     /** list | pivot | chart */
     #[Url(as: 'v', except: 'list')]
     public string $show = 'list';

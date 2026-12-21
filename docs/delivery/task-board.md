@@ -469,3 +469,16 @@ Started on the user's instruction on 17 October 2026; continued through 18 Octob
 19 October review: Sequential private imports completed for Latakia (119,161 preserved rows) and AlWadi (109,783). Damascus reached 359,368 preserved rows and entered relationship resolution; its last accessible checkpoint showed 1,000 committed relationship rows in the active lane. Aleppo and Homs retain the partial committed counts recorded above. The private MySQL service and both local rehearsal/test listeners are now unavailable, so the exact live checkpoint, remaining city imports, source reconciliation and real-data whole-table conversion could not be completed in this review. No publication, attachment grant, external file access or project-number floor update occurred.
 
 Review verification: 61 unit, feature and integration test cases were discovered; 53 ran successfully with 5,398 assertions and eight were skipped (seven MySQL-gated cases and one host-restricted symlink case). The MySQL-gated tests were not rerun because no isolated MySQL server was available. Composer validation, Pint, PHP syntax checks for 100 files, Vite build and `git diff --check` passed. A resume-state defect was fixed so an existing import run returns to `running` and clears its completion timestamp while checkpoint verification resumes; a MySQL regression assertion now covers the transition. The direct PHPUnit in-process runner was used because the standard wrapper could not read its configured bootstrap file in the current sandbox.
+
+## X16: simpler analysis per section, and «Loans and instalments» (requested 21 December 2026)
+
+Plan approved by the user: a field-panel pivot («تحليل») as a tab in each section plus one central entry; the question-in-words way later; loans and instalments in one section with tabs and the loans source out of the data page; ready reports for finance, projects, visits and beneficiaries.
+
+| Task | State |
+|---|---|
+| M1 shared pivot workbench, `/analyze` | built; local tests pass; not deployed |
+| M2 «القروض والأقساط»: one menu item; tabs loans, instalments, analyze; `search_loans` leaves the data page list; a number opens that section's list | built; local tests pass; checked locally on a synthetic database as administrator (Arabic 1440px; English 375px on the analyze tab; refused role by test only); not deployed; waiting for the user's look |
+| M3 analyze tab in projects, visits, people; central entry replaces the quick summary | not started |
+| M4 ready reports per section | not started; the tab is not shown until then |
+
+Known limits of M1: no quarter grouping and no number bands in the panel; filters are lost on reload; a saved multi-value analysis opened in the old quick summary keeps only its first row and value (goes away with M3).

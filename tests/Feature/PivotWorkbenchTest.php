@@ -87,6 +87,30 @@ class PivotWorkbenchTest extends TestCase
         return $out;
     }
 
+    public function test_a_table_without_a_column_field_still_shows_its_numbers(): void
+    {
+        $this->role('role.administrator');
+        // the first look has rows and values only: every value and the total are drawn as clickable numbers
+        Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])
+            ->assertSet('columnField', null)
+            ->assertSeeHtml('wire:click="drill(null, null,');
+    }
+
+    public function test_a_number_opens_the_loans_or_instalments_list_of_its_own_section(): void
+    {
+        $this->role('role.administrator');
+        $city = (string) DB::table('cities')->where('code', 'ALP')->value('id');
+        foreach (['search_loans' => 'finance.loans', 'installments' => 'finance.payments'] as $source => $route) {
+            $component = Livewire::test(PivotWorkbench::class, ['datasets' => [$source]]);
+            $component->call('drill', $city, null, 'SYP');
+            $url = urldecode((string) ($component->effects['redirect'] ?? ''));
+            $this->assertStringContainsString(route($route, ['locale' => app()->getLocale()]), $url);
+            $this->assertStringContainsString('cities[0]='.$city, $url);
+            $this->assertStringContainsString('f[currency][values][0]=SYP', $url);
+            $this->get($url)->assertOk();
+        }
+    }
+
     public function test_the_numbers_are_the_engines_and_amounts_are_never_added_across_currencies(): void
     {
         $this->usdLoan('DAM', 777);

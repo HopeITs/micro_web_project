@@ -670,6 +670,17 @@ class PivotWorkbench extends Component
             }
             $filters[$key] = ['op' => $filter['op'], 'values' => array_map('strval', $filter['values'])];
         }
+        // Loans and instalments stay in their own section: the cell's rows open in its list (the city menu is that list's own setting).
+        // Typed search words travel only through the data page's session handoff, so with words the data page lists the rows.
+        $list = ['search_loans' => ['finance.loans', []], 'installments' => ['finance.payments', ['view' => 'all']]][$this->source] ?? null;
+        if ($list !== null && trim($this->search) === '' && $this->sanitizeFilters($this->textFilters, true) === []
+            && ($filters['city']['op'] ?? 'in') === 'in') {
+            $cities = array_map('intval', $filters['city']['values'] ?? []);
+            unset($filters['city']);
+            $this->redirect(route($list[0], array_filter(['locale' => app()->getLocale()] + $list[1] + ['cities' => $cities, 'f' => $filters], fn ($v) => $v !== [])));
+
+            return;
+        }
         $query = ['locale' => app()->getLocale(), 'ds' => $this->source, 'f' => $filters];
         $private = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true)];
         if ($private['search'] !== '' || $private['textFilters'] !== []) {

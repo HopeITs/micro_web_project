@@ -220,7 +220,7 @@
                 <p class="hc-hint">{{ __('pivot.drill_hint') }}</p>
 
                 @foreach($slices as $i => $pivot)
-                    @php $cur = $pivot['currency']; $groups = [...$pivot['cols'], ...($table->hasColumns ? [['key' => null, 'label' => __('report_builder.total')]] : [])]; @endphp
+                    @php $cur = $pivot['currency']; $groups = $table->hasColumns ? [...$pivot['cols'], ['key' => null, 'label' => __('report_builder.total')]] : [['key' => null, 'label' => '']]; @endphp
                     <x-hc.card :title="$cur !== null ? __('report_builder.in_currency', ['currency' => $cur]) : null" wire:key="pv-slice-{{ $i }}-{{ $cur }}" class="hc-pivot-slice">
                         @if($showChart && isset($charts[$i]))
                             @php $chartHead = collect($heads)->firstWhere('key', $chartMeasure); @endphp

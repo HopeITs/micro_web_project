@@ -1,32 +1,26 @@
 {{--
-    X8.5c: "Add to a report", beside the download action of the data page and of the summary. $reportMenu is null for an account that
-    may not open the report documents (no button then). A new report starts with this result as its first page; one of the person's
-    own reports gets it as a page at its end. The report the builder sent the person from comes first.
+    X16 "+ to the report", beside the download action of the analysis, the data page and the summary. $reportMenu is null for an account
+    that may not open the report documents (no button then). The result goes to the person's report basket (ReportBasket) and the
+    person stays here; «تقريري: N» opens the basket. When the full editor sent the person here ("a result from the data page"), its
+    report is offered too, as before (that one opens the editor).
 --}}
 @if($reportMenu !== null)
-    <div class="hc-filter-add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false" data-add-report>
-        <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu" data-add-document title="{{ __('data.add_to_report_hint') }}">
-            <x-hc.icon name="file" :size="16"/><span class="hc-act-text">{{ __('data.add_to_report') }}</span> <span aria-hidden="true">▾</span>
+    <div class="hc-basket-add" x-data="{ said: '', t: null }"
+         x-on:basket-added.window="said = $event.detail.text; clearTimeout(t); t = setTimeout(() => said = '', 4000)" data-add-report>
+        <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" wire:click="addToBasket" wire:loading.attr="disabled" wire:target="addToBasket"
+                title="{{ __('data.add_to_report_hint') }}" data-add-basket>
+            <x-hc.icon name="plus" :size="16"/><span class="hc-act-text">{{ __('data.add_to_report') }}</span>
         </button>
-        <div class="hc-dropdown hc-filter-menu hc-add-report-menu" x-show="open" x-cloak role="menu" aria-label="{{ __('data.add_to_report_where') }}">
-            <p class="hc-hint">{{ __('data.add_to_report_where') }}</p>
-            @if($reportMenu['target'] !== null)
-                <button type="button" role="menuitem" wire:click="addToReport({{ $reportMenu['target']['id'] }})" @click="open = false" data-add-target>
-                    {{ __('data.add_to_target', ['name' => $reportMenu['target']['name']]) }}<small class="hc-hint">{{ __('data.add_to_report_end_hint') }}</small>
-                </button>
-            @endif
-            <button type="button" role="menuitem" wire:click="addToReport(null)" @click="open = false" data-add-new>
-                {{ __('data.add_to_new_report') }}<small class="hc-hint">{{ __('data.add_to_new_report_hint') }}</small>
+        @if(($reportMenu['basket'] ?? 0) > 0)
+            <a class="hc-basket-link" href="{{ route('reports.basket', ['locale' => app()->getLocale()]) }}" data-basket-link>
+                <x-hc.icon name="file" :size="16"/>{{ __('basket.mine') }}: <strong>{{ $reportMenu['basket'] }}</strong>
+            </a>
+        @endif
+        @if($reportMenu['target'] !== null)
+            <button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" wire:click="addToReport({{ $reportMenu['target']['id'] }})" data-add-target>
+                {{ __('data.add_to_target', ['name' => $reportMenu['target']['name']]) }}
             </button>
-            @foreach($reportMenu['reports'] as $r)
-                @continue($reportMenu['target'] !== null && $reportMenu['target']['id'] === $r['id'])
-                <button type="button" role="menuitem" wire:key="add-r-{{ $r['id'] }}" wire:click="addToReport({{ $r['id'] }})" @click="open = false" data-add-existing>
-                    {{ $r['name'] }}<small class="hc-hint">{{ __('data.add_to_report_end_hint') }}</small>
-                </button>
-            @endforeach
-            @if($reportMenu['more'])
-                <a role="menuitem" href="{{ route('reports.documents', ['locale' => app()->getLocale()]) }}" data-add-more>{{ __('data.add_to_report_more') }}</a>
-            @endif
-        </div>
+        @endif
+        <span class="hc-basket-said" role="status" aria-live="polite" x-show="said !== ''" x-text="said" x-cloak></span>
     </div>
 @endif

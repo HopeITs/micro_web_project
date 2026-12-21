@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AddsToBasket;
 use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\Report;
@@ -16,6 +17,7 @@ use App\Services\Reports\ReportDrill;
 use App\Services\Reports\ReportExport;
 use App\Services\Reports\ReportQuery;
 use App\Services\Reports\ReportResult;
+use App\Services\Reports\Saved\ReportBasket;
 use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
 use App\Services\Reports\Search\SearchModes;
@@ -76,6 +78,7 @@ use Throwable;
  */
 class ExplorePage extends Component
 {
+    use AddsToBasket;
     use HasDatasetColumns {
         canExportTable as traitCanExportTable;
     }
@@ -1292,6 +1295,7 @@ class ExplorePage extends Component
             'target' => $target === null ? null : ['id' => (int) $target->id, 'name' => (string) $target->name],
             'reports' => $own->take(self::MENU_REPORTS)->map(fn ($r) => ['id' => (int) $r->id, 'name' => (string) $r->name])->all(),
             'more' => $own->count() > self::MENU_REPORTS,
+            'basket' => app(ReportBasket::class)->count($account),
         ];
     }
 
@@ -1425,6 +1429,11 @@ class ExplorePage extends Component
         $payload = ['item' => $built['item'], 'notes' => array_values(array_unique($notes)), 'report' => $target?->id];
         if (! $this->isSummary()) {
             $payload += ['page_title' => $built['title'], 'from' => $built['from'], 'cities' => $cities];
+        }
+        if ($this->toBasket) {
+            $this->putInBasket($payload);
+
+            return;
         }
         $token = Str::random(16);
         $kept = session(self::DOCUMENT_KEY, []);

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\AddsToBasket;
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\Report;
@@ -55,6 +56,7 @@ use Throwable;
  */
 class PivotWorkbench extends Component
 {
+    use AddsToBasket;
     use HasListBar;
     use HasSmartFilters;
 
@@ -1497,11 +1499,18 @@ class PivotWorkbench extends Component
 
             return;
         }
+        $payload = ['item' => $item, 'notes' => array_values(array_unique($notes)), 'report' => $target?->id,
+            'page_title' => mb_substr($dataset->label(), 0, ReportDefinition::MAX_TITLE)];
+        if ($this->toBasket) {
+            // In "my report" a page is named by its result (which names the source); the analysis's cities stay the report's choice.
+            $this->putInBasket(['page_title' => $title] + $payload);
+
+            return;
+        }
         $token = Str::random(16);
         $kept = session(ExplorePage::DOCUMENT_KEY, []);
         $kept = is_array($kept) ? $kept : [];
-        $kept[$token] = ['item' => $item, 'notes' => array_values(array_unique($notes)), 'report' => $target?->id,
-            'page_title' => mb_substr($dataset->label(), 0, ReportDefinition::MAX_TITLE)];
+        $kept[$token] = $payload;
         session([ExplorePage::DOCUMENT_KEY => array_slice($kept, -ExplorePage::HANDOFF_KEEP, null, true)]);
         session()->forget(ExplorePage::TARGET_KEY);
         $this->redirect(route('reports.documents', ['locale' => app()->getLocale(), 'add' => $token, ...($target === null ? [] : ['r' => $target->id])]));

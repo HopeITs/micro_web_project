@@ -188,6 +188,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // X6.3 R3 + R4b: the Reports page (ReportsPage: ReportStore rules, values computed per city at view time).
             Route::view('/reports/documents', 'reports.documents')->name('reports.documents');
+            // X16 «تقريري»: the report basket filled by "+ to the report" (MyReport: ReportStore rules; files through reports.saved.document).
+            Route::view('/reports/mine', 'reports.mine')->name('reports.basket');
             // X6.3 R3a: the print view (landscape A4) and the PowerPoint, Word and Excel files of a report, saved (by id, ReportStore rules)
             // or not (single-use token). ReportOutput covers only the cities holding reports.export (finance.export for money) and audits.
             Route::get('/reports/saved/{report}/{format}', [ReportDocumentController::class, 'saved'])->whereNumber('report')

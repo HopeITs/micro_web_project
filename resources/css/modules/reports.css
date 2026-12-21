@@ -171,3 +171,31 @@ input.rpb-ttl:hover, input.rpb-ttl:focus, input.rpb-sub:hover, input.rpb-sub:foc
 
 /* The figures are drawn as on paper (dark ink): they keep a paper background in the dark theme too. */
 .rpb-figure .rd-table { background: #fff; }
+
+/* X16 «+ إلى التقرير» beside the analysis actions, and «تقريري» (App\Livewire\MyReport). */
+.hc-basket-add { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hc-basket-link { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 2px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: .85rem; font-weight: 700; text-decoration: none; }
+.hc-basket-said { font-size: .82rem; color: var(--ink-2); }
+.hc-basket { display: grid; gap: 16px; max-width: 880px; min-width: 0; }
+.hc-basket-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.hc-basket-h1 { margin: 0; font-size: 1.4rem; }
+.hc-basket-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.hc-basket-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); min-width: 0; }
+.hc-basket-item.sortable-ghost { opacity: .4; }
+.hc-basket-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hc-basket-handle { cursor: grab; color: var(--muted); letter-spacing: -3px; padding-inline-end: 4px; user-select: none; touch-action: none; }
+.hc-basket-n { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--surface-2); font-size: .8rem; font-weight: 700; }
+.hc-basket-name { flex: 1; min-width: 0; display: grid; }
+.hc-basket-name strong { overflow-wrap: anywhere; }
+.hc-basket-move { flex: none; display: flex; gap: 2px; }
+.hc-basket-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hc-basket-opts .hc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hc-basket-comment { flex: 1 1 220px; min-width: 0; }
+.hc-basket-title { display: grid; gap: 4px; margin-block-end: 12px; font-weight: 600; }
+.hc-basket-files { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 560px) {
+    .hc-basket-row { flex-wrap: wrap; }
+    .hc-basket-name { flex-basis: calc(100% - 90px); }
+    .hc-basket-move { margin-inline-start: auto; }
+    .hc-basket-files .hc-btn { flex: 1 1 100%; justify-content: center; }
+}

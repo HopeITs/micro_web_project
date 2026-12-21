@@ -12,6 +12,7 @@ use App\Services\Reports\Builder\ReportQuestion;
 use App\Services\Reports\Builder\ReportTemplates;
 use App\Services\Reports\Document\ContentPage;
 use App\Services\Reports\Document\Elements\Note;
+use App\Services\Reports\Saved\ReportBasket;
 use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
 use App\Support\Datasets\Conditions;
@@ -1372,7 +1373,9 @@ class ReportsPage extends Component
                 $report = $this->store()->copy($account, $this->reportId, $name === '' ? null : $name);
             } else {
                 $this->flush();
-                $report = $this->store()->create($account, $name === '' ? $this->freeName($this->name) : $name, $this->templateKey, $this->params(), $this->storedPages());
+                // A copy of "my report" is an ordinary report, so it does not take the place of the basket.
+                $report = $this->store()->create($account, $name === '' ? $this->freeName($this->name) : $name,
+                    $this->templateKey === ReportBasket::KEY ? null : $this->templateKey, $this->params(), $this->storedPages());
             }
         } catch (ValidationException $e) {
             $this->refused($e);

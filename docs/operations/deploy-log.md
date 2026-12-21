@@ -67,3 +67,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-21 | Claude | 03fb282 | start — chart colours (identity hues, state colours, flat; CSS/JS rebuild, no migration): git pull, composer, caches, npm run build; online check of the report charts |
 | 2026-12-21 | Claude | d29b392 | end — online: deploy done, no migration; state chart shows the 11 states in their chip colours, EN phone no horizontal scroll. Open: in dark mode chart colours 2, 3 and 8 still come from the old palette; fix not yet committed or deployed |
 | 2026-12-21 | Claude | f931c75 | start — dark-mode chart colours 2, 3, 8 (CSS rebuild only, no migration): git pull, npm run build, perms; online check of the city pie in dark mode |
+| 2026-12-21 | Claude | 01331d0 | end — online: DEPLOY-OK, no migration; dark mode --chart-1..5 and 8 are the identity colours, city pie shows Damascus in teal |

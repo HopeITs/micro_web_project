@@ -102,9 +102,9 @@
 /* ---- charts (owner, 21 Dec 2026): identity hues first, then the state hues; flat; the last one is "others" grey */
 :root { --chart-1: #023d55; --chart-2: #f99e1e; --chart-3: #3ba5af; --chart-4: #be1f24; --chart-5: #6b4e9b; --chart-6: #1d7a43; --chart-7: #c79a00; --chart-8: #939598; }
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --chart-1: #6fa8c0; --chart-4: #e8575c; --chart-5: #a58bd6; --chart-6: #4fb57a; --chart-7: #e8c547; }
+    :root:not([data-theme="light"]) { --chart-1: #6fa8c0; --chart-2: #f99e1e; --chart-3: #3ba5af; --chart-8: #939598; --chart-4: #e8575c; --chart-5: #a58bd6; --chart-6: #4fb57a; --chart-7: #e8c547; }
 }
-:root[data-theme="dark"] { --chart-1: #6fa8c0; --chart-4: #e8575c; --chart-5: #a58bd6; --chart-6: #4fb57a; --chart-7: #e8c547; }
+:root[data-theme="dark"] { --chart-1: #6fa8c0; --chart-2: #f99e1e; --chart-3: #3ba5af; --chart-8: #939598; --chart-4: #e8575c; --chart-5: #a58bd6; --chart-6: #4fb57a; --chart-7: #e8c547; }
 /* the old chart-4 violet tinted these two; keep them violet */
 .hc-ask-toggle, .hc-ask-toggle:hover, .hc-ask-toggle[aria-pressed="true"] { color: var(--c-review); }
 .hc-reach-item[data-unit="reached"] .hc-reach-icon { color: var(--c-review); }

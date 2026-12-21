@@ -1021,3 +1021,23 @@ body:has(.hc-meeting-action-bar) .hc-alert-info svg { color: var(--hc-neutral-mu
 .hc-meeting-interest-count { color: var(--muted); font-weight: 600; }
 .hc-meeting-interest .hc-table-wrap { border: 0; border-radius: 0; }
 .hc-meeting-interest-table { margin: 0; }
+
+/* Statistics sections navigator (reuses the guided rail): the sections land below the sticky header / chip row. */
+.hc-meeting-report-part { scroll-margin-block-start: calc(var(--header-h, 64px) + 72px); }
+@media (min-width: 1100px) {
+    .hc-meeting-report-part { scroll-margin-block-start: calc(var(--header-h, 64px) + 16px); }
+}
+/* The counts stay visible on the phone chips too: they say what each section holds. */
+@media (max-width: 1099px) {
+    .hc-meeting-report-guided .hc-guided-step .c { display: inline; }
+    .hc-meeting-report-guided .hc-guided-step .n { display: none; }
+    .hc-meeting-report-guided .hc-guided-step { padding-inline: 12px; gap: 6px; }
+}
+.hc-meeting-report-guided .hc-guided-step .c {
+    min-width: 1.6em;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    text-align: center;
+}
+.hc-meeting-report-guided .hc-guided-step[aria-current="step"] .n { border-color: #BE1F24; background: #BE1F24; color: #FFFFFF; }

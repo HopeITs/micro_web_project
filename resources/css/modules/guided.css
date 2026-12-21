@@ -107,3 +107,8 @@
 .hc-mini-path.is-withdrawn i { border-color: var(--muted); }
 .hc-mini-path.is-withdrawn i.is-here { background: var(--muted); border-color: var(--muted); box-shadow: none; }
 @media (max-width: 480px) { .hc-mini-path { display: flex; margin-inline-start: 0; margin-block-start: 5px; } }
+
+/* Digits sit exactly in the middle of the step circle and the count pill: trim the font's uneven ascent/descent to the cap height. */
+.hc-guided-step .n, .hc-guided-step .c { line-height: 1; font-variant-numeric: tabular-nums; }
+.hc-guided-step .n > *, .hc-guided-step .n { text-box: trim-both cap alphabetic; }
+.hc-guided-step .c { display: inline-grid; place-items: center; min-block-size: 20px; text-box: trim-both cap alphabetic; }

@@ -1119,7 +1119,12 @@ class ExplorePage extends Component
      */
     private function reportMenu(): ?array
     {
-        $account = $this->account();
+        return self::reportMenuFor($this->account());
+    }
+
+    /** The "Add to a report" menu for an account (also the analysis workbench's, App\Livewire\PivotWorkbench). */
+    public static function reportMenuFor(WebAccount $account): ?array
+    {
         if (! app(ReportStore::class)->allowed($account)) {
             return null;
         }

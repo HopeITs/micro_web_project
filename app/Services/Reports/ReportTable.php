@@ -40,7 +40,93 @@ final class ReportTable
         public readonly bool $hasColumns,
         public readonly array $cities,
         public readonly int $levels = 1,
+        public readonly int $hiddenRows = 0,
     ) {}
+
+    /** The row orders sorted() takes. */
+    public const DIRECTIONS = ['desc', 'asc'];
+
+    /**
+     * M1 (analyze): the rows of every slice ordered by one measure's row total (siblings under the same outer value are ordered among
+     * themselves, every outer value still after its inner rows), and optionally only the first $top outer values. Nothing is added up
+     * here: every cell and total stays the database's own, so the grand total still covers every row (hiddenRows says how many outer
+     * values are left out). A null or unknown $measure keeps the engine's order (with $top: the first measure, largest first).
+     */
+    public function sorted(?string $measure, string $direction = 'desc', int $top = 0): self
+    {
+        $keys = array_column($this->measures, 'key');
+        if (! in_array($measure, $keys, true)) {
+            if ($top <= 0) {
+                return $this;
+            }
+            [$measure, $direction] = [$keys[0] ?? null, 'desc'];
+        }
+        $direction = in_array($direction, self::DIRECTIONS, true) ? $direction : 'desc';
+        $root = "\x1Eroot"; // never a row key: a key is a group value or a path of them
+        $slices = [];
+        $hidden = 0;
+        foreach ($this->slices as $data) {
+            $children = [];
+            foreach ($data['rows'] as $r) {
+                $parts = $this->levels > 1 ? explode(self::SEPARATOR, (string) $r) : [(string) $r];
+                $children[count($parts) === 1 ? $root : implode(self::SEPARATOR, array_slice($parts, 0, -1))][] = (string) $r;
+            }
+            $value = fn (string $r): ?float => $data['rowTotals'][$r][$measure] ?? null;
+            foreach ($children as $parent => $list) {
+                usort($list, function (string $a, string $b) use ($value, $direction): int {
+                    [$va, $vb] = [$value($a), $value($b)];
+                    if ($va === null || $vb === null) {
+                        return ($va === null) <=> ($vb === null); // no value last, whatever the direction
+                    }
+
+                    return $direction === 'asc' ? $va <=> $vb : $vb <=> $va;
+                });
+                $children[$parent] = $list;
+            }
+            if ($top > 0 && count($children[$root] ?? []) > $top) {
+                $hidden = max($hidden, count($children[$root]) - $top);
+                $children[$root] = array_slice($children[$root], 0, $top);
+            }
+            $walk = function (string $parent) use (&$walk, $children): array {
+                $out = [];
+                foreach ($children[$parent] ?? [] as $r) {
+                    array_push($out, ...$walk($r));
+                    $out[] = $r;
+                }
+
+                return $out;
+            };
+            $data['rows'] = $walk($root);
+            $slices[] = $data;
+        }
+
+        return new self($this->spec, $this->dataset, $this->measures, $slices, $this->rowLabels, $this->colLabels, $this->hasColumns, $this->cities, $this->levels, $hidden);
+    }
+
+    /**
+     * M1 (analyze): series for <x-hc.chart> of one measure: the outer row values are the labels; each column is one series (one series of
+     * the row totals without columns). The values are the database's, never added up here.
+     *
+     * @return array{labels: list<string>, datasets: list<array{label: string, data: list<float|null>}>}
+     */
+    public function chart(int $slice, string $measure, int $maxLabels = 30, int $maxSeries = 10): array
+    {
+        $pivot = $this->pivot($slice);
+        $rows = array_slice(array_values(array_filter($pivot['rows'], fn (array $row) => $row['level'] === 1)), 0, $maxLabels);
+        $labels = array_map(fn (array $row) => $row['label'], $rows);
+        $number = fn (?array $pair) => ($pair['value'] ?? null) === null ? null : round((float) $pair['value'], 2);
+        if (! $this->hasColumns) {
+            $label = collect($pivot['measures'])->firstWhere('key', $measure)['label'] ?? '';
+
+            return ['labels' => $labels, 'datasets' => [['label' => $label, 'data' => array_map(fn ($row) => $number($row['total'][$measure] ?? null), $rows)]]];
+        }
+        $datasets = [];
+        foreach (array_slice($pivot['cols'], 0, $maxSeries) as $col) {
+            $datasets[] = ['label' => $col['label'], 'data' => array_map(fn ($row) => $number($row['cells'][$col['key']][$measure] ?? null), $rows)];
+        }
+
+        return ['labels' => $labels, 'datasets' => $datasets];
+    }
 
     public function isEmpty(): bool
     {

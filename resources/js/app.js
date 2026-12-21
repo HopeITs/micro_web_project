@@ -585,6 +585,36 @@ document.addEventListener('submit', (event) => {
     window.addEventListener('pageshow', stop);
 }
 
+// M1 «تحليل» (PivotWorkbench): the field chips of Rows, Columns and Filters are dragged between those boxes (group pivot-dims), the
+// values among themselves (pivot-values). The DOM is put back at once and Livewire redraws from the server's answer, so the drag and
+// the chip buttons go through the same moveField(); a field dropped on Filters opens its filter in the filters drawer.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('pivotBox', (box, group) => ({
+        sortable: null,
+        init() {
+            this.sortable = Sortable.create(this.$el, {
+                group: { name: group, pull: box !== 'filters', put: true },
+                draggable: '.hc-pivot-item', handle: '.hc-pivot-handle', filter: '.hc-pivot-empty', animation: 150,
+                onEnd: (event) => {
+                    const to = event.to.dataset.box;
+                    const key = event.item.dataset.key;
+                    // Put the chip back where it was: the redraw places it.
+                    event.to.removeChild(event.item);
+                    event.from.insertBefore(event.item, event.from.children[event.oldDraggableIndex] ?? null);
+                    if (event.from === event.to && event.oldDraggableIndex === event.newDraggableIndex) return;
+                    if (to === 'filters') {
+                        window.dispatchEvent(new CustomEvent('hc-open-filters'));
+                        this.$wire.openFilter(key);
+                        return;
+                    }
+                    this.$wire.moveField(box, event.oldDraggableIndex, to, event.newDraggableIndex);
+                },
+            });
+        },
+        destroy() { this.sortable?.destroy(); },
+    }));
+});
+
 // My desk (X11): while editing, cards are dragged by their handle and the new order goes to the component.
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('deskSort', () => ({

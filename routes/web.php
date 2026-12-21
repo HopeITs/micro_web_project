@@ -181,6 +181,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/reports', fn (string $locale) => redirect()->route('reports.summary', ['locale' => $locale], 301));
             // X6.4: the quick summary, first tab of Reports (ReportSummary: ExplorePage's rules, datasets and cities per account).
             Route::view('/reports/summary', 'reports.summary')->name('reports.summary');
+            // M1 «تحليل»: the pivot workbench over every source the account reads (PivotWorkbench rechecks sources and cities per account).
+            Route::view('/analyze', 'analyze.index')->name('analyze');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // X6.3 R3 + R4b: the Reports page (ReportsPage: ReportStore rules, values computed per city at view time).
             Route::view('/reports/documents', 'reports.documents')->name('reports.documents');

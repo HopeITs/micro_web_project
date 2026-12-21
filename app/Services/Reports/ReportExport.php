@@ -52,8 +52,18 @@ final class ReportExport
             abort(403);
         }
 
-        $result = $this->query->run($account, $dataset, $spec, [$dataset->exportCapability()], (string) ($payload['search'] ?? ''));
-        [$headings, $rows, $numeric] = $this->table($result);
+        if (($payload['kind'] ?? null) === 'table') {
+            // M1 (analyze): several row fields and measures (ReportQuery::table()), in the order and the largest N shown on screen; the
+            // chosen cities only ever narrow the ones holding the view and export capabilities.
+            $cities = is_array($payload['cities'] ?? null) && $payload['cities'] !== [] ? array_values(array_filter($payload['cities'], 'is_int')) : null;
+            $sort = is_array($payload['sort'] ?? null) ? $payload['sort'] : [];
+            $table = $this->query->table($account, $dataset, $spec, [$dataset->exportCapability()], (string) ($payload['search'] ?? ''), $cities)
+                ->sorted(is_string($sort['by'] ?? null) ? $sort['by'] : null, (string) ($sort['dir'] ?? 'desc'), in_array($sort['top'] ?? 0, ReportResult::TOPS, true) ? $sort['top'] : 0);
+            [$headings, $rows, $numeric] = $this->tableSheet($table);
+        } else {
+            $result = $this->query->run($account, $dataset, $spec, [$dataset->exportCapability()], (string) ($payload['search'] ?? ''));
+            [$headings, $rows, $numeric] = $this->table($result);
+        }
         $format = TableExport::format($payload['format'] ?? null);
         $this->audit->record($account->id, 'reports.exported', 'succeeded', decision: implode('/', [
             'export:report', 'ds:'.$dataset->key(), 'format:'.$format, 'rows:'.count($rows),
@@ -100,6 +110,72 @@ final class ReportExport
         }
 
         return [$headings, $rows, $numeric];
+    }
+
+    /**
+     * M1 (analyze): one sheet of a ReportTable: [currency,] one column per row field, then per column value (and the Total) one column per
+     * measure, and a "%" column after a measure that shows a percent. A subtotal row leaves its inner fields empty; a Total row closes each
+     * currency's block. Every number is the database's own.
+     *
+     * @return array{0: list<string>, 1: list<list<string|float|null>>, 2: list<int>} headings, rows, zero-based numeric columns
+     */
+    public function tableSheet(ReportTable $table): array
+    {
+        $dataset = $table->dataset;
+        $levels = array_map(fn (array $level) => $dataset->field($level['field'])?->label() ?? $level['field'], $table->spec->rowLevels($dataset));
+        $heads = $table->measureHeads();
+        $headings = $table->byCurrency() ? [$dataset->field((string) $dataset->currencyField())->label()] : [];
+        array_push($headings, ...$levels);
+        $lead = count($headings);
+        $groups = [];
+        if ($table->slices !== []) {
+            foreach (array_keys($table->colLabels) as $key) {
+                $groups[] = [(string) $key, (string) $table->colLabels[$key]];
+            }
+        }
+        $groups = $table->hasColumns ? [...$groups, [null, __('report_builder.total')]] : [[null, '']];
+        foreach ($groups as [, $label]) {
+            foreach ($heads as $m) {
+                $headings[] = trim(($label !== '' ? $label.' · ' : '').$m['label']);
+                if ($m['percent'] !== null) {
+                    $headings[] = trim(($label !== '' ? $label.' · ' : '').__('report_builder.percent_'.$m['percent']));
+                }
+            }
+        }
+        $values = function (array $pairs) use ($heads): array {
+            $out = [];
+            foreach ($heads as $m) {
+                $out[] = self::number($pairs[$m['key']]['value'] ?? null);
+                if ($m['percent'] !== null) {
+                    $out[] = self::number($pairs[$m['key']]['pct'] ?? null);
+                }
+            }
+
+            return $out;
+        };
+        $rows = [];
+        foreach (array_keys($table->slices) as $i) {
+            $pivot = $table->pivot($i, true);
+            $prefix = $table->byCurrency() ? [$pivot['currency']] : [];
+            $line = function (array $labels, array $cells, array $total) use ($groups, $values, $levels, $prefix): array {
+                $out = [...$prefix, ...array_pad($labels, count($levels), '')];
+                foreach ($groups as [$col]) {
+                    array_push($out, ...$values($col === null ? $total : ($cells[$col] ?? [])));
+                }
+
+                return $out;
+            };
+            foreach ($pivot['rows'] as $row) {
+                $labels = $row['labels'];
+                if ($row['subtotal']) {
+                    $labels[count($labels) - 1] .= ' · '.__('report_builder.total');
+                }
+                $rows[] = $line($labels, $row['cells'], $row['total']);
+            }
+            $rows[] = $line([__('report_builder.total')], $pivot['colTotals'], $pivot['grand']);
+        }
+
+        return [$headings, $rows, $headings === [] ? [] : range($lead, count($headings) - 1)];
     }
 
     private static function number(?float $value): ?string

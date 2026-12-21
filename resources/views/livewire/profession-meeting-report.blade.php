@@ -14,7 +14,7 @@
         }
     }
 @endphp
-<div>
+<div class="hc-meeting-report">
     <div class="hc-page-head"><div><h1>{{ __('field.meeting.report') }}</h1><p>{{ __('field.meeting.report_intro') }}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
             <x-hc.button variant="secondary" icon="arrow" :href="route('meetings.index', ['locale' => $locale])">{{ __('field.meeting.back') }}</x-hc.button>
@@ -281,16 +281,10 @@
         $interestsUrl = route('meetings.report.interests', ['locale' => $locale] + $exportQuery);
     @endphp
     <x-hc.card class="hc-meeting-report-section" style="margin-block-end:16px">
-        <div x-data="{ picked: [], kind: '', url() { const u = new URL(@js($interestsUrl)); this.kind && u.searchParams.set('interest', this.kind); this.picked.forEach((k) => u.searchParams.append('people[]', k)); return u.toString() } }">
+        <div x-data="{ picked: [], url() { const u = new URL(@js($interestsUrl)); this.picked.forEach((k) => u.searchParams.append('people[]', k)); return u.toString() } }">
         <h2 class="hc-h2">{{ __('field.meeting.interests') }}</h2><p class="muted">{{ __('field.meeting.interests_hint') }}</p>
         @if($interests !== [])
             <div class="hc-meeting-interest-export">
-                <label class="hc-field"><span>{{ __('field.meeting.interest_kind') }}</span>
-                    <select class="hc-select" x-model="kind">
-                        <option value="">{{ __('field.meeting.all_interests') }}</option>
-                        @foreach($interests as $i)<option value="{{ $i->number }}">{{ $i->number }}. {{ $i->label }} ({{ $i->count }})</option>@endforeach
-                    </select>
-                </label>
                 <a class="hc-btn hc-btn-secondary" x-bind:href="url()" href="{{ $interestsUrl }}" download><x-hc.icon name="download" :size="16"/>
                     <span x-show="picked.length === 0">{{ __('field.meeting.export_interests') }}</span>
                     <span x-show="picked.length > 0" x-cloak x-text="@js(__('field.meeting.export_selected', ['count' => '__N__'])).replace('__N__', new Set(picked).size)"></span></a>
@@ -299,16 +293,24 @@
             </div>
         @endif
         @forelse($interests as $i)
-            <details wire:key="interest-{{ $i->number }}"><summary><strong>{{ $i->number }}. {{ $i->label }}</strong> — <span class="num">{{ $i->count }}</span></summary>
-                <div class="hc-table-wrap hc-stack-on-phone"><table class="hc-table"><thead><tr><th scope="col"><span class="sr-only">{{ __('field.meeting.selected_people') }}</span></th><th scope="col">{{ __('field.meeting.name') }}</th><th scope="col">{{ __('field.meeting.mobile') }}</th><th scope="col">{{ __('field.meeting.speciality') }}</th><th scope="col">{{ __('field.meeting.project') }}</th><th scope="col">{{ __('staff.tasks.city') }}</th><th scope="col">{{ __('field.meeting.date') }}</th></tr></thead>
+            {{-- One table per kind of participation (Q19–22): the people who share it, with their numbers and their own export. --}}
+            <section class="hc-meeting-interest" wire:key="interest-{{ $i->number }}" aria-labelledby="interest-title-{{ $i->number }}">
+                <header class="hc-meeting-interest-head">
+                    <h3 class="hc-meeting-interest-title" id="interest-title-{{ $i->number }}"><span class="hc-meeting-interest-number num">{{ $i->number }}</span> {{ $i->label }}</h3>
+                    <span class="hc-meeting-interest-count">{{ trans_choice('field.meeting.interest_people', $i->count, ['count' => $i->count]) }}</span>
+                    <a class="hc-btn hc-btn-secondary hc-btn-sm" href="{{ route('meetings.report.interests', ['locale' => $locale, 'interest' => $i->number] + $exportQuery) }}" download>
+                        <x-hc.icon name="download" :size="16"/>{{ __('field.meeting.export_this_interest') }}</a>
+                </header>
+                <div class="hc-table-wrap hc-stack-on-phone"><table class="hc-table hc-meeting-interest-table"><thead><tr><th scope="col"><span class="sr-only">{{ __('field.meeting.selected_people') }}</span></th><th scope="col">{{ __('field.meeting.name') }}</th><th scope="col">{{ __('field.meeting.mobile') }}</th><th scope="col">{{ __('field.meeting.speciality') }}</th><th scope="col">{{ __('field.meeting.project') }}</th><th scope="col">{{ __('staff.tasks.city') }}</th><th scope="col">{{ __('field.meeting.date') }}</th></tr></thead>
                     <tbody>@foreach($i->people as $p)<tr>
                         <td class="hc-meeting-pick"><input type="checkbox" value="{{ $p->key }}" x-model="picked" aria-label="{{ __('field.meeting.select_person', ['name' => $p->name]) }}" style="width:20px;height:20px"></td>
-                        <td data-label="{{ __('field.meeting.name') }}">{{ $p->name }}</td>
-                        <td data-label="{{ __('field.meeting.mobile') }}" class="num ltr">{{ $p->mobile ?: '—' }}</td>
+                        <td data-label="{{ __('field.meeting.name') }}"><strong>{{ $p->name }}</strong></td>
+                        <td data-label="{{ __('field.meeting.mobile') }}"><bdi class="num">{{ $p->mobile ?: '—' }}</bdi></td>
                         <td data-label="{{ __('field.meeting.speciality') }}">{{ $p->speciality ?: '—' }}</td>
-                        <td data-label="{{ __('field.meeting.project') }}" class="num ltr">{{ $p->project ?? '—' }}</td>
+                        <td data-label="{{ __('field.meeting.project') }}"><bdi class="num">{{ $p->project ?? '—' }}</bdi></td>
                         <td data-label="{{ __('staff.tasks.city') }}">{{ $p->city }}</td>
-                        <td data-label="{{ __('field.meeting.date') }}" class="num ltr"><a href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $p->meeting]) }}">{{ $p->date }}</a></td></tr>@endforeach</tbody></table></div></details>
+                        <td data-label="{{ __('field.meeting.date') }}"><a class="num" href="{{ route('meetings.show', ['locale' => $locale, 'meeting' => $p->meeting]) }}"><bdi>{{ $p->date }}</bdi></a></td></tr>@endforeach</tbody></table></div>
+            </section>
         @empty<p class="muted">{{ __('field.meeting.report_none') }}</p>@endforelse
         </div>
     </x-hc.card>

@@ -316,8 +316,10 @@ class ProfessionMeetingScenarioTest extends TestCase
             $this->assertStringContainsString('Share of selections (%)', $sheet);
             $xml = simplexml_load_string($sheet);
             $xml->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
-            $this->assertSame('1', (string) $xml->xpath('//x:c[@r="C2"]/x:v')[0]);
-            $this->assertSame('100', (string) $xml->xpath('//x:c[@r="D2"]/x:v')[0]);
+            // Title, scope line and a spacer above the red header row (row 4); the first option is on row 5.
+            $this->assertSame('1', (string) $xml->xpath('//x:c[@r="B5"]/x:v')[0]);
+            $this->assertSame('100', (string) $xml->xpath('//x:c[@r="C5"]/x:v')[0]);
+            $this->assertStringStartsWith('A4:C', (string) ($xml->xpath('//x:autoFilter/@ref')[0] ?? ''));
         } finally {
             $zip->close();
             unlink($path);
@@ -412,10 +414,17 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         // As on the desktop: ticking "none" unticks the others, and ticking another option unticks "none".
         $form = Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))
-            ->set('state.opt.'.$first.'.on', true)->set('state.opt.'.$none.'.on', true)
-            ->assertSet('state.opt.'.$none.'.on', true)->assertSet('state.opt.'.$first.'.on', false)
+            ->set('state.opt.'.$first.'.on', true)->set('state.opt.'.$first.'.text', 'نقابة النجارين')->set('state.opt.'.$none.'.on', true)
+            ->assertSet('state.opt.'.$none.'.on', true)->assertSet('state.opt.'.$first.'.on', false)->assertSet('state.opt.'.$first.'.text', '')
             ->set('state.opt.'.$first.'.on', true)->assertSet('state.opt.'.$first.'.on', true)->assertSet('state.opt.'.$none.'.on', false);
-        $form->call('saveFinal')->assertHasNoErrors();
+        $form->set('state.opt.'.$first.'.text', 'نقابة النجارين')->call('saveFinal')->assertHasNoErrors();
+
+        // A request that ticks "none" but still carries a name beside an unticked option does not keep it.
+        $state = $this->complete($project);
+        $state['opt'][$first] = ['on' => false, 'n' => '', 'text' => 'نقابة قديمة'];
+        $state['opt'][$none] = ['on' => true, 'n' => '', 'text' => ''];
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $state)->call('saveDraft')->assertHasNoErrors();
+        $this->assertSame(0, DB::table('profession_meeting_option_answers')->where('other_text', 'نقابة قديمة')->count());
 
         // A request that still sends both is refused, draft or final.
         $state = $this->complete($project);
@@ -450,9 +459,9 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->assertSame('0999111222', $report['interests'][0]->people[0]->mobile);
         $this->get('/ar/profession-meetings/report')->assertOk()->assertSee('0999111222');
         $sheets = $this->workbook($this->get('/ar/profession-meetings/report/interests?interest=19')->assertOk()->assertDownload('profession-meetings-interests-q19.xlsx'));
-        $this->assertCount(3, $sheets);
+        $this->assertCount(1, $sheets, 'One sheet per kind of participation, nothing else.');
         $this->assertStringContainsString('0999111222', $sheets[0]);
-        $this->assertStringContainsString('مشارك أول', $sheets[1]);
+        $this->assertStringContainsString('مشارك أول', $sheets[0]);
         $none = $this->workbook($this->get('/ar/profession-meetings/report/interests?people[]=p999999')->assertOk());
         $this->assertStringNotContainsString('0999111222', $none[0], 'Only the ticked people are exported.');
         $this->get('/ar/profession-meetings/report/interests?interest=7')->assertSessionHasErrors('interest');

@@ -570,8 +570,13 @@ final class ProfessionMeetingService
             $n = (string) $q->number;
             if (in_array($q->answer_type, ['option_number', 'multi_option'], true)) {
                 $chosen = 0;
+                $exclusive = self::exclusiveOption($q);
+                $noneTicked = $exclusive !== null && ! empty($opt[$exclusive]['on'] ?? null);
                 foreach ($q->options as $o) {
                     $row = is_array($opt[$o->id] ?? null) ? $opt[$o->id] : [];
+                    if ($noneTicked && (int) $o->id !== $exclusive && empty($row['on'])) {
+                        continue; // Q9 "none": the unticked options keep no guild or reference name.
+                    }
                     $count = $q->answer_type === 'option_number' ? $this->whole($row['n'] ?? null, $field, $reject) : null;
                     $on = $q->answer_type === 'option_number' ? ($count ?? 0) > 0 : ! empty($row['on']);
                     $other = ($o->has_details || $o->is_other) ? $this->nullable($row['text'] ?? null) : null;

@@ -119,7 +119,7 @@ class ProfessionMeetingForm extends Component
         $this->recheckValidation();
     }
 
-    /** Q9, as on the desktop: ticking "none" unticks the other options, and ticking another option unticks "none". */
+    /** Q9, as on the desktop: ticking "none" unticks the other options and clears their details, and ticking another option unticks "none". */
     private function keepGuildChoiceExclusive(int $ticked): void
     {
         foreach (app(ProfessionMeetingService::class)->catalog()['questions'] as $question) {
@@ -131,6 +131,8 @@ class ProfessionMeetingForm extends Component
                 $id = (int) $option->id;
                 if ($id !== $ticked && ($ticked === $exclusive || $id === $exclusive) && isset($this->state['opt'][$id])) {
                     $this->state['opt'][$id]['on'] = false;
+                    // "None" also empties the guild and reference names written beside the other options.
+                    $ticked === $exclusive && $this->state['opt'][$id]['text'] = '';
                 }
             }
         }

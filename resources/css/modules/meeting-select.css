@@ -956,3 +956,68 @@
 .hc-meeting-compare-table { min-width: 34rem; }
 .hc-meeting-compare-table thead th:not(:first-child) { width: 13%; }
 .hc-meeting-compare .hc-meeting-count-table thead th:not(:first-child) { width: 22%; }
+
+/* Statistics, Hope Center identity (parent: #BE1F24 with the shared neutrals; Micro-Projects has no palette of its own).
+   Chart series: red, then neutrals (brand reference §7); on dark, #414042 would vanish, so the lighter neutrals follow the red. */
+.hc-meeting-report {
+    --chart-1: #BE1F24; --chart-2: #414042; --chart-3: #939598; --chart-4: #BCBEC0;
+    --chart-5: #6D6E71; --chart-6: #E6E7E8; --chart-7: #BE1F24; --chart-8: #939598;
+    --chart-flat: 1;
+    --hc-neutral-ink: #414042; --hc-neutral-muted: #6D6E71; --hc-neutral-line: #BCBEC0; --hc-neutral-soft: #E6E7E8;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .hc-meeting-report { --chart-2: #BCBEC0; --chart-3: #939598; --chart-4: #6D6E71; --chart-5: #E6E7E8;
+        --hc-neutral-ink: #F1F1F2; --hc-neutral-muted: #BCBEC0; --hc-neutral-line: #6D6E71; --hc-neutral-soft: #2E2D2F; }
+}
+:root[data-theme="dark"] .hc-meeting-report { --chart-2: #BCBEC0; --chart-3: #939598; --chart-4: #6D6E71; --chart-5: #E6E7E8;
+    --hc-neutral-ink: #F1F1F2; --hc-neutral-muted: #BCBEC0; --hc-neutral-line: #6D6E71; --hc-neutral-soft: #2E2D2F; }
+
+/* Info notices on these pages: the brand's info colour is the neutral #6D6E71 with an icon and a label (§5), not blue. */
+.hc-meeting-report .hc-alert-info,
+.hc-meeting-list .hc-alert-info,
+body:has(.hc-meeting-action-bar) .hc-alert-info {
+    background: var(--hc-neutral-soft, #E6E7E8);
+    border-color: var(--hc-neutral-line, #BCBEC0);
+    color: var(--hc-neutral-ink, #414042);
+}
+.hc-meeting-report .hc-alert-info svg,
+.hc-meeting-list .hc-alert-info svg,
+body:has(.hc-meeting-action-bar) .hc-alert-info svg { color: var(--hc-neutral-muted, #6D6E71); }
+
+/* One table per kind of participation. */
+.hc-meeting-interest {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm, 8px);
+    margin-block-start: 16px;
+    overflow: hidden;
+}
+.hc-meeting-interest-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    background: var(--surface-2);
+    border-block-end: 1px solid var(--line);
+}
+.hc-meeting-interest-title {
+    flex: 1 1 18rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.6;
+}
+.hc-meeting-interest-number {
+    display: inline-grid;
+    place-items: center;
+    min-width: 28px;
+    height: 28px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: #BE1F24;
+    color: #FFFFFF;
+    font-size: .85rem;
+}
+.hc-meeting-interest-count { color: var(--muted); font-weight: 600; }
+.hc-meeting-interest .hc-table-wrap { border: 0; border-radius: 0; }
+.hc-meeting-interest-table { margin: 0; }

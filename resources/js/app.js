@@ -103,7 +103,11 @@ document.addEventListener('alpine:init', () => {
             const ink = css('--ink-2', '#555');
             const grid = css('--line', '#ddd');
             const surface = css('--surface', '#fff');
-            const palette = FALLBACK.map((fallback, i) => css(`--chart-${i + 1}`, fallback));
+            // Read on the figure, so a page section can set its own series colours (the meeting statistics use the Hope Center palette).
+            const own = getComputedStyle(figure);
+            // Brand colours are used flat (Hope Center reference §2): a section sets --chart-flat: 1 to drop the bar gradient.
+            const flat = own.getPropertyValue('--chart-flat').trim() === '1';
+            const palette = FALLBACK.map((fallback, i) => own.getPropertyValue(`--chart-${i + 1}`).trim() || css(`--chart-${i + 1}`, fallback));
             const number = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 2 });
             const fmt = (value) => (value === null || value === undefined ? '—' : number.format(value) + (cfg.percent ? '%' : ''));
             const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -147,7 +151,7 @@ document.addEventListener('alpine:init', () => {
                         pointBackgroundColor: surface, pointBorderColor: color, pointBorderWidth: 2, spanGaps: false };
                 }
                 const stacked = cfg.type === 'stacked';
-                return { label: set.label, data: set.data, backgroundColor: stacked ? color : fade(color, 0.55, 1), hoverBackgroundColor: color,
+                return { label: set.label, data: set.data, backgroundColor: stacked || flat ? color : fade(color, 0.55, 1), hoverBackgroundColor: color,
                     borderColor: stacked ? surface : color, borderWidth: stacked ? 1 : 0, borderRadius: stacked ? 4 : 8, borderSkipped: stacked ? 'start' : false,
                     maxBarThickness: 44, categoryPercentage: 0.72, barPercentage: 0.86 };
             });

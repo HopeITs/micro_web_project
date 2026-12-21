@@ -32,7 +32,8 @@
         <canvas role="img" @if($title) aria-label="{{ $title }}" @endif></canvas>
     </div>
     {{-- The same numbers as text: read by screen readers, and what shows when scripts cannot run. --}}
-    <table class="sr-only">
+    <div class="sr-only">
+    <table>
         @if($title)<caption>{{ $title }}</caption>@endif
         <thead>
             <tr>
@@ -49,4 +50,5 @@
             @endforeach
         </tbody>
     </table>
+    </div>
 </figure>

@@ -193,6 +193,19 @@ document.addEventListener('alpine:init', () => {
                 },
             };
 
+            // Room between a top legend and the plot, so the value over the tallest mark never runs into it.
+            const legendGap = {
+                id: 'hcLegendGap',
+                beforeInit(chart) {
+                    const fit = chart.legend?.fit;
+                    if (!fit) return;
+                    chart.legend.fit = function () {
+                        fit.call(this);
+                        if (this.options.display && this.options.position === 'top') this.height += 14;
+                    };
+                },
+            };
+
             const options = {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -259,7 +272,7 @@ document.addEventListener('alpine:init', () => {
             }
             existing?.destroy();
             this.kind = shape;
-            charts.set(this.$el, new Chart(canvas, { type: kind, data: { labels: cfg.labels, datasets }, options, plugins: [valueLabels, centreTotal] }));
+            charts.set(this.$el, new Chart(canvas, { type: kind, data: { labels: cfg.labels, datasets }, options, plugins: [legendGap, valueLabels, centreTotal] }));
         },
     }));
 });

@@ -15,11 +15,12 @@
         return number_format($v, $m['money'] || fmod($v, 1.0) !== 0.0 ? 2 : 0);
     };
     $pct = fn (?float $v) => $v === null ? '' : number_format($v, 1).'%';
-    $valueLabel = fn (array $v) => __('report_builder.measure_'.$v['type']).($v['field'] !== null ? ': '.($valueFields[$v['field']] ?? $v['field']) : '');
+    $valueLabel = fn (array $v) => __('report_builder.measure_'.$v['type']).($v['field'] !== null ? ': '.($fieldLabels[$v['field']] ?? $v['field']) : '');
+    // Number and money fields are offered as ranges ("Age (ranges)").
     $fieldMenu = function (string $box) use ($dims, $usedFields) {
-        return array_filter($dims, fn ($f, $key) => ! in_array($key, $usedFields, true), ARRAY_FILTER_USE_BOTH);
-    };
-@endphp
+        return array_map(fn ($f) => $f['bands'] ? __('pivot.as_ranges', ['field' => $f['label']]) : $f['label'],
+            array_filter($dims, fn ($f, $key) => ! in_array($key, $usedFields, true), ARRAY_FILTER_USE_BOTH));
+    };@endphp
 <div class="hc-data hc-pivot" data-pivot="{{ $this->getId() }}">
     <div class="hc-data-head">
         <div class="hc-pivot-title">
@@ -61,7 +62,7 @@
                     <h3 id="pv-rows-{{ $this->getId() }}">{{ __('pivot.rows') }}</h3>
                     <span class="hc-hint">{{ __('pivot.rows_hint', ['max' => \App\Livewire\PivotWorkbench::MAX_ROW_FIELDS]) }}</span>
                     @if(count($rowFields) < \App\Livewire\PivotWorkbench::MAX_ROW_FIELDS)
-                        @include('livewire.partials.pivot-add', ['box' => 'rows', 'items' => array_map(fn ($f) => $f['label'], $fieldMenu('rows'))])
+                        @include('livewire.partials.pivot-add', ['box' => 'rows', 'items' => $fieldMenu('rows')])
                     @endif
                 </header>
                 <ul class="hc-pivot-list" x-data="pivotBox('rows', 'pivot-dims')" data-box="rows">
@@ -81,6 +82,7 @@
                                 <button type="button" wire:click="moveField('rows', {{ $i }}, 'columns', 0)" aria-label="{{ __('pivot.to_columns', ['field' => $name]) }}" title="{{ __('pivot.to_columns', ['field' => $name]) }}">⇄</button>
                                 @if($levelCount > 1)<button type="button" wire:click="removeField('rows', {{ $i }})" aria-label="{{ __('pivot.remove', ['field' => $name]) }}" title="{{ __('pivot.remove', ['field' => $name]) }}"><x-hc.icon name="x" :size="14"/></button>@endif
                             </span>
+                            @include('livewire.partials.pivot-dim-options', ['box' => 'rows', 'index' => $i, 'dim' => $r, 'meta' => $dims[$r['field']], 'options' => $fieldOptions[$r['field']] ?? []])
                         </li>
                     @empty
                         <li class="hc-pivot-empty">{{ __('pivot.empty_box') }}</li>
@@ -93,7 +95,7 @@
                 <header>
                     <h3 id="pv-cols-{{ $this->getId() }}">{{ __('pivot.columns') }}</h3>
                     <span class="hc-hint">{{ __('pivot.columns_hint') }}</span>
-                    @include('livewire.partials.pivot-add', ['box' => 'columns', 'items' => array_map(fn ($f) => $f['label'], $fieldMenu('columns'))])
+                    @include('livewire.partials.pivot-add', ['box' => 'columns', 'items' => $fieldMenu('columns')])
                 </header>
                 <ul class="hc-pivot-list" x-data="pivotBox('columns', 'pivot-dims')" data-box="columns">
                     @if($columnField !== null)
@@ -112,6 +114,7 @@
                                 @endif
                                 <button type="button" wire:click="removeField('columns', 0)" aria-label="{{ __('pivot.remove', ['field' => $name]) }}" title="{{ __('pivot.remove', ['field' => $name]) }}"><x-hc.icon name="x" :size="14"/></button>
                             </span>
+                            @include('livewire.partials.pivot-dim-options', ['box' => 'columns', 'index' => 0, 'dim' => $columnField, 'meta' => $dims[$columnField['field']], 'options' => $fieldOptions[$columnField['field']] ?? []])
                         </li>
                     @else
                         <li class="hc-pivot-empty">{{ __('pivot.empty_box') }}</li>
@@ -126,19 +129,21 @@
                     <span class="hc-hint">{{ __('pivot.values_hint', ['max' => \App\Livewire\PivotWorkbench::MAX_VALUES]) }}</span>
                     @if(count($values) < \App\Livewire\PivotWorkbench::MAX_VALUES)
                         @php
+                            // The counts first, then the number and money fields (sum, average, median ...), then every other field (recorded / not recorded).
                             $valueItems = [];
                             foreach ($countTypes as $t) { $valueItems['type:'.$t] = __('report_builder.measure_'.$t); }
-                            if ($fieldTypes !== []) { foreach ($valueFields as $key => $label) { $valueItems['field:'.$key] = __('report_builder.measure_sum').': '.$label; } }
+                            foreach ($valueFields as $key => $label) { $valueItems['field:'.$key] = __('pivot.value_number', ['field' => $label]); }
+                            foreach ($otherFields as $key => $label) { $valueItems['field:'.$key] = __('pivot.value_recorded', ['field' => $label]); }
                         @endphp
                         @include('livewire.partials.pivot-add', ['box' => 'values', 'items' => $valueItems])
                     @endif
                 </header>
                 <ul class="hc-pivot-list" x-data="pivotBox('values', 'pivot-values')" data-box="values">
                     @foreach($values as $i => $v)
-                        @php $name = $valueLabel($v); $choices = $v['field'] !== null ? $fieldTypes : $countTypes; @endphp
+                        @php $name = $valueLabel($v); $choices = $typesOf($v['field']); @endphp
                         <li class="hc-pivot-item is-value" wire:key="pv-val-{{ $i }}-{{ $v['type'] }}-{{ $v['field'] }}" data-key="m{{ $i + 1 }}">
                             <span class="hc-pivot-handle" aria-hidden="true">⋮⋮</span>
-                            <span class="hc-pivot-name">{{ $v['field'] !== null ? ($valueFields[$v['field']] ?? $v['field']) : __('report_builder.measure_'.$v['type']) }}</span>
+                            <span class="hc-pivot-name">{{ $v['field'] !== null ? ($fieldLabels[$v['field']] ?? $v['field']) : __('report_builder.measure_'.$v['type']) }}</span>
                             @if(count($choices) > 1)
                                 <select class="hc-select hc-pivot-mini" aria-label="{{ __('pivot.value_type') }}: {{ $name }}" x-data x-on:change="$wire.setValueType({{ $i }}, $el.value)">
                                     @foreach($choices as $t)<option value="{{ $t }}" @selected($v['type'] === $t)>{{ __('report_builder.measure_'.$t) }}</option>@endforeach
@@ -181,6 +186,7 @@
                         <li class="hc-pivot-empty">{{ __('pivot.no_filters') }}</li>
                     @endforelse
                 </ul>
+                @include('livewire.partials.pivot-conditions')
             </section>
 
             <x-hc.button variant="ghost" size="sm" icon="x" wire:click="resetAnalysis" wire:confirm="{{ __('pivot.reset_confirm') }}">{{ __('pivot.reset') }}</x-hc.button>
@@ -203,8 +209,11 @@
                         @foreach(\App\Services\Reports\ReportResult::TOPS as $n)<option value="{{ $n }}" @selected($top === $n)>{{ $n === 0 ? __('pivot.top_all') : __('pivot.top_n', ['count' => $n]) }}</option>@endforeach
                     </select>
                 </x-hc.field>
-                <div class="hc-chips" role="group" aria-label="{{ __('pivot.view') }}">
-                    <button type="button" class="hc-chip" wire:click="toggleChart" aria-pressed="{{ $showChart ? 'true' : 'false' }}" data-chart-toggle><x-hc.icon name="chart" :size="15"/>{{ __('pivot.chart') }}</button>
+                <div class="hc-chips" role="group" aria-label="{{ __('pivot.chart') }}">
+                    <button type="button" class="hc-chip" @if($showChart) wire:click="toggleChart" @endif aria-pressed="{{ $showChart ? 'false' : 'true' }}" data-chart-type="none">{{ __('pivot.chart_none') }}</button>
+                    @foreach(\App\Livewire\PivotWorkbench::CHART_TYPES as $kind)
+                        <button type="button" class="hc-chip" wire:click="setChartType('{{ $kind }}')" aria-pressed="{{ $showChart && $chartType === $kind ? 'true' : 'false' }}" data-chart-type="{{ $kind }}"><x-hc.icon name="chart" :size="15"/>{{ __('pivot.chart_'.$kind) }}</button>
+                    @endforeach
                 </div>
             </div>
 
@@ -217,14 +226,14 @@
                 @if($table->hiddenRows > 0)
                     <p class="hc-hint" role="status">{{ __('pivot.hidden', ['shown' => $top, 'hidden' => $table->hiddenRows]) }}</p>
                 @endif
-                <p class="hc-hint">{{ __('pivot.drill_hint') }}</p>
+                <p class="hc-hint">{{ $drillable ? __('pivot.drill_hint') : __('pivot.drill_off') }}</p>
 
                 @foreach($slices as $i => $pivot)
                     @php $cur = $pivot['currency']; $groups = $table->hasColumns ? [...$pivot['cols'], ['key' => null, 'label' => __('report_builder.total')]] : [['key' => null, 'label' => '']]; @endphp
                     <x-hc.card :title="$cur !== null ? __('report_builder.in_currency', ['currency' => $cur]) : null" wire:key="pv-slice-{{ $i }}-{{ $cur }}" class="hc-pivot-slice">
                         @if($showChart && isset($charts[$i]))
                             @php $chartHead = collect($heads)->firstWhere('key', $chartMeasure); @endphp
-                            <x-hc.chart type="bar" :labels="$charts[$i]['labels']" :datasets="$charts[$i]['datasets']" :title="($chartHead['label'] ?? '').($cur !== null ? ' - '.$cur : '')"/>
+                            <x-hc.chart :type="$chartType === 'hbar' ? 'bar' : $chartType" data-horizontal="{{ $chartType === 'hbar' ? '1' : '0' }}" :labels="$charts[$i]['labels']" :datasets="$charts[$i]['datasets']" :title="($chartHead['label'] ?? '').($cur !== null ? ' - '.$cur : '')"/>
                         @endif
                         <div class="hc-table-wrap">
                             <table class="hc-table hc-pivot-table" data-smart="off">
@@ -265,7 +274,10 @@
                                                 @foreach($heads as $m)
                                                     @php $pair = $pairs[$m['key']] ?? ['value' => null, 'pct' => null]; @endphp
                                                     <td class="num">
-                                                        @if($pair['value'] !== null)
+                                                        @if($pair['value'] !== null && ! $drillable)
+                                                            {{ $format($pair['value'], $m) }}
+                                                            @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
+                                                        @elseif($pair['value'] !== null)
                                                             <button type="button" class="row-link" wire:click="drill({{ \Illuminate\Support\Js::from((string) $row['key']) }}, {{ $g['key'] === null ? 'null' : \Illuminate\Support\Js::from((string) $g['key']) }}, {{ $cur === null ? 'null' : \Illuminate\Support\Js::from($cur) }})">{{ $format($pair['value'], $m) }}</button>
                                                             @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
                                                         @else
@@ -285,7 +297,10 @@
                                             @foreach($heads as $m)
                                                 @php $pair = $pairs[$m['key']] ?? ['value' => null, 'pct' => null]; @endphp
                                                 <td class="num"><strong>
-                                                    @if($pair['value'] !== null)
+                                                    @if($pair['value'] !== null && ! $drillable)
+                                                        {{ $format($pair['value'], $m) }}
+                                                        @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
+                                                    @elseif($pair['value'] !== null)
                                                         <button type="button" class="row-link" wire:click="drill(null, {{ $g['key'] === null ? 'null' : \Illuminate\Support\Js::from((string) $g['key']) }}, {{ $cur === null ? 'null' : \Illuminate\Support\Js::from($cur) }})">{{ $format($pair['value'], $m) }}</button>
                                                         @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
                                                     @else

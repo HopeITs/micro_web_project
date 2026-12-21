@@ -1,6 +1,6 @@
 {{--
     M1 «تحليل»: the "+" of one box of the field panel, a searchable list of what the box may take. $box: rows | columns | values | filters;
-    $items: key => label (values: "type:<measure>" or "field:<number field>"; filters: a field whose editor opens in the filters drawer).
+    $items: key => label (values: "type:<count>" or "field:<field>": a number is summed, any other field counts its recorded rows; filters: a field whose editor opens in the filters drawer).
 --}}
 <div class="hc-filter-add hc-pivot-add" x-data="{ open: false, q: '' }" @click.outside="open = false" @keydown.escape.stop="open = false">
     <button type="button" class="hc-chip" @click="open = ! open; if (open) $nextTick(() => $refs.find?.focus())" :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu"
@@ -18,7 +18,7 @@
                 $action = match (true) {
                     $box === 'filters' => "window.dispatchEvent(new CustomEvent('hc-open-filters')); \$wire.openFilter({$js})",
                     $box === 'values' && str_starts_with($key, 'type:') => '$wire.addValue('.\Illuminate\Support\Js::from(substr($key, 5)).')',
-                    $box === 'values' => "\$wire.addValue('sum', ".\Illuminate\Support\Js::from(substr($key, 6)).')',
+                    $box === 'values' => "\$wire.addValue('', ".\Illuminate\Support\Js::from(substr($key, 6)).')',
                     default => '$wire.addField('.\Illuminate\Support\Js::from($box).", {$js})",
                 };
             @endphp

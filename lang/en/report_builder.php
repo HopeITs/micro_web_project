@@ -21,6 +21,7 @@ return [
     'chart_table' => 'Table alternative to the chart',
     // X6.3 R1: statistical report measures, bands and fields.
     'measure_persons' => 'Beneficiaries (each once)', 'measure_families' => 'Families (each once)',
+    'measure_median' => 'Median (middle value)', 'measure_filled' => 'Count recorded', 'measure_empty' => 'Count not recorded',
     'percent_row' => '% of row', 'percent_column' => '% of column', 'percent_total' => '% of total',
     'band_range' => ':from to under :to', 'band_from' => ':from and over', 'band_under' => 'Under :to', 'band_outside' => 'Outside the bands',
     'field_owner_years' => 'Applicant age (years)',

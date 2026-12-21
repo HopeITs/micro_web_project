@@ -41,6 +41,12 @@ final class ReportSpec
     /** X6.3 R1: distinct beneficiaries and households (only in "measures"). */
     public const KEY_MEASURES = ['persons', 'families'];
 
+    /** W1 (analyze): the middle value of a number or money field (only in "measures"; computed by ReportQuery::table()). */
+    public const STAT_MEASURES = ['median'];
+
+    /** W1: how many rows have the field recorded / not recorded (any field that is not sensitive or a contact number; only in "measures"). */
+    public const VALUE_COUNTS = ['filled', 'empty'];
+
     public const PERCENTS = ['row', 'column', 'total'];
 
     public const EMPTY = ['show', 'exclude'];
@@ -321,7 +327,7 @@ final class ReportSpec
             return true;
         }
         foreach ($this->measures as $m) {
-            if ($m['filters'] !== [] || ($m['where'] ?? null) !== null || $m['percent'] !== null || $m['label'] !== null || ($m['base'] ?? null) !== null || in_array($m['type'], self::KEY_MEASURES, true)) {
+            if ($m['filters'] !== [] || ($m['where'] ?? null) !== null || $m['percent'] !== null || $m['label'] !== null || ($m['base'] ?? null) !== null || in_array($m['type'], [...self::KEY_MEASURES, ...self::STAT_MEASURES, ...self::VALUE_COUNTS], true)) {
                 return true;
             }
         }
@@ -361,7 +367,7 @@ final class ReportSpec
     {
         $errors = [];
         $groupable = $dataset->groupable();
-        $bandable = $dataset->bandable();
+        $bandable = self::bandableFields($dataset);
         $dimensions = ['rows' => [$this->rows, $this->rowGrain, $this->rowOptions], 'columns' => [$this->columns, $this->columnGrain, $this->columnOptions]];
         foreach ($this->subrows as $i => $d) {
             $dimensions["subrows.{$i}"] = [$d['field'], $d['grain'], $d['options']];
@@ -445,6 +451,19 @@ final class ReportSpec
         return $errors;
     }
 
+    /**
+     * The fields a dimension may group by bands: the dataset's bandable numbers and, W1, its money fields (only where the dataset has a
+     * currency: ReportQuery::table() then splits the table by currency, so a band never adds amounts of two currencies).
+     *
+     * @return array<string, Field>
+     */
+    public static function bandableFields(Dataset $dataset): array
+    {
+        $money = $dataset->currencyField() === null ? [] : array_filter($dataset->measurable(), fn (Field $f) => $f->type === 'money');
+
+        return $dataset->bandable() + $money;
+    }
+
     /** @return list<string> */
     private static function measureErrors(Dataset $dataset, array $m): array
     {
@@ -453,10 +472,15 @@ final class ReportSpec
             $errors[] = 'key: lower-case letters, digits and "_" only, starting with a letter (at most 32)';
         }
         $type = $m['type'];
-        if (! in_array($type, [...self::MEASURES, ...self::KEY_MEASURES], true)) {
+        if (! in_array($type, [...self::MEASURES, ...self::KEY_MEASURES, ...self::STAT_MEASURES, ...self::VALUE_COUNTS], true)) {
             return [...$errors, "unknown measure [{$type}]"];
         }
-        if (in_array($type, self::FIELD_MEASURES, true)) {
+        if (in_array($type, self::VALUE_COUNTS, true)) {
+            $field = $m['field'] === null ? null : $dataset->field($m['field']);
+            if ($field === null || $field->sensitive || $field->contact) {
+                $errors[] = "{$type} needs a field of this dataset that is not sensitive".($m['field'] !== null ? " (not [{$m['field']}])" : '');
+            }
+        } elseif (in_array($type, [...self::FIELD_MEASURES, ...self::STAT_MEASURES], true)) {
             if ($m['field'] === null || ! isset($dataset->measurable()[$m['field']])) {
                 $errors[] = "{$type} needs a number or money field of this dataset".($m['field'] !== null ? " (not [{$m['field']}])" : '');
             }
@@ -475,7 +499,7 @@ final class ReportSpec
         if ($m['percent'] !== null) {
             if (! in_array($m['percent'], self::PERCENTS, true)) {
                 $errors[] = "unknown percent [{$m['percent']}]";
-            } elseif (! in_array($type, ['count', 'distinct', 'sum', ...self::KEY_MEASURES], true)) {
+            } elseif (! in_array($type, ['count', 'distinct', 'sum', ...self::KEY_MEASURES, ...self::VALUE_COUNTS], true)) {
                 $errors[] = "a percent does not apply to {$type}";
             }
         }

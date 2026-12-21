@@ -132,7 +132,11 @@ final class ReportQuery
 
         $money = false;
         foreach ($measures as $m) {
-            $money = $money || ($m['field'] !== null && $dataset->field($m['field'])?->type === 'money');
+            $money = $money || ($m['field'] !== null && ! in_array($m['type'], ReportSpec::VALUE_COUNTS, true) && $dataset->field($m['field'])?->type === 'money');
+        }
+        // W1: amounts grouped by bands are split by currency too (a band never holds two currencies).
+        foreach ([...array_column($levels, 'field'), $spec->columns] as $key) {
+            $money = $money || ($key !== null && $dataset->field($key)?->type === 'money' && $dataset->currencyField() !== null);
         }
         $currency = $money ? $dataset->field((string) $dataset->currencyField()) : null;
         $rowDims = array_map(fn (array $level) => self::dimensionSql($dataset, $dataset->dimensionField($level['field'], $level['options']), $level['grain'], $level['options']), $levels);
@@ -211,8 +215,80 @@ final class ReportQuery
                 $found[$slice][$setOnly ? 'set' : $depth][$byCol ? 'c' : '-'][implode(ReportTable::SEPARATOR, $path)][$byCol ? self::key($row->g_c) : ''] = $values;
             }
         }
+        // W1: a median per grouping, one window query each (the same city-scoped rows, conditions and currency split as the cells).
+        foreach ($measures as $m) {
+            if (! in_array($m['type'], ReportSpec::STAT_MEASURES, true)) {
+                continue;
+            }
+            foreach ($sets as $set) {
+                $this->medians($found, $dataset, $spec, $m, $set, $rowDims, $colDim, $currency, $cities, $search, $narrow);
+            }
+        }
 
         return $this->shapeTable($spec, $dataset, $measures, $levels, $colField, $currency !== null, $found, $cities);
+    }
+
+    /**
+     * W1: the median of one measure for one grouping set, written into $found next to the other measures. Portable SQL (SQLite 3.25+,
+     * MySQL 8, MariaDB 10.2+): the values of each group are numbered in order (ROW_NUMBER) and counted (COUNT OVER); the middle one, or the
+     * average of the two middle ones, is the median: 2 x position between count and count + 2.
+     *
+     * @param  array{0: int, 1: bool, 2?: bool}  $set
+     * @param  list<array{0: string, 1: list<mixed>}>  $rowDims
+     * @param  array{0: string, 1: list<mixed>}|null  $colDim
+     */
+    private function medians(array &$found, Dataset $dataset, ReportSpec $spec, array $m, array $set, array $rowDims, ?array $colDim,
+        ?Field $currency, array $cities, string $search, ?\Closure $narrow): void
+    {
+        [$depth, $byCol] = $set;
+        $setOnly = $set[2] ?? false;
+        $parts = [];
+        $bindings = [];
+        $group = [];
+        for ($l = 0; $l < $depth; $l++) {
+            $parts[] = $rowDims[$l][0]." as g_r{$l}";
+            array_push($bindings, ...$rowDims[$l][1]);
+            $group[] = "g_r{$l}";
+        }
+        if ($byCol) {
+            $parts[] = $colDim[0].' as g_c';
+            array_push($bindings, ...$colDim[1]);
+            $group[] = 'g_c';
+        }
+        if ($currency !== null) {
+            $parts[] = "{$currency->sql} as g_cur";
+            $group[] = 'g_cur';
+        }
+        $value = $dataset->field((string) $m['field'])->sql;
+        $parts[] = "({$value}) as g_v";
+        $inner = $this->tableBase($dataset, $spec, $cities, $search, $narrow)->select([])->selectRaw(implode(', ', $parts), $bindings)
+            ->whereRaw("({$value}) IS NOT NULL");
+        if ($setOnly) {
+            $inner->whereRaw('('.$rowDims[0][0].') IS NOT NULL', $rowDims[0][1]);
+        }
+        [$condition, $more] = self::conditionSql($dataset, $m['filters'], $m['where'] ?? null);
+        if ($condition !== null) {
+            $inner->whereRaw($condition, $more);
+        }
+        $partition = $group === [] ? '' : 'PARTITION BY '.implode(', ', $group).' ';
+        $numbered = DB::query()->fromSub($inner, 'mt')->select([...$group, 'g_v'])
+            ->selectRaw("ROW_NUMBER() OVER ({$partition}ORDER BY g_v) as g_rn, COUNT(*) OVER (".rtrim($partition).') as g_cnt');
+        $query = DB::query()->fromSub($numbered, 'mn')->select($group)->selectRaw('AVG(g_v) as g_med')
+            ->whereRaw('2 * g_rn BETWEEN g_cnt AND g_cnt + 2');
+        if ($group !== []) {
+            $query->groupBy(...$group);
+        }
+        foreach ($query->get() as $row) {
+            $slice = $currency === null ? '' : self::key($row->g_cur);
+            $path = [];
+            for ($l = 0; $l < $depth; $l++) {
+                $path[] = self::key($row->{"g_r{$l}"});
+            }
+            $at = [$slice, $setOnly ? 'set' : $depth, $byCol ? 'c' : '-', implode(ReportTable::SEPARATOR, $path), $byCol ? self::key($row->g_c) : ''];
+            if (isset($found[$at[0]][$at[1]][$at[2]][$at[3]][$at[4]])) {
+                $found[$at[0]][$at[1]][$at[2]][$at[3]][$at[4]][$m['key']] = $row->g_med === null ? null : (float) $row->g_med;
+            }
+        }
     }
 
     /** The city-scoped, searched and filtered rows of a table, without the rows whose dimension is excluded as "not set". */
@@ -308,6 +384,14 @@ final class ReportQuery
             'avg' => ['SUM('.$when($field).") as {$alias}, COUNT(".$when($field).") as {$alias}_c", $twice],
             'min' => ['MIN('.$when($field).") as {$alias}", $bindings],
             'max' => ['MAX('.$when($field).") as {$alias}", $bindings],
+            'median' => ["NULL as {$alias}", []], // W1: computed by medians()
+            'filled', 'empty' => (function () use ($dataset, $m, $field, $condition, $bindings, $alias) {
+                // Text-like values also read '' as not recorded (never a number: MySQL compares 0 = '' as true).
+                $blank = in_array($dataset->field($m['field'])->type, ['text', 'enum'], true) ? " OR ({$field}) = ''" : '';
+                $test = $m['type'] === 'empty' ? "(({$field}) IS NULL{$blank})" : "(({$field}) IS NOT NULL".($blank === '' ? '' : " AND ({$field}) <> ''").')';
+
+                return ['SUM(CASE WHEN '.$test.($condition === null ? '' : " AND {$condition}")." THEN 1 ELSE 0 END) as {$alias}", $bindings];
+            })(),
         };
     }
 
@@ -339,7 +423,7 @@ final class ReportQuery
         $value = $row->{$alias} ?? null;
 
         return match ($type) {
-            'count', 'share', 'distinct', 'persons', 'families' => (float) ($value ?? 0),
+            'count', 'share', 'distinct', 'persons', 'families', 'filled', 'empty' => (float) ($value ?? 0),
             'avg' => (int) ($row->{$alias.'_c'} ?? 0) > 0 ? (float) $value / (int) $row->{$alias.'_c'} : null,
             default => $value === null ? null : (float) $value,
         };

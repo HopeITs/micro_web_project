@@ -16,6 +16,7 @@ use App\Services\Reports\ReportTable;
 use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
 use App\Services\Reports\TableExport;
+use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\InvalidQuerySpec;
@@ -86,6 +87,19 @@ class PivotWorkbench extends Component
     public int $top = 0;
 
     public bool $showChart = false;
+
+    /** W1: how the chart draws: bars, lying bars, a pie or a line. */
+    public string $chartType = 'bar';
+
+    public const CHART_TYPES = ['bar', 'hbar', 'pie', 'line'];
+
+    /**
+     * W1: the AND / OR conditions as the panel edits them (ReportItemEditor's draft shape: subject = field key or "@relation"); only the
+     * complete, allowed ones reach the spec as its "where" (whereTree()).
+     *
+     * @var array{join: string, groups: list<array{join: string, items: list<array{subject: string, op: string, values: list<string>, from: string, to: string}>}>}
+     */
+    public array $conditions = ['join' => 'and', 'groups' => []];
 
     /** Search box words (can hold a name): component state only. */
     public string $search = '';
@@ -182,7 +196,17 @@ class PivotWorkbench extends Component
     protected function savedViewExtra(): array
     {
         return [...array_diff_key($this->spec()->toArray(), ['filters' => 1]),
-            'analyze' => ['sort' => $this->sortBy, 'dir' => $this->sortDir, 'top' => $this->top, 'chart' => $this->showChart]];
+            'analyze' => ['sort' => $this->sortBy, 'dir' => $this->sortDir, 'top' => $this->top, 'chart' => $this->showChart, 'chart_type' => $this->chartType]];
+    }
+
+    /** A stored dimension (field, grain and its groups, bands and "not set" choice) as the panel holds it. */
+    private static function storedDimension(string $field, ?string $grain, array $options): array
+    {
+        return array_filter([
+            'field' => $field, 'grain' => $grain,
+            'groups' => array_values((array) ($options['groups'] ?? [])), 'bands' => array_values((array) ($options['bands'] ?? [])),
+            'empty' => ($options['empty'] ?? null) === 'exclude' ? 'exclude' : null,
+        ], fn ($v, $k) => in_array($k, ['field', 'grain'], true) || ($v !== null && $v !== []), ARRAY_FILTER_USE_BOTH);
     }
 
     protected function restoreViewExtra(array $spec): void
@@ -194,15 +218,18 @@ class PivotWorkbench extends Component
 
             return;
         }
-        $levels = [['field' => $stored->rows, 'grain' => $stored->rowGrain], ...array_map(fn ($d) => ['field' => $d['field'], 'grain' => $d['grain']], $stored->subrows)];
+        $levels = [self::storedDimension($stored->rows, $stored->rowGrain, $stored->rowOptions),
+            ...array_map(fn ($d) => self::storedDimension($d['field'], $d['grain'], $d['options']), $stored->subrows)];
         $this->rowFields = $levels;
-        $this->columnField = $stored->columns === null ? null : ['field' => $stored->columns, 'grain' => $stored->columnGrain];
+        $this->columnField = $stored->columns === null ? null : self::storedDimension($stored->columns, $stored->columnGrain, $stored->columnOptions);
         $this->values = array_map(fn (array $m) => ['type' => $m['type'], 'field' => $m['field'], 'percent' => $m['percent']], $stored->measureList());
+        $this->conditions = ReportItemEditor::treeDraft($stored->where);
         $extra = is_array($spec['analyze'] ?? null) ? $spec['analyze'] : [];
         $this->sortBy = is_string($extra['sort'] ?? null) ? $extra['sort'] : '';
         $this->sortDir = is_string($extra['dir'] ?? null) ? $extra['dir'] : 'desc';
         $this->top = is_int($extra['top'] ?? null) ? $extra['top'] : 0;
         $this->showChart = ($extra['chart'] ?? false) === true;
+        $this->chartType = in_array($extra['chart_type'] ?? null, self::CHART_TYPES, true) ? $extra['chart_type'] : 'bar';
         $this->settle(true);
     }
 
@@ -219,22 +246,194 @@ class PivotWorkbench extends Component
         $this->defaults();
     }
 
-    /** @return array<string, array{label: string, date: bool}> the fields a row or the column may use (never sensitive, never a contact number) */
+    /**
+     * The fields a row or the column may use (never sensitive, never a contact number): option and date fields as they are, number and
+     * money fields (W1) only as ranges ("bands").
+     *
+     * @return array<string, array{label: string, date: bool, bands: bool, options: bool}>
+     */
     private function dimensions(): array
     {
-        return array_filter(app(ReportItemEditor::class)->dimensionFields($this->dataset()), fn (array $f) => ! $f['bands']);
+        $out = app(ReportItemEditor::class)->dimensionFields($this->dataset());
+        foreach (ReportSpec::bandableFields($this->dataset()) as $key => $f) {
+            if (! isset($out[$key]) && ! $f->sensitive && ! $f->contact) {
+                $out[$key] = ['label' => $f->label(), 'date' => false, 'bands' => true, 'options' => false, 'basis' => false];
+            }
+        }
+
+        return $out;
     }
 
-    /** @return list<string> the value types of the source (the share is a count with "% of total") */
+    /** @return list<string> the counts a value may be without a field (the share is a count with "% of total") */
+    private function countTypes(): array
+    {
+        return array_values(array_diff(app(ReportItemEditor::class)->measureTypes($this->dataset()), ['share', ...ReportSpec::FIELD_MEASURES]));
+    }
+
+    /** @return list<string> every value type of the source: the counts, then the statistics of a field */
     private function valueTypes(): array
     {
-        return array_values(array_diff(app(ReportItemEditor::class)->measureTypes($this->dataset()), ['share']));
+        return [...$this->countTypes(), ...self::NUMBER_TYPES];
+    }
+
+    /** W1: the statistics a number or money field offers; any other field offers the counts of recorded / not recorded. */
+    public const NUMBER_TYPES = ['sum', 'avg', 'median', 'min', 'max', 'filled', 'empty'];
+
+    /** @return list<string> the value types one value may take: by its field (none: the counts) */
+    private function typesFor(?string $field): array
+    {
+        return match (true) {
+            $field === null => $this->countTypes(),
+            isset($this->valueFields()[$field]) => self::NUMBER_TYPES,
+            isset($this->countableFields()[$field]) => ReportSpec::VALUE_COUNTS,
+            default => [],
+        };
     }
 
     /** @return array<string, string> number and money fields a value may read */
     private function valueFields(): array
     {
         return app(ReportItemEditor::class)->measureFields($this->dataset());
+    }
+
+    /** @return array<string, string> W1: every field whose recorded / not recorded rows a value may count (never sensitive or a contact number) */
+    private function countableFields(): array
+    {
+        $out = [];
+        foreach ($this->dataset()->fields() as $key => $f) {
+            if (! $f->sensitive && ! $f->contact) {
+                $out[$key] = $f->label();
+            }
+        }
+
+        return $out;
+    }
+
+    /** Types that may carry a share of the row, the column or the total. */
+    private static function percentable(string $type): bool
+    {
+        return ReportItemEditor::percentable($type) || in_array($type, ReportSpec::VALUE_COUNTS, true);
+    }
+
+    /**
+     * W1: first ranges of a number or money field the person can then change: ages by life stage, anything else in about five even steps
+     * between the smallest and largest value of the rows the account reads (round numbers).
+     *
+     * @return list<array{from: int|float|null, to: int|float|null}>
+     */
+    private function defaultBands(string $key): array
+    {
+        if (preg_match('/(^|_)age($|_)/', $key) === 1) {
+            return self::bandsFrom([18, 30, 45, 60]);
+        }
+        $field = $this->dataset()->field($key);
+        $row = $field === null ? null : $this->filteredQuery()->toBase()->reorder()->selectRaw("MIN({$field->sql}) as lo, MAX({$field->sql}) as hi")->first();
+        $lo = (float) ($row->lo ?? 0);
+        $hi = (float) ($row->hi ?? 0);
+        if ($hi <= $lo) {
+            return self::bandsFrom([$lo > 0 ? $lo : 1]);
+        }
+        $raw = ($hi - $lo) / 5;
+        $power = 10 ** floor(log10($raw));
+        $step = $power * (($raw / $power) <= 1 ? 1 : (($raw / $power) <= 2 ? 2 : (($raw / $power) <= 5 ? 5 : 10)));
+        $breaks = [];
+        for ($b = floor($lo / $step) * $step + $step; $b < $hi && count($breaks) < 6; $b += $step) {
+            $breaks[] = $b;
+        }
+
+        return self::bandsFrom($breaks === [] ? [$step] : $breaks);
+    }
+
+    /**
+     * Ranges from their limits: "under the first", "from one to the next", "the last and over".
+     *
+     * @param  list<int|float>  $breaks
+     * @return list<array{from: int|float|null, to: int|float|null}>
+     */
+    private static function bandsFrom(array $breaks): array
+    {
+        $breaks = array_map(fn ($b) => fmod((float) $b, 1.0) === 0.0 ? (int) $b : (float) $b, $breaks);
+        $breaks = array_values(array_unique($breaks, SORT_NUMERIC));
+        sort($breaks);
+        $breaks = array_slice($breaks, 0, ReportSpec::MAX_BANDS - 1);
+        $bands = [];
+        $from = null;
+        foreach ($breaks as $b) {
+            $bands[] = ['from' => $from, 'to' => $b];
+            $from = $b;
+        }
+        $bands[] = ['from' => $from, 'to' => null];
+
+        return $bands;
+    }
+
+    /** @return list<int|float> the limits of a dimension's ranges, as the person edits them */
+    public static function bandBreaks(array $bands): array
+    {
+        $out = [];
+        foreach ($bands as $band) {
+            foreach (['from', 'to'] as $side) {
+                if (is_int($band[$side] ?? null) || is_float($band[$side] ?? null)) {
+                    $out[] = $band[$side];
+                }
+            }
+        }
+        $out = array_values(array_unique($out, SORT_NUMERIC));
+        sort($out);
+
+        return $out;
+    }
+
+    /** A new dimension of a field: a date by year, a number by its first ranges. */
+    private function newDimension(string $key, array $dim): array
+    {
+        return ['field' => $key, 'grain' => $dim['date'] ? 'year' : null, ...($dim['bands'] ? ['bands' => $this->defaultBands($key)] : [])];
+    }
+
+    /** A dimension of the panel as a ReportSpec dimension. */
+    private static function specDimension(array $d): array
+    {
+        return array_filter(['field' => $d['field'], 'grain' => $d['grain'] ?? null, 'groups' => $d['groups'] ?? null,
+            'bands' => $d['bands'] ?? null, 'empty' => $d['empty'] ?? null], fn ($v) => $v !== null && $v !== []);
+    }
+
+    /**
+     * A dimension sent by the browser put back inside the rules, or null when its field may not be used. Groups only on an option field,
+     * ranges always (and only) on a number or money field; groups or ranges that do not pass ReportSpec are replaced (and reported).
+     */
+    private function cleanDimension(mixed $item, array $dims, bool &$dropped): ?array
+    {
+        $key = is_array($item) && is_string($item['field'] ?? null) ? $item['field'] : null;
+        if ($key === null || ! isset($dims[$key])) {
+            return null;
+        }
+        $dim = $dims[$key];
+        $out = ['field' => $key, 'grain' => $dim['date'] ? (in_array($item['grain'] ?? null, Dataset::GRAINS, true) ? $item['grain'] : 'year') : null];
+        if ($dim['options'] && is_array($item['groups'] ?? null) && $item['groups'] !== []) {
+            $out['groups'] = array_values($item['groups']);
+        }
+        if ($dim['bands']) {
+            $out['bands'] = is_array($item['bands'] ?? null) && $item['bands'] !== [] ? array_values($item['bands']) : $this->defaultBands($key);
+        }
+        if (($item['empty'] ?? null) === 'exclude') {
+            $out['empty'] = 'exclude';
+        }
+        if (isset($out['groups']) || isset($out['bands'])) {
+            try {
+                $errors = ReportSpec::fromArray(['rows' => self::specDimension($out)])->errors($this->dataset());
+            } catch (InvalidQuerySpec) {
+                $errors = ['shape'];
+            }
+            if ($errors !== []) {
+                $dropped = true;
+                unset($out['groups']);
+                if ($dim['bands']) {
+                    $out['bands'] = $this->defaultBands($key);
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** A first look that is not empty: by city (several cities) or by status, the count, and the first amount when there is money. */
@@ -244,13 +443,13 @@ class PivotWorkbench extends Component
         $several = count(app(ReportQuery::class)->cityIds($this->account(), $this->dataset())) > 1;
         $row = null;
         foreach ([...($several ? ['city'] : []), 'state', 'status'] as $key) {
-            if (isset($dims[$key]) && ! $dims[$key]['date']) {
+            if (isset($dims[$key]) && ! $dims[$key]['date'] && ! $dims[$key]['bands']) {
                 $row = $key;
                 break;
             }
         }
-        $row ??= array_key_first(array_filter($dims, fn ($f) => ! $f['date'])) ?? array_key_first($dims);
-        $this->rowFields = $row === null ? [] : [['field' => $row, 'grain' => ($dims[$row]['date'] ?? false) ? 'year' : null]];
+        $row ??= array_key_first(array_filter($dims, fn ($f) => ! $f['date'] && ! $f['bands'])) ?? array_key_first($dims);
+        $this->rowFields = $row === null ? [] : [$this->newDimension($row, $dims[$row])];
         $this->columnField = null;
         $this->values = [['type' => 'count', 'field' => null, 'percent' => null]];
         foreach ($this->valueFields() as $key => $label) {
@@ -280,45 +479,41 @@ class PivotWorkbench extends Component
         $dims = $this->dimensions();
         $dropped = false;
         $used = [];
-        $grain = function (array $dim, mixed $grain): ?string {
-            return $dim['date'] ? (in_array($grain, Dataset::GRAINS, true) ? $grain : 'year') : null;
-        };
         $rows = [];
         foreach ($this->rowFields as $item) {
-            $key = is_array($item) && is_string($item['field'] ?? null) ? $item['field'] : null;
-            if ($key === null || ! isset($dims[$key]) || isset($used[$key]) || count($rows) >= self::MAX_ROW_FIELDS) {
+            $clean = $this->cleanDimension($item, $dims, $dropped);
+            if ($clean === null || isset($used[$clean['field']]) || count($rows) >= self::MAX_ROW_FIELDS) {
                 $dropped = true;
 
                 continue;
             }
-            $rows[] = ['field' => $key, 'grain' => $grain($dims[$key], $item['grain'] ?? null)];
-            $used[$key] = true;
+            $rows[] = $clean;
+            $used[$clean['field']] = true;
         }
         $column = null;
         if ($this->columnField !== null) {
-            $key = is_string($this->columnField['field'] ?? null) ? $this->columnField['field'] : null;
-            if ($key === null || ! isset($dims[$key]) || isset($used[$key])) {
+            $clean = $this->cleanDimension($this->columnField, $dims, $dropped);
+            if ($clean === null || isset($used[$clean['field']])) {
                 $dropped = true;
             } else {
-                $column = ['field' => $key, 'grain' => $grain($dims[$key], $this->columnField['grain'] ?? null)];
+                $column = $clean;
             }
         }
-        $types = $this->valueTypes();
-        $fields = $this->valueFields();
         $values = [];
         foreach ($this->values as $item) {
             $type = is_array($item) && is_string($item['type'] ?? null) ? $item['type'] : null;
-            $field = is_array($item) && is_string($item['field'] ?? null) ? $item['field'] : null;
-            $needsField = in_array($type, ReportSpec::FIELD_MEASURES, true);
-            if (! in_array($type, $types, true) || ($needsField && ! isset($fields[$field])) || count($values) >= self::MAX_VALUES) {
+            $field = is_array($item) && is_string($item['field'] ?? null) && $item['field'] !== '' ? $item['field'] : null;
+            if ($type === null || ! in_array($type, $this->typesFor($field), true) || count($values) >= self::MAX_VALUES) {
                 $dropped = true;
 
                 continue;
             }
             $percent = $item['percent'] ?? null;
-            $percent = in_array($percent, ReportSpec::PERCENTS, true) && ReportItemEditor::percentable($type) ? $percent : null;
-            $values[] = ['type' => $type, 'field' => $needsField ? $field : null, 'percent' => $percent];
+            $percent = in_array($percent, ReportSpec::PERCENTS, true) && self::percentable($type) ? $percent : null;
+            $values[] = ['type' => $type, 'field' => $field, 'percent' => $percent];
         }
+        $this->conditions = $this->cleanConditions($this->conditions);
+        $this->chartType = in_array($this->chartType, self::CHART_TYPES, true) ? $this->chartType : 'bar';
         $this->rowFields = $rows;
         $this->columnField = $column;
         $this->values = $values;
@@ -363,19 +558,277 @@ class PivotWorkbench extends Component
      */
     private function spec(): ReportSpec
     {
-        $dim = fn (array $d) => array_filter(['field' => $d['field'], 'grain' => $d['grain']]);
+        return ReportSpec::fromArray([...$this->definition(), 'filters' => $this->querySpec()->filters])->validate($this->dataset());
+    }
+
+    /** The rows, columns, values and conditions as ReportSpec data (without the filters of the filter bar). */
+    private function definition(): array
+    {
         $measures = [];
         foreach (array_values($this->values) as $i => $v) {
             $measures[] = array_filter(['key' => 'm'.($i + 1), 'type' => $v['type'], 'field' => $v['field'], 'percent' => $v['percent']]);
         }
 
-        return ReportSpec::fromArray([
-            'rows' => isset($this->rowFields[0]) ? $dim($this->rowFields[0]) : null,
-            'subrows' => array_map($dim, array_slice($this->rowFields, 1)),
-            'columns' => $this->columnField === null ? null : $dim($this->columnField),
+        return array_filter([
+            'rows' => isset($this->rowFields[0]) ? self::specDimension($this->rowFields[0]) : null,
+            'subrows' => array_map(self::specDimension(...), array_slice($this->rowFields, 1)),
+            'columns' => $this->columnField === null ? null : self::specDimension($this->columnField),
             'measures' => $measures,
-            'filters' => $this->querySpec()->filters,
-        ])->validate($this->dataset());
+            'where' => $this->whereTree(),
+        ], fn ($v) => $v !== null && $v !== []);
+    }
+
+    // ---------------------------------------------------------------- W1: conditions with AND / OR
+
+    /** @return array<string, array{label: string, type: string, ops: list<string>, options: array<string, string>}> */
+    private function conditionFields(): array
+    {
+        return app(ReportItemEditor::class)->conditionFields($this->dataset());
+    }
+
+    /** @return array<string, string> the relations "has / has not" may test for this account */
+    private function conditionRelations(): array
+    {
+        return app(ReportItemEditor::class)->relations($this->account(), $this->dataset());
+    }
+
+    /** The conditions draft in its shape, with subjects the account may use only (anything else is dropped). */
+    private function cleanConditions(mixed $draft): array
+    {
+        $fields = $this->conditionFields();
+        $relations = null;
+        $groups = [];
+        foreach (array_slice(array_values(is_array($draft['groups'] ?? null) ? $draft['groups'] : []), 0, Conditions::MAX_GROUPS) as $group) {
+            $items = [];
+            foreach (array_slice(array_values(is_array($group['items'] ?? null) ? $group['items'] : []), 0, Conditions::MAX_ITEMS) as $item) {
+                $subject = is_array($item) && is_string($item['subject'] ?? null) ? $item['subject'] : '';
+                $op = is_string($item['op'] ?? null) ? $item['op'] : '';
+                if (str_starts_with($subject, '@')) {
+                    $relations ??= $this->conditionRelations();
+                    if (! isset($relations[substr($subject, 1)]) || ! in_array($op, Conditions::RELATION_OPS, true)) {
+                        continue;
+                    }
+                } elseif (! isset($fields[$subject]) || ! in_array($op, $fields[$subject]['ops'], true)) {
+                    continue;
+                }
+                $text = fn ($v) => is_scalar($v) ? mb_substr(trim((string) $v), 0, 40) : '';
+                $items[] = ['subject' => $subject, 'op' => $op,
+                    'values' => array_values(array_slice(array_map('strval', array_filter((array) ($item['values'] ?? []), 'is_scalar')), 0, QuerySpec::MAX_VALUES)),
+                    'from' => $text($item['from'] ?? ''), 'to' => $text($item['to'] ?? '')];
+            }
+            if ($items !== []) {
+                $groups[] = ['join' => ($group['join'] ?? 'and') === 'or' ? 'or' : 'and', 'items' => $items];
+            }
+        }
+
+        return ['join' => ($draft['join'] ?? 'and') === 'or' ? 'or' : 'and', 'groups' => $groups];
+    }
+
+    /** The complete conditions as a condition tree (null: none); a condition still waiting for its value is left out. */
+    private function whereTree(): ?array
+    {
+        $dataset = $this->dataset();
+        $groups = [];
+        foreach ($this->conditions['groups'] ?? [] as $group) {
+            $items = [];
+            foreach ($group['items'] ?? [] as $item) {
+                $subject = (string) ($item['subject'] ?? '');
+                $op = (string) ($item['op'] ?? '');
+                if (str_starts_with($subject, '@')) {
+                    $one = ['relation' => substr($subject, 1), 'op' => $op];
+                } else {
+                    $values = match ($op) {
+                        'in', 'not_in' => array_values((array) ($item['values'] ?? [])),
+                        'between' => [($item['from'] ?? '') === '' ? null : $item['from'], ($item['to'] ?? '') === '' ? null : $item['to']],
+                        'gt', 'lt' => ($item['from'] ?? '') === '' ? [] : [$item['from']],
+                        default => [],
+                    };
+                    $one = ['field' => $subject, 'op' => $op, 'values' => $values];
+                }
+                if (Conditions::errors($dataset, ['join' => 'and', 'groups' => [['join' => 'and', 'items' => [$one]]]]) === []) {
+                    $items[] = $one;
+                }
+            }
+            if ($items !== []) {
+                $groups[] = ['join' => $group['join'] === 'or' ? 'or' : 'and', 'items' => $items];
+            }
+        }
+
+        return $groups === [] ? null : ['join' => $this->conditions['join'] === 'or' ? 'or' : 'and', 'groups' => $groups];
+    }
+
+    /** "+ Group": a new group of conditions (the first condition is chosen in it). */
+    public function addConditionGroup(string $subject = ''): void
+    {
+        $this->settle();
+        if (count($this->conditions['groups']) >= Conditions::MAX_GROUPS) {
+            return;
+        }
+        $this->conditions['groups'][] = ['join' => 'and', 'items' => []];
+        if ($subject !== '') {
+            $this->addCondition(count($this->conditions['groups']) - 1, $subject);
+        }
+    }
+
+    public function addCondition(int $group, string $subject): void
+    {
+        if (! isset($this->conditions['groups'][$group]) || count($this->conditions['groups'][$group]['items']) >= Conditions::MAX_ITEMS) {
+            return;
+        }
+        $op = str_starts_with($subject, '@') ? 'has' : ($this->conditionFields()[$subject]['ops'][0] ?? '');
+        $this->conditions['groups'][$group]['items'][] = ['subject' => $subject, 'op' => $op, 'values' => [], 'from' => '', 'to' => ''];
+        $before = count($this->conditions['groups'][$group]['items']);
+        $this->settle();
+        if (count($this->conditions['groups'][$group]['items'] ?? []) < $before) {
+            $this->error = __('pivot.field_refused');
+        }
+    }
+
+    public function removeCondition(int $group, int $index): void
+    {
+        if (isset($this->conditions['groups'][$group]['items'][$index])) {
+            array_splice($this->conditions['groups'][$group]['items'], $index, 1);
+        }
+        $this->settle();
+    }
+
+    /** The join of one group (all / any of its conditions), or of the groups ($group -1). */
+    public function setConditionJoin(int $group, string $join): void
+    {
+        $join = $join === 'or' ? 'or' : 'and';
+        if ($group < 0) {
+            $this->conditions['join'] = $join;
+        } elseif (isset($this->conditions['groups'][$group])) {
+            $this->conditions['groups'][$group]['join'] = $join;
+        }
+    }
+
+    public function setConditionOp(int $group, int $index, string $op): void
+    {
+        if (isset($this->conditions['groups'][$group]['items'][$index])) {
+            $this->conditions['groups'][$group]['items'][$index]['op'] = $op;
+            $this->settle();
+        }
+    }
+
+    public function toggleConditionValue(int $group, int $index, string $value): void
+    {
+        if (! isset($this->conditions['groups'][$group]['items'][$index])) {
+            return;
+        }
+        $values = $this->conditions['groups'][$group]['items'][$index]['values'];
+        $this->conditions['groups'][$group]['items'][$index]['values'] = in_array($value, $values, true)
+            ? array_values(array_diff($values, [$value])) : [...$values, $value];
+        $this->settle();
+    }
+
+    /** A range (between), or one bound (more than / less than: $from). */
+    public function setConditionRange(int $group, int $index, string $from = '', string $to = ''): void
+    {
+        if (isset($this->conditions['groups'][$group]['items'][$index])) {
+            $this->conditions['groups'][$group]['items'][$index]['from'] = $from;
+            $this->conditions['groups'][$group]['items'][$index]['to'] = $to;
+            $this->settle();
+        }
+    }
+
+    // ---------------------------------------------------------------- W1: groups and ranges of a row or the column
+
+    /** @return array<string, mixed>|null the row (box "rows", its index) or the column ("columns") */
+    private function &dimensionAt(string $box, int $index): ?array
+    {
+        $none = null;
+        if ($box === 'rows' && isset($this->rowFields[$index])) {
+            return $this->rowFields[$index];
+        }
+        if ($box === 'columns' && $this->columnField !== null) {
+            return $this->columnField;
+        }
+
+        return $none;
+    }
+
+    /** The limits of a number's ranges as typed: "18, 30, 60" (Arabic digits and commas too). */
+    public function setBands(string $box, int $index, string $limits): void
+    {
+        $this->settle();
+        $this->error = null;
+        $dim = &$this->dimensionAt($box, $index);
+        if ($dim === null || ! isset($dim['bands'])) {
+            return;
+        }
+        $limits = strtr($limits, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9', '٫' => '.', '،' => ',', '؛' => ',']);
+        $numbers = [];
+        foreach (preg_split('/[\s,;]+/u', $limits, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+            if (! is_numeric($part) || abs((float) $part) > 1e12) {
+                $this->error = __('pivot.bands_invalid');
+
+                return;
+            }
+            $numbers[] = (float) $part;
+        }
+        $dim['bands'] = $numbers === [] ? $this->defaultBands($dim['field']) : self::bandsFrom($numbers);
+        $this->settle(true);
+    }
+
+    /** A named group of values of an option field ("New" = new + approved): the values leave any other group. */
+    public function addGroup(string $box, int $index, string $label, array $values): void
+    {
+        $this->settle();
+        $this->error = null;
+        $dim = &$this->dimensionAt($box, $index);
+        $options = $dim === null ? [] : app(ReportItemEditor::class)->fieldOptions($this->dataset(), $dim['field']);
+        $values = array_values(array_unique(array_filter(array_map('strval', array_filter($values, 'is_scalar')), fn ($v) => array_key_exists($v, $options))));
+        $label = trim($label);
+        if ($dim === null || $options === [] || $values === []) {
+            return;
+        }
+        if (ReportSpec::labelError($label) !== null || in_array($label, array_column($dim['groups'] ?? [], 'label'), true)) {
+            $this->error = __('pivot.group_label_invalid');
+
+            return;
+        }
+        if (count($dim['groups'] ?? []) >= ReportSpec::MAX_GROUPS) {
+            return;
+        }
+        $groups = [];
+        foreach ($dim['groups'] ?? [] as $group) {
+            $left = array_values(array_diff(array_map('strval', $group['values']), $values));
+            if ($left !== []) {
+                $groups[] = ['label' => $group['label'], 'values' => $left];
+            }
+        }
+        $groups[] = ['label' => $label, 'values' => $values];
+        $dim['groups'] = $groups;
+        $this->settle(true);
+    }
+
+    public function removeGroup(string $box, int $index, int $group): void
+    {
+        $this->settle();
+        $dim = &$this->dimensionAt($box, $index);
+        if ($dim !== null && isset($dim['groups'][$group])) {
+            array_splice($dim['groups'], $group, 1);
+            if ($dim['groups'] === []) {
+                unset($dim['groups']);
+            }
+        }
+        $this->settle();
+    }
+
+    /** Show or leave out the rows where the field is not recorded. */
+    public function toggleEmpty(string $box, int $index): void
+    {
+        $this->settle();
+        $dim = &$this->dimensionAt($box, $index);
+        if ($dim !== null) {
+            if (($dim['empty'] ?? null) === 'exclude') {
+                unset($dim['empty']);
+            } else {
+                $dim['empty'] = 'exclude';
+            }
+        }
+        $this->settle();
     }
 
     // ---------------------------------------------------------------- the panel
@@ -395,6 +848,8 @@ class PivotWorkbench extends Component
         $this->activeViewId = null;
         $this->viewNotice = null;
         $this->showChart = false;
+        $this->chartType = 'bar';
+        $this->conditions = ['join' => 'and', 'groups' => []];
         $this->defaults();
         $this->applyDefaultView();
     }
@@ -405,7 +860,7 @@ class PivotWorkbench extends Component
         $this->settle();
         $this->error = null;
         if ($box === 'values') {
-            $this->addValue($type !== '' ? $type : 'sum', $key);
+            $this->addValue($type, $key);
 
             return;
         }
@@ -415,7 +870,7 @@ class PivotWorkbench extends Component
 
             return;
         }
-        $item = ['field' => $key, 'grain' => $dims[$key]['date'] ? 'year' : null];
+        $item = $this->newDimension($key, $dims[$key]);
         $this->takeOut($key);
         if ($box === 'rows') {
             if (count($this->rowFields) >= self::MAX_ROW_FIELDS) {
@@ -434,13 +889,20 @@ class PivotWorkbench extends Component
         $this->settle();
     }
 
-    /** A value: a type of the source, with a number or money field for sum, average, smallest and largest. */
+    /**
+     * A value: a count of the source (no field), or a statistic of a field: a number or money field takes sum, average, median, smallest,
+     * largest and the counts of recorded / not recorded, any other usable field the two counts. With a field and no type: the sum of a
+     * number, else the count of recorded rows.
+     */
     public function addValue(string $type, string $field = ''): void
     {
         $this->settle();
         $this->error = null;
-        $needsField = in_array($type, ReportSpec::FIELD_MEASURES, true);
-        if (! in_array($type, $this->valueTypes(), true) || ($needsField && ! isset($this->valueFields()[$field]))) {
+        $field = $field === '' || in_array($type, $this->countTypes(), true) ? null : $field;
+        if ($type === '' && $field !== null) {
+            $type = isset($this->valueFields()[$field]) ? 'sum' : 'filled';
+        }
+        if (! in_array($type, $this->typesFor($field), true)) {
             $this->error = __('pivot.field_refused');
 
             return;
@@ -450,7 +912,7 @@ class PivotWorkbench extends Component
 
             return;
         }
-        $this->values[] = ['type' => $type, 'field' => $needsField ? $field : null, 'percent' => null];
+        $this->values[] = ['type' => $type, 'field' => $field, 'percent' => null];
     }
 
     /** A value's place among the values (the arrow buttons of its chip). */
@@ -544,11 +1006,7 @@ class PivotWorkbench extends Component
     public function setValueType(int $index, string $type): void
     {
         $this->settle();
-        if (! isset($this->values[$index]) || ! in_array($type, $this->valueTypes(), true)) {
-            return;
-        }
-        $hasField = $this->values[$index]['field'] !== null;
-        if ($hasField !== in_array($type, ReportSpec::FIELD_MEASURES, true)) {
+        if (! isset($this->values[$index]) || ! in_array($type, $this->typesFor($this->values[$index]['field']), true)) {
             return;
         }
         $this->values[$index]['type'] = $type;
@@ -582,11 +1040,22 @@ class PivotWorkbench extends Component
         $this->showChart = ! $this->showChart;
     }
 
+    /** The chart's kind (it also shows the chart). */
+    public function setChartType(string $type): void
+    {
+        if (in_array($type, self::CHART_TYPES, true)) {
+            $this->chartType = $type;
+            $this->showChart = true;
+        }
+    }
+
     public function resetAnalysis(): void
     {
         $this->clearFilters();
         $this->defaults();
+        $this->conditions = ['join' => 'and', 'groups' => []];
         $this->showChart = false;
+        $this->chartType = 'bar';
         $this->activeViewId = null;
     }
 
@@ -637,8 +1106,20 @@ class PivotWorkbench extends Component
     public function drill(?string $row = null, ?string $col = null, ?string $currency = null): void
     {
         $this->settle();
+        if (! $this->drillable()) {
+            return;
+        }
         $dataset = $this->dataset();
         $add = [];
+        $constraint = function (array $dim, string $key) use ($dataset): array {
+            if (preg_match('/\A#g:(\d+)\z/', $key, $m) === 1) {
+                $group = $dim['groups'][(int) $m[1]] ?? throw new \InvalidArgumentException('unknown group');
+
+                return ['op' => 'in', 'values' => array_map('strval', $group['values'])];
+            }
+
+            return ReportDrill::constraint($dataset, $dim['field'], $dim['grain'], $key);
+        };
         try {
             if ($row !== null) {
                 $parts = explode(ReportTable::SEPARATOR, $row);
@@ -646,11 +1127,11 @@ class PivotWorkbench extends Component
                     return;
                 }
                 foreach ($parts as $i => $part) {
-                    $add[$this->rowFields[$i]['field']] = ReportDrill::constraint($dataset, $this->rowFields[$i]['field'], $this->rowFields[$i]['grain'], $part);
+                    $add[$this->rowFields[$i]['field']] = $constraint($this->rowFields[$i], $part);
                 }
             }
             if ($col !== null && $this->columnField !== null) {
-                $add[$this->columnField['field']] = ReportDrill::constraint($dataset, $this->columnField['field'], $this->columnField['grain'], $col);
+                $add[$this->columnField['field']] = $constraint($this->columnField, $col);
             }
         } catch (Throwable) {
             return; // a malformed date key from a tampered request
@@ -692,6 +1173,21 @@ class PivotWorkbench extends Component
             $query['h'] = $token;
         }
         $this->redirect(route('explore.index', array_filter($query, fn ($v) => $v !== [])));
+    }
+
+    /**
+     * Whether a number can open its records: not with ranges (a range is not a list filter), not with AND / OR conditions and not when
+     * "not set" rows are left out (the list would show other rows than the number counts).
+     */
+    private function drillable(): bool
+    {
+        foreach ([...$this->rowFields, ...($this->columnField === null ? [] : [$this->columnField])] as $dim) {
+            if (isset($dim['bands']) || ($dim['empty'] ?? null) === 'exclude') {
+                return false;
+            }
+        }
+
+        return $this->whereTree() === null;
     }
 
     public function canExport(): bool
@@ -749,24 +1245,13 @@ class PivotWorkbench extends Component
         if (trim($this->search) !== '') {
             $notes[] = __('reports_page.question_dropped');
         }
-        $dim = fn (array $d) => array_filter(['field' => $d['field'], 'grain' => $d['grain']]);
         $label = fn (string $key) => $dataset->field($key)?->label() ?? $key;
         $first = $this->values[0];
         $measure = __('report_builder.measure_'.$first['type']).($first['field'] !== null ? ' · '.$label($first['field']) : '');
         $title = mb_substr(__('reports_page.question_title', ['measure' => $measure, 'rows' => $label($this->rowFields[0]['field'])])
             .($this->columnField !== null ? ' · '.$label($this->columnField['field']) : ''), 0, ReportDefinition::MAX_TITLE);
-        $measures = [];
-        foreach ($this->values as $i => $v) {
-            $measures[] = array_filter(['key' => 'm'.($i + 1), 'type' => $v['type'], 'field' => $v['field'], 'percent' => $v['percent']]);
-        }
-        $item = ['type' => 'table', 'title' => $title, 'data' => array_filter([
-            'source' => $this->source,
-            'rows' => $dim($this->rowFields[0]),
-            'subrows' => count($this->rowFields) > 1 ? array_map($dim, array_slice($this->rowFields, 1)) : null,
-            'columns' => $this->columnField === null ? null : $dim($this->columnField),
-            'measures' => $measures,
-            'filters' => $filters === [] ? null : $filters,
-        ], fn ($v) => $v !== null)];
+        // The rows (with their groups and ranges), columns, values and AND / OR conditions as they are; the filters checked above.
+        $item = ['type' => 'table', 'title' => $title, 'data' => ['source' => $this->source, ...$this->definition(), ...($filters === [] ? [] : ['filters' => $filters])]];
         try {
             app(ReportDefinition::class)->validate([['type' => 'page', 'title' => $dataset->label(), 'items' => [$item]]]);
         } catch (ValidationException) {
@@ -828,14 +1313,32 @@ class PivotWorkbench extends Component
         $listBar = $this->listBar((int) $this->filteredQuery()->toBase()->reorder()->count());
         $listBar['filter_bar']['views'] = null; // the saved analyses have their own row
         $types = $this->valueTypes();
+        $countable = $this->countableFields();
+        $fieldOptions = [];
+        foreach ([...$this->rowFields, ...($this->columnField === null ? [] : [$this->columnField])] as $d) {
+            if ($dims[$d['field']]['options'] ?? false) {
+                $fieldOptions[$d['field']] = app(ReportItemEditor::class)->fieldOptions($dataset, $d['field']);
+            }
+        }
+        $conditionFields = $this->conditionFields();
+        foreach ($this->conditions['groups'] as $group) {
+            foreach ($group['items'] as $item) {
+                // An option field's values are listed only for the conditions using it (they may be long lists).
+                if (isset($conditionFields[$item['subject']]) && $conditionFields[$item['subject']]['options'] !== []) {
+                    $fieldOptions[$item['subject']] ??= $conditionFields[$item['subject']]['options'];
+                }
+            }
+        }
 
         return view('livewire.pivot-workbench', [
             'dataset' => $dataset,
             'sources' => array_map(fn (Dataset $d) => $d->label(), $this->sources()),
             'dims' => $dims,
             'valueFields' => $this->valueFields(),
-            'countTypes' => array_values(array_diff($types, ReportSpec::FIELD_MEASURES)),
-            'fieldTypes' => array_values(array_intersect($types, ReportSpec::FIELD_MEASURES)),
+            'otherFields' => array_diff_key($countable, $this->valueFields()),
+            'fieldLabels' => $countable,
+            'countTypes' => $this->countTypes(),
+            'typesOf' => fn (?string $field) => $this->typesFor($field),
             'table' => $table,
             'slices' => $slices,
             'levels' => array_map(fn (array $r) => $dims[$r['field']]['label'] ?? $r['field'], $this->rowFields),
@@ -846,7 +1349,11 @@ class PivotWorkbench extends Component
             'filterBar' => $this->filterBar(),
             'canExport' => $this->canExport(),
             'reportMenu' => ExplorePage::reportMenuFor($this->account()),
-            'percentable' => array_map(fn ($t) => ReportItemEditor::percentable($t), array_combine($types, $types)),
+            'percentable' => array_map(fn ($t) => self::percentable($t), array_combine($types, $types)),
+            'fieldOptions' => $fieldOptions,
+            'conditionFields' => array_map(fn (array $f) => array_diff_key($f, ['options' => 1]), $conditionFields),
+            'conditionRelations' => $this->conditionRelations(),
+            'drillable' => $this->drillable(),
         ]);
     }
 }

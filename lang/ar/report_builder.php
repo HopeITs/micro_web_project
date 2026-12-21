@@ -21,6 +21,7 @@ return [
     'chart_table' => 'جدول بديل للرسم',
     // X6.3 R1: statistical report measures, bands and fields.
     'measure_persons' => 'عدد المستفيدين (دون تكرار)', 'measure_families' => 'عدد العائلات (دون تكرار)',
+    'measure_median' => 'الوسيط (القيمة الوسطى)', 'measure_filled' => 'عدد المسجَّل', 'measure_empty' => 'عدد غير المسجَّل',
     'percent_row' => 'النسبة من الصف %', 'percent_column' => 'النسبة من العمود %', 'percent_total' => 'النسبة من الإجمالي %',
     'band_range' => 'من :from إلى أقل من :to', 'band_from' => ':from فأكثر', 'band_under' => 'أقل من :to', 'band_outside' => 'خارج الفئات',
     'field_owner_years' => 'عمر المتقدم (سنوات)',

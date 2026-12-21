@@ -143,7 +143,7 @@ final class ReportTable
     {
         return array_map(fn (array $m) => [
             'key' => $m['key'], 'label' => $this->measureLabel($m), 'type' => $m['type'], 'percent' => $this->percentKind($m),
-            'money' => $m['field'] !== null && $this->dataset->field($m['field'])?->type === 'money',
+            'money' => $m['field'] !== null && ! in_array($m['type'], ReportSpec::VALUE_COUNTS, true) && $this->dataset->field($m['field'])?->type === 'money',
         ], $this->measures);
     }
 

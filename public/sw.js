@@ -10,7 +10,7 @@
  * (the data is in the phone's own storage), so it is answered network first and kept in mp-offline-pages-v1
  * to open with no connection. Never cached: the session, pack and forms answers of the offline area, or any POST.
  */
-const VERSION = 'mp-shell-v3';
+const VERSION = 'mp-shell-v5';
 // The offline visits page and its files are stored by resources/js/offline/visits.js under this name; kept across versions.
 const PAGE_CACHE = 'mp-offline-pages-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -18,7 +18,7 @@ const SCOPE = new URL(self.registration.scope);
 const OFFLINE_PAGE_PATHS = ['ar/offline/visits', 'en/offline/visits'].map((path) => new URL(path, SCOPE).pathname);
 const OFFLINE_URL = new URL('offline.html', SCOPE).href;
 const PRECACHE = [OFFLINE_URL];
-const SHELL_PATHS = ['build/', 'assets/fonts/', 'assets/brand/', 'icons/'].map((path) => new URL(path, SCOPE).pathname);
+const SHELL_PATHS = ['build/', 'assets/fonts/', 'assets/brand/'].map((path) => new URL(path, SCOPE).pathname);
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));

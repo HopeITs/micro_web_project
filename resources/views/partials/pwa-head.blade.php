@@ -6,6 +6,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{ __('hc.brand') }}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
-<link rel="icon" href="{{ asset('icons/icon.svg') }}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ asset('assets/brand/app/apple-touch-icon.png') }}?v=2">
+<link rel="icon" href="{{ asset('assets/brand/app/favicon.svg') }}?v=2" type="image/svg+xml">
 <meta name="mp-service-worker" content="{{ asset('sw.js') }}">

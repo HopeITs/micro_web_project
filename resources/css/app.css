@@ -6,9 +6,13 @@
  * One brand red (#BE1F24, user decision 19 Nov 2026), Somar Sans, warm neutrals. Every colour is a
  * token; dark mode redefines the tokens only. Logical properties everywhere so RTL and LTR share rules.
  */
-@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-Regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SOMARSANS-MEDIUM.OTF') format('opentype'); font-weight: 500; font-display: swap; }
-@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SOMARSANS-BOLD.OTF') format('opentype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-Light.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-ExtraBold.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'Somar Sans'; src: url('/assets/fonts/SomarSans-Black.woff2') format('woff2'); font-weight: 900; font-display: swap; }
 
 @theme {
     --font-sans: 'Somar Sans', 'Segoe UI', Tahoma, Arial, sans-serif;
@@ -80,7 +84,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .hc-header-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 4px; }
 .hc-sidebar { position: fixed; inset-block: var(--header-h) 0; inset-inline-start: 0; width: var(--sidebar-w); background: var(--surface); border-inline-end: 1px solid var(--line); padding: 16px 12px; overflow-y: auto; z-index: 30; display: flex; flex-direction: column; gap: 4px; transition: transform .2s ease; }
-.hc-nav-group { font-size: .72rem; font-weight: 700; color: var(--muted); letter-spacing: .04em; padding: 14px 12px 6px; }
+.hc-nav-group { font-size: .75rem; font-weight: 700; color: var(--muted); letter-spacing: .04em; padding: 14px 12px 6px; }
 .hc-nav-link { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--ink-2); font-weight: 500; }
 .hc-nav-link svg { flex: 0 0 20px; color: var(--muted); }
 .hc-nav-link:hover { background: var(--surface-2); color: var(--ink); }
@@ -133,8 +137,8 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-btn-sm { min-height: 34px; padding: 4px 12px; font-size: .85rem; }
 .hc-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--ink-2); cursor: pointer; position: relative; }
 .hc-icon-btn:hover { background: var(--surface-2); color: var(--ink); }
-.hc-icon-btn .dot { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--brand); color: #fff; font-size: .68rem; font-weight: 700; display: grid; place-items: center; }
-.hc-icon-btn .hc-badge-dot { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--brand, #BE1F24); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.hc-icon-btn .dot { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--brand); color: #fff; font-size: .75rem; font-weight: 700; display: grid; place-items: center; }
+.hc-icon-btn .hc-badge-dot { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--brand, #BE1F24); color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 
 .hc-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .hc-label { font-size: .88rem; font-weight: 700; color: var(--ink-2); }
@@ -192,7 +196,7 @@ h3 { font-size: 1rem; font-weight: 700; }
     .hc-table.stack thead { display: none; }
     .hc-table.stack tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; padding: 12px 16px; border-block-end: 1px solid var(--line); }
     .hc-table.stack td { border: 0; padding: 0; min-width: 0; overflow-wrap: anywhere; }
-    .hc-table.stack td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--muted); font-weight: 700; }
+    .hc-table.stack td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--muted); font-weight: 700; }
     .hc-table.stack td.full { grid-column: 1 / -1; }
 }
 .hc-empty { text-align: center; padding: 48px 20px; color: var(--muted); }
@@ -259,7 +263,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 /* Table numbers and dates never wrap; sidebar labels stay on one line. */
 .hc-table td.num, .hc-table th.num, .hc-table td .hc-pnum { white-space: nowrap; }
 .hc-nav-link > span:not(.soon) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hc-nav-link .soon { flex: none; font-size: .65rem; padding: 0 6px; }
+.hc-nav-link .soon { flex: none; font-size: .75rem; padding: 0 6px; }
 
 /* Official logos (Micro Projects and Hope Center SVGs from hcsyria.org). Both are #BE1F24 artwork:
    kept as is on light surfaces, turned white on the red panel and in dark mode. */
@@ -301,7 +305,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-stage-label { font-size: .85rem; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
 .hc-stage.is-done .hc-stage-label { color: var(--ink-2); }
 .hc-stage.is-here .hc-stage-label { color: var(--ink); font-weight: 700; }
-.hc-stage-tag { font-size: .72rem; font-weight: 700; padding: 0 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+.hc-stage-tag { font-size: .75rem; font-weight: 700; padding: 0 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
 .hc-stage-tag.hc-tone-ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
 .hc-stage-tag.hc-tone-warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .hc-stage-tag.hc-tone-info { background: var(--info-soft); color: var(--info); border-color: transparent; }
@@ -314,7 +318,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .hc-next.is-late { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 30%, transparent); }
 .hc-next p { margin: 0; }
-.hc-next-eyebrow { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.hc-next-eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .hc-next-title { font-weight: 700; font-size: 1.02rem; }
 .hc-next-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: var(--muted); font-size: .85rem; }
 .hc-next-meta > span, .hc-next-meta { align-items: center; }
@@ -343,7 +347,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 /* ------------------------------------------------------------------ F3 Ctrl+K search */
 .hc-cmdk-root { display: contents; }
 .hc-icon-btn:focus-visible { outline: none; box-shadow: var(--focus); }
-.hc-cmdk kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.hc-cmdk kbd { font: inherit; font-size: .75rem; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
 .hc-cmdk-backdrop { position: fixed; inset: 0; z-index: 70; background: rgb(20 19 21 / .45); }
 .hc-cmdk { position: fixed; z-index: 71; inset-block-start: 10vh; inset-inline: 0; margin-inline: auto; width: min(640px, calc(100vw - 32px)); max-height: 76vh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .hc-cmdk-field { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-block-end: 1px solid var(--line); color: var(--muted); }
@@ -352,7 +356,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-cmdk-busy { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); border-block-start-color: var(--brand); animation: hc-spin .7s linear infinite; }
 @keyframes hc-spin { to { transform: rotate(360deg); } }
 .hc-cmdk-list { overflow-y: auto; padding: 6px 8px 10px; }
-.hc-cmdk-label { margin: 10px 8px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .03em; color: var(--muted); }
+.hc-cmdk-label { margin: 10px 8px 4px; font-size: .75rem; font-weight: 700; letter-spacing: .03em; color: var(--muted); }
 .hc-cmdk-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
 .hc-cmdk-item:hover, .hc-cmdk-item.is-active { background: var(--surface-2); }
 .hc-cmdk-item.is-active { background: var(--brand-soft); color: var(--ink); }
@@ -459,7 +463,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-view-chip span:not(.hc-view-tag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hc-view-chip:hover { border-color: var(--brand); }
 .hc-view-chip.is-active { border-color: var(--brand); background: var(--brand); color: #fff; }
-.hc-view-tag { font-size: .72rem; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 15%, transparent); }
+.hc-view-tag { font-size: .75rem; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 15%, transparent); }
 .hc-view-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .hc-view-form .hc-field { flex: 1 1 200px; display: grid; gap: 4px; }
 .hc-view-form .hc-hint { flex-basis: 100%; }
@@ -487,7 +491,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 .hc-sort:hover, .hc-sort.is-sorted { color: var(--ink); }
 .hc-sort-ind { font-size: .7rem; opacity: .55; }
 .hc-sort.is-sorted .hc-sort-ind { opacity: 1; color: var(--brand); }
-.hc-sort-pri { font-size: .65rem; color: var(--brand); }
+.hc-sort-pri { font-size: .75rem; color: var(--brand); }
 .hc-per-page { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
 .hc-per-page .hc-select { width: auto; min-height: 34px; padding: 4px 8px; }
 
@@ -526,6 +530,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/strength.css';
 @import './modules/motion.css';
 @import './modules/restored-items.css';
+@import './modules/touch.css';
 
 /* Finance page: header strip, summary, sectioned loan form; every block wraps by available width, no fixed columns. */
 .hc-fin-head { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }

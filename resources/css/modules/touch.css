@@ -1,0 +1,39 @@
+/* Hope Center fit (19 Dec 2026): touch targets of at least 44px.
+ * Loaded last. On a touch screen every control reaches 44px; with a mouse the dense desktop sizes stay,
+ * except the main buttons, fields and navigation rows, which are 44px everywhere. */
+.hc-btn, .hc-input, .hc-select, .hc-textarea, .hc-nav-link { min-height: 44px; }
+.hc-icon-btn { width: 44px; height: 44px; }
+.hc-nav-section > .hc-nav-group, .hc-brand { min-height: 44px; }
+.hc-brand { min-width: 44px; }
+.hc-password-toggle { height: 44px; width: 44px; }
+
+@media (pointer: coarse) {
+    .hc-btn, .hc-btn-sm, .hc-chip, .hc-filter-chip, .hc-view-chip, .hc-hub-tab, .hc-choice label,
+    .hc-dropdown a, .hc-dropdown button, .hc-filter-option, .hc-filter-ops .hc-chip, .hc-city-check,
+    .hc-all-check, .hc-all-options label, .hc-guided-step, .hc-pj-more > summary, .hc-pj-recent .hc-chip,
+    .hc-summary-bar .hc-chip, .hc-data-bar .hc-btn, .hc-data-bar .hc-column-picker > .hc-chip,
+    .hc-data-actions .hc-btn, .hc-data-bar .hc-density-toggle, .hc-column-list li,
+    .hc-per-page .hc-select, .hc-ts .hc-input, .hc-ts .hc-select, .hc-all-years .hc-input,
+    .ins-link, .ins-switch, .ins-city, .ins-chip-main, .ins-add-button, .ins-clear, .ins-seg button,
+    .ins-find, .ins-find input, .ins-options label, .ins-presets button, .ins-report, .ins-menu-group button,
+    .ins-control .hc-select, .rpb .hc-btn-sm, .rpb .hc-chip, .rpb-menu > button, .rpb-year, .rpb-nav a,
+    .rpb-seg button, .rpb-sentence .hc-select, .rpb-more > summary, .rpb-add-toggle, .rp-check,
+    .hc-pj-contact li, .hc-pj-needs li, .hc-pj-attention li, .hc-pj-needs-form .hc-check,
+    .hc-table th .hc-sort, .hc-cmdk-input { min-height: 44px !important; }
+
+    .hc-icon-btn, .hc-password-toggle, .hc-follow-tick, .hc-desk-controls button, .hc-picked-remove,
+    .hc-pj-copy button, .fam-copy, .ins-chip-x, .ins-pop-close, .ins-term-box button, .ins-row-filter,
+    .rpb-icon, .rp-mini, .rpb-tb > button, .rpb-tb .rpb-icon, .hc-column-list .hc-column-move button {
+        min-width: 44px !important; min-height: 44px !important;
+    }
+}
+
+/* Numbers in report tables are links: on a touch screen they get a full-size target. */
+@media (pointer: coarse) {
+    .row-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+    .hc-input, .hc-select, .hc-textarea, .hc-plan-tab { min-height: 44px !important; }
+    .hc-btn-ghost.hc-btn-sm { min-width: 44px !important; }
+}

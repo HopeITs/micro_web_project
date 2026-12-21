@@ -35,7 +35,7 @@
     <If "%{REQUEST_URI} =~ m#^/build/assets/#">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </If>
-    <If "%{REQUEST_URI} =~ m#^/(assets/(fonts|brand)|icons)/#">
+    <If "%{REQUEST_URI} =~ m#^/(assets/(fonts|brand))/#">
         Header set Cache-Control "public, max-age=2592000"
     </If>
 </IfModule>

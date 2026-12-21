@@ -13,11 +13,11 @@
 .hc-agenda-day.is-today .hc-agenda-date { background: var(--brand); color: #fff; border-radius: 999px; }
 .hc-agenda-day.is-picked { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .hc-agenda-date { align-self: flex-start; min-width: 22px; padding: 0 5px; font-size: .8rem; font-weight: 700; text-align: center; }
-.hc-agenda-chip { display: block; font-size: .72rem; line-height: 1.3; padding: 1px 5px; border-radius: 5px; background: var(--info-soft, var(--surface-2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-agenda-chip { display: block; font-size: .75rem; line-height: 1.3; padding: 1px 5px; border-radius: 5px; background: var(--info-soft, var(--surface-2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hc-agenda-chip.is-done { background: var(--ok-soft); }
 .hc-agenda-chip.is-delayed, .hc-agenda-chip.is-in_progress { background: var(--warn-soft, var(--surface-2)); }
 .hc-agenda-chip.is-canceled { text-decoration: line-through; opacity: .6; }
-.hc-agenda-more { font-size: .72rem; color: var(--muted); }
+.hc-agenda-more { font-size: .75rem; color: var(--muted); }
 .hc-agenda-dot { display: none; position: absolute; inset-block-end: 4px; inset-inline-end: 4px; min-width: 18px; padding: 0 4px; border-radius: 999px; background: var(--brand); color: #fff; font-size: .7rem; text-align: center; }
 .hc-agenda-list { list-style: none; margin: 0; padding: 0; }
 .hc-agenda-list li { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 0; border-block-end: 1px solid var(--line); }
@@ -41,7 +41,7 @@
 .hc-person.is-on .hc-person-avatar { background: var(--brand); color: #fff; }
 .hc-person-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .hc-person-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hc-person-role { font-size: .74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-person-role { font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hc-person-role:empty { display: none; }
 .hc-person-check { flex: none; color: var(--brand); }
 /* The project picker: search results and suggestions, then the chosen file. */
@@ -75,7 +75,7 @@
 @media (max-width: 640px) {
     .hc-agenda-month { padding: 6px; }
     .hc-agenda-row { gap: 2px; }
-    .hc-agenda-weekdays span { font-size: .62rem; }
+    .hc-agenda-weekdays span { font-size: .75rem; }
     .hc-agenda-day { min-height: 46px; padding: 3px; }
     .hc-agenda-chip, .hc-agenda-more { display: none; }
     .hc-agenda-dot { display: block; }

@@ -50,7 +50,7 @@ document.addEventListener('alpine:init', () => {
 document.addEventListener('alpine:init', () => {
     let loading = null;
     const loadChart = () => (loading ??= import('chart.js/auto').then((module) => module.default ?? module.Chart));
-    const FALLBACK = ['#2a63b8', '#d2690a', '#1d8a52', '#8a46b0', '#0f8fa3', '#be1f24', '#8f7500', '#5d6572'];
+    const FALLBACK = ['#023d55', '#f99e1e', '#3ba5af', '#be1f24', '#6b4e9b', '#1d7a43', '#c79a00', '#939598'];
     const POINTS = ['circle', 'rect', 'triangle', 'rectRot', 'star', 'cross', 'crossRot', 'rectRounded'];
     const charts = new WeakMap(); // Chart instances stay outside Alpine's reactive state (a proxied chart recurses forever)
     const looks = new WeakMap(); // per canvas: the colours and number format of the last draw, for the value labels
@@ -110,39 +110,31 @@ document.addEventListener('alpine:init', () => {
             const neutral = palette[palette.length - 1];
             const muted = css('--muted', '#6b7079');
             const line = css('--line', '#e7e9ee');
-            // X4 "Soft & airy": a colour fading to a lighter tint along the value axis (bars), or to nothing (line areas).
+            // Flat colours only (Hope Center identity); `tint` serves the faint grid lines.
             const tint = (hex, alpha) => {
                 const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
                 if (!m) return hex;
                 const n = parseInt(m[1], 16);
                 return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
             };
-            const fade = (color, from, to, area) => (context) => {
-                const { chart } = context;
-                const box = chart.chartArea;
-                if (!box) return tint(color, from);
-                const g = area || !horizontal
-                    ? chart.ctx.createLinearGradient(0, box.bottom, 0, box.top)
-                    : chart.ctx.createLinearGradient(rtl ? box.right : box.left, 0, rtl ? box.left : box.right, 0);
-                g.addColorStop(0, tint(color, from));
-                g.addColorStop(1, tint(color, to));
-                return g;
-            };
             const single = cfg.datasets.length === 1;
+            // A chart of project states draws each mark in the state's own hue, the same as its chip.
+            const hues = single && cfg.colors?.length ? cfg.colors.map((tone) => (tone ? css(`--c-${tone}`, neutral) : neutral)) : null;
             const datasets = cfg.datasets.map((set, i) => {
-                const color = other === 'series' && i === cfg.datasets.length - 1 ? neutral : palette[i % palette.length];
+                const color = other === 'series' && i === cfg.datasets.length - 1 ? neutral : (set.tone ? css(`--c-${set.tone}`, neutral) : palette[i % palette.length]);
                 if (pie) {
-                    const slice = (j) => (other === 'slice' && j === cfg.labels.length - 1 ? neutral : palette[j % palette.length]);
+                    const slice = (j) => (other === 'slice' && j === cfg.labels.length - 1 ? neutral : (hues ? hues[j] : palette[j % palette.length]));
                     return { label: set.label, data: set.data, backgroundColor: cfg.labels.map((_, j) => slice(j)), hoverBackgroundColor: cfg.labels.map((_, j) => slice(j)), borderColor: surface, borderWidth: 3, borderRadius: kind === 'doughnut' ? 6 : 0, hoverOffset: 6, spacing: kind === 'doughnut' ? 1 : 0 };
                 }
                 if (kind === 'line') {
-                    return { label: set.label, data: set.data, borderColor: color, backgroundColor: single ? fade(color, 0, 0.22, true) : tint(color, 0.06), fill: single ? 'origin' : false,
+                    return { label: set.label, data: set.data, borderColor: color, backgroundColor: color, fill: false,
+                        borderDash: i % 2 ? [6, 4] : [],
                         tension: 0.35, borderWidth: 2.5, pointStyle: POINTS[i % POINTS.length], pointRadius: cfg.labels.length > 24 ? 0 : 3.5, pointHoverRadius: 6,
                         pointBackgroundColor: surface, pointBorderColor: color, pointBorderWidth: 2, spanGaps: false };
                 }
                 const stacked = cfg.type === 'stacked';
-                return { label: set.label, data: set.data, backgroundColor: stacked ? color : fade(color, 0.55, 1), hoverBackgroundColor: color,
-                    borderColor: stacked ? surface : color, borderWidth: stacked ? 1 : 0, borderRadius: stacked ? 4 : 8, borderSkipped: stacked ? 'start' : false,
+                return { label: set.label, data: set.data, backgroundColor: hues ?? color, hoverBackgroundColor: hues ?? color,
+                    borderColor: stacked ? surface : (hues ?? color), borderWidth: stacked ? 1 : 0, borderRadius: stacked ? 4 : 8, borderSkipped: stacked ? 'start' : false,
                     maxBarThickness: 44, categoryPercentage: 0.72, barPercentage: 0.86 };
             });
 

@@ -11,7 +11,7 @@ use Livewire\Component;
 
 /**
  * The national number check page (M4.4). The number is typed or taken from a person page (`?person=<id>`, an internal id, so the
- * number itself never appears in a link) and checked in every city and in DISC/F2F.
+ * number itself never appears in a link) and checked in every city and in the relief database.
  */
 class NationalCheck extends Component
 {

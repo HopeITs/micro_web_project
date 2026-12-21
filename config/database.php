@@ -32,30 +32,14 @@ return [
 
     'connections' => [
 
-        // M4.4: read-only connection to the DISC and F2F databases for the national number check (column-level SELECT only).
-        'national_check' => [
-            'driver' => 'mysql',
-            'host' => env('NATIONAL_CHECK_HOST', '127.0.0.1'),
-            'port' => env('NATIONAL_CHECK_PORT', '3306'),
-            'database' => '',
-            'username' => env('NATIONAL_CHECK_USERNAME'),
-            'password' => env('NATIONAL_CHECK_PASSWORD', ''),
-            'charset' => 'utf8mb4',
-            'collation' => 'utf8mb4_unicode_ci',
-            'prefix' => '',
-            'strict' => true,
-            'options' => [PDO::ATTR_TIMEOUT => 3],
-        ],
-
-        // The relief database, checked by the national number check. It may live elsewhere, so it has its own settings; an empty
-        // host, port, user or password falls back to the NATIONAL_CHECK_* value.
+        // M4.4: the relief database, read by the national number check (a read-only user is enough).
         'national_check_relief' => [
             'driver' => 'mysql',
-            'host' => env('NATIONAL_CHECK_RELIEF_HOST') ?: env('NATIONAL_CHECK_HOST', '127.0.0.1'),
-            'port' => env('NATIONAL_CHECK_RELIEF_PORT') ?: env('NATIONAL_CHECK_PORT', '3306'),
+            'host' => env('NATIONAL_CHECK_RELIEF_HOST') ?: '127.0.0.1',
+            'port' => env('NATIONAL_CHECK_RELIEF_PORT') ?: '3306',
             'database' => '',
-            'username' => env('NATIONAL_CHECK_RELIEF_USERNAME') ?: env('NATIONAL_CHECK_USERNAME'),
-            'password' => env('NATIONAL_CHECK_RELIEF_PASSWORD') ?: env('NATIONAL_CHECK_PASSWORD', ''),
+            'username' => env('NATIONAL_CHECK_RELIEF_USERNAME'),
+            'password' => env('NATIONAL_CHECK_RELIEF_PASSWORD', ''),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',

@@ -31,6 +31,9 @@ final class LocalQueryParser
         'donor' => Donor::class, 'group' => DonorGroup::class, 'marital_status' => MaritalStatus::class, 'education' => EducationLevel::class,
     ];
 
+    /** The names the same lists have in the further sources. */
+    private const SAME_AS = ['marital_status' => ['marital'], 'education' => ['education_level'], 'group' => ['donor_group']];
+
     /** Families where one word of a long name may stand for it when no other value has that word. */
     private const PARTIAL = ['donor', 'group', 'project_type', 'fund_type'];
 
@@ -59,7 +62,16 @@ final class LocalQueryParser
         $aliases = $this->aliases();
         $abbreviations = [];
 
-        foreach (self::FAMILIES as $field => $model) {
+        $families = self::FAMILIES;
+        if (AskSourceVocabulary::extends($dataset)) {
+            foreach (self::SAME_AS as $family => $names) {
+                foreach ($names as $name) {
+                    $families[$name] = self::FAMILIES[$family];
+                }
+            }
+        }
+
+        foreach ($families as $field => $model) {
             $f = $dataset->field($field);
             if ($f === null || ! $f->filterable) {
                 continue;
@@ -132,6 +144,10 @@ final class LocalQueryParser
                     $lex->add('stage '.$label, 'entity', ['state', $ids]);
                 }
             }
+        }
+
+        if (AskSourceVocabulary::extends($dataset)) {
+            AskSourceVocabulary::extend($dataset, $lex);
         }
 
         return [$lex, $enIndex, $partial, $codes, $skeletons];

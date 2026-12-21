@@ -35,6 +35,13 @@ final class AskScan
 
     private ?string $measure = null;
 
+    /** @var array<int, string> further sources: the number field named just before this position */
+    private array $numberAt = [];
+
+    private ?string $measureField = null;
+
+    private bool $extended = false;
+
     /**
      * @param  array<string, array{0: string, 1: int|string}>  $enIndex  English name => [field, value] of the lookup families (synonyms)
      * @param  array<string, array<string, list<string>>>  $partial  field => word stem => values (one word of a long name; see pick())
@@ -64,7 +71,9 @@ final class AskScan
             }
             $this->t[] = ['raw' => $word, 'alts' => AskText::alternatives($word), 'num' => $num, 'int' => preg_match('/^\d+$/', $word) === 1, 'used' => false];
         }
+        $this->extended = AskSourceVocabulary::extends($this->dataset);
         $this->detectDateField();
+        $this->detectNumberFields();
 
         $n = count($this->t);
         for ($i = 0; $i < $n;) {
@@ -144,7 +153,8 @@ final class AskScan
     private function add(string $field, string $op, array $values): bool
     {
         $filter = ['field' => $field, 'op' => $op, 'values' => array_values($values)];
-        if (! $this->has($field) || QuerySpec::filterErrors($this->dataset, $filter) !== []) {
+        // never by national or mobile number, whatever the words were
+        if (! $this->has($field) || $this->dataset->field($field)->contact || QuerySpec::filterErrors($this->dataset, $filter) !== []) {
             return false;
         }
         $old = $this->filters[$field] ?? null;
@@ -237,7 +247,7 @@ final class AskScan
         $without = in_array($this->t[$i]['alts'][0], [AskText::stem('بدون'), AskText::stem('بلا'), 'without', 'no', AskText::stem('من')], true);
         $field = $this->lex->matchAt($this->t, $j, ['fieldword']);
         if ($field !== null && $without) {
-            $key = $this->fieldKey((string) $field['payloads'][0]);
+            $key = $this->firstKey($field['payloads']);
             if ($key !== null && $this->add($key, 'empty', [])) {
                 return $m['len'] + $field['len'];
             }
@@ -254,7 +264,7 @@ final class AskScan
             return null;
         }
         $field = $this->lex->matchAt($this->t, $i + $m['len'], ['fieldword']);
-        $key = $field === null ? null : $this->fieldKey((string) $field['payloads'][0]);
+        $key = $field === null ? null : $this->firstKey($field['payloads']);
         if ($key !== null && $this->add($key, 'not_empty', [])) {
             return $m['len'] + $field['len'];
         }
@@ -271,6 +281,18 @@ final class AskScan
         return $this->dataset->field($word) !== null ? $word : null;
     }
 
+    /** The first field of a lexicon match that this source has (several sources' words share the list). */
+    private function firstKey(array $payloads): ?string
+    {
+        foreach ($payloads as $payload) {
+            if (($key = $this->fieldKey((string) $payload)) !== null) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
     private function entityAt(int $i): ?int
     {
         $m = $this->lex->matchAt($this->t, $i, ['entity', 'entity_en']);
@@ -282,7 +304,7 @@ final class AskScan
                 if ($m['kind'] === 'entity_en') {
                     $payload = $this->enIndex[$payload] ?? null;
                 }
-                if (! is_array($payload) || ! $this->has($payload[0])) {
+                if (! is_array($payload) || ! $this->has($payload[0]) || ! $this->dataset->field($payload[0])->hasOptions()) {
                     continue;
                 }
                 foreach ((array) $payload[1] as $value) {
@@ -302,6 +324,9 @@ final class AskScan
         if (isset($byField['fund_type']) && $this->lex->matchAt($this->t, $i + $len, ['gt', 'lt', 'ge', 'le', 'between']) !== null) {
             unset($byField['fund_type']); // "قرض أكثر من 1000": the word is the loan amount, not the fund type
         }
+        if ($this->extended && count($byField) > 1) {
+            $byField = $this->oneField($i, $byField);
+        }
         $done = 0;
         foreach ($byField as $field => $values) {
             if ($field === 'city') {
@@ -316,6 +341,34 @@ final class AskScan
         }
 
         return $done > 0 ? $len : null;
+    }
+
+    /**
+     * One word that is a value of several fields of a further source means one of them: the field named just before it, else
+     * the first in the source's order, trades and categories last.
+     *
+     * @param  array<string, list<string>>  $byField
+     * @return array<string, list<string>>
+     */
+    private function oneField(int $i, array $byField): array
+    {
+        foreach ([1, 2, 3] as $back) {
+            $m = $this->lex->matchAt($this->t, $i - $back, ['fieldword']);
+            if ($m !== null && $m['len'] === $back && ($key = $this->firstKey($m['payloads'])) !== null && isset($byField[$key])) {
+                return [$key => $byField[$key]];
+            }
+        }
+        $order = array_keys($this->dataset->fields());
+        $rank = fn (string $f) => match (true) {
+            $f === 'city' => -2,
+            $f === 'state' => -1,
+            in_array($f, AskSourceVocabulary::BROAD, true) => 1000 + array_search($f, AskSourceVocabulary::BROAD, true),
+            default => (int) array_search($f, $order, true),
+        };
+        $keys = array_keys($byField);
+        usort($keys, fn ($a, $b) => $rank($a) <=> $rank($b));
+
+        return [$keys[0] => $byField[$keys[0]]];
     }
 
     /**
@@ -483,7 +536,15 @@ final class AskScan
                 'unpaid' => $this->add('status', 'not_in', ['paid']),
                 default => $this->add('status', 'in', ['paid']),
             };
-        } elseif ($what === 'overdue' && $this->has('overdue_installments')) {
+        }
+        // loans have no payment status: late by the months, paid and unpaid by what remains
+        if (! $ok && $this->extended && $this->has('months_late') && $this->has('remaining')) {
+            $ok = match ($what) {
+                'overdue' => $this->add('months_late', 'gt', [0]),
+                'unpaid' => $this->add('remaining', 'gt', [0]),
+                default => $this->add('remaining', 'between', [null, 0]),
+            };
+        } elseif (! $ok && $what === 'overdue' && $this->has('overdue_installments')) {
             $ok = $this->add('overdue_installments', 'gt', [0]);
         }
 
@@ -608,6 +669,7 @@ final class AskScan
         }
         $kind = $m['kind'];
         $j = $i + $m['len'];
+        $j = $this->pastYearWord($kind, $j);
         $a = $this->operandAt($j);
         if ($a === null) {
             return null;
@@ -616,10 +678,11 @@ final class AskScan
         $b = null;
         if (in_array($kind, ['between', 'from'], true)) {
             $sep = $this->lex->matchAt($this->t, $end, ['to', 'sep', 'le']);
-            $b = $sep === null ? null : $this->operandAt($end + $sep['len']);
+            $at = $sep === null ? null : $this->pastYearWord($kind, $end + $sep['len']);
+            $b = $at === null ? null : $this->operandAt($at);
             if ($b !== null) {
-                $end += $sep['len'] + $b['len'];
-            } elseif ($kind === 'between' || $a['type'] === 'num') {
+                $end = $at + $b['len'];
+            } elseif ($kind === 'between' || ($a['type'] === 'num' && empty($a['year']))) {
                 return null;
             }
         }
@@ -653,6 +716,15 @@ final class AskScan
         }
 
         return $this->numeric($i, $end, $kind, $a, null) ? $end - $i : null;
+    }
+
+    /** "من عام 2023": the word for year between "from" and the year is passed over. */
+    private function pastYearWord(string $kind, int $j): int
+    {
+        $unit = $kind === 'from' ? $this->lex->matchAt($this->t, $j, ['tunit']) : null;
+        $next = $unit === null || $unit['payloads'][0] !== 'year' ? null : ($this->t[$j + $unit['len']] ?? null);
+
+        return $next !== null && $next['int'] && $next['num'] >= 1990 && $next['num'] <= 2100 ? $j + $unit['len'] : $j;
     }
 
     /** A number that is a year becomes the year's range. @return array{type: string, start: string, end: string}|null */
@@ -758,6 +830,9 @@ final class AskScan
         if ($forced !== null) {
             $hints[$forced][] = [$from, 0];
         }
+        if ($this->extended) {
+            return $this->sourceTarget($from, $hints);
+        }
         if (! ($this->dataset->field('projects_count') !== null)) {
             unset($hints['project']);
         }
@@ -808,6 +883,74 @@ final class AskScan
         return [$field, $currency, $used];
     }
 
+    /**
+     * The number a phrase means in a further source: the field named before it, else what its unit points to, else the
+     * source's amount.
+     *
+     * @param  array<string, list<array{0: int, 1: int}>>  $hints
+     * @return array{0: string, 1: ?string, 2: list<array{0: int, 1: int}>}|null
+     */
+    private function sourceTarget(int $from, array $hints): ?array
+    {
+        $amount = AskSourceVocabulary::AMOUNT_FIELDS[$this->dataset->key()] ?? null;
+        $money = array_intersect(array_keys($hints), ['usd', 'syp', 'amount', 'requested', 'loan']) !== [];
+        $field = $this->numberAt[$from] ?? match (true) {
+            isset($hints['age']) => $this->has('age') ? 'age' : ($this->has('age_at_request') ? 'age_at_request' : null),
+            isset($hints['day']) => 'days_overdue',
+            isset($hints['month']) => 'months_late',
+            $hints === [] || $money => $amount,
+            default => null,
+        };
+        if ($field === null || ! $this->has($field)) {
+            return null;
+        }
+        $used = [];
+        $currency = null;
+        foreach ($hints as $kind => $places) {
+            foreach ($places as [$p, $len]) {
+                if ($len === 0 || ($this->t[$p]['used'] ?? false)) {
+                    continue;
+                }
+                if (in_array($kind, ['usd', 'syp'], true)) {
+                    if (! $this->has('currency')) {
+                        continue;
+                    }
+                    $currency = strtoupper($kind);
+                }
+                $used[] = [$p, $len];
+            }
+        }
+
+        return [$field, $currency, $used];
+    }
+
+    /** "المتبقي أكثر من 500", "متوسط المدفوع": a number field named before a comparison or after a sum / average word. */
+    private function detectNumberFields(): void
+    {
+        foreach (array_keys($this->t) as $i) {
+            $m = $this->t[$i]['used'] ? null : $this->lex->matchAt($this->t, $i, ['numfield']);
+            if ($m === null) {
+                continue;
+            }
+            $field = null;
+            foreach ($m['payloads'] as $payload) {
+                $field ??= $this->has((string) $payload) ? (string) $payload : null;
+            }
+            $measure = $this->lex->matchAt($this->t, $i - 1, ['measure']) !== null;
+            $compared = $this->lex->matchAt($this->t, $i + $m['len'], ['gt', 'lt', 'ge', 'le', 'between']) !== null;
+            if ($field === null || (! $measure && ! $compared)) {
+                continue;
+            }
+            if ($measure) {
+                $this->measureField ??= $field;
+            }
+            if ($compared) {
+                $this->numberAt[$i + $m['len']] = $field;
+            }
+            $this->use($i, $m['len']);
+        }
+    }
+
     private function bareNumberAt(int $i): ?int
     {
         $a = $this->operandAt($i);
@@ -826,7 +969,7 @@ final class AskScan
 
     private function projectNumbersAt(int $i): ?int
     {
-        if (! in_array($this->dataset->key(), ['projects', 'installments'], true)) {
+        if (! in_array($this->dataset->key(), ['projects', 'installments'], true) && ! ($this->extended && $this->dataset->field('number') !== null)) {
             return null;
         }
         $j = $i;
@@ -869,7 +1012,7 @@ final class AskScan
 
     private function detectDateField(): void
     {
-        $default = match ($this->dataset->key()) {
+        $default = AskSourceVocabulary::DATE_FIELDS[$this->dataset->key()] ?? match ($this->dataset->key()) {
             'people' => 'registered',
             'installments' => 'due_on',
             default => 'request_date',
@@ -877,8 +1020,12 @@ final class AskScan
         $chosen = null;
         foreach ($this->t as $i => $_) {
             $m = $this->lex->matchAt($this->t, $i, ['datefield']);
-            if ($m !== null && $this->dataset->field((string) $m['payloads'][0]) !== null && $this->has((string) $m['payloads'][0])) {
-                $chosen ??= (string) $m['payloads'][0];
+            $key = null;
+            foreach ($m['payloads'] ?? [] as $payload) {
+                $key ??= $this->has((string) $payload) ? (string) $payload : null;
+            }
+            if ($key !== null) {
+                $chosen ??= $key;
                 $this->use($i, $m['len']);
             }
         }
@@ -888,7 +1035,7 @@ final class AskScan
     private function dateAt(int $i): ?int
     {
         if ($this->dateField === null) {
-            return null;
+            return $this->extended ? $this->yearTextAt($i) : null;
         }
         // last / within N units, next N units, N units next
         $last = $this->lex->matchAt($this->t, $i, ['last']);
@@ -936,6 +1083,22 @@ final class AskScan
         }
 
         return $this->addDate($a['start'], $a['end']) ? $a['len'] : null;
+    }
+
+    /** Sources that store a year or a course date as text (losses, assets, courses): a plain year is looked for in it. */
+    private function yearTextAt(int $i): ?int
+    {
+        $t = $this->t[$i];
+        if (! $t['int'] || $t['num'] < 1990 || $t['num'] > 2100) {
+            return null;
+        }
+        foreach (['year', 'course_date'] as $field) {
+            if ($this->add($field, 'contains', [$t['raw']])) {
+                return 1;
+            }
+        }
+
+        return null;
     }
 
     /** @return array{0: int, 1: ?string, 2: int} count, unit (day|week|month|year) and words used from $j */
@@ -1023,7 +1186,7 @@ final class AskScan
         $groupable = $this->dataset->groupable();
         $w = $this->lex->matchAt($this->t, $j, ['fieldword']);
         if ($w !== null) {
-            $key = $this->fieldKey((string) $w['payloads'][0]);
+            $key = $this->firstKey($w['payloads']);
             if ($key !== null && isset($groupable[$key])) {
                 return [$key, $w['len']];
             }
@@ -1065,6 +1228,9 @@ final class AskScan
                     'loan' => isset($measurable['loan_amount']) ? 'loan_amount' : null,
                     default => null,
                 };
+            }
+            if ($this->measureField !== null && isset($measurable[$this->measureField])) {
+                $field = $this->measureField;
             }
             $field ??= count($measurable) === 1 ? array_key_first($measurable) : null;
             if ($field !== null) {

@@ -2,6 +2,8 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ReadsIdScan;
+use App\Services\Identity\IdCardReader;
 use App\Services\People\PeopleService;
 use App\Services\People\PersonFields;
 use Illuminate\Contracts\View\View;
@@ -16,6 +18,8 @@ use Livewire\Component;
  */
 class PersonForm extends Component
 {
+    use ReadsIdScan;
+
     #[Locked]
     public ?int $personId = null;
 
@@ -109,7 +113,18 @@ class PersonForm extends Component
 
             return;
         }
+        $this->attachIdScans('person', $id, $this->city);
         $this->redirectRoute('people.show', ['locale' => app()->getLocale(), 'person' => $id]);
+    }
+
+    protected function idScanCity(): int
+    {
+        return $this->city;
+    }
+
+    protected function idScanTarget(string $target): ?array
+    {
+        return $target === 'person' ? ['person', [...IdCardReader::FIELDS, 'nationality', 'id_document_type']] : null;
     }
 
     public function render(): View

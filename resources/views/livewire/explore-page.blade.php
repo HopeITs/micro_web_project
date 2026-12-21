@@ -25,9 +25,14 @@
         clearPicked() { this.$root.querySelectorAll('input.hc-pick:checked, input.hc-pick-all:checked').forEach(i => i.checked = false); this.recalc(); }
     }" x-init="window.Livewire && Livewire.hook('commit', ({ succeed }) => succeed(() => queueMicrotask(() => recalc())))">
     <div class="hc-data-head">
-        @include('explore.partials.sources')
+        @if(! isset(\App\Support\Sections::SOURCES[$section]))
+            @include('explore.partials.sources')
+        @endif
 
         <div class="hc-data-actions">
+            @if($canAddRequest)
+                <x-hc.button size="sm" icon="plus" :href="route('applications.create', ['locale' => app()->getLocale()])" data-new-request title="{{ __('hc.nav_new_application') }}"><span class="hc-act-text">{{ __('hc.nav_new_application') }}</span></x-hc.button>
+            @endif
             {{-- X6.4: counting, grouping and charts live under Reports; this one button opens the summary with exactly these results. --}}
             <x-hc.button variant="secondary" size="sm" icon="chart" wire:click="toSummary" data-handoff="summary" title="{{ __('data.to_report_hint') }}"><span class="hc-act-text">{{ __('data.to_report') }}</span></x-hc.button>
             @include('explore.partials.add-to-report')

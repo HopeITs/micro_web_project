@@ -27,7 +27,9 @@ final class Navigation
             ['key' => 'reports', 'icon' => 'chart', 'route' => 'reports.summary', 'capability' => 'reports.view', 'gate' => 'hub'],
         ],
         'applications' => [
-            ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write'],
+            // Owner, 21 Dec 2026: the requests list is the data page's projects source (its stage tabs are the application path).
+            ['key' => 'requests', 'icon' => 'folder', 'route' => 'explore.index', 'capability' => 'projects.view', 'gate' => 'requests'],
+            ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write', 'hidden' => true],
             // X7 T6: the general "add on a project" shortcut (search a project, then add loan, legal file, special case, checklist, purchasing, visit, files).
             ['key' => 'quick_add', 'icon' => 'plus', 'route' => 'quick-add', 'capability' => 'projects.view', 'gate' => 'add', 'kind' => ''],
             // Opens on the families view; the individuals view is its second tab.
@@ -90,14 +92,25 @@ final class Navigation
         $access = app(AccountAccess::class);
         $held = [];
         $out = [];
+        // A section's tabs and the data page share a route: `s=` says which menu item is current.
+        $section = request()->routeIs('explore.index') ? request()->query('s') : null;
+        $onRequests = request()->routeIs('projects.*') || $section === 'requests';
         foreach (self::GROUPS as $group => $items) {
             foreach ($items as $item) {
+                if (($item['gate'] ?? null) === 'requests') {
+                    if (isset(DatasetRegistry::readableBy($account)['projects']) && Route::has($item['route'])) {
+                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null,
+                            'url' => route($item['route'], ['locale' => app()->getLocale(), 's' => 'requests', 'ds' => 'projects']), 'current' => $onRequests];
+                    }
+
+                    continue;
+                }
                 if (($item['gate'] ?? null) === 'hub') {
                     $entry = $item['key'] === 'reports' ? DataHub::entry($account)
                         : (DataHub::allows($account, 'data') && Route::has($item['route']) ? route($item['route'], ['locale' => app()->getLocale()]) : null);
                     if ($entry !== null) {
                         $routes = $item['key'] === 'reports' ? DataHub::REPORT_ROUTES : DataHub::DATA_ROUTES;
-                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs($routes)];
+                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs($routes) && ! ($item['key'] === 'data' && ($onRequests || $section === 'people'))];
                     }
 
                     continue;
@@ -136,10 +149,12 @@ final class Navigation
                     }
                 }
                 $route = $item['route'] ?? null;
+                $inSection = $item['key'] === 'people' && $section === 'people';
                 $out[$group][] = [
                     'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
                     'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
-                    'current' => $route !== null && ! ($route === 'meetings.index' && request()->routeIs('meetings.report*')) && request()->routeIs(match ($route) {
+                    'hidden' => $item['hidden'] ?? false,
+                    'current' => $inSection || $route !== null && ! ($route === 'meetings.index' && request()->routeIs('meetings.report*')) && request()->routeIs(match ($route) {
                         'meetings.index' => 'meetings.*', 'meetings.report' => 'meetings.report*', 'finance.purchases' => ['finance.purchases', 'purchases.*'], 'executive.index' => ['executive.index', 'executive.export'], 'strength.index' => ['strength.index', 'strength.export'], 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.payments' => ['finance.payments', 'finance.show'], 'finance.loans' => ['finance.loans'], default => $route
                     }),
                 ];

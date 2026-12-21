@@ -7,6 +7,7 @@ use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\Report;
 use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
+use App\Services\Applications\ApplicationService;
 use App\Services\Ask\AskService;
 use App\Services\Reports\FullExtract;
 use App\Services\Reports\ReachCounter;
@@ -90,6 +91,10 @@ class ExplorePage extends Component
 
     #[Url(as: 'ds', except: '')]
     public string $source = '';
+
+    /** The section whose tab this is (App\Support\Sections); empty on the data page itself, which offers every source. */
+    #[Url(as: 's', except: '')]
+    public string $section = '';
 
     /** list | pivot | chart */
     #[Url(as: 'v', except: 'list')]
@@ -1312,6 +1317,8 @@ class ExplorePage extends Component
 
         return view($this->isSummary() ? 'livewire.report-summary' : 'livewire.explore-page', [
             'downloads' => $this->isSummary() ? null : $this->downloads($rows?->total()),
+            // The projects source is also the requests list: it opens a new application for who may write one.
+            'canAddRequest' => $this->source === 'projects' && ! $this->isSummary() && app(ApplicationService::class)->cities($account) !== [],
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
             'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(ReachCounter::class)->count($this->filteredQuery()) : null,
             'fundedTotals' => $this->source === 'projects' && ! $this->isSummary() ? $this->fundedTotals() : [],

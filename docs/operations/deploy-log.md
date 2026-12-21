@@ -73,3 +73,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-21 | Claude | 6e9a577 | start — chart legend gap and hidden-table width fix (no migration): git pull, npm run build, view:cache, perms; online check of report charts in light mode |
 | 2026-12-21 | Claude | 1c0a25a | end — online: DEPLOY-OK, no migration; light mode report charts checked (AR desktop with state series, EN phone no horizontal scroll, single-series labels). Online multi-series chart with value labels not reproduced (checked locally only) |
 | 2026-12-21 | Claude | c478c88 | start — chart value labels on narrow bars (JS only, no migration): git pull, npm run build, perms; online check at phone width |
+| 2026-12-21 | Claude | c0b0084 | start — national number check: Micro cities and relief only (DISC/F2F removed); NATIONAL_CHECK_ENABLED=true set in the server .env; relief connection verified read by count; no migration, no CSS change |

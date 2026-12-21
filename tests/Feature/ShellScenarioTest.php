@@ -44,7 +44,7 @@ class ShellScenarioTest extends TestCase
     {
         $this->post('/ar/login', ['login' => 'role.data-entry@hcsyria.org', 'password' => 'password'])->assertRedirect('/ar');
         $this->get('/ar')->assertOk()->assertSee('200')->assertSee('دمشق');
-        $this->get('/ar/projects')->assertRedirect(route('explore.index', ['locale' => 'ar', 'ds' => 'projects']));
+        $this->get('/ar/projects')->assertRedirect(route('explore.index', ['locale' => 'ar', 's' => 'requests', 'ds' => 'projects']));
         $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class);
         $this->followingRedirects()->get('/en/projects')->assertOk()->assertSee('Projects');
     }
@@ -99,7 +99,7 @@ class ShellScenarioTest extends TestCase
         $this->post('/ar/login', ['login' => 'sample.user', 'password' => 'desktop-pass-123'])->assertRedirect('/ar');
         $this->assertStringStartsWith('$argon2id$', (string) DB::table('web_accounts')->where('id', $account->id)->value('password_hash'));
         // No e-mail is demanded at sign-in any more (owner, 17 Dec 2026).
-        $this->get('/ar/projects')->assertRedirect('/ar/explore?ds=projects');
+        $this->get('/ar/projects')->assertRedirect('/ar/explore?s=requests&ds=projects');
     }
 
     public function test_guest_role_menu_hides_finance_and_administration(): void

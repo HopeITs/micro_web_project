@@ -75,7 +75,7 @@ class LoginScenarioTest extends TestCase
 
         // Not locked out: the user name still works once and leads to the "add your e-mail" step.
         $this->post('/ar/login', ['login' => 'role.guest', 'password' => 'password'])->assertRedirect('/ar');
-        $this->get('/ar/projects')->assertRedirect('/ar/explore?ds=projects');
+        $this->get('/ar/projects')->assertRedirect('/ar/explore?s=requests&ds=projects');
     }
 
     public function test_remember_me_keeps_the_device_signed_in_and_logout_forgets_it(): void
@@ -144,7 +144,7 @@ class LoginScenarioTest extends TestCase
         $this->assertNull(WebAccount::where('username', 'judy')->value('email'));
         $this->post('/ar/login', ['login' => 'judy', 'password' => 'password'])->assertRedirect('/ar');
         $this->get('/ar')->assertOk(); // no e-mail is demanded at sign-in (owner, 17 Dec 2026)
-        $this->get('/ar/projects')->assertRedirect('/ar/explore?ds=projects');
+        $this->get('/ar/projects')->assertRedirect('/ar/explore?s=requests&ds=projects');
         $this->get('/ar/account/email')->assertOk()->assertSee(__('account.email_title', [], 'ar'));
 
         // Only the institution domain, and not an address another account uses.

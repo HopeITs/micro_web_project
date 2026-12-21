@@ -50,7 +50,7 @@ class VisitsHubScenarioTest extends TestCase
         foreach (['ar', 'en'] as $locale) {
             foreach (['schedule', 'results', 'statistics'] as $page) {
                 $html = $this->get("/{$locale}/visits/{$page}")->assertOk()->getContent();
-                $this->assertSame(3, substr_count($html, 'class="hc-hub-tab"'), "{$locale} {$page}");
+                $this->assertSame(5, substr_count($html, 'data-section-tab='), "{$locale} {$page}"); // the three pages and the two data tabs (owner, 21 Dec 2026)
             }
         }
     }

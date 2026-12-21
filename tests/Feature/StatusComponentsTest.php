@@ -25,21 +25,21 @@ class StatusComponentsTest extends TestCase
             $this->assertContains(ProjectStatus::path($state, ['Under Review'])['current'], ProjectStatus::STAGES, "No stage for state {$state}");
         }
 
-        // stage, mode, tone as described by the owner on 20 Nov 2026
+        // stage, mode, tone: path from the owner on 20 Nov 2026, tones re-set on 19 Dec 2026 (Hope Center identity fit)
         $expected = [
-            'On Hold' => ['intake', 'now', null], 'Waiting' => ['intake', 'now', 'warn'],
-            'Under Review' => ['assessment', 'now', 'warn'],
+            'On Hold' => ['intake', 'now', 'draft'], 'Waiting' => ['intake', 'now', 'wait'],
+            'Under Review' => ['assessment', 'now', 'review'],
             'Delayed' => ['decision', 'paused', 'warn'], 'Rejected' => ['decision', 'stopped', 'danger'],
-            'Accepted' => ['funding', 'now', 'info'],
-            'Financed' => ['followup', 'now', 'ok'], 'Canceled' => ['followup', 'stopped', 'danger'],
-            'Finished' => ['closing', 'complete', 'ok'], 'Closed' => ['closing', 'complete', null],
+            'Accepted' => ['funding', 'now', 'accepted'],
+            'Financed' => ['followup', 'now', 'ok'], 'Canceled' => ['followup', 'stopped', 'canceled'],
+            'Finished' => ['closing', 'complete', 'done'], 'Closed' => ['closing', 'complete', 'closed'],
         ];
         foreach ($expected as $state => [$stage, $mode, $tone]) {
             $this->assertSame(['current' => $stage, 'mode' => $mode, 'tone' => $tone], ProjectStatus::path($state), $state);
         }
 
-        // Withdrew: grey, stops where the application had got to (never past the decision).
-        $this->assertSame(['current' => 'assessment', 'mode' => 'withdrawn', 'tone' => null], ProjectStatus::path('Withdrew', ['On Hold', 'Under Review']));
+        // Withdrew: brown, stops where the application had got to (never past the decision).
+        $this->assertSame(['current' => 'assessment', 'mode' => 'withdrawn', 'tone' => 'withdrawn'], ProjectStatus::path('Withdrew', ['On Hold', 'Under Review']));
         $this->assertSame('intake', ProjectStatus::path('Withdrew', ['On Hold'])['current']);
         $this->assertSame('intake', ProjectStatus::path('Withdrew')['current']);
         $this->assertSame('decision', ProjectStatus::path('Withdrew', ['Accepted'])['current']);
@@ -53,7 +53,7 @@ class StatusComponentsTest extends TestCase
             $this->assertStringContainsString('data-icon="'.$icon.'"', $html);
             $this->assertStringContainsString('كلمة', $html);
         }
-        foreach (['Delayed' => 'pause', 'Withdrew' => 'x', 'Financed' => 'wallet', 'Closed' => 'flag'] as $state => $icon) {
+        foreach (['Delayed' => 'pause', 'Withdrew' => 'user', 'Financed' => 'wallet', 'Closed' => 'lock'] as $state => $icon) {
             $html = Blade::render('<x-hc.badge :tone="$t" :icon="$i">كلمة</x-hc.badge>', ['t' => ProjectStatus::tone($state), 'i' => ProjectStatus::icon($state)]);
             $this->assertStringContainsString('data-icon="'.$icon.'"', $html, $state);
         }

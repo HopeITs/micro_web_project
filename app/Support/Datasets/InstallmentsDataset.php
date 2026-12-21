@@ -140,7 +140,7 @@ final class InstallmentsDataset extends Dataset
                 options: fn () => array_combine(array_map('strval', range(1, 12)), array_map('strval', range(1, 12)))),
             new Field('status', 'finance.payments.columns.status', 'enum', $status, sortable: false, groupable: true,
                 options: fn () => ['paid' => __('finance.installments.paid'), 'overdue' => __('finance.installments.overdue'), 'unpaid' => __('finance.installments.not_paid')],
-                cell: fn (object $row) => ['badge' => true, 'tone' => ['paid' => 'ok', 'overdue' => 'danger'][$row->col_status] ?? 'warn']),
+                cell: fn (object $row) => ['badge' => true, 'tone' => ['paid' => 'ok', 'overdue' => 'danger'][$row->col_status] ?? 'wait']),
             new Field('received_on', 'finance.payments.columns.received', 'date', 'loan_installments.received_on',
                 cell: fn (object $row) => $row->row_paid ? [] : ['text' => '', 'export' => null]),
             new Field('paid_amount', 'hc.paid_amount', 'money', 'CASE WHEN loan_installments.is_paid = 1 THEN loan_installments.amount ELSE 0 END', sortable: false, aggregatable: true),

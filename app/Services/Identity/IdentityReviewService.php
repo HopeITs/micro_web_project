@@ -9,6 +9,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\Attachments\AttachmentService;
 use App\Services\People\PeopleService;
 use App\Services\People\PersonFields;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -104,8 +105,73 @@ final class IdentityReviewService
             $this->audit->record($account->id, 'identity.read', 'denied', $city, subjectType: 'person_entity', subjectId: $personId, decision: 'attachment:'.$attachmentId);
             throw new IdentityReadException('limit');
         }
-        $path = (string) $this->attachments->path($scan);
-        $mime = (string) AttachmentService::mime($scan);
+
+        return $this->readFile($account, $city, (string) $this->attachments->path($scan), (string) AttachmentService::mime($scan), $personId, 'attachment:'.$attachmentId);
+    }
+
+    /**
+     * Reads a scan just chosen on a form, before the person exists (owner, 21 Dec 2026). The same permission, limit, log and audit as
+     * reading an attachment; nothing is stored here.
+     *
+     * @return array<string, mixed> the reader's result
+     */
+    public function readUpload(WebAccount $account, int $city, UploadedFile $file): array
+    {
+        $this->people->canManage($account, $city) || abort(403);
+        if ($this->remaining($account) === 0) {
+            $this->audit->record($account->id, 'identity.read', 'denied', $city, decision: 'upload');
+            throw new IdentityReadException('limit');
+        }
+        $extension = strtolower($file->getClientOriginalExtension());
+        $mime = in_array($extension, self::READABLE, true) ? (string) $file->getMimeType() : '';
+
+        return $this->readFile($account, $city, (string) $file->getRealPath(), in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true) ? $mime : '', null, 'upload');
+    }
+
+    /** The attachment type of identity papers, or null when the account may not upload it in the city. */
+    public function scanType(WebAccount $account, int $city): ?int
+    {
+        $type = $this->attachments->uploadTypes($account, $city)->first(fn ($t) => str_starts_with((string) $t->name_en, self::ID_TYPE_PREFIX));
+
+        return $type === null ? null : (int) $type->id;
+    }
+
+    /**
+     * What a reading proposes for the fields a form holds: each value beside what is there now; a different value is ticked only when
+     * the reader is sure of it. Nationality and document type are proposed only into empty fields.
+     *
+     * @param  array<string, mixed>  $reading
+     * @param  array<string, string>  $current  field => value now, only the fields the form has
+     * @return array{values: array<string, string>, use: array<string, bool>}
+     */
+    public static function proposals(array $reading, array $current): array
+    {
+        $values = $use = [];
+        foreach (IdCardReader::FIELDS as $field) {
+            if (! array_key_exists($field, $current)) {
+                continue;
+            }
+            $read = $reading['fields'][$field];
+            $values[$field] = $read['value'] ?? $current[$field];
+            $use[$field] = $read['value'] !== null && $read['value'] !== $current[$field] && $read['confidence'] !== 'low';
+        }
+        [$nationality, $type] = match ($reading['type']) {
+            'national_id' => ['syrian', 'national_id'], 'family_book' => ['syrian', 'family_book'], 'passport' => ['other', 'passport'], 'residence_permit' => ['other', 'residence_permit'], default => [null, null],
+        };
+        foreach (['nationality' => $nationality, 'id_document_type' => $type] as $field => $proposal) {
+            if (array_key_exists($field, $current)) {
+                $values[$field] = $proposal ?? $current[$field];
+                $use[$field] = $proposal !== null && $current[$field] === '';
+            }
+        }
+
+        return ['values' => $values, 'use' => $use];
+    }
+
+    /** @return array<string, mixed> */
+    private function readFile(WebAccount $account, int $city, string $path, string $mime, ?int $personId, string $decision): array
+    {
+        $subject = $personId === null ? null : 'person_entity';
         $size = (int) filesize($path);
         if ($mime === '' || $size > ($mime === 'application/pdf' ? (int) config('identity_reader.max_pdf_bytes') : (int) config('identity_reader.max_image_bytes'))) {
             throw new IdentityReadException('too_large');
@@ -115,11 +181,11 @@ final class IdentityReviewService
             $result = $this->reader->read((string) file_get_contents($path), $mime);
         } catch (IdentityReadException $e) {
             $this->log($account, 'error', 0, 0, $started);
-            $this->audit->record($account->id, 'identity.read', 'failed', $city, subjectType: 'person_entity', subjectId: $personId, decision: 'attachment:'.$attachmentId);
+            $this->audit->record($account->id, 'identity.read', 'failed', $city, subjectType: $subject, subjectId: $personId, decision: $decision);
             throw $e;
         }
         $this->log($account, 'ok', $result['input_tokens'], $result['output_tokens'], $started);
-        $this->audit->record($account->id, 'identity.read', 'succeeded', $city, subjectType: 'person_entity', subjectId: $personId, decision: 'attachment:'.$attachmentId);
+        $this->audit->record($account->id, 'identity.read', 'succeeded', $city, subjectType: $subject, subjectId: $personId, decision: $decision);
 
         return $result;
     }

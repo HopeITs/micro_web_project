@@ -23,6 +23,9 @@ return [
         'national_number_length' => 'The national number is not 11 digits', 'birth_date_format' => 'The date of birth format is not understood', 'birth_date_invalid' => 'The date of birth is not valid',
         'name_symbols' => 'Stray symbols were removed from the name', 'script_mismatch' => 'Latin letters among Arabic ones: probably a misreading', 'readings_differ' => 'The two readings differ',
     ],
+    'fill' => 'Fill from the ID image', 'fill_hint' => 'Choose the ID image (or PDF): it is read and the values appear for review before they go into the fields. The image is attached on save.',
+    'fill_short' => 'From ID', 'fill_row' => 'Fill this member from an ID image', 'apply' => 'Put the ticked values in the fields', 'cancel' => 'Cancel', 'applied' => 'The values are in the fields. Check them, then save.',
+    'attach_failed' => 'Saved, but the ID image could not be attached. Add it from the attachments.',
     'alternatives' => 'Other readings', 'notes' => 'Reader notes',
     'save' => 'Save the ticked values on the person', 'save_anyway' => 'Save anyway', 'nothing_chosen' => 'No value is ticked to save.', 'saved' => 'The identity details were saved.',
     'errors' => [

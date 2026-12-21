@@ -9,7 +9,7 @@ return [
     'soon' => 'Soon', 'soon_title' => 'Built in task :task',
     'synthetic_notice' => 'Test version: every name and number in this environment is invented for building and testing.',
     'real_data_notice' => 'Transfer rehearsal: the records are real and private, copied from the program. Do not share them or take screenshots; what you enter here will not be kept.',
-    'group_applications' => 'Applications', 'group_finance' => 'Finance', 'group_field' => 'Monitoring & evaluation', 'group_tools' => 'Work tools', 'group_data' => 'Data & reports', 'group_admin' => 'Administration',
+    'group_applications' => 'Applications', 'nav_requests' => 'All requests', 'group_finance' => 'Finance', 'group_field' => 'Monitoring & evaluation', 'group_tools' => 'Work tools', 'group_data' => 'Data & reports', 'group_admin' => 'Administration',
     'bottom_navigation' => 'Quick navigation', 'bottom_home' => 'Home', 'bottom_data' => 'Data', 'bottom_new_application' => 'New', 'bottom_reports' => 'Reports', 'bottom_tasks' => 'Tasks', 'bottom_notifications' => 'Notices', 'bottom_more' => 'More',
     'nav_home' => 'Home', 'nav_projects' => 'Projects', 'nav_new_application' => 'New application', 'nav_people' => 'People & families',
     'nav_checklist' => 'Checklist', 'nav_strength' => 'Strength scores', 'nav_map' => 'Projects map', 'nav_national_number' => 'National number check', 'nav_loans' => 'Loans and funding', 'nav_payments' => 'Payment schedule',

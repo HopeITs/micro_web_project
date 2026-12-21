@@ -74,23 +74,11 @@ final class IdentityReview extends Component
             return;
         }
         $person = $service->person(auth()->user(), $this->personId);
-        $this->values = [];
-        $this->use = [];
-        foreach (IdCardReader::FIELDS as $field) {
-            $read = $this->reading['fields'][$field];
-            $current = $this->current($person, $field);
-            $this->values[$field] = $read['value'] ?? $current;
-            // A proposal that differs from what is saved is applied by default only when the model and the local checks are sure of it.
-            $this->use[$field] = $read['value'] !== null && $read['value'] !== $current && $read['confidence'] !== 'low';
+        $current = [];
+        foreach ([...IdCardReader::FIELDS, 'nationality', 'id_document_type'] as $field) {
+            $current[$field] = $this->current($person, $field);
         }
-        [$nationality, $type] = match ($this->reading['type']) {
-            'national_id' => ['syrian', 'national_id'], 'family_book' => ['syrian', 'family_book'], 'passport' => ['other', 'passport'], 'residence_permit' => ['other', 'residence_permit'], default => [null, null],
-        };
-        foreach (['nationality' => $nationality, 'id_document_type' => $type] as $field => $proposal) {
-            $current = $this->current($person, $field);
-            $this->values[$field] = $proposal ?? $current;
-            $this->use[$field] = $proposal !== null && $current === '';
-        }
+        ['values' => $this->values, 'use' => $this->use] = IdentityReviewService::proposals($this->reading, $current);
     }
 
     /** Takes one of the other candidates the readings produced for a doubtful field. */

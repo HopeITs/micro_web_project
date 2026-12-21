@@ -128,6 +128,8 @@
             @endif
             @error('confirm')<x-hc.alert type="danger" style="margin-block-end:12px">{{ $message }}</x-hc.alert>@enderror
 
+            @include('people._id-scan', ['target' => 'beneficiary'])
+
             @foreach($personGroups as $pgroup => $fields)
                 @continue($pgroup === 'military' && ($form['person']['sex'] ?? '') !== 'male')
                 @continue($fields === [])
@@ -194,13 +196,14 @@
             @endforeach
             @if(in_array('materials', $grids, true))
                 <?php
-                    $budgetTotal = '0'; $budgetLocal = '0';
-                    $num = fn ($v) => is_numeric(str_replace(',', '', (string) $v)) ? str_replace(',', '', (string) $v) : '0';
-                    foreach ($form['grids']['materials'] ?? [] as $m) {
-                        $budgetTotal = bcadd($budgetTotal, bcmul($num($m['quantity'] ?? ''), $num($m['price'] ?? ''), 4), 4);
-                        $budgetLocal = bcadd($budgetLocal, $num($m['local_contribution'] ?? ''), 4);
-                    }
-                    $money = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ','), '0'), '.');
+                    $budgetTotal = '0';
+                $budgetLocal = '0';
+                $num = fn ($v) => is_numeric(str_replace(',', '', (string) $v)) ? str_replace(',', '', (string) $v) : '0';
+                foreach ($form['grids']['materials'] ?? [] as $m) {
+                    $budgetTotal = bcadd($budgetTotal, bcmul($num($m['quantity'] ?? ''), $num($m['price'] ?? ''), 4), 4);
+                    $budgetLocal = bcadd($budgetLocal, $num($m['local_contribution'] ?? ''), 4);
+                }
+                $money = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ','), '0'), '.');
                 ?>
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-block:16px 0">
                     @if($canAttachBudget)<label class="hc-btn hc-btn-secondary" style="cursor:pointer;margin:0"><x-hc.icon name="plus" :size="16"/> {{ __('applications.budget.attach') }}<input type="file" wire:model="budgetFile" style="display:none" accept=".pdf,.jpg,.jpeg,.png,.xlsx,.xls,.doc,.docx"></label>@endif

@@ -413,7 +413,7 @@
                 <thead><tr><th>{{ __('field.meeting.project') }}</th><th>{{ __('field.meeting.name') }}</th><th>{{ __('staff.tasks.state') }}</th><th></th></tr></thead>
                 <tbody>@foreach($eligible as $b)
                     @php($added = $attendeeProjects->has(strtoupper($b->project)))
-                    <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="num ltr" data-label="{{ __('field.meeting.project') }}">{{ $b->project }}</td><td data-label="{{ __('field.meeting.name') }}">{{ $b->name ?: '—' }}</td><td data-label="{{ __('staff.tasks.state') }}">{{ $b->state }}</td>
+                    <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="ltr" style="font-variant-numeric:tabular-nums" data-label="{{ __('field.meeting.project') }}">{{ $b->project }}</td><td data-label="{{ __('field.meeting.name') }}">{{ $b->name ?: '—' }}</td><td data-label="{{ __('staff.tasks.state') }}">{{ $b->state }}</td>
                         <td class="hc-stack-action">
                             @if($added)
                                 <x-hc.badge icon="check">{{ __('field.meeting.attendee_added') }}</x-hc.badge>

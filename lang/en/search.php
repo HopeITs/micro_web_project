@@ -72,7 +72,7 @@ return [
         'test_done' => 'Professional test done', 'test_date' => 'Test date', 'test_note' => 'Test notes', 'test_result' => 'Test result', 'tester' => 'Examiner', 'pro_training' => 'Professional training',
         'pro_trainer' => 'Trainer (professional)', 'pro_place' => 'Place (professional)', 'pro_start' => 'Training start', 'pro_end' => 'Training end', 'pro_note' => 'Training notes (professional)',
         'pro_result' => 'Training result (professional)', 'mgmt_training' => 'Management training', 'mgmt_trainer' => 'Trainer (management)', 'mgmt_place' => 'Place (management)', 'mgmt_date' => 'Management training date',
-        'mgmt_result' => 'Management training result', 'notes' => 'Notes', 'rejection' => 'Rejection message', 'rejection_date' => 'Rejection message date', 'key_people_count' => 'Key people',
+        'mgmt_result' => 'Management training result', 'social_training' => 'Social media training', 'social_trainer' => 'Trainer (social media)', 'social_place' => 'Place (social media)', 'social_date' => 'Social media training date', 'social_result' => 'Social media training result', 'notes' => 'Notes', 'rejection' => 'Rejection message', 'rejection_date' => 'Rejection message date', 'key_people_count' => 'Key people',
         'key_people' => 'Key people opinion', 'team_date' => 'Team meeting date', 'team_count' => 'Team members', 'team_opinion' => 'Team opinion', 'committee_date' => 'Committee meeting date',
         'committee_count' => 'Committee members', 'committee_opinion' => 'Committee opinion', 'total_marks' => 'Need assessment total',
         'case_date' => 'Review date', 'recorder' => 'Recorded by', 'case_type' => 'Review type', 'reason' => 'Reason', 'action' => 'Action',

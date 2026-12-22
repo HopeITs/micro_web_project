@@ -36,6 +36,8 @@ class SearchTypeParityTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->seed(SyntheticSearchSeeder::class); // the detail rows of every search type
         $this->varyLoans();
+        DB::table('checklists')->update(['has_social_media_training' => true, 'social_media_trainer' => 'مدرب', 'social_media_training_place' => 'المركز',
+            'social_media_training_date' => '2025-03-01', 'social_media_training_result' => 'جيد']);
     }
 
     /** Paid and unpaid instalments, a loan in dollars, one without a rate and a closed project, so every loan figure is exercised. */

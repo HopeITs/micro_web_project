@@ -9,6 +9,18 @@ document.addEventListener('alpine:init', () => {
             const asked = window.location.hash.slice(1);
             if (tabs.includes(asked)) this.tab = asked;
             else if (tabs.includes(saved)) this.tab = saved;
+            // A list inside a hidden panel has no size yet: show the open tab once it gets one, and again when the width changes.
+            const list = this.$root.querySelector('[role="tablist"]');
+            if (list && window.ResizeObserver) new ResizeObserver(() => this.reveal(list)).observe(list);
+        },
+        // Scrolls the tab list (not the page) until the open tab is fully in view, in both directions of writing.
+        reveal(list) {
+            const open = list.querySelector(`[data-tab="${this.tab}"]`);
+            if (!open) return;
+            const box = list.getBoundingClientRect();
+            const own = open.getBoundingClientRect();
+            if (own.left < box.left) list.scrollLeft += own.left - box.left;
+            else if (own.right > box.right) list.scrollLeft += own.right - box.right;
         },
         select(key) {
             this.tab = key;

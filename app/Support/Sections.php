@@ -82,7 +82,11 @@ final class Sections
         }
         foreach (self::ALL[$section]['sources'] as $key) {
             if (isset($readable[$key])) {
-                $out[] = ['key' => $key, 'label' => $key === 'projects' ? __('hc.nav_requests') : $readable[$key]->label(),
+                $out[] = ['key' => $key, 'label' => match ($key) {
+                    'projects' => __('hc.nav_requests'),
+                    'search_meetings' => __('hc.meeting_records'), // the meetings page holds the section's own name
+                    default => $readable[$key]->label(),
+                },
                     'url' => route('explore.index', ['locale' => $locale, 's' => $section, 'ds' => $key])];
             }
         }

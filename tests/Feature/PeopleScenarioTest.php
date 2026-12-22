@@ -54,7 +54,7 @@ class PeopleScenarioTest extends TestCase
     public function test_search_by_name_national_number_and_city(): void
     {
         $this->as('role.data-entry');
-        $this->get('/ar/people')->assertOk()->assertSeeLivewire(PeopleIndex::class);
+        $this->get('/ar/people')->assertRedirectContains('s=people&ds=people');
         $person = DB::table('people')->whereNotNull('national_number')->first();
         Livewire::test(PeopleIndex::class)->set('search', substr($person->national_number, -6))->assertSee($person->first_name);
         Livewire::test(PeopleIndex::class)->set('search', $person->first_name.' '.$person->last_name)->assertSee($person->national_number);
@@ -66,7 +66,7 @@ class PeopleScenarioTest extends TestCase
     {
         $this->as('role.guest');
         $person = (int) DB::table('people')->value('id');
-        $this->get('/ar/people')->assertOk();
+        $this->followingRedirects()->get('/ar/people')->assertOk();
         $this->get('/ar/people/'.$person)->assertOk()->assertDontSee(route('people.edit', ['locale' => 'ar', 'person' => $person]));
         $this->get('/ar/people/create')->assertForbidden();
         $this->get('/ar/people/'.$person.'/edit')->assertForbidden();

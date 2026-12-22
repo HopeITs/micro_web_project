@@ -12,6 +12,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Applications\ApplicationService;
 use App\Services\Ask\AskService;
+use App\Services\People\PeopleService;
 use App\Services\Reports\Builder\ReportItemEditor;
 use App\Services\Reports\FullExtract;
 use App\Services\Reports\ReachCounter;
@@ -228,6 +229,25 @@ class ExplorePage extends Component
     public function toggleCity(int $id): void
     {
         $this->toggleFilterValue('city', (string) $id);
+    }
+
+    /** @return list<array{key: string, count: int, active: bool}> people with / without a project, under every other filter */
+    private function projectTabs(): array
+    {
+        $query = $this->filteredQuery('has_projects')->toBase()->reorder()->selectRaw('('.$this->dataset()->field('has_projects')->sql.') as k, COUNT(*) as n')->groupBy('k');
+        $counts = CountCache::remember('tabs', $query, fn () => $query->pluck('n', 'k'));
+        $chosen = ($this->filters['has_projects']['op'] ?? null) === 'in' ? array_map('strval', (array) $this->filters['has_projects']['values']) : [];
+
+        return array_map(fn (string $key) => ['key' => $key, 'count' => (int) ($counts[$key] ?? 0), 'active' => $chosen === [$key]], ['with', 'without']);
+    }
+
+    public function selectProjectTab(string $key): void
+    {
+        $field = $this->source === 'people' ? $this->dataset()->field('has_projects') : null;
+        if ($field === null) {
+            return;
+        }
+        in_array($key, ['with', 'without'], true) ? $this->put($field, 'in', [$key]) : $this->removeFilter('has_projects');
     }
 
     /** A tile of the application path sets the `state` filter to that stage's states; a second click removes it. */
@@ -1520,6 +1540,9 @@ class ExplorePage extends Component
             ],
             // The projects source is also the requests list: it opens a new application for who may write one.
             'canAddRequest' => $this->source === 'projects' && ! $this->isSummary() && app(ApplicationService::class)->cities($account) !== [],
+            'canAddPerson' => $this->source === 'people' && ! $this->isSummary() && app(PeopleService::class)->cityIds($account, 'people.manage') !== [],
+            // X16: the people list keeps its two tabs, with and without projects.
+            'projectTabs' => $this->source === 'people' && ! $this->isSummary() ? $this->projectTabs() : [],
             // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
             'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(ReachCounter::class)->count($this->filteredQuery()) : null,
             'fundedTotals' => $this->source === 'projects' && ! $this->isSummary() ? $this->fundedTotals() : [],

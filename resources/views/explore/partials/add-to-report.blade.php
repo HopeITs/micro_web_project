@@ -9,7 +9,7 @@
          x-on:basket-added.window="said = $event.detail.text; clearTimeout(t); t = setTimeout(() => said = '', 4000)" data-add-report>
         <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" wire:click="addToBasket" wire:loading.attr="disabled" wire:target="addToBasket"
                 title="{{ __('data.add_to_report_hint') }}" data-add-basket>
-            <x-hc.icon name="plus" :size="16"/><span class="hc-act-text">{{ __('data.add_to_report') }}</span>
+            <x-hc.icon name="file" :size="16"/><span class="hc-act-text">{{ __('data.add_to_report') }}</span>
         </button>
         @if(($reportMenu['basket'] ?? 0) > 0)
             <a class="hc-basket-link" href="{{ route('reports.basket', ['locale' => app()->getLocale()]) }}" data-basket-link>

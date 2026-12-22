@@ -9,7 +9,7 @@ return [
     'reports_title' => 'Reports',
     'reports_intro' => 'Count, compare and chart the results, and make report documents.',
     'tab' => [
-        'people_search' => 'Search by conditions', 'analysis' => 'Data analysis',
+        'analysis' => 'Data analysis',
         'explore' => 'Data',
         'summary' => 'Quick summary',
         'reports' => 'Report documents',

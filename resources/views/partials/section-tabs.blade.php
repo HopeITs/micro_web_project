@@ -1,5 +1,5 @@
 {{-- The tabs of a section (App\Support\Sections). $section; $current = the tab's key. One tab shows no strip. --}}
-@php($tabs = auth()->user() ? \App\Support\Sections::tabs($section, auth()->user()) : [])
+@php($tabs = auth()->user() ? \App\Support\Sections::tabs($section, auth()->user(), (string) ($current ?? '')) : [])
 @if(count($tabs) > 1)
     <nav class="fam-viewtabs" style="overflow-x:auto;max-width:100%" aria-label="{{ __('hc.section_views') }}"
          x-data x-init="$el.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })">

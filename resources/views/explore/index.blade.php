@@ -7,6 +7,7 @@
         <div class="hc-page-head"><div><h1>{{ __(\App\Support\Sections::ALL[$section]['title']) }}</h1></div></div>
         @include('partials.section-tabs', ['section' => $section, 'current' => request()->query('ds', 'projects')])
     @endif
+    @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
     {{-- X5.6: "All data" is a source of its own page: many groups at once, so a component of its own. --}}
     @if(request()->query('ds') === 'all')
         <h1 class="sr-only">{{ __('data.title') }}</h1>

@@ -170,7 +170,7 @@ class HomePageScenarioTest extends TestCase
         $page = $this->get('/en')->assertOk()->assertSee('data-home-stage="on_hold"', false)->assertSee('data-reach="reached"', false);
         preg_match('~href="([^"]+)" data-home-stage="financed"~', $page->getContent(), $link);
         $this->assertNotEmpty($link);
-        $this->followingRedirects()->get(html_entity_decode($link[1]))->assertOk()->assertSee('data-section-tab', false);
+        $this->followingRedirects()->get(html_entity_decode($link[1]))->assertOk()->assertSee('data-stage=', false);
     }
 
     public function test_sidebar_groups_are_folded_except_the_current_one_and_the_phone_has_a_bottom_bar(): void

@@ -59,10 +59,13 @@ class RequestsAndIdFillScenarioTest extends TestCase
     public function test_each_section_has_its_own_tabs_instead_of_every_source(): void
     {
         $this->actingAs($this->admin());
-        $this->get('/ar/explore?s=requests&ds=projects')->assertOk()->assertSee('data-section-tab="search_materials"', false)
-            ->assertDontSee('data-sources', false)->assertDontSee('data-section-tab="search_illness"', false);
-        $this->get('/ar/explore?s=people&ds=search_illness')->assertOk()->assertSee('data-section-tab="families"', false)->assertDontSee('data-sources', false);
-        $this->get('/ar/families')->assertOk()->assertSee('data-section-tab="search_educations"', false);
+        // X16: no detail tabs under requests and people; an opened detail list shows as a tab of its section.
+        $this->get('/ar/explore?s=requests&ds=projects')->assertOk()->assertDontSee('data-section-tab', false)->assertDontSee('data-sources', false);
+        $this->get('/ar/explore?s=requests&ds=search_materials')->assertOk()->assertSee('data-section-tab="search_materials"', false)->assertDontSee('data-section-tab="search_attachments"', false);
+        $this->get('/ar/explore?s=people&ds=search_illness')->assertOk()->assertSee('data-section-tab="families"', false)->assertSee('data-section-tab="search_illness"', false)->assertDontSee('data-sources', false);
+        $this->get('/ar/families')->assertOk()->assertSee('data-section-tab="people"', false)->assertDontSee('data-section-tab="search_educations"', false)->assertDontSee('data-section-tab="individuals"', false);
+        $this->get('/ar/explore?s=people&ds=people')->assertOk()->assertSee('data-new-person', false)->assertSee('data-project-tab="without"', false);
+        $this->get('/ar/people?city[]=1')->assertRedirectContains('ds=people');
         $this->get('/ar/explore?ds=projects')->assertOk()->assertSee('data-sources', false);
         // Not in the sidebar any more; the phone's bottom bar keeps it.
         $this->assertDoesNotMatchRegularExpression('#class="hc-nav-link" href="[^"]*/applications/create"#', $this->get('/ar/families')->getContent());

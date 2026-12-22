@@ -35,6 +35,9 @@
             @if($canAddRequest)
                 <x-hc.button size="sm" icon="plus" :href="route('applications.create', ['locale' => app()->getLocale()])" data-new-request title="{{ __('hc.nav_new_application') }}"><span class="hc-act-text">{{ __('hc.nav_new_application') }}</span></x-hc.button>
             @endif
+            @if($canAddPerson)
+                <x-hc.button size="sm" icon="users" :href="route('people.create', ['locale' => app()->getLocale()])" data-new-person title="{{ __('people.new') }}"><span class="hc-act-text">{{ __('people.new') }}</span></x-hc.button>
+            @endif
             @include('explore.partials.add-to-report')
             @if($canDownload)
                 <x-hc.button size="sm" icon="download" x-on:click="downloadOpen = true" aria-haspopup="dialog" data-open="download" title="{{ __('data.download_button') }}"><span class="hc-act-text">{{ __('data.download_button') }}</span></x-hc.button>
@@ -81,6 +84,19 @@
                 @foreach($stageTiles as $tile)
                     <button type="button" class="hc-stage-tab" wire:key="stage-{{ $tile['key'] }}" wire:click="toggleStage('{{ $tile['key'] }}')" aria-pressed="{{ $tile['active'] ? 'true' : 'false' }}" data-stage="{{ $tile['key'] }}">
                         <i class="hc-stage-tab-dot is-{{ \App\Support\ProjectStatus::groupTone($tile['key']) }}" aria-hidden="true"></i>{{ __('hc.path_group_'.$tile['key']) }} <b>{{ number_format($tile['count']) }}</b>
+                    </button>
+                @endforeach
+            </div>
+        @endif
+
+        @if($projectTabs !== [])
+            <div class="hc-stage-tabs" role="group" aria-label="{{ __('people.projects_filter') }}">
+                <button type="button" class="hc-stage-tab" wire:click="selectProjectTab('all')" aria-pressed="{{ isset($this->filters['has_projects']) ? 'false' : 'true' }}">
+                    {{ __('data.stage_all') }} <b>{{ number_format(array_sum(array_column($projectTabs, 'count'))) }}</b>
+                </button>
+                @foreach($projectTabs as $tab)
+                    <button type="button" class="hc-stage-tab" wire:key="has-{{ $tab['key'] }}" wire:click="selectProjectTab('{{ $tab['key'] }}')" aria-pressed="{{ $tab['active'] ? 'true' : 'false' }}" data-project-tab="{{ $tab['key'] }}">
+                        {{ __('people.'.$tab['key'].'_projects') }} <b>{{ number_format($tab['count']) }}</b>
                     </button>
                 @endforeach
             </div>

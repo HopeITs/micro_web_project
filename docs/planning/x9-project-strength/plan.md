@@ -17,7 +17,7 @@ The tool is rebuilt inside this site with Laravel, Livewire and Blade. No React 
 5. Owner name, trade, project number, neighbourhood and new/existing are read from the project file and not stored again.
 6. Place status and debts are offered from the project file and edited inside the assessment only; the project file does not change.
 7. The currency is chosen on entry, as on the loan form.
-8. The Strength database holds real assessments, all of Aleppo; they are moved. The owner hands over the database on Monday 7 December 2026.
+8. The Strength database holds real assessments, all of Aleppo; they are moved. The owner hands over the database on Monday 7 December 2026. **Superseded on 22 December 2026:** the owner was told it is test data; nothing is moved and X9.6 is closed.
 9. The scoring rules still change until Monday 7 December 2026; the owner will say when they are final. Weights and limits live in one config file, and the engine is compared with the source repository again after that.
 
 ## What is read from this site

@@ -94,3 +94,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-22 | Claude | ffa7872 | end — online: deploy done (pull, composer, caches, npm run build), no migration; login AR/EN 200, /ar/analyze and /ar/reports/mine redirect to login, /.env 403, public files 644, no log file today. Signed-in pages NOT checked online (needs the owner's sign-in) |
 | 2026-12-22 | Claude | 04a3075 | start — meetings data tab name: git pull, caches; no migration |
 | 2026-12-22 | Claude | aff7c95 | end — online: deploy done (pull, caches), no migration; login 200, no error today. Signed-in pages NOT checked online |
+| 2026-12-22 | Claude | b66bf60 | start — phone tabs keep the open tab in view, social media training columns in the checklist export: git pull, composer, caches, npm run build; no migration. CI green on b66bf60 |

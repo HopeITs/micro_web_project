@@ -63,7 +63,7 @@
         <x-hc.card :title="'2. '.__('basket.step_download')" :subtitle="__('basket.auto')">
             <label class="hc-basket-title">
                 <span>{{ __('basket.title') }}</span>
-                <input type="text" class="hc-input" wire:model.blur="title" maxlength="{{ \App\Services\Reports\Saved\ReportStore::MAX_NAME }}" data-basket-title>
+                <input type="text" class="hc-input" wire:model.live.blur="title" maxlength="{{ \App\Services\Reports\Saved\ReportStore::MAX_NAME }}" data-basket-title>
             </label>
             @if($export)
                 <div class="hc-basket-files" data-basket-files>

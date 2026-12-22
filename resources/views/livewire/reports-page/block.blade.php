@@ -37,7 +37,7 @@
     @if($editable)
         <div class="rpb-line" wire:key="s-{{ $p }}-{{ $j }}">
             <label class="sr-only" for="rp-it-{{ $p }}-{{ $j }}">{{ __('reports_page.item_section') }}</label>
-            <input id="rp-it-{{ $p }}-{{ $j }}" type="text" class="rpb-section" maxlength="200" wire:model.blur="pages.{{ $p }}.items.{{ $j }}.title">
+            <input id="rp-it-{{ $p }}-{{ $j }}" type="text" class="rpb-section" maxlength="200" wire:model.live.blur="pages.{{ $p }}.items.{{ $j }}.title">
             <span class="rpb-tools">{!! $moves !!}<button type="button" class="rpb-icon" wire:click="removeItem({{ $j }}, {{ $p }}, {{ $rev }})" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button></span>
         </div>
     @else
@@ -47,7 +47,7 @@
     @if($editable)
         <div class="rpb-line" wire:key="n-{{ $p }}-{{ $j }}">
             <label class="sr-only" for="rp-it-{{ $p }}-{{ $j }}">{{ __('reports_page.note_text') }}</label>
-            <input id="rp-it-{{ $p }}-{{ $j }}" type="text" class="rpb-note" maxlength="2000" wire:model.blur="pages.{{ $p }}.items.{{ $j }}.text">
+            <input id="rp-it-{{ $p }}-{{ $j }}" type="text" class="rpb-note" maxlength="2000" wire:model.live.blur="pages.{{ $p }}.items.{{ $j }}.text">
             <span class="rpb-tools">{!! $moves !!}<button type="button" class="rpb-icon" wire:click="removeItem({{ $j }}, {{ $p }}, {{ $rev }})" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button></span>
         </div>
         @if($open && $editOptions && ($draft['mode'] ?? null) === 'numbers')

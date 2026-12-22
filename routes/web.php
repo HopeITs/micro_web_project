@@ -66,6 +66,7 @@ use App\Services\AccountAccess;
 use App\Services\Map\ProjectLocations;
 use App\Services\Reports\Builder\ReportOutput;
 use App\Services\Reports\FullExtract;
+use App\Support\ReadyReports;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -185,6 +186,13 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             Route::get('/reports/summary', fn (Request $request, string $locale) => redirect()->route('analyze', ['locale' => $locale, ...$request->query()]))->name('reports.summary');
             // M1 «تحليل» / W4 «البحث الذكي»: the pivot workbench over every source the account reads (PivotWorkbench rechecks sources and cities per account).
             Route::view('/analyze', 'analyze.index')->name('analyze');
+            // X16 M4: the ready reports of one section (ReadyReports: links into «البحث الذكي», only the sources the account reads).
+            Route::get('/ready/{section}', function (string $locale, string $section) {
+                $groups = ReadyReports::for($section, auth()->user());
+                abort_if($groups === [], 404);
+
+                return view('reports.ready', ['section' => $section, 'groups' => $groups]);
+            })->name('ready-reports');
             Route::get('/reports/export/{token}', ReportBuilderExportController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('reports.export');
             // X6.3 R3 + R4b: the Reports page (ReportsPage: ReportStore rules, values computed per city at view time).
             Route::view('/reports/documents', 'reports.documents')->name('reports.documents');

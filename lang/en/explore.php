@@ -26,6 +26,18 @@ return [
             'by_state' => 'Project state by instalment status', 'by_city' => 'Instalments by city', 'overdue' => 'Overdue instalments', 'this_month' => 'Due this month',
             'overdue_by_city' => 'Overdue by city', 'collected_by_month' => 'Collected by month',
         ],
+        'search_visit_dates' => [
+            'by_city' => 'Projects by city',
+            'opening_by_month' => 'Opening visits by month',
+            'visits_by_city' => 'Monitoring visits by city',
+            'waiting_opening' => 'Projects without an opening visit',
+        ],
+        'search_me_visits' => [
+            'by_month' => 'Monitoring visits by month',
+            'number_by_city' => 'Visit number by city',
+            'by_kind' => 'Visits by kind',
+            'last_visits' => 'Last visit of each beneficiary',
+        ],
         'search_loans' => [
             'by_city_year' => 'Loans by city and year', 'amount_by_city' => 'Loan amounts by city',
         ],

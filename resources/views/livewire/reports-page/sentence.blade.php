@@ -73,7 +73,7 @@
     @endif
     <div class="rpb-field">
         <label class="hc-hint" for="{{ $sid }}-t">{{ __('reports_page.item_title_label') }}</label>
-        <input id="{{ $sid }}-t" type="text" class="hc-input" maxlength="200" wire:model.blur="draft.title">
+        <input id="{{ $sid }}-t" type="text" class="hc-input" maxlength="200" wire:model.live.blur="draft.title">
     </div>
 
     <details class="rp-details rpb-more" @if($more) open @endif>
@@ -122,7 +122,7 @@
                             </select>
                         @endif
                     @endif
-                    <input type="text" class="hc-input" maxlength="80" wire:model.blur="draft.measures.{{ $m }}.label" placeholder="{{ __('reports_page.edit_measure_label') }}" aria-label="{{ __('reports_page.edit_measure_label') }}">
+                    <input type="text" class="hc-input" maxlength="80" wire:model.live.blur="draft.measures.{{ $m }}.label" placeholder="{{ __('reports_page.edit_measure_label') }}" aria-label="{{ __('reports_page.edit_measure_label') }}">
                     <details class="rp-details" @if(($measure['where']['groups'] ?? []) !== []) open @endif>
                         <summary>{{ __('reports_page.measure_conditions') }} ({{ collect($measure['where']['groups'] ?? [])->sum(fn ($g) => count($g['items'])) }})</summary>
                         @if(($measure['whereOriginal'] ?? null) !== null && ($measure['filters'] ?? []) !== [])

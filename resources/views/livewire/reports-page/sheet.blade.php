@@ -15,9 +15,9 @@
     @if($type === 'cover')
         @if($editable)
             <label class="sr-only" for="rp-t-{{ $p }}">{{ __('reports_page.page_title_label', ['n' => $p + 1]) }}</label>
-            <input id="rp-t-{{ $p }}" type="text" class="rpb-ttl" maxlength="200" wire:model.blur="pages.{{ $p }}.title">
+            <input id="rp-t-{{ $p }}" type="text" class="rpb-ttl" maxlength="200" wire:model.live.blur="pages.{{ $p }}.title">
             <label class="sr-only" for="rp-s-{{ $p }}">{{ __('reports_page.subtitle') }}</label>
-            <input id="rp-s-{{ $p }}" type="text" class="rpb-sub" maxlength="200" wire:model.blur="pages.{{ $p }}.subtitle" placeholder="{{ __('reports_page.subtitle') }}">
+            <input id="rp-s-{{ $p }}" type="text" class="rpb-sub" maxlength="200" wire:model.live.blur="pages.{{ $p }}.subtitle" placeholder="{{ __('reports_page.subtitle') }}">
             <p class="rpb-cover-hint">{{ __('reports_page.subtitle_hint') }}</p>
         @else
             <h2 class="rpb-ttl">{{ $page['title'] ?? '' }}</h2>
@@ -26,7 +26,7 @@
     @elseif($type === 'contents')
         @if($editable)
             <label class="sr-only" for="rp-t-{{ $p }}">{{ __('reports_page.page_title_label', ['n' => $p + 1]) }}</label>
-            <input id="rp-t-{{ $p }}" type="text" class="rpb-ttl" maxlength="200" wire:model.blur="pages.{{ $p }}.title" placeholder="{{ __('reports_page.contents') }}">
+            <input id="rp-t-{{ $p }}" type="text" class="rpb-ttl" maxlength="200" wire:model.live.blur="pages.{{ $p }}.title" placeholder="{{ __('reports_page.contents') }}">
         @else
             <h2 class="rpb-ttl">{{ $page['title'] ?? __('reports_page.contents') }}</h2>
         @endif
@@ -39,7 +39,7 @@
     @else
         @if($editable)
             <label class="sr-only" for="rp-t-{{ $p }}">{{ __('reports_page.page_title_label', ['n' => $p + 1]) }}</label>
-            <input id="rp-t-{{ $p }}" type="text" class="rpb-ttl" maxlength="200" wire:model.blur="pages.{{ $p }}.title" placeholder="{{ __('reports_page.page_title') }}">
+            <input id="rp-t-{{ $p }}" type="text" class="rpb-ttl" maxlength="200" wire:model.live.blur="pages.{{ $p }}.title" placeholder="{{ __('reports_page.page_title') }}">
         @else
             <h2 class="rpb-ttl">{{ $page['title'] ?? '' }}</h2>
         @endif

@@ -64,7 +64,7 @@
             </button>
             @if($editable)
                 <label class="sr-only" for="rp-name">{{ __('reports_page.name') }}</label>
-                <input id="rp-name" type="text" class="rpb-name" maxlength="160" wire:model.blur="name">
+                <input id="rp-name" type="text" class="rpb-name" maxlength="160" wire:model.live.blur="name">
                 <span class="rpb-state" aria-live="polite">
                     <span wire:loading>{{ __('reports_page.saving') }}</span>
                     <span wire:loading.remove>{{ $dirty ? __('reports_page.not_saved_state') : __('reports_page.autosaved') }}</span>
@@ -146,9 +146,9 @@
                 </div>
             </div>
             <label for="rp-from">{{ __('reports_page.year_from_short') }}</label>
-            <input id="rp-from" type="number" inputmode="numeric" min="1900" max="2100" class="hc-input rpb-year" wire:model.blur="yearFrom" placeholder="{{ __('reports_page.any_year') }}" @disabled(! $editable)>
+            <input id="rp-from" type="number" inputmode="numeric" min="1900" max="2100" class="hc-input rpb-year" wire:model.live.blur="yearFrom" placeholder="{{ __('reports_page.any_year') }}" @disabled(! $editable)>
             <label for="rp-to">{{ __('reports_page.year_to_short') }}</label>
-            <input id="rp-to" type="number" inputmode="numeric" min="1900" max="2100" class="hc-input rpb-year" wire:model.blur="yearTo" placeholder="{{ __('reports_page.any_year') }}" @disabled(! $editable)>
+            <input id="rp-to" type="number" inputmode="numeric" min="1900" max="2100" class="hc-input rpb-year" wire:model.live.blur="yearTo" placeholder="{{ __('reports_page.any_year') }}" @disabled(! $editable)>
             <span class="hc-hint">{{ __('reports_page.covers_hint') }}</span>
         </div>
 

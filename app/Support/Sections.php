@@ -91,6 +91,10 @@ final class Sections
             }
         }
 
+        if (ReadyReports::for($section, $account) !== []) {
+            $out[] = ['key' => 'ready', 'label' => __('hc.ready_reports'), 'url' => route('ready-reports', ['locale' => $locale, 'section' => $section])];
+        }
+
         return $out;
     }
 }

@@ -136,4 +136,7 @@ return [
         'filters' => 'فلاتر', 'filters_title' => 'الفلاتر والعروض المحفوظة', 'show_results' => 'عرض النتائج (:count)', 'close' => 'إغلاق',
         'ask_understood' => 'فهمت:', 'ask_left' => 'بقي للبحث: :text', 'ask_nothing' => 'لم أفهم أي شرط من السؤال، فبقي نصاً للبحث. جرّب اسم خيار أو مدينة أو سنة أو شهراً، أو استخدم قائمة الفلاتر.',
     ],
+    // X16 M4: the ready reports tab of a section.
+    'ready_reports' => 'تقارير جاهزة',
+    'ready_reports_hint' => 'اختر تقريراً ليُفتح جاهزاً، ثم عدّله أو أضفه إلى تقريرك أو نزّله.',
 ];

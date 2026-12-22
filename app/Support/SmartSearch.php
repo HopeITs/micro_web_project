@@ -77,7 +77,7 @@ final class SmartSearch
     }
 
     /** @return array{label: string, href: string, mode: string, hint: ?string} */
-    private static function preset(Dataset $dataset, array $preset, string $label): array
+    public static function preset(Dataset $dataset, array $preset, string $label): array
     {
         $locale = app()->getLocale();
         if ($preset['view'] === 'list') {

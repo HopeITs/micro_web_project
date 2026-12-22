@@ -10,7 +10,7 @@
         <div class="rp-measure" wire:key="entry-{{ $e }}">
             @if($cards)
                 <label class="sr-only" for="{{ $eid }}-label">{{ __('reports_page.card_label') }}</label>
-                <input id="{{ $eid }}-label" type="text" class="hc-input" maxlength="120" wire:model.blur="draft.entries.{{ $e }}.label" placeholder="{{ __('reports_page.card_label') }}">
+                <input id="{{ $eid }}-label" type="text" class="hc-input" maxlength="120" wire:model.live.blur="draft.entries.{{ $e }}.label" placeholder="{{ __('reports_page.card_label') }}">
             @else
                 @php($token = '{'.'{n:'.$entry['key'].'}'.'}')
                 <p class="rp-inline"><span class="hc-label">{{ __('reports_page.number_key') }}</span> <code dir="ltr">{{ $token }}</code></p>

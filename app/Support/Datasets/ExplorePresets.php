@@ -75,6 +75,19 @@ final class ExplorePresets
                 $q('by_city_year', 'pivot', 'city', 'loan_date', columnGrain: 'year'),
                 $q('amount_by_city', 'pivot', 'city', measure: 'sum', measureField: 'amount'),
             ],
+            // X16 M4: the ready reports of the visits section.
+            'search_visit_dates' => [
+                $q('by_city', 'chart', 'city'),
+                $q('opening_by_month', 'chart', 'opening_visit', chart: 'line', rowGrain: 'month'),
+                $q('visits_by_city', 'pivot', 'city', measure: 'sum', measureField: 'me_visits'),
+                $q('waiting_opening', 'list', filters: [['field' => 'opening_visit', 'op' => 'empty', 'values' => []]]),
+            ],
+            'search_me_visits' => [
+                $q('by_month', 'chart', 'visit_date', chart: 'line', rowGrain: 'month'),
+                $q('number_by_city', 'pivot', 'city', 'visit_number'),
+                $q('by_kind', 'chart', 'visit_kind', chart: 'pie'),
+                $q('last_visits', 'list', filters: [['field' => 'last_visit', 'op' => 'in', 'values' => ['yes']]]),
+            ],
             default => [],
         };
     }

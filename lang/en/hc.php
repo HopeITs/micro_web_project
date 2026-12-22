@@ -131,4 +131,7 @@ return [
         'filters' => 'Filters', 'filters_title' => 'Filters and saved views', 'show_results' => 'Show results (:count)', 'close' => 'Close',
         'ask_understood' => 'Understood:', 'ask_left' => 'Left for the search: :text', 'ask_nothing' => 'No condition of the question was understood, so it stays as search text. Try the name of a choice, a city, a year or a month, or use the filter list.',
     ],
+    // X16 M4: the ready reports tab of a section.
+    'ready_reports' => 'Ready reports',
+    'ready_reports_hint' => 'Pick a report to open it ready made; then change it, add it to your report or download it.',
 ];

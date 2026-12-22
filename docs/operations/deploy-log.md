@@ -93,3 +93,4 @@ Add a "start" line (pushed) before the deploy and an "end" line after the online
 | 2026-12-22 | Claude | 8da262a | start — Reports section (analysis + documents tabs, report basket «تقريري», finance loans/instalments tabs) together with the requests/identity section tabs (93df0a4, data page hidden from menus): git pull, composer, caches, npm run build; no migration. Full suite 1424 green after the fixes |
 | 2026-12-22 | Claude | ffa7872 | end — online: deploy done (pull, composer, caches, npm run build), no migration; login AR/EN 200, /ar/analyze and /ar/reports/mine redirect to login, /.env 403, public files 644, no log file today. Signed-in pages NOT checked online (needs the owner's sign-in) |
 | 2026-12-22 | Claude | 04a3075 | start — meetings data tab name: git pull, caches; no migration |
+| 2026-12-22 | Claude | aff7c95 | end — online: deploy done (pull, caches), no migration; login 200, no error today. Signed-in pages NOT checked online |

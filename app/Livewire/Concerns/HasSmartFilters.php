@@ -351,7 +351,7 @@ trait HasSmartFilters
         return true;
     }
 
-    protected function openedPlainView(): void {}
+    protected function openedPlainView(array $spec): void {}
 
     /**
      * Puts a view's checked filters on the component (a list may move some of them, e.g. the city, to its own controls).
@@ -511,7 +511,8 @@ trait HasSmartFilters
                 $stored = ['columns' => $v->columns ?: null, 'sort' => is_array($v->spec['sort'] ?? null) ? $v->spec['sort'] : []];
                 $extra = $this->viewHasExtra($v->kind) ? $this->savedViewExtra() : [];
                 $active = $item + ['changed' => $this->checkedViewFilters($v->spec)[0] !== $current || $stored != $table
-                    || ($extra !== [] && array_intersect_key((array) $v->spec, $extra) != $extra)];
+                    || ($extra !== [] && array_intersect_key((array) $v->spec, $extra) != $extra)
+                    || (method_exists($this, 'whereTree') && ($v->spec['where'] ?? null) != $this->whereTree())];
             }
 
             return $item;
@@ -541,7 +542,8 @@ trait HasSmartFilters
         $this->textFilters = [];
         $this->editingFilter = null;
         $this->resetForView();
-        $this->viewHasExtra($view->kind) ? $this->restoreViewExtra(is_array($view->spec) ? $view->spec : []) : $this->openedPlainView();
+        $spec = is_array($view->spec) ? $view->spec : [];
+        $this->viewHasExtra($view->kind) ? $this->restoreViewExtra($spec) : $this->openedPlainView($spec);
         $this->loadViewFilters($filters);
         if (method_exists($this, 'restoreDatasetTable')) {
             // Lists with HasDatasetColumns: the view's columns and sort come back too (unknown keys dropped).

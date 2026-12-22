@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\AddsToBasket;
+use App\Livewire\Concerns\HasConditions;
 use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\Report;
@@ -11,6 +12,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Applications\ApplicationService;
 use App\Services\Ask\AskService;
+use App\Services\Reports\Builder\ReportItemEditor;
 use App\Services\Reports\FullExtract;
 use App\Services\Reports\ReachCounter;
 use App\Services\Reports\ReportDrill;
@@ -24,6 +26,7 @@ use App\Services\Reports\Search\SearchModes;
 use App\Services\Reports\TableExport;
 use App\Services\Reports\WorkspaceListExport;
 use App\Support\CountCache;
+use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ExplorePresets;
@@ -79,6 +82,7 @@ use Throwable;
 class ExplorePage extends Component
 {
     use AddsToBasket;
+    use HasConditions;
     use HasDatasetColumns {
         canExportTable as traitCanExportTable;
     }
@@ -191,19 +195,29 @@ class ExplorePage extends Component
         return DatasetRegistry::readableBy($this->account());
     }
 
-    /** @return list<int> the cities every view covers: where the account holds all the dataset's view capabilities */
+    /** @return list<int> the cities every view covers: where the account holds all the dataset's view capabilities (and its relations') */
     private function cities(): array
     {
-        return app(ReportQuery::class)->cityIds($this->account(), $this->dataset());
+        return app(ReportQuery::class)->cityIds($this->account(), $this->dataset(), $this->relationCapabilities());
     }
 
-    /** The one query all three views and the KPI tiles start from: city scope, then the search box and the bar's filters. */
+    protected function conditionsChanged(): void
+    {
+        $this->conditions = $this->cleanConditions($this->conditions);
+        $this->error = null;
+        $this->resetPage();
+    }
+
+    /** The one query all three views and the KPI tiles start from: city scope, the search box, the AND / OR conditions and the bar's filters. */
     protected function filteredQuery(?string $exceptField = null): Builder
     {
         $query = $this->dataset()->query();
         $cities = $this->cities();
         $query->whereIn($this->dataset()->cityColumn(), $cities === [] ? [0] : $cities);
         $this->dataset()->search($query, $this->search);
+        if (($where = $this->whereTree()) !== null) {
+            Conditions::apply($query, $this->dataset(), $where);
+        }
 
         return $this->applySmartFilters($query, $exceptField);
     }
@@ -406,9 +420,10 @@ class ExplorePage extends Component
         return $kind === 'report';
     }
 
-    protected function openedPlainView(): void
+    protected function openedPlainView(array $spec): void
     {
         $this->show = 'list';
+        $this->conditions = $this->cleanConditions(ReportItemEditor::treeDraft(is_array($spec['where'] ?? null) ? $spec['where'] : null));
     }
 
     /** The page draws the ask box itself (it also builds pivots), so the filter bar offers none. */
@@ -434,7 +449,7 @@ class ExplorePage extends Component
     protected function savedViewExtra(): array
     {
         if ($this->savedViewKind() === 'view') {
-            return [];
+            return ($where = $this->whereTree()) === null ? [] : ['where' => $where];
         }
 
         return [...array_diff_key($this->specFromState()->toArray(), ['filters' => 1]), 'explore_view' => $this->show];
@@ -455,6 +470,7 @@ class ExplorePage extends Component
         $this->columnGrain = $stored->columnGrain ?? '';
         $this->measure = $stored->measure;
         $this->measureField = $stored->measureField ?? '';
+        $this->conditions = $this->cleanConditions(ReportItemEditor::treeDraft($stored->where));
         $stored = $spec['explore_view'] ?? null;
         $this->show = is_string($stored) && in_array($stored, ExplorePresets::VIEWS, true) ? $stored : $this->show;
         $this->enforce(true);
@@ -545,7 +561,10 @@ class ExplorePage extends Component
         if ($route === 'analyze' && $this->pivotState !== []) {
             $private['pivot'] = $this->pivotState;
         }
-        if ($private['search'] !== '' || $private['textFilters'] !== [] || isset($private['pivot'])) {
+        if ($this->conditions['groups'] !== [] || isset($private['pivot'])) {
+            $private['conditions'] = $this->conditions;
+        }
+        if ($private['search'] !== '' || $private['textFilters'] !== [] || isset($private['pivot']) || isset($private['conditions'])) {
             $token = Str::random(16);
             $kept = session(self::HANDOFF_KEY, []);
             $kept = is_array($kept) ? $kept : [];
@@ -572,9 +591,10 @@ class ExplorePage extends Component
         $this->search = mb_substr((string) ($state['search'] ?? ''), 0, 1000);
         $this->textFilters = $this->sanitizeFilters(is_array($state['textFilters'] ?? null) ? $state['textFilters'] : [], true);
         $this->pivotState = is_array($state['pivot'] ?? null) ? $state['pivot'] : [];
+        $this->conditions = $this->cleanConditions($state['conditions'] ?? null);
     }
 
-    /** "Turn this result into a report": the summary with this list's source, filters, search and grouping. */
+    /** «تلخيص» of the switch: the analysis with this list's source, cities, filters, conditions, search and grouping. */
     public function toSummary(): void
     {
         $this->enforce(false);
@@ -707,6 +727,7 @@ class ExplorePage extends Component
         $this->tableColumns = $this->tableSort = '';
         $this->search = '';
         $this->askNote = '';
+        $this->conditions = ['join' => 'and', 'groups' => []];
         $this->columnError = null;
         $this->datasetInstance = null;
         $this->clearSmartFilters();
@@ -721,6 +742,7 @@ class ExplorePage extends Component
         }
         $this->error = null;
         $this->enforce(true);
+        $this->conditions = $this->cleanConditions($this->conditions);
         if ($property === 'search') {
             $this->askNote = '';
             $this->resetPage();
@@ -844,6 +866,7 @@ class ExplorePage extends Component
         $this->search = '';
         $this->askNote = '';
         $this->error = null;
+        $this->conditions = ['join' => 'and', 'groups' => []];
         $this->clearSmartFilters();
         $this->resetPage();
     }
@@ -978,16 +1001,16 @@ class ExplorePage extends Component
 
     // ---------------------------------------------------------------- list: header sort and export
 
-    /** X4 W2: the sources whose list export goes through their own list page's token; the others are streamed by WorkspaceListExport. */
+    /** X4 W2: the sources whose list export goes through their own export route; the others are streamed by WorkspaceListExport. */
     public const LIST_EXPORTS = ['projects', 'people', 'installments'];
 
     /** X5.5: the sources whose whole file is one of the full extracts: source => extract. */
     public const FULL_EXTRACTS = ['projects' => 'projects', 'people' => 'people', 'installments' => 'payments', 'family_members' => 'families'];
 
-    /** What the projects export needs to rebuild this list on the server (the search never travels in an address). */
+    /** What the export needs to rebuild this list on the server (the search never travels in an address). */
     protected function exportStateProperties(): array
     {
-        return ['source', 'search', 'filters', 'textFilters'];
+        return ['source', 'search', 'filters', 'textFilters', 'conditions'];
     }
 
     /** The search types and the family members have no list page that exports: the workspace streams their list itself. */
@@ -1027,33 +1050,20 @@ class ExplorePage extends Component
             // X4 W2b: no list page streams this source; the workspace does (WorkspaceListExport re-checks and audits).
             $token = app(WorkspaceListExport::class)->issue($account, [
                 'dataset' => $this->source, 'format' => $format, 'spec' => $this->tableSpec()->toArray(), 'columns' => $this->visibleColumns(),
-                'search' => $this->search,
+                'search' => $this->search, 'where' => $this->whereTree(),
             ]);
             $this->redirect(route('data.list-export', ['locale' => app()->getLocale(), 'token' => $token]));
 
             return;
         }
-        $filters = $this->filters;
-        $component = match ($this->source) {
-            'people' => PeopleIndex::class,
-            'installments' => PaymentSchedule::class,
-            default => self::class,
-        };
-        $state = ['search' => $this->search, 'cities' => [], 'filters' => $filters, 'textFilters' => $this->textFilters];
-        if ($this->source === 'projects') {
-            $state = ['source' => 'projects', 'search' => $this->search, 'filters' => $filters, 'textFilters' => $this->textFilters];
-        }
-        if ($this->source === 'installments') {
-            // The schedule shows only what is due until a filter narrows it; the bar's neutral filter makes it list every instalment.
-            $neutral = $this->dataset()->listNeutralFilter();
-            if ($neutral !== null && $this->querySpec()->filters === []) {
-                $state['filters'][$neutral['field']] = ['op' => $neutral['op'], 'values' => $neutral['values']];
-            }
-            $state += ['tab' => 'due', 'year' => '', 'month' => '', 'group' => '', 'currency' => '', 'tableSort' => $this->tableSort];
+        // Rebuilt on the server by this same page, so the file holds exactly the listed rows (filters, conditions, search).
+        $state = [];
+        foreach ($this->exportStateProperties() as $property) {
+            $state[$property] = $this->{$property};
         }
         $token = Str::random(40);
         Cache::put('dataset-export:'.$token, [
-            'account' => $account->id, 'component' => $component, 'format' => $format,
+            'account' => $account->id, 'component' => self::class, 'format' => $format,
             'state' => $state, 'columns' => $this->visibleColumns(), 'sort' => $this->sortList(),
         ], now()->addMinutes(5));
         $this->redirect(route($this->exportRoute(), ['locale' => app()->getLocale(), 'token' => $token]));
@@ -1117,6 +1127,7 @@ class ExplorePage extends Component
             $this->rows, $this->rowGrain === '' ? null : $this->rowGrain,
             $this->columns === '' ? null : $this->columns, $this->columnGrain === '' ? null : $this->columnGrain,
             $this->measure, $this->measureField === '' ? null : $this->measureField, $this->querySpec(),
+            where: $this->isSummary() ? null : $this->whereTree(), // run() computes no conditions; the retired summary never holds any
         );
     }
 
@@ -1220,6 +1231,9 @@ class ExplorePage extends Component
         $filters = array_map(fn ($chip) => $chip['label'].': '.$chip['summary'], $chips);
         if (trim($this->search) !== '') {
             $filters[] = __('data.calc_search'); // the words themselves are not repeated
+        }
+        if (($words = $this->conditionWords()) !== []) {
+            $filters[] = __('pivot.conditions').': '.implode($en ? ', ' : '، ', $words);
         }
         $notes = [];
         if ($this->show === 'list') {
@@ -1366,14 +1380,18 @@ class ExplorePage extends Component
         }
         $measureLabel = $measure === 'count' ? __('reports_page.count_of', ['source' => $dataset->label()])
             : __('report_builder.measure_'.$measure).($measureField !== '' ? ' · '.$label($measureField) : '');
-        $data = fn (array $with): array => array_filter([
-            'source' => $this->source,
-            'rows' => array_filter(['field' => $rows, 'grain' => $rowGrain ?: null]),
-            'columns' => $columns === '' ? null : array_filter(['field' => $columns, 'grain' => $columnGrain ?: null]),
-            'measures' => [array_filter(['type' => $measure, 'field' => $measureField ?: null,
-                'label' => mb_substr($measureLabel, 0, ReportDefinition::MAX_LABEL)])],
-            'filters' => $with === [] ? null : $with,
-        ], fn ($v) => $v !== null);
+        $where = $this->isSummary() ? null : $this->whereTree();
+        $data = function (array $with) use (&$where, $rows, $rowGrain, $columns, $columnGrain, $measure, $measureField, $measureLabel): array {
+            return array_filter([
+                'source' => $this->source,
+                'rows' => array_filter(['field' => $rows, 'grain' => $rowGrain ?: null]),
+                'columns' => $columns === '' ? null : array_filter(['field' => $columns, 'grain' => $columnGrain ?: null]),
+                'measures' => [array_filter(['type' => $measure, 'field' => $measureField ?: null,
+                    'label' => mb_substr($measureLabel, 0, ReportDefinition::MAX_LABEL)])],
+                'filters' => $with === [] ? null : $with,
+                'where' => $where,
+            ], fn ($v) => $v !== null);
+        };
         $title = mb_substr(__('reports_page.question_title', ['measure' => $measureLabel, 'rows' => $label($rows)])
             .($columns !== '' ? ' · '.$label($columns) : ''), 0, ReportDefinition::MAX_TITLE);
         $kind = $this->isSummary() && $this->show === 'chart' ? (in_array($this->chart, ['pie', 'doughnut'], true) ? 'pie' : 'bar') : 'table';
@@ -1398,8 +1416,11 @@ class ExplorePage extends Component
 
             return $out;
         };
-        $page = function (array $with, array $keys) use ($make, $words, $dataset): array {
+        $page = function (array $with, array $keys) use ($make, $words, $dataset, &$where): array {
             $said = $words($keys);
+            if ($where !== null) {
+                $said[] = __('pivot.conditions').': '.implode(app()->isLocale('en') ? ', ' : '، ', $this->conditionWords());
+            }
             $pageTitle = mb_substr($dataset->label().($said === [] ? '' : ' · '.implode(' · ', $said)), 0, ReportDefinition::MAX_TITLE);
             $from = mb_substr(__('reports_page.came_from_data').' · '.$dataset->label().($said === [] ? '' : ' · '.implode(' · ', $said)), 0, ReportDefinition::MAX_TEXT);
 
@@ -1412,11 +1433,12 @@ class ExplorePage extends Component
             $built['title'] = $dataset->label();
             $built['from'] = '';
             if (! $valid(['type' => 'page', 'title' => $built['title'], 'items' => [$built['item']]])) {
-                if ($filters === []) {
+                if ($filters === [] && $where === null) {
                     $this->error = __('data.summary_not_addable');
 
                     return;
                 }
+                $where = null;
                 $built = $page([], []);
                 $notes[] = __('reports_page.question_dropped');
                 if (! $valid(['type' => 'page', 'title' => 'q', 'items' => [$built['item']]])) {
@@ -1536,6 +1558,8 @@ class ExplorePage extends Component
             })() : 0,
             'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
             'reportMenu' => $this->reportMenu(),
+            'builder' => $this->isSummary() ? null : $this->conditionBuilder(),
+            'conditionWords' => $this->conditionWords(),
             'canAsk' => app(AskService::class)->allowed($account, $this->source),
             'cityChips' => $cityChips,
             'chosenCities' => $chosenCities,

@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  *            subrows  [dimension]  X5.7: more row fields under rows (nested rows with subtotals), in a table only
  *            measures [{key?, type, field?, filters?, where?, percent?: row|column|total, label?}]
  *            filters  [{field, op, values?}]   all must hold
- *            where    {join: and|or, groups: [{join: and|or, items: [{field, op, values?} | {relation, op: has|has_not}]}]}   X5.7
+ *            where    {join: and|or, groups: [{join: and|or, items: [{field, op, values?} | {relation, op: has|has_not, values?, who?}]}]}   X5.7
  *            A table, a chart or a "cards per row" needs rows; a single value may leave them out (its grand total is used).
  *
  * The data is checked by ReportSpec itself (fields, groups, bands, measures and filters of the source), plus the report rules: no field
@@ -379,15 +379,15 @@ final class ReportDefinition
         }
         // Free text could hold a name; cities are chosen in the report's parameters.
         $conditions = Conditions::filters($spec->where);
+        $values = Conditions::values($spec->where);
         foreach ($spec->measureList() as $m) {
             array_push($conditions, ...Conditions::filters($m['where'] ?? null));
+            array_push($values, ...Conditions::values($m['where'] ?? null));
         }
         // A number the author typed in a condition is author text too: never a national or mobile number.
-        foreach ($conditions as $condition) {
-            foreach ($condition['values'] as $value) {
-                if (is_scalar($value)) {
-                    $this->contactFree((string) $value);
-                }
+        foreach ($values as $value) {
+            if (is_scalar($value)) {
+                $this->contactFree((string) $value);
             }
         }
         $filters = [...$spec->filters->filters, ...$conditions];

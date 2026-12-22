@@ -24,11 +24,11 @@ final class DatasetExport
 {
     public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private TableExport $export) {}
 
-    /** @param  class-string  $component  the Livewire list (using HasDatasetColumns) the token must come from */
-    public function fromToken(WebAccount $account, string $token, string $component): StreamedResponse
+    /** @param  class-string  $components  the Livewire lists (using HasDatasetColumns) the token may come from */
+    public function fromToken(WebAccount $account, string $token, string ...$components): StreamedResponse
     {
         $payload = preg_match('/\A[A-Za-z0-9]{40}\z/', $token) === 1 ? Cache::pull('dataset-export:'.$token) : null;
-        abort_if(! is_array($payload) || ($payload['account'] ?? null) !== $account->id || ($payload['component'] ?? null) !== $component, 404);
+        abort_if(! is_array($payload) || ($payload['account'] ?? null) !== $account->id || ! in_array($component = $payload['component'] ?? null, $components, true), 404);
 
         $list = new $component;
         $list->restoreExportState((array) ($payload['state'] ?? []));

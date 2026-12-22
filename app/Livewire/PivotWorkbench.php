@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\AddsToBasket;
+use App\Livewire\Concerns\HasConditions;
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Models\Report;
@@ -57,6 +58,7 @@ use Throwable;
 class PivotWorkbench extends Component
 {
     use AddsToBasket;
+    use HasConditions;
     use HasListBar;
     use HasSmartFilters;
 
@@ -100,14 +102,6 @@ class PivotWorkbench extends Component
     public string $chartType = 'bar';
 
     public const CHART_TYPES = ['bar', 'hbar', 'pie', 'line'];
-
-    /**
-     * W1: the AND / OR conditions as the panel edits them (ReportItemEditor's draft shape: subject = field key or "@relation"); only the
-     * complete, allowed ones reach the spec as its "where" (whereTree()).
-     *
-     * @var array{join: string, groups: list<array{join: string, items: list<array{subject: string, op: string, values: list<string>, from: string, to: string}>}>}
-     */
-    public array $conditions = ['join' => 'and', 'groups' => []];
 
     /** Search box words (can hold a name): component state only. */
     public string $search = '';
@@ -156,8 +150,10 @@ class PivotWorkbench extends Component
     {
         $own = app(ReportQuery::class)->cityIds($this->account(), $this->dataset());
         $chosen = array_values(array_intersect($own, array_map('intval', $this->cities)));
+        // As the numbers (ReportQuery::table()): a relation is read only in the cities where its records may be read.
+        $readable = app(ReportQuery::class)->cityIds($this->account(), $this->dataset(), $this->relationCapabilities());
 
-        return $chosen === [] ? $own : $chosen;
+        return array_values(array_intersect($chosen === [] ? $own : $chosen, $readable));
     }
 
     protected function filteredQuery(?string $exceptField = null): Builder
@@ -166,8 +162,16 @@ class PivotWorkbench extends Component
         $cities = $this->coveredCities();
         $query = $dataset->query()->whereIn($dataset->cityColumn(), $cities === [] ? [0] : $cities);
         $dataset->search($query, $this->search);
+        if (($where = $this->whereTree()) !== null) {
+            Conditions::apply($query, $dataset, $where);
+        }
 
         return $this->applySmartFilters($query, $exceptField);
+    }
+
+    protected function conditionsChanged(): void
+    {
+        $this->settle();
     }
 
     /** The cities have their own menu. */
@@ -307,6 +311,7 @@ class PivotWorkbench extends Component
     private function takeIncoming(array $query): bool
     {
         $asked = false;
+        $incoming = null;
         $token = $query['h'] ?? '';
         if (is_string($token) && preg_match('/\A[A-Za-z0-9]{16}\z/', $token) === 1) {
             $state = session(ExplorePage::HANDOFF_KEY, [])[$token] ?? null;
@@ -317,6 +322,7 @@ class PivotWorkbench extends Component
                 }
                 $this->search = mb_substr((string) ($state['search'] ?? ''), 0, 1000);
                 $this->textFilters = $this->sanitizeFilters(is_array($state['textFilters'] ?? null) ? $state['textFilters'] : [], true);
+                $incoming = $state['conditions'] ?? null;
                 $asked = true;
             }
         }
@@ -344,6 +350,9 @@ class PivotWorkbench extends Component
             $asked = $asked || $this->cities !== [];
         }
         $this->cityFilterToCities();
+        if ($incoming !== null) {
+            $this->conditions = $this->cleanConditions($incoming); // the records' own, over the ones the analysis held before
+        }
         $this->settle();
 
         return $asked;
@@ -490,7 +499,7 @@ class PivotWorkbench extends Component
         $kept = session(ExplorePage::HANDOFF_KEY, []);
         $kept = is_array($kept) ? $kept : [];
         $kept[$token] = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true),
-            'pivot' => $this->savedViewExtra()];
+            'pivot' => $this->savedViewExtra(), 'conditions' => $this->conditions];
         session([ExplorePage::HANDOFF_KEY => array_slice($kept, -ExplorePage::HANDOFF_KEEP, null, true)]);
 
         return route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => $this->source, 's' => Sections::sectionForSource($this->source), 'f' => $filters, 'h' => $token], fn ($v) => $v !== []));
@@ -819,160 +828,6 @@ class PivotWorkbench extends Component
             'measures' => $measures,
             'where' => $this->whereTree(),
         ], fn ($v) => $v !== null && $v !== []);
-    }
-
-    // ---------------------------------------------------------------- W1: conditions with AND / OR
-
-    /** @return array<string, array{label: string, type: string, ops: list<string>, options: array<string, string>}> */
-    private function conditionFields(): array
-    {
-        return app(ReportItemEditor::class)->conditionFields($this->dataset());
-    }
-
-    /** @return array<string, string> the relations "has / has not" may test for this account */
-    private function conditionRelations(): array
-    {
-        return app(ReportItemEditor::class)->relations($this->account(), $this->dataset());
-    }
-
-    /** The conditions draft in its shape, with subjects the account may use only (anything else is dropped). */
-    private function cleanConditions(mixed $draft): array
-    {
-        $fields = $this->conditionFields();
-        $relations = null;
-        $groups = [];
-        foreach (array_slice(array_values(is_array($draft['groups'] ?? null) ? $draft['groups'] : []), 0, Conditions::MAX_GROUPS) as $group) {
-            $items = [];
-            foreach (array_slice(array_values(is_array($group['items'] ?? null) ? $group['items'] : []), 0, Conditions::MAX_ITEMS) as $item) {
-                $subject = is_array($item) && is_string($item['subject'] ?? null) ? $item['subject'] : '';
-                $op = is_string($item['op'] ?? null) ? $item['op'] : '';
-                if (str_starts_with($subject, '@')) {
-                    $relations ??= $this->conditionRelations();
-                    if (! isset($relations[substr($subject, 1)]) || ! in_array($op, Conditions::RELATION_OPS, true)) {
-                        continue;
-                    }
-                } elseif (! isset($fields[$subject]) || ! in_array($op, $fields[$subject]['ops'], true)) {
-                    continue;
-                }
-                $text = fn ($v) => is_scalar($v) ? mb_substr(trim((string) $v), 0, 40) : '';
-                $items[] = ['subject' => $subject, 'op' => $op,
-                    'values' => array_values(array_slice(array_map('strval', array_filter((array) ($item['values'] ?? []), 'is_scalar')), 0, QuerySpec::MAX_VALUES)),
-                    'from' => $text($item['from'] ?? ''), 'to' => $text($item['to'] ?? '')];
-            }
-            if ($items !== []) {
-                $groups[] = ['join' => ($group['join'] ?? 'and') === 'or' ? 'or' : 'and', 'items' => $items];
-            }
-        }
-
-        return ['join' => ($draft['join'] ?? 'and') === 'or' ? 'or' : 'and', 'groups' => $groups];
-    }
-
-    /** The complete conditions as a condition tree (null: none); a condition still waiting for its value is left out. */
-    private function whereTree(): ?array
-    {
-        $dataset = $this->dataset();
-        $groups = [];
-        foreach ($this->conditions['groups'] ?? [] as $group) {
-            $items = [];
-            foreach ($group['items'] ?? [] as $item) {
-                $subject = (string) ($item['subject'] ?? '');
-                $op = (string) ($item['op'] ?? '');
-                if (str_starts_with($subject, '@')) {
-                    $one = ['relation' => substr($subject, 1), 'op' => $op];
-                } else {
-                    $values = match ($op) {
-                        'in', 'not_in' => array_values((array) ($item['values'] ?? [])),
-                        'between' => [($item['from'] ?? '') === '' ? null : $item['from'], ($item['to'] ?? '') === '' ? null : $item['to']],
-                        'gt', 'lt' => ($item['from'] ?? '') === '' ? [] : [$item['from']],
-                        default => [],
-                    };
-                    $one = ['field' => $subject, 'op' => $op, 'values' => $values];
-                }
-                if (Conditions::errors($dataset, ['join' => 'and', 'groups' => [['join' => 'and', 'items' => [$one]]]]) === []) {
-                    $items[] = $one;
-                }
-            }
-            if ($items !== []) {
-                $groups[] = ['join' => $group['join'] === 'or' ? 'or' : 'and', 'items' => $items];
-            }
-        }
-
-        return $groups === [] ? null : ['join' => $this->conditions['join'] === 'or' ? 'or' : 'and', 'groups' => $groups];
-    }
-
-    /** "+ Group": a new group of conditions (the first condition is chosen in it). */
-    public function addConditionGroup(string $subject = ''): void
-    {
-        $this->settle();
-        if (count($this->conditions['groups']) >= Conditions::MAX_GROUPS) {
-            return;
-        }
-        $this->conditions['groups'][] = ['join' => 'and', 'items' => []];
-        if ($subject !== '') {
-            $this->addCondition(count($this->conditions['groups']) - 1, $subject);
-        }
-    }
-
-    public function addCondition(int $group, string $subject): void
-    {
-        if (! isset($this->conditions['groups'][$group]) || count($this->conditions['groups'][$group]['items']) >= Conditions::MAX_ITEMS) {
-            return;
-        }
-        $op = str_starts_with($subject, '@') ? 'has' : ($this->conditionFields()[$subject]['ops'][0] ?? '');
-        $this->conditions['groups'][$group]['items'][] = ['subject' => $subject, 'op' => $op, 'values' => [], 'from' => '', 'to' => ''];
-        $before = count($this->conditions['groups'][$group]['items']);
-        $this->settle();
-        if (count($this->conditions['groups'][$group]['items'] ?? []) < $before) {
-            $this->error = __('pivot.field_refused');
-        }
-    }
-
-    public function removeCondition(int $group, int $index): void
-    {
-        if (isset($this->conditions['groups'][$group]['items'][$index])) {
-            array_splice($this->conditions['groups'][$group]['items'], $index, 1);
-        }
-        $this->settle();
-    }
-
-    /** The join of one group (all / any of its conditions), or of the groups ($group -1). */
-    public function setConditionJoin(int $group, string $join): void
-    {
-        $join = $join === 'or' ? 'or' : 'and';
-        if ($group < 0) {
-            $this->conditions['join'] = $join;
-        } elseif (isset($this->conditions['groups'][$group])) {
-            $this->conditions['groups'][$group]['join'] = $join;
-        }
-    }
-
-    public function setConditionOp(int $group, int $index, string $op): void
-    {
-        if (isset($this->conditions['groups'][$group]['items'][$index])) {
-            $this->conditions['groups'][$group]['items'][$index]['op'] = $op;
-            $this->settle();
-        }
-    }
-
-    public function toggleConditionValue(int $group, int $index, string $value): void
-    {
-        if (! isset($this->conditions['groups'][$group]['items'][$index])) {
-            return;
-        }
-        $values = $this->conditions['groups'][$group]['items'][$index]['values'];
-        $this->conditions['groups'][$group]['items'][$index]['values'] = in_array($value, $values, true)
-            ? array_values(array_diff($values, [$value])) : [...$values, $value];
-        $this->settle();
-    }
-
-    /** A range (between), or one bound (more than / less than: $from). */
-    public function setConditionRange(int $group, int $index, string $from = '', string $to = ''): void
-    {
-        if (isset($this->conditions['groups'][$group]['items'][$index])) {
-            $this->conditions['groups'][$group]['items'][$index]['from'] = $from;
-            $this->conditions['groups'][$group]['items'][$index]['to'] = $to;
-            $this->settle();
-        }
     }
 
     // ---------------------------------------------------------------- W1: groups and ranges of a row or the column
@@ -1566,15 +1421,6 @@ class PivotWorkbench extends Component
                 $fieldOptions[$d['field']] = app(ReportItemEditor::class)->fieldOptions($dataset, $d['field']);
             }
         }
-        $conditionFields = $this->conditionFields();
-        foreach ($this->conditions['groups'] as $group) {
-            foreach ($group['items'] as $item) {
-                // An option field's values are listed only for the conditions using it (they may be long lists).
-                if (isset($conditionFields[$item['subject']]) && $conditionFields[$item['subject']]['options'] !== []) {
-                    $fieldOptions[$item['subject']] ??= $conditionFields[$item['subject']]['options'];
-                }
-            }
-        }
 
         return view('livewire.pivot-workbench', [
             'dataset' => $dataset,
@@ -1604,8 +1450,8 @@ class PivotWorkbench extends Component
             'reportMenu' => ExplorePage::reportMenuFor($this->account()),
             'percentable' => array_map(fn ($t) => self::percentable($t), array_combine($types, $types)),
             'fieldOptions' => $fieldOptions,
-            'conditionFields' => array_map(fn (array $f) => array_diff_key($f, ['options' => 1]), $conditionFields),
-            'conditionRelations' => $this->conditionRelations(),
+            'builder' => $this->conditionBuilder(),
+
             'drillable' => $this->drillable(),
         ]);
     }

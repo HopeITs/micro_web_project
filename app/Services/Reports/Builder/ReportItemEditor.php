@@ -164,16 +164,17 @@ final class ReportItemEditor
      * The fields a condition may test: filterable, never sensitive or a contact number, never free text (it could hold a name) or the
      * city (the report's parameter).
      *
-     * @return array<string, array{label: string, type: string, ops: list<string>, options: array<string, string>}>
+     * @return array<string, array{label: string, type: string, ops: list<string>, options: array<string, string>, group: string}>
      */
-    public function conditionFields(Dataset $dataset): array
+    public function conditionFields(Dataset $dataset, bool $withOptions = true): array
     {
         $out = [];
         foreach ($dataset->filterable() as $key => $f) {
             if (! self::usable($f) || $key === 'city' || ! isset(self::TYPE_OPS[$f->type])) {
                 continue;
             }
-            $out[$key] = ['label' => $f->label(), 'type' => $f->type, 'ops' => self::TYPE_OPS[$f->type], 'options' => $f->hasOptions() ? $f->options() : []];
+            $out[$key] = ['label' => $f->label(), 'type' => $f->type, 'ops' => self::TYPE_OPS[$f->type], 'options' => $withOptions && $f->hasOptions() ? $f->options() : [],
+                'group' => $dataset->conditionGroup($key)];
         }
 
         return $out;
@@ -192,6 +193,20 @@ final class ReportItemEditor
         return $out;
     }
 
+    /**
+     * What a relation may be asked besides "has / has not": its record's value (type "options" or "number"; null: none) and whose it is.
+     *
+     * @return array{type: ?string, options: array<string, string>, required: bool, who: bool}
+     */
+    public function relationChoices(Dataset $dataset, string $key): array
+    {
+        $relation = $dataset->relations()[$key];
+        $value = $relation['value'];
+
+        return ['type' => $value === null ? null : ($value->hasOptions() ? 'options' : 'number'), 'options' => $value?->options() ?? [],
+            'required' => $relation['required'], 'who' => $relation['who']];
+    }
+
     // ---------------------------------------------------------------- conditions <-> draft
 
     /** A condition tree as the form edits it; an empty tree (no groups) when there is none. */
@@ -202,7 +217,10 @@ final class ReportItemEditor
             $items = [];
             foreach ((array) ($group['items'] ?? []) as $item) {
                 if (isset($item['relation'])) {
-                    $items[] = ['subject' => '@'.$item['relation'], 'op' => (string) $item['op'], 'values' => [], 'from' => '', 'to' => ''];
+                    // Two values may be two options or a range: both are kept, relationItem() reads the one the relation takes.
+                    $values = array_map(fn ($v) => (string) $v, array_values((array) ($item['values'] ?? [])));
+                    $items[] = ['subject' => '@'.$item['relation'], 'op' => (string) $item['op'], 'values' => $values, 'from' => $values[0] ?? '', 'to' => $values[1] ?? '',
+                        ...(($item['who'] ?? null) === 'family' ? ['who' => 'family'] : [])];
 
                     continue;
                 }
@@ -258,7 +276,11 @@ final class ReportItemEditor
                     if (! isset($relations[$relation]) || ! in_array($op, Conditions::RELATION_OPS, true)) {
                         $this->refuse(__('reports_page.edit_not_allowed'));
                     }
-                    $items[] = ['relation' => $relation, 'op' => $op];
+                    $one = Conditions::relationItem($dataset, $item);
+                    if (Conditions::errors($dataset, ['join' => 'and', 'groups' => [['join' => 'and', 'items' => [$one]]]]) !== []) {
+                        $this->refuse(__('reports_page.edit_condition_incomplete', $where));
+                    }
+                    $items[] = $one;
 
                     continue;
                 }

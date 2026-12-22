@@ -53,6 +53,27 @@
                             <option value="has">{{ __('reports_page.op_has', ['relation' => $relation]) }}</option>
                             <option value="has_not">{{ __('reports_page.op_has_not', ['relation' => $relation]) }}</option>
                         </select>
+                        @php($choices = isset($relations[substr($c['subject'], 1)]) ? $opts['relationChoices'](substr($c['subject'], 1)) : ['type' => null, 'who' => false, 'required' => false])
+                        @if($choices['who'])
+                            <label class="sr-only" for="{{ $cid }}-w">{{ __('pivot.who', ['field' => $relation]) }}</label>
+                            <select id="{{ $cid }}-w" class="hc-select" wire:model.live="{{ $base }}.who">
+                                <option value="">{{ __('pivot.who_applicant') }}</option>
+                                <option value="family">{{ __('pivot.who_family') }}</option>
+                            </select>
+                        @endif
+                        @if($choices['type'] === 'options')
+                            @if(! $choices['required'])<p class="hc-hint">{{ __('pivot.values_optional') }}</p>@endif
+                            <div class="rp-values" role="group" aria-label="{{ __('reports_page.condition_values') }}">
+                                @foreach($choices['options'] as $value => $label)
+                                    <label class="rp-check" wire:key="{{ $cid }}-v{{ $loop->index }}"><input type="checkbox" class="hc-check" value="{{ $value }}" wire:model="{{ $base }}.values">{{ $label }}</label>
+                                @endforeach
+                            </div>
+                        @elseif($choices['type'] === 'number')
+                            <div class="rp-range">
+                                <input type="text" class="hc-input" dir="ltr" inputmode="decimal" maxlength="20" wire:model="{{ $base }}.from" aria-label="{{ __('reports_page.condition_from') }}" placeholder="{{ __('reports_page.condition_from') }}">
+                                <input type="text" class="hc-input" dir="ltr" inputmode="decimal" maxlength="20" wire:model="{{ $base }}.to" aria-label="{{ __('reports_page.condition_to') }}" placeholder="{{ __('reports_page.condition_to') }}">
+                            </div>
+                        @endif
                     @elseif($field !== null)
                         @php($ops = in_array($c['op'], $field['ops'], true) || $c['op'] === '' ? $field['ops'] : [...$field['ops'], $c['op']])
                         <label class="sr-only" for="{{ $cid }}-o">{{ __('reports_page.condition_op') }}</label>

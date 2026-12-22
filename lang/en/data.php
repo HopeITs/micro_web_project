@@ -9,7 +9,7 @@ return [
     'reports_title' => 'Reports',
     'reports_intro' => 'Count, compare and chart the results, and make report documents.',
     'tab' => [
-        'analysis' => 'Data analysis',
+        'people_search' => 'Search by conditions', 'analysis' => 'Data analysis',
         'explore' => 'Data',
         'summary' => 'Quick summary',
         'reports' => 'Report documents',
@@ -21,8 +21,6 @@ return [
         'reports' => 'Reports of pages: start from a template or a question, preview, save and share, and download PDF, PowerPoint, Word and Excel.',
     ],
     // X6.4: the handoff between the data page and the quick summary.
-    'to_report' => 'Turn this result into a report',
-    'to_report_hint' => 'Count and chart exactly these results under Reports',
     'edit_filters' => 'Edit filters',
     'summary_filters' => 'Counting',
     'summary_no_filters' => 'Everything you may see (no filters)',

@@ -81,6 +81,7 @@
     </x-hc.card>
 
     <div class="hc-ss-bar">
+        @include('smart-search.switch', ['current' => 'summary'])
         <div class="hc-chips hc-ss-modes" role="group" aria-label="{{ __('smart.view') }}">
             @foreach(\App\Support\SmartSearch::MODES as $m)
                 <button type="button" class="hc-chip" @if($m !== $mode) wire:click="setMode('{{ $m }}')" @endif aria-pressed="{{ $m === $mode ? 'true' : 'false' }}" data-mode="{{ $m }}"><x-hc.icon :name="$modeIcons[$m]" :size="15"/>{{ __('smart.mode_'.$m) }}</button>

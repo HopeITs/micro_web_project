@@ -3,10 +3,11 @@
     Then the application path as tabs, one box that searches and takes questions, the cities, the side panel of filters and the columns;
     every applied filter is a chip, and each column filters under its header.
     X6.4 (owner, 3 Dec 2026): this page only searches, filters and downloads. The pivot, the chart, the statistics axes and the ready
-    questions are the quick summary under Reports (livewire/report-summary); "Turn this result into a report" opens it with this state.
+    questions are the quick summary under Reports (livewire/report-summary); the switch «سجلات / تلخيص» opens the analysis with this state (X16).
 --}}
 @php
     $chips = $filterBar['chips'];
+    $conditionCount = array_sum(array_map(fn ($g) => count($g['items']), $builder['draft']['groups']));
     $canDownload = $downloads['seen'] || $downloads['all'] || $downloads['forms'];
     $total = $show === 'list' ? $rowsPage->total() : (int) $kpis['count'];
     $mix = route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => 'all', 'g' => $source, 'sf' => $chosenCities !== [] ? ['city' => array_values($chosenCities)] : null]));
@@ -29,12 +30,11 @@
             @include('explore.partials.sources')
         @endif
 
+        @include('smart-search.switch', ['current' => 'records'])
         <div class="hc-data-actions">
             @if($canAddRequest)
                 <x-hc.button size="sm" icon="plus" :href="route('applications.create', ['locale' => app()->getLocale()])" data-new-request title="{{ __('hc.nav_new_application') }}"><span class="hc-act-text">{{ __('hc.nav_new_application') }}</span></x-hc.button>
             @endif
-            {{-- X6.4: counting, grouping and charts live under Reports; this one button opens the summary with exactly these results. --}}
-            <x-hc.button variant="secondary" size="sm" icon="chart" wire:click="toSummary" data-handoff="summary" title="{{ __('data.to_report_hint') }}"><span class="hc-act-text">{{ __('data.to_report') }}</span></x-hc.button>
             @include('explore.partials.add-to-report')
             @if($canDownload)
                 <x-hc.button size="sm" icon="download" x-on:click="downloadOpen = true" aria-haspopup="dialog" data-open="download" title="{{ __('data.download_button') }}"><span class="hc-act-text">{{ __('data.download_button') }}</span></x-hc.button>
@@ -114,7 +114,7 @@
                 </div>
             @endif
             <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" x-on:click="filtersOpen = true" aria-haspopup="dialog" data-open="filters">
-                <x-hc.icon name="filter" :size="16"/>{{ __('data.filters_button') }}@if($chips !== []) <b class="hc-count-dot">{{ count($chips) }}</b>@endif
+                <x-hc.icon name="filter" :size="16"/>{{ __('data.filters_button') }}@if($chips !== [] || $conditionCount > 0) <b class="hc-count-dot">{{ count($chips) + $conditionCount }}</b>@endif
             </button>
             @if($show === 'list')
                 <x-hc.column-picker :picker="$columnPicker" :export="false"/>
@@ -125,7 +125,7 @@
             <p class="hc-hint hc-data-note" role="status">{{ $askNote }}</p>
         @endif
 
-        @if($chips !== [] || $search !== '')
+        @if($chips !== [] || $search !== '' || $conditionCount > 0)
             <div class="hc-applied" role="group" aria-label="{{ __('hc.filters') }}">
                 @foreach($chips as $chip)
                     <span class="hc-filter-chip" wire:key="applied-{{ $chip['key'] }}">
@@ -135,6 +135,12 @@
                         <button type="button" class="hc-filter-chip-x" wire:click="removeFilter({{ \Illuminate\Support\Js::from($chip['key']) }})" aria-label="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}" title="{{ __('hc.filter_remove', ['field' => $chip['label']]) }}"><x-hc.icon name="x" :size="14"/></button>
                     </span>
                 @endforeach
+                @if($conditionWords !== [])
+                    <span class="hc-filter-chip" wire:key="applied-conditions" data-conditions-chip>
+                        <button type="button" class="hc-filter-chip-main" x-on:click="filtersOpen = true"><span class="hc-filter-chip-field">{{ __('pivot.conditions') }}:</span> <span>{{ implode(app()->isLocale('en') ? ', ' : '، ', $conditionWords) }}</span></button>
+                        <button type="button" class="hc-filter-chip-x" wire:click="clearConditions" aria-label="{{ __('hc.filter_remove', ['field' => __('pivot.conditions')]) }}" title="{{ __('hc.filter_remove', ['field' => __('pivot.conditions')]) }}"><x-hc.icon name="x" :size="14"/></button>
+                    </span>
+                @endif
                 <x-hc.button variant="ghost" size="sm" icon="x" wire:click="clearAll">{{ __('hc.clear') }}</x-hc.button>
             </div>
         @endif
@@ -190,10 +196,11 @@
             </header>
             <div class="hc-drawer-body">
                 <x-hc.filter-bar :bar="[...$filterBar, 'ask' => null]"/>
+                @include('livewire.partials.pivot-conditions')
             </div>
             <footer>
                 <x-hc.button x-on:click="filtersOpen = false">{{ __('data.show_results', ['count' => number_format($total)]) }}</x-hc.button>
-                @if($chips !== [] || $search !== '')
+                @if($chips !== [] || $search !== '' || $conditionCount > 0)
                     <x-hc.button variant="ghost" wire:click="clearAll">{{ __('hc.clear') }}</x-hc.button>
                 @endif
             </footer>

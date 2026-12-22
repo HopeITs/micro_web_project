@@ -1534,6 +1534,7 @@ class ReportsPage extends Component
                 'typeFields' => array_filter(array_combine($tableTypes, array_map(fn ($t) => $editor->fieldsFor($dataset, $t), $tableTypes)), fn ($f) => $f !== null),
                 'conditionFields' => $editor->conditionFields($dataset),
                 'relations' => $editor->relations($account, $dataset),
+                'relationChoices' => fn (string $key) => $editor->relationChoices($dataset, $key),
                 'values' => $values,
             ];
         }

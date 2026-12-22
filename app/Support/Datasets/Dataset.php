@@ -2,6 +2,7 @@
 
 namespace App\Support\Datasets;
 
+use App\Models;
 use App\Services\People\Households;
 use App\Support\ContactAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -404,11 +405,36 @@ abstract class Dataset
         'checklist' => ['checklists', ['assessments.view']],
     ];
 
-    /** Related records of a person: key => [table, the capabilities that read them]. Every one has person_id and deleted_at. */
+    /** Related records of a person: key => [table, its group in the menu, the column a condition may ask about, its lookup, work status]. */
     public const PERSON_RELATIONS = [
-        'illness' => ['person_illnesses', ['people.view']],
-        'loss' => ['person_losses', ['people.view']],
+        'illness' => ['person_illnesses', 'person', 'illness_id', Models\Illness::class],
+        'current_work' => ['person_work_experiences', 'work', 'occupation_id', Models\Occupation::class, 'yes'],
+        'previous_work' => ['person_work_experiences', 'work', 'occupation_id', Models\Occupation::class, 'no'],
+        'course' => ['person_courses', 'work', 'project_subcategory_id', Models\ProjectSubcategory::class],
+        'goal' => ['person_goals', 'work', 'goal_id', Models\Goal::class],
+        'asset' => ['person_assets', 'living', 'asset_type_id', Models\AssetType::class],
+        'loss' => ['person_losses', 'living', 'loss_type_id', Models\LossType::class],
+        'aid_received' => ['person_aid_received', 'aid', 'aid_type_id', Models\AidType::class],
+        'aid_source' => ['person_aid_sources', 'aid', 'aid_source_id', Models\AidSource::class],
     ];
+
+    /** The order of the groups in the "+ condition" menu. */
+    public const CONDITION_GROUPS = ['project', 'person', 'work', 'living', 'aid', 'fields'];
+
+    /** Fields that sit in another group of the menu than their source's own (conditionGroup()). */
+    private const FIELD_GROUPS = [
+        'project' => ['has_projects', 'projects_count', 'household_projects'],
+        'person' => ['sex', 'owner_sex', 'owner_marital', 'owner_parish', 'owner_age', 'owner_years'],
+        'work' => ['education', 'education_type', 'owner_education', 'owner_education_type', 'owner_works', 'works', 'work_type'],
+        'living' => ['home_ownership', 'home_street', 'residence', 'owner_home'],
+    ];
+
+    /** Owner-only fields left out of the menu where the relation asks the same of the applicant, a partner or their family (coveredByRelation()). */
+    private const OWNER_COVERED = ['owner_sex' => 'person_sex', 'owner_marital' => 'person_marital', 'owner_parish' => 'person_parish',
+        'owner_education' => 'education', 'owner_home' => 'person_home'];
+
+    /** @var array<string, array>|null */
+    private ?array $relations = null;
 
     /** SQL of the person a row stands for, for the person relations; null when the source offers none. */
     public function relationPerson(): ?string
@@ -416,36 +442,126 @@ abstract class Dataset
         return null;
     }
 
-    /** @return array<string, array{label: string, sql: string, capabilities: list<string>}> the relations "has / has not" may test */
+    /** The menu group a field's condition is offered under (CONDITION_GROUPS). */
+    public function conditionGroup(string $field): string
+    {
+        foreach (self::FIELD_GROUPS as $group => $keys) {
+            if (in_array($field, $keys, true)) {
+                return $group;
+            }
+        }
+
+        return $this->relationPerson() !== null ? 'person' : ($this->key() === 'projects' ? 'project' : 'fields');
+    }
+
+    /** @return array<string, string> field => the relation that asks the same or more, so the menu offers one of the two (when the account may use the relation) */
+    public function coveredByRelation(): array
+    {
+        // A person's level is looked for in both places it is stored; on the projects the beneficiary's sex is the owner's.
+        return $this->relationPerson() !== null ? ['has_projects' => 'project', 'education' => 'education']
+            : self::OWNER_COVERED + ($this->key() === 'projects' ? ['sex' => 'person_sex'] : []);
+    }
+
+    /**
+     * The relations "has / has not" may test. `sql` writes the sub-select of an EXISTS: its first argument is a further " AND ..." on the
+     * related record (made by Conditions from `value` and bound values), its second is whose records: 'applicant' (the project's applicant or
+     * a partner, the default) or 'family' (a member of their household), where `who` is true. Every one stays inside an EXISTS, so a
+     * condition never repeats a row or an amount.
+     *
+     * @return array<string, array{label: string, capabilities: list<string>, group: string, sql: \Closure(string, string): string, value: ?Field, required: bool, who: bool}>
+     */
     public function relations(): array
     {
+        if ($this->relations !== null) {
+            return $this->relations;
+        }
         $out = [];
         $project = $this->projectColumn();
         if ($project !== null) {
             foreach (self::PROJECT_RELATIONS as $key => [$table, $capabilities]) {
-                $out[$key] = ['label' => 'report_builder.relation_'.$key, 'capabilities' => $capabilities,
-                    'sql' => "SELECT 1 FROM {$table} rel_{$key} WHERE rel_{$key}.project_id = {$project} AND rel_{$key}.deleted_at IS NULL"];
+                $out[$key] = ['label' => 'report_builder.relation_'.$key, 'capabilities' => $capabilities, 'group' => 'project', 'value' => null, 'required' => false, 'who' => false,
+                    'sql' => fn (string $and, string $who) => "SELECT 1 FROM {$table} rel_{$key} WHERE rel_{$key}.project_id = {$project} AND rel_{$key}.deleted_at IS NULL"];
             }
         }
         $person = $this->relationPerson();
         if ($person !== null) {
-            $out['project'] = ['label' => 'report_builder.relation_project', 'capabilities' => ['applications.view'],
-                'sql' => 'SELECT 1 FROM project_applicants rel_pa JOIN projects rel_pp ON rel_pp.id = rel_pa.project_id AND rel_pp.deleted_at IS NULL'
+            $out['project'] = ['label' => 'report_builder.relation_project', 'capabilities' => ['applications.view'], 'group' => 'project', 'value' => null, 'required' => false, 'who' => false,
+                'sql' => fn (string $and, string $who) => 'SELECT 1 FROM project_applicants rel_pa JOIN projects rel_pp ON rel_pp.id = rel_pa.project_id AND rel_pp.deleted_at IS NULL'
                     ." WHERE rel_pa.person_id = {$person} AND rel_pa.deleted_at IS NULL"];
-            // A household the person heads with at least one other live member (Households: the provider of the rows).
-            // X6.3: a current work record (work information), whatever its type.
-            $out['current_work'] = ['label' => 'report_builder.relation_current_work', 'capabilities' => ['people.view'],
-                'sql' => "SELECT 1 FROM person_work_experiences rel_cw WHERE rel_cw.person_id = {$person} AND rel_cw.deleted_at IS NULL AND LOWER(rel_cw.status) = 'yes'"];
-            $out['family_members'] = ['label' => 'report_builder.relation_family_members', 'capabilities' => ['people.view'],
-                'sql' => 'SELECT 1 FROM family_members rel_fm JOIN people rel_fp ON rel_fp.id = rel_fm.person_id AND rel_fp.deleted_at IS NULL'
-                    ." WHERE rel_fm.deleted_at IS NULL AND rel_fm.person_id <> {$person} AND ".Households::keySql('rel_fm')." = {$person}"];
-            foreach (self::PERSON_RELATIONS as $key => [$table, $capabilities]) {
-                $out[$key] = ['label' => 'report_builder.relation_'.$key, 'capabilities' => $capabilities,
-                    'sql' => "SELECT 1 FROM {$table} rel_{$key} WHERE rel_{$key}.person_id = {$person} AND rel_{$key}.deleted_at IS NULL"];
+            foreach ($this->personRelations() as $key => $relation) {
+                $sql = $relation['sql'];
+                $out[$key] = [...$relation, 'who' => false, 'sql' => fn (string $and, string $who) => $sql($person, $and)];
+            }
+        } elseif ($project !== null) {
+            foreach ([...$this->personAttributes(), ...$this->personRelations()] as $key => $relation) {
+                $sql = $relation['sql'];
+                $out[$key] = [...$relation, 'sql' => fn (string $and, string $who) => self::projectPersonSql($project, $who, $sql('rcp.id', $and))];
             }
         }
 
+        return $this->relations = $out;
+    }
+
+    /** The project's applicants and partners ('applicant') or the other members of the households they head ('family') for whom $inner holds. */
+    private static function projectPersonSql(string $project, string $who, string $inner): string
+    {
+        // provider_person_id is Households::keySql() for every member but the head, and is indexed. Only people of the project's own city,
+        // where the account's capability was checked.
+        [$member, $person] = $who === 'family'
+            ? [' JOIN family_members rcf ON rcf.provider_person_id = rca.person_id AND rcf.person_id <> rca.person_id AND rcf.deleted_at IS NULL', 'rcf.person_id']
+            : ['', 'rca.person_id'];
+
+        return "SELECT 1 FROM project_applicants rca{$member} JOIN people rcp ON rcp.id = {$person} AND rcp.deleted_at IS NULL AND rcp.city_id = rca.city_id"
+            ." WHERE rca.project_id = {$project} AND rca.deleted_at IS NULL AND EXISTS ({$inner})";
+    }
+
+    /** @return array<string, array> the related records of a person; `sql` takes the person's SQL and the further " AND ..." */
+    private function personRelations(): array
+    {
+        $entry = fn (string $key, string $group, ?Field $value, \Closure $sql, bool $who = true) => ['label' => 'report_builder.relation_'.$key,
+            'capabilities' => ['people.view'], 'group' => $group, 'value' => $value, 'required' => false, 'who' => $who, 'sql' => $sql];
+        $out = [
+            // A household the person heads with at least one other live member (Households: the provider of the rows).
+            'family_members' => $entry('family_members', 'person', null, fn (string $person, string $and) => 'SELECT 1 FROM family_members rel_fm'
+                .' JOIN people rel_fp ON rel_fp.id = rel_fm.person_id AND rel_fp.deleted_at IS NULL'
+                ." WHERE rel_fm.deleted_at IS NULL AND rel_fm.person_id <> {$person} AND rel_fm.provider_person_id = {$person}", false),
+            // An education level is stored in two places nothing keeps in step: the person's education records and their family rows.
+            'education' => $entry('education', 'work', $this->lookupValue('education', 'rel_ed.id', Models\EducationLevel::class),
+                fn (string $person, string $and) => 'SELECT 1 FROM education_levels rel_ed WHERE ('
+                    ."EXISTS (SELECT 1 FROM person_educations rel_e1 WHERE rel_e1.person_id = {$person} AND rel_e1.education_level_id = rel_ed.id AND rel_e1.deleted_at IS NULL)"
+                    ." OR EXISTS (SELECT 1 FROM family_members rel_e2 WHERE rel_e2.person_id = {$person} AND rel_e2.education_level_id = rel_ed.id AND rel_e2.deleted_at IS NULL)){$and}"),
+        ];
+        foreach (self::PERSON_RELATIONS as $key => $definition) {
+            [$table, $group, $column, $model] = $definition;
+            // X6.3: a work record is current or previous by its status, whatever its type.
+            $status = isset($definition[4]) ? " AND LOWER(rel_{$key}.status) = '{$definition[4]}'" : '';
+            $out[$key] = $entry($key, $group, $this->lookupValue($key, "rel_{$key}.{$column}", $model),
+                fn (string $person, string $and) => "SELECT 1 FROM {$table} rel_{$key} WHERE rel_{$key}.person_id = {$person} AND rel_{$key}.deleted_at IS NULL{$status}{$and}");
+        }
+
         return $out;
+    }
+
+    /** @return array<string, array> what a project's people are (sex, age, ...): relations that need a value, on the person's own row */
+    private function personAttributes(): array
+    {
+        $age = self::wholeYearsSql('rel_pf.birth_date', 'CURRENT_DATE');
+        $values = [
+            'person_sex' => ['person', new Field('person_sex', 'hc.person_sex', 'enum', 'rel_pf.sex', options: fn () => ['male' => __('hc.sex_male'), 'female' => __('hc.sex_female')])],
+            'person_age' => ['person', new Field('person_age', 'report_builder.relation_person_age', 'number', $age)],
+            'person_marital' => ['person', $this->lookupValue('person_marital', 'rel_pf.marital_status_id', Models\MaritalStatus::class)],
+            'person_parish' => ['person', $this->lookupValue('person_parish', 'rel_pf.parish_id', Models\Parish::class)],
+            'person_home' => ['living', $this->lookupValue('person_home', 'rel_pf.home_ownership_id', Models\AssetType::class)],
+        ];
+
+        return array_map(fn (array $v) => ['label' => 'report_builder.relation_'.$v[1]->key, 'capabilities' => ['people.view'], 'group' => $v[0], 'value' => $v[1],
+            'required' => true, 'who' => true, 'sql' => fn (string $person, string $and) => "SELECT 1 FROM people rel_pf WHERE rel_pf.id = {$person}{$and}"], $values);
+    }
+
+    private function lookupValue(string $key, string $sql, string $model): Field
+    {
+        return new Field($key, 'report_builder.relation_'.$key, 'lookup', $sql, options: fn () => $model::query()->ordered()->get(['id', 'name_ar', 'name_en'])
+            ->mapWithKeys(fn ($row) => [$row->id => $row->label()])->all());
     }
 
     /** SQL joining the parts as text ('a-b'), on SQLite and MySQL. */

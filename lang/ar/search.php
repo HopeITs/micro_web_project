@@ -72,7 +72,7 @@ return [
         'test_done' => 'تم الاختبار المهني', 'test_date' => 'تاريخ الاختبار', 'test_note' => 'ملاحظات الاختبار', 'test_result' => 'نتيجة الاختبار', 'tester' => 'المختبِر', 'pro_training' => 'تدريب مهني',
         'pro_trainer' => 'المدرب (مهني)', 'pro_place' => 'المكان (مهني)', 'pro_start' => 'بداية التدريب', 'pro_end' => 'نهاية التدريب', 'pro_note' => 'ملاحظات التدريب (مهني)',
         'pro_result' => 'نتيجة التدريب (مهني)', 'mgmt_training' => 'تدريب إداري', 'mgmt_trainer' => 'المدرب (إداري)', 'mgmt_place' => 'المكان (إداري)', 'mgmt_date' => 'تاريخ التدريب الإداري',
-        'mgmt_result' => 'نتيجة التدريب الإداري', 'notes' => 'ملاحظات', 'rejection' => 'رسالة الرفض', 'rejection_date' => 'تاريخ رسالة الرفض', 'key_people_count' => 'الشخصيات المفتاحية',
+        'mgmt_result' => 'نتيجة التدريب الإداري', 'social_training' => 'تدريب Social Media', 'social_trainer' => 'المدرب (Social Media)', 'social_place' => 'المكان (Social Media)', 'social_date' => 'تاريخ تدريب Social Media', 'social_result' => 'نتيجة تدريب Social Media', 'notes' => 'ملاحظات', 'rejection' => 'رسالة الرفض', 'rejection_date' => 'تاريخ رسالة الرفض', 'key_people_count' => 'الشخصيات المفتاحية',
         'key_people' => 'رأي الشخصيات المفتاحية', 'team_date' => 'تاريخ اجتماع الفريق', 'team_count' => 'أعضاء الفريق', 'team_opinion' => 'رأي الفريق', 'committee_date' => 'تاريخ اجتماع اللجنة',
         'committee_count' => 'أعضاء اللجنة', 'committee_opinion' => 'رأي اللجنة', 'total_marks' => 'مجموع قياس الحاجة',
         'case_date' => 'تاريخ المراجعة', 'recorder' => 'سجّلها', 'case_type' => 'نوع المراجعة', 'reason' => 'السبب', 'action' => 'الإجراء',

@@ -40,13 +40,14 @@ final class ChecklistSearch extends SearchMode
             'project_visit', 'project_visit_date', 'project_visit_time', 'project_visitor1', 'project_visitor2', 'project_visit_note', 'visits_report',
             'needs_test', 'test_need_note', 'test_done', 'test_date', 'test_note', 'test_result', 'tester',
             'pro_training', 'pro_trainer', 'pro_place', 'pro_start', 'pro_end', 'pro_note', 'pro_result',
-            'mgmt_training', 'mgmt_trainer', 'mgmt_place', 'mgmt_date', 'mgmt_result', 'notes', 'rejection', 'rejection_date',
+            'mgmt_training', 'mgmt_trainer', 'mgmt_place', 'mgmt_date', 'mgmt_result',
+            'social_training', 'social_trainer', 'social_place', 'social_date', 'social_result', 'notes', 'rejection', 'rejection_date',
             'key_people_count', 'key_people', 'team_date', 'team_count', 'team_opinion', 'committee_date', 'committee_count', 'committee_opinion', 'total_marks'];
     }
 
     public function numeric(): array
     {
-        return [1, 45, 48, 51, 53];
+        return [1, 50, 53, 56, 58];
     }
 
     public function target(object $row): ?array
@@ -64,7 +65,8 @@ final class ChecklistSearch extends SearchMode
                 'ch.visits_report', 'ch.needs_professional_test', 'ch.professional_test_need_note', 'ch.has_professional_test', 'ch.professional_test_date', 'ch.professional_test_note',
                 'ch.professional_test_result', 'ch.has_professional_training', 'ch.professional_trainer', 'ch.professional_training_place', 'ch.professional_training_start',
                 'ch.professional_training_end', 'ch.professional_training_note', 'ch.professional_training_result', 'ch.has_management_training', 'ch.management_trainer',
-                'ch.management_training_place', 'ch.management_training_date', 'ch.management_training_result', 'ch.notes', 'ch.rejection_message', 'ch.rejection_message_date',
+                'ch.management_training_place', 'ch.management_training_date', 'ch.management_training_result', 'ch.has_social_media_training', 'ch.social_media_trainer',
+                'ch.social_media_training_place', 'ch.social_media_training_date', 'ch.social_media_training_result', 'ch.notes', 'ch.rejection_message', 'ch.rejection_message_date',
                 'ch.team_date', 'ch.committee_date']);
         $this->lookup($q, 'careers', 'cr', 'p.career_id', 'career');
         $this->lookup($q, 'project_categories', 'pc', 'p.project_category_id', 'category');
@@ -84,7 +86,7 @@ final class ChecklistSearch extends SearchMode
         return $this->projectSorts([
             'beneficiary' => ['b.first_name', 'b.last_name'], 'father' => ['b.father_name'], 'career' => 'cr', 'category' => 'pc', 'subcategory' => 'ps', 'subtype' => 'pst', 'state' => 'st',
             'work_years' => ['wa.work_years'], 'home_visit_date' => ['ch.home_visit_date'], 'project_visit_date' => ['ch.project_visit_date'], 'test_date' => ['ch.professional_test_date'],
-            'pro_start' => ['ch.professional_training_start'], 'pro_end' => ['ch.professional_training_end'], 'mgmt_date' => ['ch.management_training_date'],
+            'pro_start' => ['ch.professional_training_start'], 'pro_end' => ['ch.professional_training_end'], 'mgmt_date' => ['ch.management_training_date'], 'social_date' => ['ch.social_media_training_date'],
             'rejection_date' => ['ch.rejection_message_date'], 'team_date' => ['ch.team_date'], 'committee_date' => ['ch.committee_date'],
         ]);
     }
@@ -128,7 +130,9 @@ final class ChecklistSearch extends SearchMode
                 $flag($r->has_professional_training, 'yes'), (string) $r->professional_trainer, (string) $r->professional_training_place, $this->day($r->professional_training_start),
                 $this->day($r->professional_training_end), (string) $r->professional_training_note, (string) $r->professional_training_result,
                 $flag($r->has_management_training, 'yes'), (string) $r->management_trainer, (string) $r->management_training_place, $this->day($r->management_training_date),
-                (string) $r->management_training_result, (string) $r->notes, $r->rejection_message === null ? '' : ((int) $r->rejection_message > 0 ? __('search.flag.sent.on') : __('search.flag.sent.off')),
+                (string) $r->management_training_result,
+                $flag($r->has_social_media_training, 'yes'), (string) $r->social_media_trainer, (string) $r->social_media_training_place, $this->day($r->social_media_training_date),
+                (string) $r->social_media_training_result, (string) $r->notes, $r->rejection_message === null ? '' : ((int) $r->rejection_message > 0 ? __('search.flag.sent.on') : __('search.flag.sent.off')),
                 $this->day($r->rejection_message_date),
                 $key->count(), $text($key, true), $this->day($r->team_date), $team->count(), $text($team, false), $this->day($r->committee_date), $committee->count(), $text($committee, false),
                 $need->compute((int) $r->project_id, (int) $r->person_id)['total'] ?? '',

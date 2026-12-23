@@ -35,10 +35,28 @@ The owner liked the shorter menu but found it cut too much: some things were hid
 
 - Sidebar: five daily items always visible (Today, Project follow-up, Agenda, Plan and monthly report, Reports), then six groups by kind of work: Requests and families, Finance, Legal, Logistics, Monitoring, Administration. 28 items for the administrator, against 32 today.
 - Each item carries one permission, taken from `AccessRoles`, and shows only to its holders; "view only" is written beside items the role cannot change. The first version wrongly showed instalments to logistics, data entry and monitoring.
-- Merged only: the two visits items, meetings with their statistics, "add on a project" inside "New", notices in the bell, the old task board as a link inside the follow-up page.
+- Merged only: the two visits items, meetings with their statistics, "add on a project" inside "New", notices in the bell. The old task board has no item (owner, 23 December 2026: no longer wanted).
 - Project follow-up is a full screen again: the 29 steps in their order and three phases, the role of each step, and the number of files standing at each step. A role ticks only its own steps. The same path is inside each project file.
 - Suggestions drawn: files waiting for my step, where the files stand, pinned items. Not drawn: preview as another account, last opened files.
 - In the mockup, quote and handover are given to logistics (plan of 14 December); the site leaves these two steps, and "told of the decision", without a role.
+
+## Follow-up steps: done only with their record (owner, 23 December 2026)
+
+The owner decided: the old task board goes; its done tasks are carried into the new follow-up path as done; a step may be marked done only when the thing it stands for is filled in (the first committee, for example, in the Checklist), and pressing a step opens that part.
+
+State of the code on `rebuild` (read, not changed):
+
+- The path already reads each step from its record (`FollowPath::proofs`), and the agenda already refuses "done" without the record and shows the small form (`ActivityProof`).
+- The follow-up page does not: `FollowBoardPage::toggle` calls `FollowPath::set`, which writes a manual "done" with no check of the record and opens nothing. This is the gap to close, by using the agenda's window there.
+- `follow:seed-from-old` carries the old ticks, but links only 9 steps. No run of it is recorded in the deploy log; in the local copy of the real data `project_follow_steps` is empty. Online state not checked.
+
+Counts in the local copy (3 December 2026 data, read only), for the 15 steps that have an old task of the same meaning (the 9 linked, plus M1, M2, M3, MFinal, M5, "Story in English" and "Published on the website"): 22,210 done tasks on 3,256 projects. 13,274 already have their record; 8,936 do not, of which 2,912 are signed contracts, 3,015 English stories and 2,480 website publications. They would be carried as done with the source "old task board", so nobody is asked to fill them again.
+
+Without a step in the new path: photographs and videos, purchases tasks, map location, French story, story checking, clearance. Their data stays in `project_tasks`.
+
+Three steps have no record in the system (lawyer check, English story, publication) and stay marked by hand by their role.
+
+The mockup shows this behaviour: a step opens its form or its page, an empty or future date is refused, and steps from the old board have a dashed circle.
 
 ## Checked in the mockup
 

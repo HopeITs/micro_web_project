@@ -19,7 +19,7 @@
                     <x-hc.stage-bar :current="$page['status']['path']['current']" :mode="$page['status']['path']['mode']" :tone="$page['status']['path']['tone']" :dates="$page['status']['dates']"/>
                 </div>
             @endif
-            @if($page['tracks'])<livewire:project-next-step :project-id="$project->id" />@endif
+            @if($page['tracks'])<livewire:project-next-step :project-id="$project->id" /><livewire:step-confirm :project-id="$project->id" :city-id="$project->city_id" />@endif
             @include('projects.partials.attention')
 
             <div class="hc-pj-core">

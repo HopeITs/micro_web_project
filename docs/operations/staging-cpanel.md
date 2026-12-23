@@ -115,4 +115,9 @@ Checked 26 Nov without signing in: both login pages 200, `http://` answers 301 t
   2. `php artisan follow:seed-from-old` only reports (counts, no names). Show the report to the owner and wait for a yes.
   3. `php artisan follow:seed-from-old --write`. Running it again adds nothing twice, and a step already decided on the path is never changed.
   - Ticks without a record are kept as done with the source `seeded` («من لوحة المهام القديمة»). The English story and the publication are never carried over: their steps read the website, and the report only counts the old ticks the website does not confirm.
+- A step is done only when its record is complete and a person answered «نعم، منجزة» (X13.11, owner, 23 Dec 2026). The steps that were done before, because any record existed, are kept done once, **right after the deploy of this change, and once at every transfer including the final cut-over** (after `follow:seed-from-old --write`, before the team starts working):
+  1. Back up `project_follow_steps` as above.
+  2. `php artisan follow:keep-done` only reports (counts per step, no names).
+  3. `php artisan follow:keep-done --write`. Running it again right away adds nothing, and a live decision on the path is never changed.
+  - Never run it as a routine or on a later deploy: it would answer «نعم» for the steps that are waiting for a person's answer, and bring back answers that were taken back.
 - SSH from outside sometimes times out for a minute after several connections in a row; wait and retry.

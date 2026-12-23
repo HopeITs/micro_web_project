@@ -63,17 +63,16 @@
             @foreach($rows as $step)
                 @php($isNext = $card['next'] && $card['next']['id'] === $step['id'])
                 <li @class(['is-done' => $step['status'] === 'done', 'is-skipped' => $step['status'] === 'not_needed' || $step['applies'] === 'no', 'is-later' => $step['applies'] === 'later', 'is-next' => $isNext])
-                    data-step="{{ $step['id'] }}" data-status="{{ $step['applies'] === 'yes' ? $step['status'] : $step['applies'] }}">
-                    <span class="hc-follow-mark" aria-hidden="true">@if($step['status'] === 'done' && $step['applies'] === 'yes')✓@elseif($isNext)●@else○@endif</span>
+                    data-step="{{ $step['id'] }}" data-status="{{ $step['applies'] === 'yes' ? $step['status'] : $step['applies'] }}" @if($step['record']) data-record="{{ $step['record'] }}" @endif>
+                    <span class="hc-follow-mark" aria-hidden="true">@if($step['status'] === 'done' && $step['applies'] === 'yes')✓@elseif($step['ask']){{ app()->isLocale('ar') ? '؟' : '?' }}@elseif($step['hint'])◐@elseif($isNext)●@else○@endif</span>
                     <div class="hc-follow-body">
                         <strong>{{ $step['name'] }}</strong>
                         <span class="muted hc-follow-meta">
                             @if($step['applies'] === 'later'){{ __('follow.later') }}
                             @elseif($step['applies'] === 'no'){{ __('follow.not_applicable') }}
                             @else
-                                {{ __('follow.status.'.$step['status']) }}@if($step['status'] !== 'open' && $step['source']) · {{ __('follow.source.'.$step['source']) }}@endif
+                                {{ $step['hint'] ?? __('follow.status.'.$step['status']) }}@if($step['status'] !== 'open' && $step['source']) · {{ __('follow.source.'.$step['source']) }}@endif
                                 @if($step['done_on']) · <bdi class="num" dir="ltr">{{ \Illuminate\Support\Str::limit((string) $step['done_on'], 10, '') }}</bdi>@endif
-                                @if($step['status'] === 'open' && $step['proved']) · {{ __('follow.overruled') }}@endif
                                 @if(isset($step['count']) && $step['count'] > 0) · {{ __('follow.guide.visits', ['n' => $step['count']]) }}@endif
                             @endif
                             @if(empty($step['extra'])) · {{ __('follow.role', ['role' => $roleName($step['role'])]) }}@endif

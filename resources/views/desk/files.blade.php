@@ -24,7 +24,7 @@
                 <tr @class(['hc-files-urgent' => $row['urgent']]) data-file="{{ $row['id'] }}">
                     <td><a class="row-link" href="{{ route('projects.show', ['locale' => app()->getLocale(), 'project' => $row['id']]) }}#progress"><x-hc.project-number :code="$row['code']" :number="$row['number']"/></a>
                         @if($row['name'])<br><span class="muted" style="font-size:.85rem">{{ $row['name'] }}</span>@endif</td>
-                    <td class="hc-files-next">{{ $row['urgent'] ? __('follow.desk.urgent') : $row['next'] }}<br><span class="muted num" style="font-size:.8rem">{{ __('follow.progress', ['done' => $row['done'], 'total' => $row['total']]) }}</span></td>
+                    <td class="hc-files-next">{{ $row['urgent'] ? __('follow.desk.urgent') : $row['next'] }}@if(! $row['urgent'] && $row['hint'])<br><span class="muted" style="font-size:.8rem">{{ $row['hint'] }}</span>@endif<br><span class="muted num" style="font-size:.8rem">{{ __('follow.progress', ['done' => $row['done'], 'total' => $row['total']]) }}</span></td>
                     <td>{{ $row['state'] ?? __('hc.not_set') }}</td>
                     @if($allFiles)<td>{{ $row['responsible'] ?? __('follow.no_responsible') }}</td>@endif
                     <td class="num muted">{{ $row['since'] ? \Illuminate\Support\Str::limit((string) $row['since'], 10, '') : '' }}</td>

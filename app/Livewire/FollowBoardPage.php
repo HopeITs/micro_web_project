@@ -49,7 +49,12 @@ class FollowBoardPage extends Component
 
     public string $notice = '';
 
-    /** The pressed step whose record is missing (project, step): set here only, never by the browser. @var ?array{project: int, step: int} */
+    /**
+     * The pressed step (project, step), whose record is missing or, with `ask`, complete and waiting for the answer to "is it done?": set
+     * here only, never by the browser.
+     *
+     * @var ?array{project: int, step: int, ask: bool}
+     */
     #[Locked]
     public ?array $proofStep = null;
 
@@ -102,8 +107,9 @@ class FollowBoardPage extends Component
     }
 
     /**
-     * Ticks or unticks a cell; `expected` is what the page showed, so a stale click changes nothing. A step whose record is missing opens
-     * the window that asks for it instead (owner, 23 Dec 2026). FollowPath::set rechecks the rights and the record.
+     * Ticks or unticks a cell; `expected` is what the page showed, so a stale click changes nothing. A step with a record of its own opens
+     * the window instead: it asks for what the record misses, or, once the record is complete, whether the step is done (owner, 23 Dec
+     * 2026). FollowPath::set rechecks the rights and the record.
      */
     public function toggle(int $project, int $step, bool $expected): void
     {
@@ -117,21 +123,15 @@ class FollowBoardPage extends Component
             return;
         }
         $this->notice = '';
-        if (! $expected && $current['can'] && $this->missesRecord($current)) {
+        if (! $expected && $current['can'] && $current['proof'] !== 'manual') {
             $this->resetErrorBag();
-            $this->proofStep = ['project' => $project, 'step' => $step];
-            $this->proofWin = ['data' => app(ActivityProof::class)->window($account, ActivityProof::forProject($project), $current['proof'])['defaults']];
+            $this->proofStep = ['project' => $project, 'step' => $step, 'ask' => $current['ask']];
+            $this->proofWin = ['data' => $current['ask'] ? [] : app(ActivityProof::class)->window($account, ActivityProof::forProject($project), $current['proof'], true)['defaults']];
 
             return;
         }
         $path->set($account, $project, $step, $expected ? 'open' : 'done');
         $this->notice = __('follow.saved');
-    }
-
-    /** @param  array<string, mixed>  $step */
-    private function missesRecord(array $step): bool
-    {
-        return $step['proof'] !== 'manual' && ! $step['proved'];
     }
 
     public function closeProof(): void
@@ -140,30 +140,53 @@ class FollowBoardPage extends Component
         $this->resetErrorBag();
     }
 
-    /** Saves the record the window asked for (ChecklistService: its rules, rights and audit); the step is then done by its record. */
-    public function saveProof(): void
+    /** The pressed step as it is now; the account must still be able to tick it. @return array<string, mixed> */
+    private function pressedStep(): array
     {
         abort_if($this->proofStep === null, 422);
-        $this->resetErrorBag();
-        $account = auth()->user();
-        $path = app(FollowPath::class);
-        ['project' => $project, 'step' => $step] = $this->proofStep;
-        $current = collect($path->card($account, $project)['steps'] ?? [])->firstWhere('id', $step);
+        $current = collect(app(FollowPath::class)->card(auth()->user(), $this->proofStep['project'])['steps'] ?? [])->firstWhere('id', $this->proofStep['step']);
         abort_unless($current !== null && $current['can'], 403);
-        if (! $this->missesRecord($current)) {
+
+        return $current;
+    }
+
+    /** Saves the record the window asked for (ChecklistService: its rules, rights and audit); the same window then asks whether the step is done. */
+    public function saveProof(): void
+    {
+        $this->resetErrorBag();
+        $current = $this->pressedStep();
+        if ($current['proved'] || $current['status'] !== 'open') {
             // Recorded by someone else while the window was open: nothing is written twice.
             $this->closeProof();
             $this->notice = __('follow.board.stale');
 
             return;
         }
-        $recorded = app(ActivityProof::class)->fill($account, ActivityProof::forProject($project), $current['proof'], (array) ($this->proofWin['data'] ?? []));
-        // A stored «not done» would overrule the new record.
-        if ($current['source'] !== null && $current['status'] !== 'done') {
-            $path->set($account, $project, $step, 'done');
-        }
+        app(ActivityProof::class)->fill(auth()->user(), ActivityProof::forProject($this->proofStep['project']), $current['proof'], (array) ($this->proofWin['data'] ?? []));
+        $this->proofStep['ask'] = $this->pressedStep()['ask'];
+        $this->proofWin = ['data' => []];
+    }
+
+    /** «نعم، منجزة»: the answer is stored and the step is done. */
+    public function confirmStep(): void
+    {
+        $current = $this->pressedStep();
+        ['project' => $project, 'step' => $step] = $this->proofStep;
         $this->closeProof();
-        $this->notice = __('follow.proof.recorded', ['record' => $recorded]);
+        if (! $current['ask']) {
+            $this->notice = __('follow.board.stale');
+
+            return;
+        }
+        app(FollowPath::class)->set(auth()->user(), $project, $step, 'done');
+        $this->notice = __('follow.saved');
+    }
+
+    /** «لا، لسا ناقصة»: nothing is stored, the step keeps waiting. */
+    public function leaveStep(): void
+    {
+        $this->closeProof();
+        $this->notice = __('follow.ask.left');
     }
 
     /** @return ?array<string, mixed> what partials/proof-window shows */
@@ -176,8 +199,10 @@ class FollowBoardPage extends Component
         $proofs = app(ActivityProof::class);
         $project = ActivityProof::forProject($this->proofStep['project']);
 
-        return $proofs->window(auth()->user(), $project, $step->proof)
-            + ['activity' => $project + ['kind' => app()->getLocale() === 'en' && $step->name_en ? $step->name_en : $step->name_ar], 'filled' => null];
+        $activity = $project + ['kind' => app()->getLocale() === 'en' && $step->name_en ? $step->name_en : $step->name_ar];
+
+        return $this->proofStep['ask'] ? ['ask' => true, 'proof' => $step->proof, 'activity' => $activity]
+            : $proofs->window(auth()->user(), $project, $step->proof) + ['activity' => $activity];
     }
 
     /** @return array<string, mixed> */

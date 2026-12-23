@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The first list of follow-up steps (X13.1, owner decisions of 14 Dec 2026), in order. Gabi's 20 stages plus the steps of the
- * meeting of 12 Dec. `proof` names the record that marks a step done by itself (FollowPath::proofs); `manual` steps are ticked.
+ * meeting of 12 Dec. `proof` names the record that proves a step (FollowPath::records); `manual` steps are ticked.
  * `task` is the old task board's task with the same meaning: its ticks seed the new path once (follow:seed-from-old).
  * The list stays editable afterwards: these rows are only the start.
  */

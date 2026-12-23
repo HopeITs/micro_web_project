@@ -41,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
         // AccountAccess remembers grants within a request: forget them as soon as they could differ.
         Event::listen([TransactionBeginning::class, TransactionRolledBack::class], fn () => AccountAccess::forget());
         Event::listen(QueryExecuted::class, function (QueryExecuted $query): void {
-            if (preg_match('/^\s*(insert|update|delete|replace|truncate)\b/i', $query->sql) && preg_match('/web_accounts|account_city_capabilities|account_city_roles|cities|people|project_follow_steps|follow_steps|checklists|website_stories|me_visits|visits|projects/i', $query->sql)) {
+            if (preg_match('/^\s*(insert|update|delete|replace|truncate)\b/i', $query->sql) && preg_match('/web_accounts|account_city_capabilities|account_city_roles|cities|people|project_follow_steps|follow_steps|checklists|checklist_member_opinions|skills_tests|price_quotes|price_quote_items|disbursement_requests|equipment_receipts|partnership_contracts|attachments|website_stories|me_visits|visits|projects/i', $query->sql)) {
                 AccountAccess::forget();
             }
             if (preg_match('/^\s*(insert|update|delete|replace|truncate)\b/i', $query->sql) && preg_match('/\b('.CountCache::TABLES.')\b/i', $query->sql)) {

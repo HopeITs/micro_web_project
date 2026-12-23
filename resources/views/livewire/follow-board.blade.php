@@ -1,6 +1,6 @@
 @php
     $locale = app()->getLocale();
-    $markText = ['done' => '✓', 'next' => '●', 'open' => '○', 'later' => '·', 'skip' => '–'];
+    $markText = ['done' => '✓', 'ask' => app()->isLocale('ar') ? '؟' : '?', 'partial' => '◐', 'next' => '●', 'open' => '○', 'later' => '·', 'skip' => '–'];
 @endphp
 <div data-follow-board>
     @include('partials.filters-style')
@@ -39,7 +39,7 @@
             @foreach(\App\Services\FollowUp\FollowBoard::PHASES as $p)
                 <x-hc.button size="sm" :variant="$phase === $p ? 'secondary' : 'ghost'" wire:click="selectPhase('{{ $p }}')" aria-pressed="{{ $phase === $p ? 'true' : 'false' }}" data-phase="{{ $p }}">{{ __('follow.phase.'.$p) }}</x-hc.button>
             @endforeach
-            <span class="muted hc-follow-legend">✓ {{ __('follow.status.done') }} · ● {{ __('follow.next') }} · ○ {{ __('follow.status.open') }} · – {{ __('follow.board.not_needed') }}</span>
+            <span class="muted hc-follow-legend">✓ {{ __('follow.status.done') }} · {{ $markText['ask'] }} {{ __('follow.board.marks.ask') }} · ◐ {{ __('follow.board.marks.partial') }} · ● {{ __('follow.next') }} · ○ {{ __('follow.status.open') }} · – {{ __('follow.board.not_needed') }}</span>
         </div>
 
         <div wire:loading.class="opacity-60">
@@ -63,19 +63,20 @@
                                 @if($row['name'])<div class="muted" style="font-size:.85rem">{{ $row['name'] }}</div>@endif
                                 <div class="muted" style="font-size:.8rem">{{ $row['state'] ?? __('hc.not_set') }}</div></td>
                             <td class="hc-files-next">{{ $row['urgent'] ? __('follow.desk.urgent') : $row['next']['name'] }}
+                                @if(! $row['urgent'] && $row['next']['hint'])<div class="muted" style="font-size:.8rem">{{ $row['next']['hint'] }}</div>@endif
                                 <div class="muted num" style="font-size:.8rem">{{ __('follow.progress', ['done' => $row['done'], 'total' => $row['total']]) }}</div></td>
                             <td>{{ $row['responsible'] ?? __('follow.no_responsible') }}</td>
                             <td class="num @if($row['stuck']) hc-follow-late @endif" title="{{ $row['since'] }}">{{ $row['days'] ?? '—' }}</td>
                             @foreach($row['cells'] as $cell)
-                                <td class="hc-follow-cell is-{{ $cell['mark'] }}" data-step="{{ $cell['id'] }}" data-mark="{{ $cell['mark'] }}">
+                                <td @class(['hc-follow-cell', 'is-'.$cell['mark'], 'is-next' => $cell['next']]) data-step="{{ $cell['id'] }}" data-mark="{{ $cell['mark'] }}">
                                     @if($cell['can'])
                                         @php($pressed = $cell['mark'] === 'done')
                                         <button type="button" class="hc-follow-tick" wire:click="toggle({{ $row['id'] }}, {{ $cell['id'] }}, {{ $pressed ? 'true' : 'false' }})" @if($pressed && $cell['no_record']) wire:confirm="{{ __('follow.board.untick_no_record') }}" @endif wire:loading.attr="disabled" wire:target="toggle"
-                                            aria-pressed="{{ $pressed ? 'true' : 'false' }}" title="{{ __('follow.board.'.($pressed ? 'untick' : ($cell['no_record'] ? 'record' : 'tick'))) }}">{{ $markText[$cell['mark']] }}</button>
+                                            aria-pressed="{{ $pressed ? 'true' : 'false' }}" title="{{ __('follow.board.'.($pressed ? 'untick' : ($cell['mark'] === 'ask' ? 'confirm' : ($cell['no_record'] ? 'record' : 'tick')))) }}{{ $cell['hint'] ? ' — '.$cell['hint'] : '' }}">{{ $markText[$cell['mark']] }}</button>
                                     @else
-                                        <span aria-hidden="true">{{ $markText[$cell['mark']] }}</span>
+                                        <span aria-hidden="true" @if($cell['hint']) title="{{ $cell['hint'] }}" @endif>{{ $markText[$cell['mark']] }}</span>
                                     @endif
-                                    <span class="sr-only">{{ __('follow.board.marks.'.$cell['mark']) }}</span>
+                                    <span class="sr-only">{{ $cell['hint'] ?? __('follow.board.marks.'.$cell['mark']) }}</span>
                                 </td>
                             @endforeach
                         </tr>
@@ -92,6 +93,7 @@
                             <span class="hc-follow-card-head"><x-hc.project-number :code="$row['code']" :number="$row['number']"/>@if($row['stuck'])<span class="hc-follow-late">{{ __('follow.board.days_n', ['n' => $row['days']]) }}</span>@endif</span>
                             @if($row['name'])<span class="muted">{{ $row['name'] }}</span>@endif
                             <strong>{{ $row['urgent'] ? __('follow.desk.urgent') : $row['next']['name'] }}</strong>
+                            @if(! $row['urgent'] && $row['next']['hint'])<span class="muted" style="font-size:.85rem">{{ $row['next']['hint'] }}</span>@endif
                             <span class="hc-progress"><span style="width: {{ $row['total'] ? round($row['done'] / $row['total'] * 100) : 0 }}%"></span></span>
                             <span class="muted" style="font-size:.8rem">{{ __('follow.progress', ['done' => $row['done'], 'total' => $row['total']]) }} · {{ $row['responsible'] ?? __('follow.no_responsible') }}</span>
                         </a>

@@ -146,7 +146,11 @@ class AgendaScenarioTest extends TestCase
         // The edit form says why, under the status.
         Livewire::test(AgendaPage::class)->call('edit', $home)->set('form.status', 'done')->call('save')->assertHasErrors('form.status')
             ->assertSee(__('agenda.proof.required', ['record' => __('agenda.proof.labels.checklist_home_visit')]));
-        DB::table('checklists')->insert(['city_id' => $city, 'project_id' => $project, 'person_id' => $person, 'home_visit_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        $checklist = DB::table('checklists')->insertGetId(['city_id' => $city, 'project_id' => $project, 'person_id' => $person, 'home_visit_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        // Without its visitor the record is not complete: the activity stays open, and the window says what is missing.
+        Livewire::test(AgendaPage::class)->assertDontSeeHtml('data-auto-notice')->call('markDone', $home)->assertSeeHtml('data-proof-missing')->assertSee(__('follow.missing.visitor'));
+        $this->assertSame('scheduled', DB::table('activities')->where('id', $home)->value('status'));
+        DB::table('checklists')->where('id', $checklist)->update(['home_visitor_1_id' => $this->teamMember()]);
         // A2: a church opinion saved today with no planned activity creates a done one, marked automatic.
         DB::table('checklist_member_opinions')->insert(['city_id' => $city, 'person_id' => $person, 'checklist_member_id' => $this->church($city), 'location' => 'k', 'notes' => 'موافقة',
             'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
@@ -156,6 +160,8 @@ class AgendaScenarioTest extends TestCase
         $this->assertStringContainsString('تلقائي', (string) DB::table('activities')->where('id', $home)->value('result'));
         $created = DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('رأي الطائفة'))->first();
         $this->assertSame(['done', null], [$created->status, $created->created_by_account_id]);
+        // Neither answers "is the step done?": the steps wait for a person.
+        $this->assertSame(['open', 'open'], [$this->stepStatus($project, 'زيارة المنزل'), $this->stepStatus($project, 'رأي الطائفة')]);
         $page->set('tab', 'team')->assertSeeHtml('data-auto-badge');
         $this->assertSame(1, DB::table('account_audit_events')->where('event_type', 'agenda.synced')->count());
 
@@ -182,6 +188,15 @@ class AgendaScenarioTest extends TestCase
         $page->set('proofWin.data.text', 'الطائفة موافقة')->call('saveProof')->assertHasNoErrors()->assertSeeHtml('data-activity="'.$church.'" data-status="done"');
         $this->assertSame('الطائفة موافقة', DB::table('checklist_member_opinions')->where('checklist_member_id', $this->church($city))->whereNull('deleted_at')->orderByDesc('id')->value('notes'));
         $this->assertSame('done', $this->stepStatus($project, 'رأي الطائفة'));
+        $this->assertSame('auto', DB::table('project_follow_steps')->where('project_id', $project)->whereNull('deleted_at')->value('source'));
+        // Set back, the activity takes its answer back; saved again as done, it gives it again. A later change of the done activity gives none.
+        $page->call('edit', $church)->set('form.status', 'scheduled')->call('save')->assertHasNoErrors();
+        $this->assertSame('open', $this->stepStatus($project, 'رأي الطائفة'));
+        $page->call('edit', $church)->set('form.status', 'done')->call('save')->assertHasNoErrors();
+        $this->assertSame('done', $this->stepStatus($project, 'رأي الطائفة'));
+        app(FollowPath::class)->set($this->account('role.administrator'), $project, (int) DB::table('follow_steps')->where('name_ar', 'رأي الطائفة')->value('id'), 'open');
+        $page->call('edit', $church)->set('form.note', 'ملاحظة')->call('save')->assertHasNoErrors();
+        $this->assertSame('open', $this->stepStatus($project, 'رأي الطائفة'));
 
         // A price quote is recorded on its own page: the window sends there and does not mark the activity.
         $this->state($project, 'Accepted');

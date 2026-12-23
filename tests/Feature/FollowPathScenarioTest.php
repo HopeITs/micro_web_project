@@ -102,7 +102,7 @@ class FollowPathScenarioTest extends TestCase
         // The project page is a read-only guide (owner, 16 Dec 2026): registrations first, M&E visits last, no tick buttons; a step is ticked by its activity.
         Livewire::test(ProjectFollowPath::class, ['projectId' => $project])->assertDontSeeHtml('data-mark=')->assertSee(__('follow.guide.zero_form'))->assertSee('الزيارة M1')
             ->assertSeeHtml('data-project-activities')->assertSee(__('follow.activities.none'));
-        // No done without the record (owner, 23 Dec 2026): refused and nothing stored; the opinion in the checklist ticks the step by itself.
+        // No done without the record (owner, 23 Dec 2026): refused and nothing stored; with the opinion in the checklist the step waits for the answer.
         try {
             app(FollowPath::class)->set($volunteer, $project, $this->step('رأي الطائفة'), 'done');
             $this->fail('a step was done without its record');
@@ -111,6 +111,8 @@ class FollowPathScenarioTest extends TestCase
         }
         $this->assertFalse(DB::table('project_follow_steps')->where('project_id', $project)->exists());
         $this->churchOpinion($project);
+        $this->assertSame(['رأي الطائفة', true, __('follow.awaiting')], array_values(array_intersect_key($this->path($project)['next'], ['name' => 1, 'ask' => 1, 'hint' => 1])));
+        app(FollowPath::class)->set($volunteer, $project, $this->step('رأي الطائفة'), 'done');
         // «Not needed» asks for no record.
         app(FollowPath::class)->set($volunteer, $project, $this->step('زيارة المحل'), 'not_needed');
         $this->assertSame('المفتاحيين', $this->path($project)['next']['name']);
@@ -122,19 +124,22 @@ class FollowPathScenarioTest extends TestCase
             $this->assertContains($e->getStatusCode(), [403, 404]);
         }
 
-        // Accepted: the steps after acceptance apply; a price quote ticks its step by itself, an untick overrules it.
+        // Accepted: the steps after acceptance apply; a price quote with its item waits for the answer, which can be taken back.
         $this->project('Accepted') === $project || $this->fail('another project');
         DB::table('projects')->where('id', $project)->update(['responsible_account_id' => $volunteer->id]);
         $quote = collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر');
         $this->assertSame(['yes', 'open'], [$quote['applies'], $quote['status']]);
-        DB::table('price_quotes')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project, 'supplier_name' => 'مورد', 'quoted_on' => '2026-12-10', 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('price_quotes')->insertGetId(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project, 'supplier_name' => 'مورد', 'quoted_on' => '2026-12-10', 'created_at' => now(), 'updated_at' => now()]);
         $quote = collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر');
-        $this->assertSame(['done', 'auto'], [$quote['status'], $quote['source']]);
-        app(FollowPath::class)->set($this->account('role.administrator'), $project, $quote['id'], 'open');
-        $quote = collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر');
-        $this->assertSame(['open', 'manual', true], [$quote['status'], $quote['source'], $quote['proved']]);
+        $this->assertSame(['open', 'partial', [__('follow.missing.priced_item')]], [$quote['status'], $quote['record'], $quote['missing']]);
+        DB::table('price_quote_items')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'price_quote_id' => $id, 'item_name' => 'براد', 'unit_price' => 200, 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([['done', ['done', 'auto', false]], ['open', ['open', null, true]]] as [$set, $expected]) {
+            app(FollowPath::class)->set($this->account('role.administrator'), $project, $quote['id'], $set);
+            $now = collect($this->path($project)['steps'])->firstWhere('name_ar', 'عرض السعر');
+            $this->assertSame($expected, [$now['status'], $now['source'], $now['ask']]);
+        }
 
-        $this->assertSame(['follow.responsible_set', 'follow.step_set', 'follow.step_set'],
+        $this->assertSame(['follow.responsible_set', 'follow.step_set', 'follow.step_set', 'follow.step_set', 'follow.step_set'],
             DB::table('account_audit_events')->where('event_type', 'like', 'follow.%')->orderBy('id')->pluck('event_type')->all());
     }
 
@@ -173,7 +178,7 @@ class FollowPathScenarioTest extends TestCase
         $this->assertSame([], app(FollowPath::class)->files($this->account('role.administrator'), false)['rows']);
     }
 
-    public function test_a_step_taken_back_without_a_record_follows_the_record_later(): void
+    public function test_a_step_taken_back_without_a_record_waits_for_the_record_and_the_answer(): void
     {
         $project = $this->project('Under Review');
         $step = $this->step('اللجنة الأولى');
@@ -194,7 +199,12 @@ class FollowPathScenarioTest extends TestCase
         }
 
         DB::table('checklists')->updateOrInsert(['project_id' => $project], ['person_id' => DB::table('project_applicants')->where('project_id', $project)->value('person_id'), 'city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'team_date' => '2026-12-20', 'deleted_at' => null]);
-        $this->assertSame('done', $status(), 'the record makes it done by itself');
+        $this->assertSame('open', $status(), 'the record alone does not make it done');
+        app(FollowPath::class)->set($admin, $project, $step, 'done');
+        $this->assertSame('done', $status());
+        // The record goes: so does the answer over it.
+        DB::table('checklists')->where('project_id', $project)->update(['team_date' => null]);
+        $this->assertSame('open', $status());
         $this->artisan('follow:seed-from-old', ['--write' => true])->assertSuccessful();
     }
 

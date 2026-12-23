@@ -37,6 +37,7 @@ return [
         'complete_full' => 'Complete the full application so the request can be studied.',
         'checklist' => 'Fill in the assessment checklist for this application.',
         'task' => 'Finish the step: :task',
+        'confirm' => 'Confirm that the step is done: :task (its record is complete)',
         'decide' => 'The study is complete: accept, delay or reject the application.',
         'delayed' => 'The application is delayed: return it to Waiting or decide.',
         'loan' => 'Record the loan and instalment schedule so the project becomes financed.',

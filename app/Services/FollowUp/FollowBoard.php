@@ -126,7 +126,6 @@ final class FollowBoard
             if ($path['next'] === null) {
                 continue;
             }
-            $message = collect($path['steps'])->first(fn ($s) => $s['proof'] === 'notified' && $s['applies'] === 'yes' && $s['status'] === 'open');
             $since = max((string) substr((string) $path['changed_on'], 0, 10), (string) substr((string) ($lastStep[$id] ?? ''), 0, 10));
             $days = $since === '' ? null : (int) Carbon::parse($since)->startOfDay()->diffInDays($today);
             $rows[] = [
@@ -136,7 +135,7 @@ final class FollowBoard
                 'responsible' => $p->responsible_account_id === null ? null : ($names[$p->responsible_account_id] ?? null),
                 'next' => $path['next'], 'done' => $path['done'], 'total' => $path['total'], 'steps' => $path['steps'],
                 'since' => $since === '' ? null : $since, 'days' => $days,
-                'urgent' => $path['state'] === LifecycleService::REJECTED && $message !== null,
+                'urgent' => FollowPath::awaitsMessage($path),
                 'stuck' => $days !== null && $days > self::STUCK_DAYS,
                 'project' => $p,
             ];
@@ -190,12 +189,17 @@ final class FollowBoard
                 $step['applies'] === 'no' || ($step['applies'] === 'yes' && $step['status'] === 'not_needed') => 'skip',
                 $step['applies'] === 'later' => 'later',
                 $step['status'] === 'done' => 'done',
+                $step['ask'] => 'ask',
+                $step['record'] === 'partial' => 'partial',
                 $row['next']['id'] === $step['id'] => 'next',
                 default => 'open',
             };
-            $can = $step['applies'] === 'yes' && in_array($step['status'], ['done', 'open'], true) && $this->path->canTick($account, $row['project'], (object) $step);
-            // No record behind the step: an open one asks for it when pressed, a done one (the old board, an old tick) cannot be ticked again without it.
-            $out[] = ['id' => $step['id'], 'mark' => $mark, 'can' => $can, 'no_record' => $step['proof'] !== 'manual' && ! $step['proved']];
+            // What the website says cannot be taken back here.
+            $fixed = $step['status'] === 'done' && $step['source'] === 'auto' && in_array($step['proof'], FollowPath::AUTOMATIC, true);
+            $can = $step['applies'] === 'yes' && in_array($step['status'], ['done', 'open'], true) && ! $fixed && $this->path->canTick($account, $row['project'], (object) $step);
+            // No complete record behind the step: an open one asks for it when pressed, a done one (the old board, an old tick) cannot be ticked again without it.
+            $out[] = ['id' => $step['id'], 'mark' => $mark, 'next' => $row['next']['id'] === $step['id'], 'can' => $can, 'no_record' => $step['proof'] !== 'manual' && ! $step['proved'],
+                'hint' => $step['hint']];
         }
 
         return $out;

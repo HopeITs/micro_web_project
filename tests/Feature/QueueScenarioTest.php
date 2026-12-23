@@ -85,9 +85,15 @@ class QueueScenarioTest extends TestCase
         $page->call('markDone', $row->id)->assertHasErrors('done')->assertSee(__('queues.legal.needs_record', ['record' => __('agenda.proof.labels.contract')]));
         $this->assertNull(DB::table('legal_queue_items')->where('id', $row->id)->value('done_on'));
         DB::table('partnership_contracts')->insert(['city_id' => $city, 'project_id' => $project, 'signed_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('project_state_history')->where('project_id', $project)->update(['is_current' => false]);
+        DB::table('project_state_history')->insert(['city_id' => $city, 'project_id' => $project, 'project_state_id' => DB::table('project_states')->where('name_en', 'Accepted')->value('id'),
+            'changed_on' => now()->toDateString(), 'is_current' => true, 'created_at' => now(), 'updated_at' => now()]);
         $page->call('markDone', $row->id)->assertHasNoErrors()->assertSee(__('queues.legal.done_saved'));
         $this->assertNotNull(DB::table('legal_queue_items')->where('id', $row->id)->value('done_on'));
         $this->assertSame('done', DB::table('activities')->where('project_id', $project)->where('activity_kind_id', $this->kind('توقيع العقد'))->value('status'));
+        // The lawyer's "done" over the signed contract is the answer that the step is done.
+        $this->assertSame(['done', 'auto'], array_values((array) DB::table('project_follow_steps')->where('project_id', $project)
+            ->where('follow_step_id', DB::table('follow_steps')->where('proof', 'contract')->value('id'))->first(['status', 'source'])));
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'legal_queue.done')->exists());
     }
 

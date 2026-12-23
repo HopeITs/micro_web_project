@@ -44,13 +44,13 @@ final class FollowBoardController
         $label = fn (array $step) => match (true) {
             $step['applies'] === 'no' => __('follow.not_applicable'),
             $step['applies'] === 'later' => __('follow.later'),
-            default => __('follow.status.'.$step['status']),
+            default => $step['hint'] ?? __('follow.status.'.$step['status']),
         };
         $lines = (function () use ($rows, $steps, $label) {
             foreach ($rows as $r) {
                 $byId = collect($r['steps'])->keyBy('id');
                 yield [$r['code'].'-'.$r['number'], $r['name'], $r['state'], $r['responsible'] ?? __('follow.no_responsible'),
-                    $r['urgent'] ? __('follow.desk.urgent') : $r['next']['name'], $r['done'].' / '.$r['total'], $r['since'], $r['days'],
+                    $r['urgent'] ? __('follow.desk.urgent') : $r['next']['name'].($r['next']['hint'] === null ? '' : ' — '.$r['next']['hint']), $r['done'].' / '.$r['total'], $r['since'], $r['days'],
                     ...array_map(fn ($s) => isset($byId[$s->id]) ? $label($byId[$s->id]) : '', $steps)];
             }
         })();

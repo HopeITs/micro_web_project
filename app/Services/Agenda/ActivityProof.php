@@ -16,9 +16,10 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The agenda and the real records, both ways (owner, 15 Dec 2026, mapping approved as A1 + A2 + B1 + B2):
- * - an activity is "done" only when the record that proves it exists (a visit in the checklist, a price quote, a contract …);
+ * - an activity is "done" only when the record that proves it is complete (a visit in the checklist, a price quote, a contract …);
  * - simple records are filled in the «done» window itself (B1), the others on their own page (B2);
- * - a record saved anywhere marks its open activity done (A1), or creates a done activity when none was planned (A2);
+ * - a complete record saved anywhere marks its open activity done (A1), or creates a done activity when none was planned (A2); neither
+ *   answers "is the step done?" on the follow-up path: only a person who marks the activity done does (owner, 23 Dec 2026);
  * - every automatic change is reported to the user (what, which project, why) and written to the audit log.
  *
  * The proof of a kind is the proof of its follow-up step (FollowPath::proofs); the M&E visit has its own.
@@ -42,6 +43,10 @@ final class ActivityProof
     /** Kinds with no step of the path whose record is known (owner, 16 Dec 2026: zero form = the preliminary form, full = completed later). */
     private const OWN = ['M&E visit' => 'me_visit', 'Zero form registration' => 'zero_form', 'Full form registration' => 'full_form'];
 
+    /** What the window must hold beside the date for the record to be complete (FollowPath::records); the opinions have their own messages. */
+    private const REQUIRED = ['checklist_shop_visit' => ['visitor_1'], 'checklist_home_visit' => ['visitor_1'], 'skills_test' => ['examiner', 'tester'], 'notified' => ['sender'],
+        'checklist_management_training' => ['trainer', 'place']];
+
     /** Proofs that are no record of their own (set elsewhere or by hand): no requirement. */
     private const NONE = ['manual', 'responsible', 'decision'];
 
@@ -63,8 +68,16 @@ final class ActivityProof
         return isset($this->proven([$projectId])[$proof][$projectId]);
     }
 
+    /** @return ?list<string> the names of what the record still misses, or null when there is no record at all */
+    public function missing(int $projectId, string $proof): ?array
+    {
+        $missing = $this->path->records([$projectId])[$proof][$projectId] ?? null;
+
+        return $missing === null ? null : FollowPath::missingLabels($missing);
+    }
+
     /**
-     * What is proved for the projects: the proofs of the path, plus the two registrations.
+     * What is proved for the projects: the complete records of the path, plus the two registrations.
      *
      * @param  list<int>  $ids
      * @return array<string, array<int, true>>
@@ -112,24 +125,79 @@ final class ActivityProof
     /**
      * What the «done» window needs to fill the record: the fields, their defaults from the activity, and the lists to choose from.
      *
+     * An incomplete record is completed, not replaced: what it holds already is in the defaults (`$open`: the window is being opened).
+     *
      * @param  array<string, mixed>  $activity  as Agenda::find or forProject() gives it
-     * @return array{proof: string, inline: bool, link: ?string, can: bool, defaults: array<string, string>, key_people: Collection, team: Collection, senders: Collection}
+     * @return array{proof: string, inline: bool, link: ?string, can: bool, missing: list<string>, defaults: array<string, string>, key_people: Collection, team: Collection, senders: Collection}
      */
-    public function window(WebAccount $account, array $activity, string $proof): array
+    public function window(WebAccount $account, array $activity, string $proof, bool $open = false): array
     {
         $project = DB::table('projects')->where('id', $activity['project_id'])->first(['id', 'city_id']);
         $inline = in_array($proof, self::INLINE, true);
         $can = $inline && $this->access->check($account, (int) $project->city_id, 'assessments.view') && $this->checklists->canManage($account, $project);
         $city = (int) $project->city_id;
+        $missing = $this->missing((int) $project->id, $proof) ?? [];
+        $stored = $can && $missing !== [] ? $this->stored($account, (int) $project->id, $proof, $city, $open) : [];
+        $keep = array_values(array_filter([$stored['visitor_1'] ?? '', $stored['visitor_2'] ?? '', $stored['tester'] ?? '']));
 
         return [
-            'proof' => $proof, 'inline' => $inline, 'link' => $this->link($proof, (int) $project->id), 'can' => $can,
-            'defaults' => ['date' => $activity['on_date'], 'time' => (string) ($activity['starts_at'] ?? ''), 'text' => '', 'member' => '', 'visitor_1' => '', 'visitor_2' => '',
-                'tester' => '', 'examiner' => '', 'result' => '', 'trainer' => '', 'place' => (string) ($activity['place'] ?? ''), 'sender' => (string) $account->id],
+            'proof' => $proof, 'inline' => $inline, 'link' => $this->link($proof, (int) $project->id), 'can' => $can, 'missing' => $missing,
+            'defaults' => $stored + ['date' => min($activity['on_date'], now()->toDateString()), 'time' => (string) ($activity['starts_at'] ?? ''), 'text' => '', 'member' => '', 'visitor_1' => '', 'visitor_2' => '',
+                'name' => '', 'tester' => '', 'examiner' => '', 'result' => '', 'trainer' => '', 'place' => (string) ($activity['place'] ?? ''), 'sender' => (string) $account->id],
             'key_people' => $can && $proof === 'key_people' ? $this->checklists->members($city, 'k')->where('id', '!=', $this->churchId($city))->values() : collect(),
-            'team' => $can && in_array($proof, ['checklist_shop_visit', 'checklist_home_visit', 'skills_test'], true) ? $this->checklists->members($city, 't') : collect(),
+            'team' => $can && in_array($proof, ['checklist_shop_visit', 'checklist_home_visit', 'skills_test'], true) ? $this->checklists->members($city, 't', $keep) : collect(),
             'senders' => $can && $proof === 'notified' ? $this->checklists->senders($city) : collect(),
         ];
+    }
+
+    /**
+     * What an incomplete record of the project's checklist holds already, as the window's fields.
+     *
+     * @return array<string, string>
+     */
+    private function stored(WebAccount $account, int $projectId, string $proof, int $city, bool $open): array
+    {
+        $state = $this->checklists->load($account, $projectId, audit: $open);
+        $h = $state['header'];
+        if (in_array($proof, ['church_opinion', 'key_people'], true)) {
+            $church = (string) $this->churchId($city);
+            $row = collect($state['members']['k'])->first(fn ($m) => ($m['checklist_member_id'] === $church) === ($proof === 'church_opinion') && self::unfinished($m, $proof));
+
+            return $row === null ? [] : array_filter(['member' => $row['checklist_member_id'], 'name' => $row['name_notes'], 'text' => $row['notes']], fn ($v) => $v !== '');
+        }
+        $p = $proof === 'checklist_shop_visit' ? 'project' : 'home';
+        $values = match ($proof) {
+            'checklist_shop_visit', 'checklist_home_visit' => ['date' => $h[$p.'_visit_date'], 'time' => $h[$p.'_visit_time'], 'visitor_1' => $h[$p.'_visitor_1_id'],
+                'visitor_2' => $h[$p.'_visitor_2_id'], 'text' => $h[$p.'_visit_note']],
+            'skills_test' => ['date' => $h['professional_test_date'], 'examiner' => $h['professional_test_note'], 'tester' => $h['professional_tester_id'], 'result' => $h['professional_test_result']],
+            'notified' => ['date' => $h['rejection_message_date'], 'sender' => $h['rejection_message_sender_account_id']],
+            'checklist_management_training' => ['date' => $h['management_training_date'], 'trainer' => $h['management_trainer'], 'place' => $h['management_training_place']],
+            default => [],
+        };
+        if (($values['date'] ?? '') > now()->toDateString()) {
+            unset($values['date']);
+        }
+
+        return array_filter($values, fn ($v) => (string) $v !== '');
+    }
+
+    /** Whether an opinion row of the checklist is not a complete record yet. */
+    private static function unfinished(array $row, string $proof): bool
+    {
+        return trim($row['notes']) === '' || ($proof === 'key_people' && trim($row['name_notes']) === '');
+    }
+
+    /** Fills the unfinished opinion of the key person when there is one, else adds a row. */
+    private static function opinion(array &$state, string $proof, string $member, string $text, string $name): void
+    {
+        foreach ($state['members']['k'] as $i => $row) {
+            if ($row['checklist_member_id'] === $member && self::unfinished($row, $proof)) {
+                $state['members']['k'][$i] = ['notes' => $text, 'name_notes' => $name === '' ? $row['name_notes'] : $name] + $row;
+
+                return;
+            }
+        }
+        $state['members']['k'][] = ['id' => null, 'checklist_member_id' => $member, 'checklist_opinion_id' => '', 'notes' => $text, 'name_notes' => $name, 'role_notes' => ''];
     }
 
     /**
@@ -149,6 +217,14 @@ final class ActivityProof
         if ($needDate && (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $date) !== 1 || ! strtotime($date))) {
             throw ValidationException::withMessages(['proof.date' => __('agenda.errors.date')]);
         }
+        if ($needDate && $date > now()->toDateString()) {
+            throw ValidationException::withMessages(['proof.date' => __('agenda.proof.errors.future')]);
+        }
+        $proof === 'notified' && ($data['sender'] ?? null) === null && $data['sender'] = (string) $account->id;
+        $empty = array_filter(self::REQUIRED[$proof] ?? [], fn ($field) => trim((string) ($data[$field] ?? '')) === '');
+        if ($empty !== []) {
+            throw ValidationException::withMessages(array_fill_keys(array_map(fn ($field) => 'proof.'.$field, $empty), __('agenda.proof.errors.needed')));
+        }
         $text = trim((string) ($data['text'] ?? ''));
         $h = &$state['header'];
         switch ($proof) {
@@ -156,12 +232,12 @@ final class ActivityProof
                 $text === '' && throw ValidationException::withMessages(['proof.text' => __('agenda.proof.errors.opinion')]);
                 $church = $this->churchId((int) $activity['city_id'])
                     ?? throw ValidationException::withMessages(['proof.text' => __('agenda.proof.errors.no_church')]);
-                $state['members']['k'][] = ['id' => null, 'checklist_member_id' => (string) $church, 'checklist_opinion_id' => '', 'notes' => $text, 'name_notes' => '', 'role_notes' => ''];
+                self::opinion($state, $proof, (string) $church, $text, '');
                 break;
             case 'key_people':
-                (($data['member'] ?? '') === '' || $text === '') && throw ValidationException::withMessages(['proof.member' => __('agenda.proof.errors.key_people')]);
-                $state['members']['k'][] = ['id' => null, 'checklist_member_id' => (string) $data['member'], 'checklist_opinion_id' => '', 'notes' => $text,
-                    'name_notes' => mb_substr(trim((string) ($data['name'] ?? '')), 0, 255), 'role_notes' => ''];
+                $name = mb_substr(trim((string) ($data['name'] ?? '')), 0, 255);
+                (($data['member'] ?? '') === '' || $text === '' || $name === '') && throw ValidationException::withMessages(['proof.member' => __('agenda.proof.errors.key_people')]);
+                self::opinion($state, $proof, (string) $data['member'], $text, $name);
                 break;
             case 'checklist_shop_visit':
             case 'checklist_home_visit':
@@ -189,7 +265,7 @@ final class ActivityProof
             case 'notified':
                 $h['rejection_message'] = '1';
                 $h['rejection_message_date'] = $date;
-                $h['rejection_message_sender_account_id'] = (string) ($data['sender'] ?? $account->id);
+                $h['rejection_message_sender_account_id'] = (string) $data['sender'];
                 break;
             case 'checklist_management_training':
                 $h['has_management_training'] = '1';
@@ -218,19 +294,10 @@ final class ActivityProof
         return $id === null ? null : (int) $id;
     }
 
-    /** Whether a checklist field the window would write is already filled (it is then kept, and the window says so). */
-    public function filledDate(int $projectId, string $proof): ?string
-    {
-        $column = ['checklist_shop_visit' => 'project_visit_date', 'checklist_home_visit' => 'home_visit_date', 'skills_test' => 'professional_test_date',
-            'team_meeting' => 'team_date', 'checklist_committee' => 'committee_date', 'notified' => 'rejection_message_date', 'checklist_management_training' => 'management_training_date'][$proof] ?? null;
-
-        return $column === null ? null : DB::table('checklists')->where('project_id', $projectId)->whereNull('deleted_at')->whereNotNull($column)->value($column);
-    }
-
     // ---------------------------------------------------------------- A1 + A2: records saved anywhere
 
     /**
-     * Brings the agenda in line with the records of the cities: open activities whose record now exists are marked done (A1); records
+     * Brings the agenda in line with the records of the cities: open activities whose record is now complete are marked done (A1); complete records
      * saved since AUTO_SINCE with no activity of their kind get a done activity marked "automatic" (A2). Returns what was changed, for
      * the notice; an activity once created and then deleted is never created again.
      *
@@ -251,7 +318,7 @@ final class ActivityProof
         $codes = DB::table('cities')->pluck('code', 'id');
         $numbers = fn (array $ids) => DB::table('projects')->whereIn('id', $ids)->get(['id', 'city_id', 'project_number'])->keyBy('id');
 
-        // A1: open activities whose record exists.
+        // A1: open activities whose record is complete.
         $open = DB::table('activities')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNotNull('project_id')
             ->whereIn('status', Agenda::OPEN)->whereIn('activity_kind_id', $kinds->keys()->all())->get(['id', 'project_id', 'activity_kind_id', 'on_date', 'city_id', 'result']);
         if ($open->isNotEmpty()) {
@@ -270,14 +337,17 @@ final class ActivityProof
             }
         }
 
-        // A2: records since AUTO_SINCE without an activity of their kind.
+        // A2: records since AUTO_SINCE without an activity of their kind (a deleted one counts too), once they are complete.
         $byProof = $kinds->groupBy('proof');
-        foreach ($this->dated(array_keys($byProof->all()), $cities) as $record) {
-            $kind = $byProof[$record['proof']]->first();
-            $exists = DB::table('activities')->where('project_id', $record['project_id'])->where('activity_kind_id', $kind->id)->exists(); // deleted ones count too
-            if ($exists) {
+        $new = array_filter($this->dated(array_keys($byProof->all()), $cities), fn ($record) => ! DB::table('activities')->where('project_id', $record['project_id'])
+            ->where('activity_kind_id', $byProof[$record['proof']]->first()->id)->exists());
+        $complete = $new === [] ? [] : $this->proven(array_values(array_unique(array_column($new, 'project_id'))));
+        foreach ($new as $record) {
+            // The saved form of an M&E visit is its record (`me_visit` is any visit, the path has one step per number).
+            if ($record['proof'] !== 'me_visit' && ! isset($complete[$record['proof']][$record['project_id']])) {
                 continue;
             }
+            $kind = $byProof[$record['proof']]->first();
             $p = DB::table('projects')->where('id', $record['project_id'])->first(['id', 'city_id', 'project_number', 'responsible_account_id']);
             $id = (int) DB::table('activities')->insertGetId(['city_id' => $p->city_id, 'activity_kind_id' => $kind->id, 'project_id' => $p->id, 'on_date' => $record['date'],
                 'status' => 'done', 'note' => __('agenda.proof.auto_created', ['record' => __('agenda.proof.labels.'.$record['proof'], [], 'ar')], 'ar'),

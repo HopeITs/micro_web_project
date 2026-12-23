@@ -55,7 +55,7 @@ final class SeedFollowFromOldTasks extends Command
             ->orderBy('t.id')->select(['t.id', 't.project_id', 't.task_definition_id', 't.task_date', 'p.city_id'])
             ->chunk(1000, function ($rows) use ($steps, $path, $proofOf, &$have, &$counts, &$unproved, &$skipped, &$repeated, $write, $now) {
                 $insert = [];
-                $proofs = $path->proofs($rows->pluck('project_id')->map(fn ($id) => (int) $id)->unique()->values()->all());
+                $records = $path->records($rows->pluck('project_id')->map(fn ($id) => (int) $id)->unique()->values()->all());
                 foreach ($rows as $row) {
                     $step = (int) $steps[$row->task_definition_id];
                     $key = $row->project_id.':'.$step;
@@ -66,7 +66,7 @@ final class SeedFollowFromOldTasks extends Command
                     }
                     $have[$key] = 'now';
                     $counts[$step] = ($counts[$step] ?? 0) + 1;
-                    $unproved[$step] = ($unproved[$step] ?? 0) + (isset($proofs[$proofOf[$step]][(int) $row->project_id]) ? 0 : 1);
+                    $unproved[$step] = ($unproved[$step] ?? 0) + (isset($records[$proofOf[$step]][(int) $row->project_id]) ? 0 : 1);
                     $insert[] = ['city_id' => $row->city_id, 'project_id' => $row->project_id, 'follow_step_id' => $step, 'status' => 'done',
                         'done_on' => $row->task_date === null ? null : substr((string) $row->task_date, 0, 10), 'done_by_account_id' => null, 'source' => 'seeded',
                         'note' => null, 'created_at' => $now, 'updated_at' => $now];
@@ -130,7 +130,7 @@ final class SeedFollowFromOldTasks extends Command
                 $stages = $website->forProjects($ids);
                 $missing = $stages === null ? 'unknown' : count(array_diff($stages, $proof === 'website_english' ? WebsiteProgress::ENGLISH : ['published']));
             } else {
-                $missing = count(array_diff($ids, array_keys($path->proofs($ids)[$proof] ?? [])));
+                $missing = count(array_diff($ids, array_keys($path->records($ids)[$proof] ?? [])));
             }
             $rows[] = [$step->name_ar, count($ids), $missing];
         }

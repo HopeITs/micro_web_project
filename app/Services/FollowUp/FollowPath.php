@@ -18,11 +18,13 @@ use Illuminate\Validation\ValidationException;
 /**
  * The follow-up path of a project (X13.1, owner decisions of 14 Dec 2026; plan docs/planning/x13-follow-up-and-agenda/plan.md).
  *
- * A step is done when the record that proves it exists (a checklist date, a price quote, a signed contract, an attachment of the
- * right kind…), read every time, so a step follows the data without hooks in the other modules. Only what a person decides is
- * stored (`project_follow_steps`): a manual tick, an untick that overrules a record ("not done"), "not needed", and the ticks
- * carried over from the old task board (`seeded`). The order of the list is the order of the work; the next step is the first
- * step that applies and is neither done nor marked not needed.
+ * The record that proves a step (a checklist date, a price quote, a signed contract, an attachment of the right kind…) is read every
+ * time, so a step follows the data without hooks in the other modules. A step is done when its record is complete and a person
+ * answered "yes, it is done" (owner, 23 Dec 2026): until then it is open, waiting for the answer. The answer is stored in
+ * `project_follow_steps` with the source `auto` and holds as long as any record exists. Stored too: the tick of a step without a
+ * record of its own (`manual`), "not needed", and the ticks carried over from the old task board (`seeded`). The steps of AUTOMATIC
+ * ask no question. The order of the list is the order of the work; the next step is the first step that applies and is neither done
+ * nor marked not needed.
  */
 final class FollowPath
 {
@@ -41,10 +43,18 @@ final class FollowPath
     /** The key person of the checklist lists whose opinion is the church's («رأي الطائفة»). */
     public const CHURCH_MEMBER = 'الطائفة';
 
-    /** Checklist columns that prove a step. */
+    /** Proofs that make a step done by themselves, with no question: the volunteer, the decision and what the website says. */
+    public const AUTOMATIC = ['responsible', 'decision', 'website_english', 'website_published'];
+
+    /** The checklist fields that prove a step: the date without which there is no record, and what a complete record needs beside it. */
     private const CHECKLIST = [
-        'checklist_shop_visit' => 'project_visit_date', 'checklist_home_visit' => 'home_visit_date', 'checklist_committee' => 'committee_date',
-        'checklist_management_training' => 'management_training_date', 'notified' => 'rejection_message_date', 'team_meeting' => 'team_date',
+        'checklist_shop_visit' => ['project_visit_date', ['visitor' => 'project_visitor_1_id']],
+        'checklist_home_visit' => ['home_visit_date', ['visitor' => 'home_visitor_1_id']],
+        'skills_test' => ['professional_test_date', ['examiner' => 'professional_test_note', 'tester' => 'professional_tester_id']],
+        'team_meeting' => ['team_date', []],
+        'checklist_committee' => ['committee_date', []],
+        'notified' => ['rejection_message_date', ['sender' => 'rejection_message_sender_account_id']],
+        'checklist_management_training' => ['management_training_date', ['trainer' => 'management_trainer', 'place' => 'management_training_place']],
     ];
 
     private ?Collection $steps = null;
@@ -67,6 +77,8 @@ final class FollowPath
 
     /**
      * The path of each project: its steps with `applies` (yes / later / no) and `status` (done / open / not_needed), and its next step.
+     * `record` is none / partial / complete (null for a step without a record of its own), `missing` what a partial record lacks, `ask`
+     * whether the step only waits for the answer to "is it done?", and `hint` that state in words.
      *
      * @param  Collection<int, object>  $projects  rows with id, city_id, project_subtype_id, responsible_account_id
      * @return array<int, array{state: ?string, state_ar: ?string, changed_on: ?string, steps: list<array<string, mixed>>, next: ?array<string, mixed>, done: int, total: int}>
@@ -79,7 +91,7 @@ final class FollowPath
         }
         $states = $this->states($ids);
         $kinds = $this->kinds($projects);
-        $proofs = $this->proofs($ids, $projects, $states);
+        $records = $this->records($ids, $projects, $states);
         $rows = DB::table('project_follow_steps')->whereIn('project_id', $ids)->whereNull('deleted_at')
             ->get(['project_id', 'follow_step_id', 'status', 'done_on', 'done_by_account_id', 'source', 'note'])
             ->groupBy('project_id')->map(fn ($r) => $r->keyBy('follow_step_id'));
@@ -101,11 +113,27 @@ final class FollowPath
                     $applies = 'no';
                 }
                 $row = $rows[$id][$step->id] ?? null;
-                $proved = $step->proof !== 'manual' && isset($proofs[$step->proof][$id]);
-                [$status, $source] = $row !== null ? [$row->status, $row->source] : [$proved ? 'done' : 'open', $proved ? 'auto' : null];
+                $missing = $step->proof === 'manual' ? null : ($records[$step->proof][$id] ?? null);
+                $proved = $missing === [];
+                // What decides: "not needed", a tick, or a "yes" whose record is still there. A stored "not done" decides nothing.
+                if ($row !== null && ($row->status === 'open' || ($row->status === 'done' && $row->source === 'auto' && $missing === null))) {
+                    $row = null;
+                }
+                [$status, $source] = match (true) {
+                    $row !== null => [$row->status, $row->source],
+                    $proved && in_array($step->proof, self::AUTOMATIC, true) => ['done', 'auto'],
+                    default => ['open', null],
+                };
+                $ask = $proved && $status === 'open' && $applies === 'yes';
+                $labels = $applies === 'yes' ? self::missingLabels($missing ?? []) : [];
                 $item = ['id' => (int) $step->id, 'name' => $en && $step->name_en ? $step->name_en : $step->name_ar, 'name_ar' => $step->name_ar,
                     'phase' => $step->phase, 'role' => $step->role, 'proof' => $step->proof, 'applies' => $applies, 'status' => $status, 'source' => $source,
-                    'proved' => $proved, 'done_on' => $row?->done_on, 'note' => $row?->note];
+                    'proved' => $proved, 'record' => $step->proof === 'manual' ? null : ($missing === null ? 'none' : ($proved ? 'complete' : 'partial')), 'missing' => $labels, 'ask' => $ask,
+                    'hint' => match (true) {
+                        $ask => __('follow.awaiting'),
+                        $status === 'open' && $labels !== [] => __('follow.partial', ['missing' => self::sentence($labels)]),
+                        default => null,
+                    }, 'done_on' => $row?->done_on, 'note' => $row?->note];
                 if ($applies === 'yes') {
                     $total++;
                     if ($status !== 'open') {
@@ -216,7 +244,7 @@ final class FollowPath
     }
 
     /**
-     * Which projects have the record that proves each step.
+     * Which projects have the complete record that proves each step (the table approved by the owner on 23 Dec 2026, see records()).
      *
      * @param  list<int>  $ids
      * @param  array<int, object>|null  $states  the states paths() has already read, so they are not asked twice (page query budget)
@@ -224,50 +252,103 @@ final class FollowPath
      */
     public function proofs(array $ids, ?Collection $projects = null, ?array $states = null): array
     {
+        return array_filter(array_map(fn (array $byProject) => array_map(fn () => true, array_filter($byProject, fn (array $missing) => $missing === [])),
+            $this->records($ids, $projects, $states)));
+    }
+
+    /**
+     * The record behind each step and what it still misses: an empty list is a complete record, no key is no record at all. This is the
+     * only place that says when a record exists (the presence rule of the path until 23 Dec 2026, which follow:keep-done carries over)
+     * and when it is complete. Of several records of one step the most complete one counts; a date in the future is not complete.
+     *
+     * @param  list<int>  $ids
+     * @param  array<int, object>|null  $states
+     * @return array<string, array<int, list<string>>> proof => project => keys of `follow.missing`
+     */
+    public function records(array $ids, ?Collection $projects = null, ?array $states = null): array
+    {
         $out = [];
-        $mark = function (string $proof, iterable $projectIds) use (&$out) {
-            foreach ($projectIds as $id) {
-                $out[$proof][(int) $id] = true;
+        $today = now()->toDateString();
+        /** @param array<string, bool> $parts what the record needs => whether it is there */
+        $offer = function (string $proof, int|string $project, array $parts = [], string|false|null $date = false) use (&$out, $today) {
+            $missing = array_keys(array_filter($parts, fn ($there) => ! $there));
+            if ($date === null) {
+                array_unshift($missing, 'date');
+            } elseif ($date !== false && substr($date, 0, 10) > $today) {
+                array_unshift($missing, 'past_date');
+            }
+            $known = $out[$proof][(int) $project] ?? null;
+            if ($known === null || count($missing) < count($known)) {
+                $out[$proof][(int) $project] = $missing;
             }
         };
+        $mark = function (string $proof, iterable $projectIds) use ($offer) {
+            foreach ($projectIds as $id) {
+                $offer($proof, $id);
+            }
+        };
+        $filled = fn ($value) => trim((string) $value) !== '';
         foreach (array_chunk($ids, 900) as $chunk) {
             $projectRows = $projects?->whereIn('id', $chunk) ?? DB::table('projects')->whereIn('id', $chunk)->get(['id', 'responsible_account_id']);
             $mark('responsible', $projectRows->filter(fn ($p) => $p->responsible_account_id !== null)->pluck('id'));
 
-            $checklists = DB::table('checklists')->whereIn('project_id', $chunk)->whereNull('deleted_at')
-                ->get(['project_id', ...array_values(self::CHECKLIST), 'professional_test_date']);
-            foreach (self::CHECKLIST as $proof => $column) {
-                $mark($proof, $checklists->filter(fn ($c) => $c->{$column} !== null)->pluck('project_id'));
+            $columns = array_merge(...array_map(fn ($c) => [$c[0], ...array_values($c[1])], array_values(self::CHECKLIST)));
+            foreach (DB::table('checklists')->whereIn('project_id', $chunk)->whereNull('deleted_at')->get(['project_id', ...$columns]) as $c) {
+                foreach (self::CHECKLIST as $proof => [$date, $parts]) {
+                    $c->{$date} !== null && $offer($proof, $c->project_id, array_map(fn ($column) => $filled($c->{$column}), $parts), (string) $c->{$date});
+                }
             }
-            $mark('skills_test', $checklists->filter(fn ($c) => $c->professional_test_date !== null)->pluck('project_id'));
-            // One query for the records that prove a step by their mere presence (the project page has a query budget).
-            $present = fn (string $proof, string $table) => DB::table($table)->whereIn('project_id', $chunk)->whereNull('deleted_at')->selectRaw('? as proof, project_id', [$proof]);
-            $union = $present('skills_test', 'skills_tests')->unionAll($present('price_quote', 'price_quotes'))
-                ->unionAll($present('disbursement', 'disbursement_requests'))->unionAll($present('equipment_receipt', 'equipment_receipts'))
-                ->unionAll($present('contract', 'partnership_contracts')->whereNotNull('signed_on'))
-                ->unionAll($present('visit_opening', 'visits')->where('kind', 'like', '%-op'))
-                ->unionAll($present('website_story', 'website_stories')->where('status', 'sent'));
-            foreach ($union->get()->groupBy('proof') as $proof => $rows) {
-                $mark((string) $proof, $rows->pluck('project_id'));
-            }
+
+            // One query for the records with a table of their own (the project page has a query budget): their date and up to two parts they need.
+            $has = fn (string $column) => "CASE WHEN TRIM(COALESCE({$column}, '')) <> '' THEN 1 ELSE 0 END";
+            $rows = fn (string $proof, string $table, string $date, string $a = '1', string $b = '1') => DB::table($table)->whereIn('project_id', $chunk)->whereNull($table.'.deleted_at')
+                ->selectRaw("? as proof, project_id, {$date} as record_date, {$a} as part_a, {$b} as part_b", [$proof]);
+            $priced = 'CASE WHEN EXISTS (SELECT 1 FROM price_quote_items i WHERE i.price_quote_id = price_quotes.id AND i.deleted_at IS NULL AND i.unit_price > 0) THEN 1 ELSE 0 END';
+            $union = $rows('skills_test', 'skills_tests', 'tested_on', $has('tradesperson_name'), $has('volunteer_name'))
+                ->unionAll($rows('price_quote', 'price_quotes', 'quoted_on', $has('supplier_name'), $priced))
+                ->unionAll($rows('disbursement', 'disbursement_requests', 'requested_on', $has('request_number')))
+                ->unionAll($rows('equipment_receipt', 'equipment_receipts', 'received_on'))
+                ->unionAll($rows('contract', 'partnership_contracts', 'signed_on')->whereNotNull('signed_on'))
+                ->unionAll($rows('visit_opening', 'visits', 'visit_date')->where('kind', 'like', '%-op'))
+                ->unionAll($rows('website_story', 'website_stories', 'NULL')->where('status', 'sent'));
+            $records = $union->get();
 
             $files = DB::table('attachments as a')->join('attachment_types as t', 't.id', '=', 'a.attachment_type_id')
-                ->whereIn('a.project_id', $chunk)->whereNull('a.deleted_at')->distinct()->get(['a.project_id', 't.category', 't.name_en']);
-            $mark('attachment_legal', $files->filter(fn ($f) => $f->category === 'أوراق قانونية - Legal')->pluck('project_id'));
-            $mark('attachment_financial', $files->filter(fn ($f) => $f->category === 'أوراق مالية - Financial')->pluck('project_id'));
-            $mark('attachment_hold', $files->filter(fn ($f) => $f->name_en === 'Detention')->pluck('project_id'));
+                ->whereIn('a.project_id', $chunk)->whereNull('a.deleted_at')->distinct()->get(['a.project_id', 't.category', 't.name_en'])->groupBy('project_id');
+            foreach ($files as $id => $list) {
+                $papers = $list->pluck('name_en')->all();
+                $list->contains('category', 'أوراق قانونية - Legal') && $offer('attachment_legal', $id, ['trust_deed' => in_array('Trust Deed', $papers, true), 'contracts' => in_array('Contracts and Approvals', $papers, true)]);
+                $list->contains('category', 'أوراق مالية - Financial') && $offer('attachment_financial', $id, ['invoice' => in_array('Invoice', $papers, true)]);
+                in_array('Detention', $papers, true) && $offer('attachment_hold', $id);
+            }
+            foreach ($records as $r) {
+                $parts = match ($r->proof) {
+                    'skills_test' => ['examiner' => (bool) $r->part_a, 'tester' => (bool) $r->part_b],
+                    'price_quote' => ['supplier' => (bool) $r->part_a, 'priced_item' => (bool) $r->part_b],
+                    'disbursement' => ['request_number' => (bool) $r->part_a],
+                    'equipment_receipt' => ['delivery_protocol' => ($files[$r->project_id] ?? collect())->contains('name_en', 'Delivery Protocol')],
+                    default => [],
+                };
+                // The saved visit form is the record of a visit: its date is not asked for, but it may not be in the future.
+                $date = $r->proof === 'website_story' || ($r->proof === 'visit_opening' && $r->record_date === null) ? false : $r->record_date;
+                $offer($r->proof, $r->project_id, $parts, $date);
+            }
 
-            // The key people's opinions of the checklist (per applicant): the member named «الطائفة» is the church's opinion (X13, 15 Dec 2026).
+            // The key people's opinions of the checklist (per applicant): the member named «الطائفة» is the church's opinion (X13, 15 Dec 2026);
+            // the others are positions, so the person is named beside the opinion.
             $opinions = DB::table('checklist_member_opinions as o')->join('checklist_members as m', 'm.id', '=', 'o.checklist_member_id')
                 ->join('project_applicants as a', fn ($j) => $j->on('a.person_id', '=', 'o.person_id')->whereNull('a.deleted_at'))
-                ->whereIn('a.project_id', $chunk)->whereNull('o.deleted_at')->where('o.location', 'k')->distinct()->get(['a.project_id', 'm.name_ar']);
-            $mark('church_opinion', $opinions->where('name_ar', self::CHURCH_MEMBER)->pluck('project_id'));
-            $mark('key_people', $opinions->where('name_ar', '!=', self::CHURCH_MEMBER)->pluck('project_id'));
+                ->whereIn('a.project_id', $chunk)->whereNull('o.deleted_at')->where('o.location', 'k')->distinct()
+                ->selectRaw("a.project_id, m.name_ar, {$has('o.notes')} as has_text, {$has('o.name_notes')} as has_name")->get();
+            foreach ($opinions as $o) {
+                $o->name_ar === self::CHURCH_MEMBER ? $offer('church_opinion', $o->project_id, ['text' => (bool) $o->has_text])
+                    : $offer('key_people', $o->project_id, ['name' => (bool) $o->has_name, 'text' => (bool) $o->has_text]);
+            }
             $mark('checklist_print', DB::table('account_audit_events')->where('event_type', 'assessments.printed')->where('subject_type', 'application_entity')
                 ->whereIn('subject_id', $chunk)->distinct()->pluck('subject_id'));
             // The M&E visits are steps of their own: M1, M2, M3 … by the visit number the record carries (owner, 17 Dec 2026).
-            foreach (DB::table('me_visits')->whereIn('project_id', $chunk)->whereNull('deleted_at')->distinct()->get(['project_id', 'visit_number']) as $v) {
-                $out['me_visit_'.$v->visit_number][(int) $v->project_id] = true;
+            foreach (DB::table('me_visits')->whereIn('project_id', $chunk)->whereNull('deleted_at')->distinct()->get(['project_id', 'visit_number', 'visit_date']) as $v) {
+                $offer('me_visit_'.$v->visit_number, $v->project_id, [], $v->visit_date ?? false);
             }
 
             $decided = [...self::ACCEPTED_STATES, ...self::STOPPED_STATES, LifecycleService::DELAYED];
@@ -282,6 +363,18 @@ final class FollowPath
         }
 
         return $out;
+    }
+
+    /** @param list<string> $missing @return list<string> the names of the missing parts */
+    public static function missingLabels(array $missing): array
+    {
+        return array_map(fn (string $key) => __('follow.missing.'.$key), $missing);
+    }
+
+    /** The missing parts as they are written in a sentence. @param list<string> $labels */
+    public static function sentence(array $labels): string
+    {
+        return implode(app()->getLocale() === 'ar' ? '، ' : ', ', $labels);
     }
 
     // ---------------------------------------------------------------- one project (the project page)
@@ -325,6 +418,23 @@ final class FollowPath
         return (int) ($project->responsible_account_id ?? 0) === (int) $account->id || $step->role === null || in_array($step->role, $this->roles->roles($account, $city), true);
     }
 
+    /**
+     * The steps of a project that only wait for "is it done?" and that the account may answer. Nothing is read for an account that may tick
+     * nothing in the city.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function waiting(WebAccount $account, int $projectId, int $city): array
+    {
+        if (! $this->canView($account, $city) || ! $this->access->check($account, $city, 'applications.view')
+            || (! $this->access->check($account, $city, 'tasks.manage_all') && ! $this->access->check($account, $city, 'tasks.manage'))) {
+            return [];
+        }
+        $project = $this->lifecycle->project($account, $projectId);
+
+        return array_values(array_filter($this->pathFor($project)['steps'], fn ($s) => $s['ask'] && $this->canTick($account, $project, (object) $s)));
+    }
+
     public function canAssign(WebAccount $account, int $city): bool
     {
         return $this->access->check($account, $city, 'lifecycle.manage');
@@ -349,7 +459,10 @@ final class FollowPath
             ->distinct()->orderBy('a.username')->get(['a.id', 'a.username', 'a.display_name_ar'])->each(fn ($c) => $c->name = AccountLabel::of($c->username, $c->display_name_ar));
     }
 
-    /** Sets a step done, open (not done, also over a record) or not needed. Done needs the record that proves the step (owner, 23 Dec 2026); a step without a record of its own is ticked by hand. */
+    /**
+     * Sets a step done, open or not needed. Done needs the complete record that proves the step and is the answer "yes, it is done"
+     * (source `auto`); a step without a record of its own is ticked by hand. Open takes the answer, the tick or "not needed" back.
+     */
     public function set(WebAccount $account, int $projectId, int $stepId, string $status, ?string $note = null): void
     {
         abort_unless(in_array($status, ['done', 'open', 'not_needed'], true), 422);
@@ -365,17 +478,21 @@ final class FollowPath
         $current = collect($before)->firstWhere('id', $stepId);
         $was = $current['status'] ?? 'open';
         if ($status === 'done' && $step->proof !== 'manual' && ! ($current['proved'] ?? false)) {
-            throw ValidationException::withMessages(['step' => __('follow.errors.no_record', ['step' => app()->getLocale() === 'en' && $step->name_en ? $step->name_en : $step->name_ar])]);
+            throw ValidationException::withMessages(['step' => __(($current['missing'] ?? []) === [] ? 'follow.errors.no_record' : 'follow.errors.partial',
+                ['step' => app()->getLocale() === 'en' && $step->name_en ? $step->name_en : $step->name_ar, 'missing' => self::sentence($current['missing'] ?? [])])]);
         }
         $now = now();
-        // Done over a record, and not done where there is none, leave no decision of their own: the step follows its record from here on.
-        $follows = $step->proof !== 'manual' && ($status === 'done' || ($status === 'open' && ! ($current['proved'] ?? false)));
+        // A step with a record keeps no "not done": the answer is removed (its row waits, deleted, for the next one) and the step waits again.
+        $recorded = $step->proof !== 'manual';
         $values = ['city_id' => $city, 'status' => $status, 'done_on' => $status === 'open' ? null : $now->toDateString(),
-            'done_by_account_id' => $account->id, 'source' => 'manual', 'note' => $note === null ? null : mb_substr(trim($note), 0, 1000), 'deleted_at' => $follows ? $now : null, 'updated_at' => $now];
+            'done_by_account_id' => $account->id, 'source' => $recorded && $status === 'done' ? 'auto' : 'manual', 'note' => $note === null ? null : mb_substr(trim($note), 0, 1000),
+            'deleted_at' => $recorded && $status === 'open' ? $now : null, 'updated_at' => $now];
         $key = ['project_id' => $projectId, 'follow_step_id' => $stepId];
-        DB::table('project_follow_steps')->where($key)->exists()
-            ? DB::table('project_follow_steps')->where($key)->update($values)
-            : DB::table('project_follow_steps')->insert($key + $values + ['created_at' => $now]);
+        if (DB::table('project_follow_steps')->where($key)->exists()) {
+            DB::table('project_follow_steps')->where($key)->update($values);
+        } elseif ($values['deleted_at'] === null) {
+            DB::table('project_follow_steps')->insert($key + $values + ['created_at' => $now]);
+        }
         $label = fn (string $s) => $step->name_ar.' — '.__('follow.status.'.$s, [], 'ar');
         $this->audit->record($account->id, 'follow.step_set', 'succeeded', $city, subjectType: 'application_entity', subjectId: $projectId,
             details: [['field' => 'follow_step', 'before' => $label($was), 'after' => $label($status)]]);
@@ -408,6 +525,13 @@ final class FollowPath
         $name = fn (?int $id) => $id === null ? null : DB::table('web_accounts')->where('id', $id)->value('username');
         $this->audit->record($account->id, 'follow.responsible_set', 'succeeded', $city, subjectType: 'application_entity', subjectId: (int) $project->id,
             details: [['field' => 'responsible', 'before' => $name($before), 'after' => $name($accountId)]]);
+    }
+
+    /** A rejected file waits first for its message, whatever study step is still open (meeting of 12 Dec 2026); a recorded message that only lacks a detail or the answer is not waited for. */
+    public static function awaitsMessage(array $path): bool
+    {
+        return $path['state'] === LifecycleService::REJECTED
+            && collect($path['steps'])->contains(fn ($s) => $s['proof'] === 'notified' && $s['applies'] === 'yes' && $s['status'] === 'open' && $s['record'] === 'none');
     }
 
     // ---------------------------------------------------------------- the desk
@@ -445,12 +569,10 @@ final class FollowPath
             if ($path['next'] === null) {
                 continue;
             }
-            // A rejected or withdrawn file waits first for its message, whatever study step is still open (meeting of 12 Dec 2026).
-            $message = collect($path['steps'])->first(fn ($s) => $s['proof'] === 'notified' && $s['applies'] === 'yes' && $s['status'] === 'open');
-            $rejected = $path['state'] === LifecycleService::REJECTED && $message !== null;
+            $rejected = self::awaitsMessage($path);
             $rows[] = ['id' => (int) $p->id, 'code' => $codes[$p->city_id] ?? '', 'number' => $p->project_number, 'name' => $people[$p->id] ?? null,
                 'state' => $path['state_ar'] === null ? null : (app()->getLocale() === 'en' ? $path['state'] : $path['state_ar']), 'state_en' => $path['state'],
-                'next' => $path['next']['name'], 'next_id' => $path['next']['id'], 'urgent' => $rejected, 'done' => $path['done'], 'total' => $path['total'],
+                'next' => $path['next']['name'], 'next_id' => $path['next']['id'], 'hint' => $path['next']['hint'], 'ask' => $path['next']['ask'], 'urgent' => $rejected, 'done' => $path['done'], 'total' => $path['total'],
                 'since' => $path['changed_on'], 'responsible' => $p->responsible_account_id === null ? null : ($names[$p->responsible_account_id] ?? null)];
         }
         // Rejections waiting for their message first, then the files waiting longest.

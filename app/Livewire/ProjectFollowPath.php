@@ -37,6 +37,7 @@ class ProjectFollowPath extends Component
 
     /** A state change or a record saved elsewhere on the page moves the path. */
     #[On('project-progress')]
+    #[On('attachments-changed')]
     public function refresh(): void {}
 
     public function render(FollowPath $path): View
@@ -68,7 +69,7 @@ class ProjectFollowPath extends Component
         $full = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->where('h.project_id', $this->projectId)
             ->where('s.name_en', LifecycleService::WAITING)->min('h.changed_on');
         $row = fn (string $key, bool $done, ?string $on, string $phase) => ['id' => $key, 'name' => __('follow.guide.'.$key), 'phase' => $phase, 'status' => $done ? 'done' : 'open',
-            'applies' => 'yes', 'source' => $done ? 'auto' : null, 'done_on' => $on, 'proof' => $key, 'role' => null, 'proved' => $done, 'extra' => true];
+            'applies' => 'yes', 'ask' => false, 'record' => null, 'hint' => null, 'source' => $done ? 'auto' : null, 'done_on' => $on, 'proof' => $key, 'role' => null, 'proved' => $done, 'extra' => true];
 
         return [
             $row('zero_form', true, substr((string) ($project->request_date ?? $project->created_at), 0, 10) ?: null, 'study'),

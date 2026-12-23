@@ -3,7 +3,7 @@
 // X13.1: the follow-up path of a project and the "my files" card of the desk.
 return [
     'title' => 'Follow-up path',
-    'intro' => 'The project\'s steps in the order of its life. A step is done when its record is saved, or when its activity is done in the agenda.',
+    'intro' => 'The project\'s steps in the order of its life. Once a step\'s record is complete you are asked whether it is done; it is also done when its activity is done in the agenda.',
     'progress' => ':done of :total steps',
     'next' => 'Next step',
     'complete' => 'The path is complete.',
@@ -20,7 +20,23 @@ return [
     'not_applicable' => 'Does not apply',
     'status' => ['done' => 'Done', 'open' => 'Not done', 'not_needed' => 'Not needed'],
     'source' => ['auto' => 'from the record', 'seeded' => 'from the old task board', 'manual' => 'from an agenda activity'],
-    'overruled' => 'The record exists, but the step was marked "not done".',
+    // The record exists but the step is not done yet: something is missing, or only the answer is.
+    'awaiting' => 'Recorded, waiting for confirmation',
+    'partial' => 'Incomplete, missing: :missing',
+    'missing' => [
+        'date' => 'the date', 'past_date' => 'a date that is not in the future', 'text' => 'the opinion', 'name' => 'the person\'s name', 'visitor' => 'the first visitor', 'examiner' => 'the examiner', 'tester' => 'the supervisor from the team',
+        'sender' => 'the sender', 'trainer' => 'the trainer', 'place' => 'the place', 'supplier' => 'the supplier', 'priced_item' => 'at least one item with its price', 'request_number' => 'the request number',
+        'trust_deed' => 'the "Trust Deed" attachment', 'contracts' => 'the "Contracts and Approvals" attachment', 'invoice' => 'the "Invoice" attachment', 'delivery_protocol' => 'the "Delivery Protocol" attachment',
+    ],
+    'ask' => [
+        'title' => 'Is the step done?',
+        'question' => 'Recorded: :record. Is the step done?',
+        'yes' => 'Yes, it is done', 'no' => 'No, not yet',
+        'left' => 'The step keeps waiting for confirmation.',
+        'done' => 'The step ":step" is done.',
+        'list' => 'Steps waiting for your confirmation',
+        'yes_for' => 'Yes, it is done: :step', 'no_for' => 'No, not yet: :step',
+    ],
     'set_elsewhere' => [
         'responsible' => 'Set by choosing the responsible volunteer.',
         'decision' => 'Ticked when the decision is recorded on the state card.',
@@ -32,20 +48,21 @@ return [
     'errors' => [
         'responsible' => 'Choose a volunteer who has a role in the project\'s city.',
         'no_record' => 'The step ":step" is not done before its record is filled in.',
+        'partial' => 'The step ":step" is not done before its record is complete. Still missing: :missing.',
         'responsible_required' => 'Choose the responsible volunteer before moving the project to "Under Review".',
     ],
     // The window that asks for the record of a step (partials/proof-window); the rest of its texts are agenda.proof.
     'proof' => [
-        'intro_inline' => 'This step is done once :record is recorded. Fill it in here: it is saved in the checklist and the step becomes done.',
-        'intro_page' => 'Not recorded yet: :record. Open its page and record it; the step then becomes done by itself.',
+        'intro_inline' => 'This step needs :record. Fill it in here: it is saved in the checklist, then you are asked whether the step is done.',
+        'intro_page' => 'This is recorded on its own page: :record. Open it and record it; you are then asked whether the step is done.',
         'save' => 'Save',
-        'no_right' => 'This is not recorded yet, and you may not change the checklist in this city. Ask data entry to record it.',
-        'recorded' => 'Recorded: :record. The step is done now.',
+        'no_right' => 'The record is not complete yet, and you may not change the checklist in this city. Ask data entry to record it.',
+        'partial' => 'Recorded, but not complete. Still missing: :missing.',
     ],
     // X13.1b the project follow-up page.
     'board' => [
         'title' => 'Project follow-up',
-        'intro' => 'The team\'s files and the steps of each file in one place. Press a cell to fill in the step\'s record, which makes it done, or open the project to see all its steps.',
+        'intro' => 'The team\'s files and the steps of each file in one place. Press a cell to fill in the step\'s record or to confirm that it is done, or open the project to see all its steps.',
         'search' => 'Project number or beneficiary name',
         'team' => 'The team',
         'tabs' => ['mine' => 'My files', 'team' => 'Team files', 'stuck' => 'Stuck over 14 days', 'rejected' => 'Rejected, message not sent'],
@@ -61,10 +78,11 @@ return [
         'not_needed' => 'not needed or not applicable',
         'tick' => 'Mark done',
         'record' => 'Fill in its record',
+        'confirm' => 'Confirm that it is done',
         'untick' => 'Undo',
-        'untick_no_record' => 'This step is done without a record. If you undo it, it cannot be done again before its record is filled in. Undo it?',
+        'untick_no_record' => 'This step is done without a complete record. If you undo it, it cannot be done again before its record is complete. Undo it?',
         'stale' => 'The step changed a moment ago, so nothing was saved. See its state now.',
-        'marks' => ['done' => 'done', 'next' => 'next step', 'open' => 'not done', 'later' => 'after acceptance', 'skip' => 'not needed'],
+        'marks' => ['done' => 'done', 'ask' => 'waiting for confirmation', 'partial' => 'incomplete record', 'next' => 'next step', 'open' => 'not done', 'later' => 'after acceptance', 'skip' => 'not needed'],
     ],
     'desk' => [
         'view_all' => 'See all in project follow-up',

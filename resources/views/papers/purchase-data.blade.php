@@ -10,6 +10,7 @@
         <x-hc.back bare :to="route('projects.show', ['locale' => $locale, 'project' => $projectId])" :label="__('papers.back')"/>
     </div>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
+    <livewire:step-confirm :project-id="$projectId" :city-id="$cityId" />
     @unless($canManage)<x-hc.alert type="info" style="margin-block-end:16px">{{ $D('read_only') }}</x-hc.alert>@endunless
     @foreach($specs as $form => $spec)
         @php

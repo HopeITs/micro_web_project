@@ -47,6 +47,7 @@ class WebsiteStoryPanel extends Component
         $this->resetValidation();
         app(StoryService::class)->save(auth()->user(), $this->projectId, $this->form, $send);
         $this->message = __($send ? 'story.sent' : 'story.saved');
+        $send && $this->dispatch('project-progress');
     }
 
     public function render(): View

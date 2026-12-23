@@ -238,7 +238,7 @@ final class Agenda
             return [];
         }
         $files = $this->path->files($account, $step !== null, 500)['rows'];
-        $files = array_values(array_filter($files, fn ($f) => $step === null || (int) $f['next_id'] === (int) $step));
+        $files = array_values(array_filter($files, fn ($f) => $step === null || ((int) $f['next_id'] === (int) $step && ! $f['ask'])));
         usort($files, fn ($a, $b) => [! $a['mine'], (string) $a['since']] <=> [! $b['mine'], (string) $b['since']]);
         $ids = array_column(array_slice($files, 0, $limit * 2), 'id');
         if ($ids === []) {
@@ -293,10 +293,11 @@ final class Agenda
         $path = $this->path->paths(collect([$row]))[(int) $row->id];
         $home = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $row->id)->whereNull('a.deleted_at')
             ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->value('pe.home_address');
-        // The activity to guess: that of the first open step that has one (the responsible volunteer or the decision has none).
+        // The activity to guess: that of the first open step that has one (the responsible volunteer or the decision has none) and is not
+        // recorded already, waiting only for the answer.
         $withKind = DB::table('activity_kinds')->where('is_active', true)->whereNotNull('follow_step_id')->orderBy('sort_order')->pluck('id', 'follow_step_id');
-        $open = collect($path['steps'])->where('applies', 'yes')->where('status', 'open')->pluck('id')->map(fn ($i) => (int) $i);
-        $first = $dressed['next_id'] !== null && isset($withKind[$dressed['next_id']]) ? (int) $dressed['next_id'] : $open->first(fn ($id) => isset($withKind[$id]));
+        $open = collect($path['steps'])->where('applies', 'yes')->where('status', 'open')->where('ask', false)->pluck('id')->map(fn ($i) => (int) $i);
+        $first = $open->first(fn ($id) => isset($withKind[$id]));
         $nextKind = $first === null ? null : $withKind[$first];
 
         return $dressed + [
@@ -359,7 +360,7 @@ final class Agenda
         // The committee's date in the checklist is written on saving when it is missing; the window says so beforehand.
         $proofs = app(ActivityProof::class);
         $proof = $proofs->proofOf(DB::table('activity_kinds')->where('id', $row['kind_id'])->first());
-        $records = $proof !== null && ! $proofs->has($row['project_id'], $proof) ? __('agenda.proof.labels.'.$proof).' '.$row['on_date'] : null;
+        $records = $proof !== null && ! $proofs->has($row['project_id'], $proof) ? __('agenda.proof.labels.'.$proof).' '.self::heldOn($row['on_date']) : null;
 
         return ['activity' => $row, 'stage' => $stage, 'results' => $results, 'can_decide' => $panel['canManage'], 'records' => $records,
             'state' => $panel['current'] === null ? null : ($en ? $panel['current']->state_en : $panel['current']->state_ar),
@@ -405,7 +406,7 @@ final class Agenda
             $proof = $proofs->proofOf(DB::table('activity_kinds')->where('id', $row['kind_id'])->first());
             $filled = null;
             if ($proof !== null && ! $proofs->has($row['project_id'], $proof)) {
-                $filled = $proofs->fill($account, $row, $proof, ['date' => $row['on_date']]);
+                $filled = $proofs->fill($account, $row, $proof, ['date' => self::heldOn($row['on_date'])]);
             }
             $written = __('agenda.committee.results.'.$result, [], 'ar').($note === null ? '' : ' — '.$note);
             $saved = $this->save($account, ['kind_id' => $row['kind_id'], 'on_date' => $row['on_date'], 'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'],
@@ -492,7 +493,8 @@ final class Agenda
             $proofs = app(ActivityProof::class);
             $proof = $proofs->proofOf($kind);
             if ($proof !== null && ! $proofs->has($projectId, $proof)) {
-                $errors['form.status'] = __('agenda.proof.required', ['record' => __('agenda.proof.labels.'.$proof)]);
+                $missing = $proofs->missing($projectId, $proof) ?? [];
+                $errors['form.status'] = __($missing === [] ? 'agenda.proof.required' : 'agenda.proof.partial', ['record' => __('agenda.proof.labels.'.$proof), 'missing' => FollowPath::sentence($missing)]);
             }
         }
         if ($errors !== []) {
@@ -520,14 +522,14 @@ final class Agenda
             details: [['field' => 'activity', 'before' => $before === null ? null : $before['kind'].' — '.$before['on_date'].' — '.__('agenda.status.'.$before['stored_status'], [], 'ar'),
                 'after' => $kindName.' — '.$date.' — '.__('agenda.status.'.$status, [], 'ar')]]);
 
-        // Taken back from done: the tick this activity made on its step is taken back too (a step proved by a record stays done).
+        // Taken back from done: the tick or the "yes, it is done" this activity gave its step is taken back too.
         if ($before !== null && $before['stored_status'] === 'done' && $status !== 'done' && $before['project_id'] !== null && $kind->follow_step_id !== null) {
             $own = DB::table('project_follow_steps')->where('project_id', $before['project_id'])->where('follow_step_id', $kind->follow_step_id)->whereNull('deleted_at')
-                ->where('status', 'done')->where('source', 'manual')->where('note', __('agenda.step_note', ['date' => $before['on_date']], 'ar'))->exists();
+                ->where('status', 'done')->whereIn('source', ['manual', 'auto'])->where('note', __('agenda.step_note', ['date' => $before['on_date']], 'ar'))->exists();
             $project = DB::table('projects')->where('id', $before['project_id'])->first(['id', 'city_id', 'responsible_account_id', 'project_subtype_id']);
             $step = $this->path->steps()->firstWhere('id', (int) $kind->follow_step_id);
             if ($own && $step !== null && $this->path->canTick($account, $project, $step)) {
-                // The tick is removed, not turned to "not done": a record that proves the step still counts.
+                // Removed, not turned to "not done": a step whose record is complete waits for the answer again.
                 DB::table('project_follow_steps')->where('project_id', $before['project_id'])->where('follow_step_id', $kind->follow_step_id)
                     ->update(['deleted_at' => now(), 'updated_at' => now(), 'done_by_account_id' => $account->id]);
                 $this->audit->record($account->id, 'follow.step_set', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: (int) $project->id,
@@ -535,13 +537,15 @@ final class Agenda
             }
         }
 
-        // Done with a project: the step the activity carries out is ticked, when the account may tick it and it is still open.
+        // Done with a project: the step the activity carries out is ticked, when the account may tick it and it is still open. For a step with
+        // a record this is the answer "yes, it is done", so only marking the activity done gives it, not a later change of a done activity.
+        $marked = $before === null || $before['stored_status'] !== 'done';
         $ticked = null;
         if ($status === 'done' && $projectId !== null && $kind->follow_step_id !== null) {
             $project = DB::table('projects')->where('id', $projectId)->first(['id', 'city_id', 'responsible_account_id', 'project_subtype_id']);
             $step = collect($this->path->paths(collect([$project]))[$projectId]['steps'])->firstWhere('id', (int) $kind->follow_step_id);
             // Never without its record (FollowPath::set refuses it): the activity is saved, the step waits for the record.
-            $provable = $step !== null && ($step['proof'] === 'manual' || $step['proved']);
+            $provable = $step !== null && ($step['proof'] === 'manual' || ($step['proved'] && $marked));
             if ($provable && $step['applies'] === 'yes' && $step['status'] === 'open' && $this->path->canTick($account, $project, (object) $step)) {
                 $this->path->set($account, $projectId, (int) $kind->follow_step_id, 'done', __('agenda.step_note', ['date' => $date], 'ar'));
                 $ticked = $step['name'];
@@ -564,6 +568,12 @@ final class Agenda
         DB::table('activities')->where('id', $id)->update(['deleted_at' => now(), 'updated_by_account_id' => $account->id, 'updated_at' => now()]);
         $this->audit->record($account->id, 'agenda.deleted', 'succeeded', $row['city_id'], subjectType: $row['project_id'] === null ? null : 'application_entity', subjectId: $row['project_id'],
             details: [['field' => 'activity', 'before' => $row['kind'].' — '.$row['on_date'], 'after' => null]]);
+    }
+
+    /** The day a committee held before its planned day met: a record is never dated in the future. */
+    private static function heldOn(string $planned): string
+    {
+        return min($planned, now()->toDateString());
     }
 
     private function text(mixed $value, int $max): ?string

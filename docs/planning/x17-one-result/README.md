@@ -44,7 +44,7 @@ The owner liked the shorter menu but found it cut too much: some things were hid
 
 The owner decided: the old task board goes; its done tasks are carried into the new follow-up path as done; a step may be marked done only when the thing it stands for is filled in (the first committee, for example, in the Checklist), and pressing a step opens that part.
 
-State of the code on `rebuild` (read, not changed):
+State of the code on `rebuild` when this was decided (before the change deployed the same day, `de5c1cf`):
 
 - The path already reads each step from its record (`FollowPath::proofs`), and the agenda already refuses "done" without the record and shows the small form (`ActivityProof`).
 - The follow-up page does not: `FollowBoardPage::toggle` calls `FollowPath::set`, which writes a manual "done" with no check of the record and opens nothing. This is the gap to close, by using the agenda's window there.
@@ -54,9 +54,16 @@ Counts in the local copy (3 December 2026 data, read only), for the 15 steps tha
 
 Without a step in the new path: photographs and videos, purchases tasks, map location, French story, story checking, clearance. Their data stays in `project_tasks`.
 
-Three steps have no record in the system (lawyer check, English story, publication) and stay marked by hand by their role.
+Since then, on the site (reported by the session that did it; deploy log of 23 December 2026): "done" without a record is refused on the page and in `FollowPath::set()`, pressing a step opens its record window or its page, the English story and the publication are read from the hcsyria website, the old board is hidden, and its ticks are carried over (16,720 steps with the source "seeded"). Only the lawyer check has no record and is marked by hand.
 
-The mockup shows this behaviour: a step opens its form or its page, an empty or future date is refused, and steps from the old board have a dashed circle.
+### Two further rules (owner, 23 December 2026)
+
+1. A step becomes done only when its record is really complete, not at the first partial entry.
+2. When the record is complete, preferably ask whether to mark the step done.
+
+In the mockup: a partial record is saved and the step stays open with "◐" and the list of what is missing; a complete record brings the question "mark it done?"; "not yet" keeps the record and leaves the step open with "؟". The responsible volunteer and the decision are not asked about: choosing them is the record. The two website steps cannot be marked by hand.
+
+Not decided by the owner: what completes the record of each step (the lists in `REC`, `follow.js`, are suggestions), and what happens to a step when nobody answers the question (the mockup leaves it open). Neither rule is built on the site.
 
 ## Checked in the mockup
 

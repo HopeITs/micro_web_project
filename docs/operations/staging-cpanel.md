@@ -110,4 +110,9 @@ Checked 26 Nov without signing in: both login pages 200, `http://` answers 301 t
 - Accounts are unified after the load (3 Dec 2026): `php artisan accounts:unify-desktop-names --decisions=<private csv>` first as a dry run, then `--apply`; see `account-unification.md`. The decisions file goes to `~/private/mp-real/` only for the run and is deleted afterwards.
 - Accounts: desktop users still in service are enabled with their transferred roles and permissions; each signs in once with the desktop user name (exact capitals) and the desktop password and must then add an institution e-mail. Passwords are never read or changed.
 - Notification boxes are emptied after the load, last (owner, 21 Dec 2026; **repeat at every transfer, including the final cut-over**): `php artisan notices:mark-all-seen` (dry run), then `--apply`. Shared visit/clearance copies (seen = visit done) and future-dated reminders stay; the changed ids are listed in `storage/app/private/notices-seen/`.
+- The done tasks of the old task board are carried into «متابعة المشاريع» (owner, 23 Dec 2026; **repeat at every transfer, including the final cut-over**, after the accounts are unified and with the website connection set):
+  1. Back up `project_follow_steps` and `follow_steps` with `mysqldump` into `~/private/` (never under `www`).
+  2. `php artisan follow:seed-from-old` only reports (counts, no names). Show the report to the owner and wait for a yes.
+  3. `php artisan follow:seed-from-old --write`. Running it again adds nothing twice, and a step already decided on the path is never changed.
+  - Ticks without a record are kept as done with the source `seeded` («من لوحة المهام القديمة»). The English story and the publication are never carried over: their steps read the website, and the report only counts the old ticks the website does not confirm.
 - SSH from outside sometimes times out for a minute after several connections in a row; wait and retry.

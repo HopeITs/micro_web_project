@@ -9,6 +9,7 @@ use App\Services\AccessRoles;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Lifecycle\LifecycleService;
+use App\Services\Website\WebsiteProgress;
 use App\Support\AccountLabel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -271,6 +272,13 @@ final class FollowPath
 
             $decided = [...self::ACCEPTED_STATES, ...self::STOPPED_STATES, LifecycleService::DELAYED];
             $mark('decision', collect($states === null ? $this->states($chunk) : array_intersect_key($states, array_flip($chunk)))->filter(fn ($s) => in_array($s->name_en, $decided, true))->keys());
+        }
+
+        // The English story and the publication are read from the website (owner, 23 Dec 2026); a website that does not answer proves nothing.
+        if ($this->steps()->contains(fn ($s) => in_array($s->proof, ['website_english', 'website_published'], true))) {
+            $stages = app(WebsiteProgress::class)->forProjects($ids) ?? [];
+            $mark('website_english', array_keys(array_filter($stages, fn ($s) => in_array($s, WebsiteProgress::ENGLISH, true))));
+            $mark('website_published', array_keys($stages, 'published', true));
         }
 
         return $out;

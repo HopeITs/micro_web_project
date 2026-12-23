@@ -9,6 +9,7 @@ use App\Services\FollowUp\FollowPath;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -58,6 +59,15 @@ class FollowPathScenarioTest extends TestCase
         return app(FollowPath::class)->paths(DB::table('projects')->where('id', $project)->get())[$project];
     }
 
+    private function churchOpinion(int $project): void
+    {
+        $city = (int) DB::table('projects')->where('id', $project)->value('city_id');
+        $position = DB::table('checklist_positions')->where('type', 'k')->value('id') ?? DB::table('checklist_positions')->insertGetId(['type' => 'k', 'name_ar' => 'كاهن', 'created_at' => now(), 'updated_at' => now()]);
+        $member = DB::table('checklist_members')->insertGetId(['city_id' => $city, 'checklist_position_id' => $position, 'name_ar' => FollowPath::CHURCH_MEMBER, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('checklist_member_opinions')->insert(['city_id' => $city, 'person_id' => DB::table('project_applicants')->where('project_id', $project)->whereNull('deleted_at')->value('person_id'),
+            'checklist_member_id' => $member, 'location' => 'k', 'notes' => 'موافقة', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
     public function test_visit_steps_follow_the_visit_count_of_the_project_type(): void
     {
         $project = $this->project('Financed');
@@ -92,7 +102,17 @@ class FollowPathScenarioTest extends TestCase
         // The project page is a read-only guide (owner, 16 Dec 2026): registrations first, M&E visits last, no tick buttons; a step is ticked by its activity.
         Livewire::test(ProjectFollowPath::class, ['projectId' => $project])->assertDontSeeHtml('data-mark=')->assertSee(__('follow.guide.zero_form'))->assertSee('الزيارة M1')
             ->assertSeeHtml('data-project-activities')->assertSee(__('follow.activities.none'));
-        app(FollowPath::class)->set($volunteer, $project, $this->step('رأي الطائفة'), 'done');
+        // No done without the record (owner, 23 Dec 2026): refused and nothing stored; the opinion in the checklist ticks the step by itself.
+        try {
+            app(FollowPath::class)->set($volunteer, $project, $this->step('رأي الطائفة'), 'done');
+            $this->fail('a step was done without its record');
+        } catch (ValidationException $e) {
+            $this->assertSame([__('follow.errors.no_record', ['step' => 'رأي الطائفة'])], $e->errors()['step']);
+        }
+        $this->assertFalse(DB::table('project_follow_steps')->where('project_id', $project)->exists());
+        $this->churchOpinion($project);
+        // «Not needed» asks for no record.
+        app(FollowPath::class)->set($volunteer, $project, $this->step('زيارة المحل'), 'not_needed');
         $this->assertSame('المفتاحيين', $this->path($project)['next']['name']);
         $this->actingAs($this->account('role.financial'));
         try {
@@ -151,6 +171,31 @@ class FollowPathScenarioTest extends TestCase
         Livewire::test(MyDesk::class)->assertSeeHtml('data-files-tab="all"')->assertSeeHtml('data-file="'.$rejected.'"')->assertSee($volunteer->username)
             ->call('showAllFiles', false)->assertDontSeeHtml('data-file="'.$rejected.'"');
         $this->assertSame([], app(FollowPath::class)->files($this->account('role.administrator'), false)['rows']);
+    }
+
+    public function test_a_step_taken_back_without_a_record_follows_the_record_later(): void
+    {
+        $project = $this->project('Under Review');
+        $step = $this->step('اللجنة الأولى');
+        DB::table('checklists')->where('project_id', $project)->update(['team_date' => null]);
+        DB::table('project_follow_steps')->insert(['city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'project_id' => $project, 'follow_step_id' => $step,
+            'status' => 'done', 'source' => 'seeded', 'created_at' => now(), 'updated_at' => now()]);
+        $status = fn () => collect($this->path($project)['steps'])->firstWhere('id', $step)['status'];
+        $this->assertSame('done', $status(), 'an old tick stays');
+
+        $admin = $this->account('role.administrator');
+        app(FollowPath::class)->set($admin, $project, $step, 'open');
+        $this->assertSame('open', $status());
+        try {
+            app(FollowPath::class)->set($admin, $project, $step, 'done');
+            $this->fail('done without its record');
+        } catch (ValidationException) {
+            $this->assertSame('open', $status());
+        }
+
+        DB::table('checklists')->updateOrInsert(['project_id' => $project], ['person_id' => DB::table('project_applicants')->where('project_id', $project)->value('person_id'), 'city_id' => DB::table('projects')->where('id', $project)->value('city_id'), 'team_date' => '2026-12-20', 'deleted_at' => null]);
+        $this->assertSame('done', $status(), 'the record makes it done by itself');
+        $this->artisan('follow:seed-from-old', ['--write' => true])->assertSuccessful();
     }
 
     public function test_the_old_task_ticks_are_carried_over_once(): void

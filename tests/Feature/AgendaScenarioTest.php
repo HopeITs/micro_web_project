@@ -94,11 +94,12 @@ class AgendaScenarioTest extends TestCase
         $this->assertSame('done', DB::table('activities')->value('status'));
         $this->assertSame('done', $this->stepStatus($project, 'زيارة المحل'));
 
-        // The other way: a step ticked on the path shows its scheduled activity done.
-        $page->call('add')->set('form.kind_id', (string) $this->kind('رأي الطائفة'))->set('form.project', $number)->set('form.team', [(string) $volunteer->id])->call('save')->assertHasNoErrors();
+        // The other way: a step ticked by hand on the path (the lawyer check, which has no record) shows its scheduled activity done.
+        $this->state($project, 'Accepted');
+        $page->call('add')->set('form.kind_id', (string) $this->kind('كشف محامي'))->set('form.project', $number)->set('form.team', [(string) $volunteer->id])->call('save')->assertHasNoErrors();
         $second = (int) DB::table('activities')->max('id');
         DB::table('projects')->where('id', $project)->update(['responsible_account_id' => $volunteer->id]);
-        app(FollowPath::class)->set($volunteer, $project, (int) DB::table('follow_steps')->where('name_ar', 'رأي الطائفة')->value('id'), 'done');
+        app(FollowPath::class)->set($volunteer, $project, (int) DB::table('follow_steps')->where('name_ar', 'كشف المحامي')->value('id'), 'done');
         $row = app(Agenda::class)->find($volunteer, $second);
         $this->assertSame(['done', true, 'scheduled'], [$row['status'], $row['by_step'], $row['stored_status']]);
 

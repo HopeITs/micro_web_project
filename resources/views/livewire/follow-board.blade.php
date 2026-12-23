@@ -6,6 +6,8 @@
     @include('partials.filters-style')
     @if($notice !== '')<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
 
+    @if($errors->isNotEmpty() && $proofWindow === null)<x-hc.alert type="danger">{{ $errors->first() }}</x-hc.alert>@endif
+
     @if($team !== [])
         {{-- The manager's strip: one tile per volunteer; pressing a tile shows only that volunteer's files. --}}
         <section class="hc-follow-team" aria-label="{{ __('follow.board.team') }}">
@@ -67,8 +69,9 @@
                             @foreach($row['cells'] as $cell)
                                 <td class="hc-follow-cell is-{{ $cell['mark'] }}" data-step="{{ $cell['id'] }}" data-mark="{{ $cell['mark'] }}">
                                     @if($cell['can'])
-                                        <button type="button" class="hc-follow-tick" wire:click="toggle({{ $row['id'] }}, {{ $cell['id'] }}, {{ $cell['mark'] === 'done' ? 'true' : 'false' }})" wire:loading.attr="disabled" wire:target="toggle"
-                                            aria-pressed="{{ $cell['mark'] === 'done' ? 'true' : 'false' }}" title="{{ $cell['mark'] === 'done' ? __('follow.board.untick') : __('follow.board.tick') }}">{{ $markText[$cell['mark']] }}</button>
+                                        @php($pressed = $cell['mark'] === 'done')
+                                        <button type="button" class="hc-follow-tick" wire:click="toggle({{ $row['id'] }}, {{ $cell['id'] }}, {{ $pressed ? 'true' : 'false' }})" @if($pressed && $cell['no_record']) wire:confirm="{{ __('follow.board.untick_no_record') }}" @endif wire:loading.attr="disabled" wire:target="toggle"
+                                            aria-pressed="{{ $pressed ? 'true' : 'false' }}" title="{{ __('follow.board.'.($pressed ? 'untick' : ($cell['no_record'] ? 'record' : 'tick'))) }}">{{ $markText[$cell['mark']] }}</button>
                                     @else
                                         <span aria-hidden="true">{{ $markText[$cell['mark']] }}</span>
                                     @endif
@@ -108,4 +111,6 @@
         </div>
         @endif
     </x-hc.card>
+
+    @if($proofWindow)@include('partials.proof-window', ['texts' => 'follow.proof'])@endif
 </div>

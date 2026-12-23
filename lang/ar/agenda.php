@@ -57,6 +57,8 @@ return [
             'equipment_receipt' => 'استلام المعدات (بروتوكول التسليم)', 'disbursement' => 'أمر الصرف', 'contract' => 'عقد المحاصة بتاريخ توقيعه',
             'attachment_legal' => 'مرفق أوراق قانونية', 'attachment_financial' => 'مرفق أوراق مالية', 'attachment_hold' => 'مرفق الحجز',
             'visit_opening' => 'الزيارة الافتتاحية', 'me_visit' => 'زيارة المراقبة والتقييم', 'website_story' => 'قصة المستفيد المرسلة إلى الموقع',
+            'me_visit_1' => 'زيارة المراقبة والتقييم M1', 'me_visit_2' => 'زيارة المراقبة والتقييم M2', 'me_visit_3' => 'زيارة المراقبة والتقييم M3', 'me_visit_4' => 'زيارة المراقبة والتقييم MFinal', 'me_visit_5' => 'زيارة المراقبة والتقييم M5',
+            'website_english' => 'القصة بالإنكليزي على موقع hcsyria', 'website_published' => 'نشر المشروع على موقع hcsyria',
             'checklist_print' => 'طباعة الـChecklist', 'zero_form' => 'استمارة زيرو (الأولية)', 'full_form' => 'الاستمارة الكاملة',
         ],
         'required' => 'لا يصير منجزاً قبل تسجيل :record. اضغط «أُنجز» في ورقة اليوم لتسجيله.',

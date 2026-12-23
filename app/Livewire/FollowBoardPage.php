@@ -7,9 +7,11 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
+use App\Services\Agenda\ActivityProof;
 use App\Services\FollowUp\FollowBoard;
 use App\Services\FollowUp\FollowPath;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -47,6 +49,13 @@ class FollowBoardPage extends Component
 
     public string $notice = '';
 
+    /** The pressed step whose record is missing (project, step): set here only, never by the browser. @var ?array{project: int, step: int} */
+    #[Locked]
+    public ?array $proofStep = null;
+
+    /** What is typed in the record window. @var ?array{data: array<string, string>} */
+    public ?array $proofWin = null;
+
     public function mount(): void
     {
         if (! in_array($this->tab, FollowBoard::TABS, true)) {
@@ -55,9 +64,9 @@ class FollowBoardPage extends Component
         in_array($this->phase, FollowBoard::PHASES, true) || $this->phase = 'study';
     }
 
-    public function updated(): void
+    public function updated(string $property): void
     {
-        $this->resetPage();
+        str_starts_with($property, 'proofWin') || $this->resetPage();
     }
 
     public function selectTab(string $key): void
@@ -92,7 +101,10 @@ class FollowBoardPage extends Component
         $this->resetPage();
     }
 
-    /** Ticks or unticks a cell; `expected` is what the page showed, so a stale click changes nothing. FollowPath::set rechecks the rights. */
+    /**
+     * Ticks or unticks a cell; `expected` is what the page showed, so a stale click changes nothing. A step whose record is missing opens
+     * the window that asks for it instead (owner, 23 Dec 2026). FollowPath::set rechecks the rights and the record.
+     */
     public function toggle(int $project, int $step, bool $expected): void
     {
         $account = auth()->user();
@@ -104,8 +116,68 @@ class FollowBoardPage extends Component
 
             return;
         }
+        $this->notice = '';
+        if (! $expected && $current['can'] && $this->missesRecord($current)) {
+            $this->resetErrorBag();
+            $this->proofStep = ['project' => $project, 'step' => $step];
+            $this->proofWin = ['data' => app(ActivityProof::class)->window($account, ActivityProof::forProject($project), $current['proof'])['defaults']];
+
+            return;
+        }
         $path->set($account, $project, $step, $expected ? 'open' : 'done');
         $this->notice = __('follow.saved');
+    }
+
+    /** @param  array<string, mixed>  $step */
+    private function missesRecord(array $step): bool
+    {
+        return $step['proof'] !== 'manual' && ! $step['proved'];
+    }
+
+    public function closeProof(): void
+    {
+        $this->proofStep = $this->proofWin = null;
+        $this->resetErrorBag();
+    }
+
+    /** Saves the record the window asked for (ChecklistService: its rules, rights and audit); the step is then done by its record. */
+    public function saveProof(): void
+    {
+        abort_if($this->proofStep === null, 422);
+        $this->resetErrorBag();
+        $account = auth()->user();
+        $path = app(FollowPath::class);
+        ['project' => $project, 'step' => $step] = $this->proofStep;
+        $current = collect($path->card($account, $project)['steps'] ?? [])->firstWhere('id', $step);
+        abort_unless($current !== null && $current['can'], 403);
+        if (! $this->missesRecord($current)) {
+            // Recorded by someone else while the window was open: nothing is written twice.
+            $this->closeProof();
+            $this->notice = __('follow.board.stale');
+
+            return;
+        }
+        $recorded = app(ActivityProof::class)->fill($account, ActivityProof::forProject($project), $current['proof'], (array) ($this->proofWin['data'] ?? []));
+        // A stored «not done» would overrule the new record.
+        if ($current['source'] !== null && $current['status'] !== 'done') {
+            $path->set($account, $project, $step, 'done');
+        }
+        $this->closeProof();
+        $this->notice = __('follow.proof.recorded', ['record' => $recorded]);
+    }
+
+    /** @return ?array<string, mixed> what partials/proof-window shows */
+    private function proofWindow(): ?array
+    {
+        $step = $this->proofStep === null ? null : app(FollowPath::class)->steps()->firstWhere('id', $this->proofStep['step']);
+        if ($step === null) {
+            return null;
+        }
+        $proofs = app(ActivityProof::class);
+        $project = ActivityProof::forProject($this->proofStep['project']);
+
+        return $proofs->window(auth()->user(), $project, $step->proof)
+            + ['activity' => $project + ['kind' => app()->getLocale() === 'en' && $step->name_en ? $step->name_en : $step->name_ar], 'filled' => null];
     }
 
     /** @return array<string, mixed> */
@@ -188,7 +260,7 @@ class FollowBoardPage extends Component
 
         return view('livewire.follow-board', [
             'rows' => $shown, 'total' => count($rows), 'page' => $page, 'pages' => $pages, 'columns' => $board->columns($this->phase),
-            'team' => $team, 'listBar' => $listBar, 'stuckDays' => FollowBoard::STUCK_DAYS,
+            'team' => $team, 'proofWindow' => $this->proofWindow(), 'listBar' => $listBar, 'stuckDays' => FollowBoard::STUCK_DAYS,
         ]);
     }
 }

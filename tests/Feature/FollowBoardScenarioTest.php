@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Livewire\FollowBoardPage;
 use App\Models\WebAccount;
+use App\Services\Agenda\ActivityProof;
 use App\Services\FollowUp\FollowBoard;
+use App\Services\FollowUp\FollowPath;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -64,17 +67,84 @@ class FollowBoardScenarioTest extends TestCase
         $page = Livewire::test(FollowBoardPage::class)->assertSet('tab', 'mine')->assertSeeHtml('data-file="'.$mine.'"')
             ->assertSeeHtml('data-step="'.$church.'" data-mark="next"');
 
-        // A tick in the cell marks the step done and moves the next step on; a stale click (the page still showing "open") changes nothing.
-        $page->call('toggle', $mine, $church, false)->assertSee(__('follow.saved'));
-        $this->assertSame('done', DB::table('project_follow_steps')->where(['project_id' => $mine, 'follow_step_id' => $church])->value('status'));
+        // Pressing the step opens the small form of its record and stores nothing; an empty form is refused; the saved record makes the step done.
+        $this->church($mine);
+        $page->call('toggle', $mine, $church, false)->assertSeeHtml('data-proof="church_opinion"')->assertSee(__('follow.proof.save'))->assertDontSee(__('follow.saved'));
+        $page->call('saveProof')->assertHasErrors('proof.text')->assertSeeHtml('data-proof="church_opinion"');
+        $this->assertFalse(DB::table('project_follow_steps')->where('project_id', $mine)->exists());
+        $page->set('proofWin.data.text', 'الطائفة موافقة')->call('saveProof')->assertHasNoErrors()->assertDontSeeHtml('data-proof=')
+            ->assertSee(__('follow.proof.recorded', ['record' => __('agenda.proof.labels.church_opinion')]));
+        $this->assertFalse(DB::table('project_follow_steps')->where('project_id', $mine)->exists(), 'the record is the proof, no tick is stored');
+        // A stale click (the page still showing "open") changes nothing.
         $page->assertSeeHtml('data-step="'.$church.'" data-mark="done"')->assertSeeHtml('data-step="'.$this->step('المفتاحيين').'" data-mark="next"');
         $page->call('toggle', $mine, $church, false)->assertSee(__('follow.board.stale'));
-        $this->assertSame('done', DB::table('project_follow_steps')->where(['project_id' => $mine, 'follow_step_id' => $church])->value('status'));
+        $this->assertFalse(DB::table('project_follow_steps')->where('project_id', $mine)->exists());
         $page->call('toggle', $mine, $church, true);
         $this->assertSame('open', DB::table('project_follow_steps')->where(['project_id' => $mine, 'follow_step_id' => $church])->value('status'));
 
+        // The record is still there: the next press marks the step done again, with no window.
+        $page->call('toggle', $mine, $church, false)->assertSee(__('follow.saved'))->assertDontSeeHtml('data-proof=');
+
+        // The committee date, over a stored «not done»: the new record wins.
+        $committee = $this->step('اللجنة الأولى');
+        DB::table('project_follow_steps')->insert(['city_id' => DB::table('projects')->where('id', $mine)->value('city_id'), 'project_id' => $mine, 'follow_step_id' => $committee, 'status' => 'open',
+            'done_by_account_id' => $volunteer->id, 'source' => 'manual', 'created_at' => now(), 'updated_at' => now()]);
+        $page->call('toggle', $mine, $committee, false)->assertSeeHtml('data-proof="team_meeting"')->set('proofWin.data.date', '2026-12-20')->call('saveProof')->assertHasNoErrors()
+            ->assertSeeHtml('data-step="'.$committee.'" data-mark="done"');
+        $this->assertSame('2026-12-20', substr((string) DB::table('checklists')->where('project_id', $mine)->whereNull('deleted_at')->value('team_date'), 0, 10));
+
+        // The pressed step is kept by the server only.
+        try {
+            $page->set('proofStep', ['project' => $mine, 'step' => $church]);
+            $this->fail('the browser changed the pressed step');
+        } catch (CannotUpdateLockedPropertyException) {
+        }
+
         // A step proved elsewhere (the decision) is never a button.
         $page->assertDontSeeHtml('wire:click="toggle('.$mine.', '.$this->step('قرار المشروع').',');
+    }
+
+    private function church(int $project): void
+    {
+        $city = (int) DB::table('projects')->where('id', $project)->value('city_id');
+        $position = DB::table('checklist_positions')->where('type', 'k')->value('id') ?? DB::table('checklist_positions')->insertGetId(['type' => 'k', 'name_ar' => 'كاهن', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('checklist_members')->insert(['city_id' => $city, 'checklist_position_id' => $position, 'name_ar' => FollowPath::CHURCH_MEMBER, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_a_step_without_its_record_is_never_done_on_the_page(): void
+    {
+        $file = $this->project('Accepted', 0, now()->subDays(1)->toDateString());
+        $this->actingAs($this->account('role.administrator'));
+        $page = Livewire::test(FollowBoardPage::class)->call('selectPhase', 'accepted');
+
+        // A record with its own page: the window says it is missing and links to the page, in both languages.
+        $quote = $this->step('عرض السعر');
+        $page->call('toggle', $file, $quote, false)->assertSeeHtml('data-proof="price_quote"')->assertSee(__('follow.proof.intro_page', ['record' => __('agenda.proof.labels.price_quote')]))
+            ->assertSeeHtml('data-proof-link')->assertDontSeeHtml('data-proof-save')->call('closeProof')->assertDontSeeHtml('data-proof=');
+        $this->assertFalse(DB::table('project_follow_steps')->where('project_id', $file)->exists());
+
+        // The lawyer's check has no record: it is ticked by hand.
+        $lawyer = $this->step('كشف المحامي');
+        $page->call('toggle', $file, $lawyer, false)->assertSee(__('follow.saved'))->assertDontSeeHtml('data-proof=')->assertDontSee(__('follow.board.untick_no_record'));
+        $this->assertSame('done', DB::table('project_follow_steps')->where(['project_id' => $file, 'follow_step_id' => $lawyer])->value('status'));
+
+        // A tick of the old board without a record stays done, and undoing it asks first.
+        $contract = $this->step('توقيع العقد');
+        DB::table('project_follow_steps')->insert(['city_id' => DB::table('projects')->where('id', $file)->value('city_id'), 'project_id' => $file, 'follow_step_id' => $contract, 'status' => 'done', 'source' => 'seeded', 'created_at' => now(), 'updated_at' => now()]);
+        $page->call('$refresh')->assertSeeHtml('data-step="'.$contract.'" data-mark="done"')->assertSee(__('follow.board.untick_no_record'));
+
+        // Every step that has a record has its name in both languages, and a page or a form to fill it.
+        foreach (DB::table('follow_steps')->whereNotIn('proof', ['manual', 'responsible', 'decision'])->pluck('proof') as $proof) {
+            $this->assertTrue(trans()->has('agenda.proof.labels.'.$proof, 'ar') && trans()->has('agenda.proof.labels.'.$proof, 'en'), $proof);
+            $this->assertTrue(in_array($proof, ActivityProof::INLINE, true) || isset(ActivityProof::PAGES[$proof]), $proof);
+        }
+
+        // Who may tick the step but not change the checklist sees the message, not the form.
+        $lawyerAccount = $this->account('role.legal');
+        DB::table('projects')->where('id', $file)->update(['responsible_account_id' => $lawyerAccount->id]);
+        $this->actingAs($lawyerAccount);
+        Livewire::test(FollowBoardPage::class)->call('toggle', $file, $this->step('اللجنة الأولى'), false)->assertSeeHtml('data-proof="team_meeting"')
+            ->assertSee(__('follow.proof.no_right'))->assertDontSeeHtml('data-proof-save');
     }
 
     public function test_the_manager_sees_the_team_with_a_tile_per_volunteer_and_the_tabs(): void

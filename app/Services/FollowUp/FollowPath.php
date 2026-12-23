@@ -349,7 +349,7 @@ final class FollowPath
             ->distinct()->orderBy('a.username')->get(['a.id', 'a.username', 'a.display_name_ar'])->each(fn ($c) => $c->name = AccountLabel::of($c->username, $c->display_name_ar));
     }
 
-    /** Sets a step done, open (not done, also over a record) or not needed. */
+    /** Sets a step done, open (not done, also over a record) or not needed. Done needs the record that proves the step (owner, 23 Dec 2026); a step without a record of its own is ticked by hand. */
     public function set(WebAccount $account, int $projectId, int $stepId, string $status, ?string $note = null): void
     {
         abort_unless(in_array($status, ['done', 'open', 'not_needed'], true), 422);
@@ -362,10 +362,16 @@ final class FollowPath
             abort(403);
         }
         $before = $this->paths(collect([$project]))[$projectId]['steps'];
-        $was = collect($before)->firstWhere('id', $stepId)['status'] ?? 'open';
+        $current = collect($before)->firstWhere('id', $stepId);
+        $was = $current['status'] ?? 'open';
+        if ($status === 'done' && $step->proof !== 'manual' && ! ($current['proved'] ?? false)) {
+            throw ValidationException::withMessages(['step' => __('follow.errors.no_record', ['step' => app()->getLocale() === 'en' && $step->name_en ? $step->name_en : $step->name_ar])]);
+        }
         $now = now();
+        // Done over a record, and not done where there is none, leave no decision of their own: the step follows its record from here on.
+        $follows = $step->proof !== 'manual' && ($status === 'done' || ($status === 'open' && ! ($current['proved'] ?? false)));
         $values = ['city_id' => $city, 'status' => $status, 'done_on' => $status === 'open' ? null : $now->toDateString(),
-            'done_by_account_id' => $account->id, 'source' => 'manual', 'note' => $note === null ? null : mb_substr(trim($note), 0, 1000), 'deleted_at' => null, 'updated_at' => $now];
+            'done_by_account_id' => $account->id, 'source' => 'manual', 'note' => $note === null ? null : mb_substr(trim($note), 0, 1000), 'deleted_at' => $follows ? $now : null, 'updated_at' => $now];
         $key = ['project_id' => $projectId, 'follow_step_id' => $stepId];
         DB::table('project_follow_steps')->where($key)->exists()
             ? DB::table('project_follow_steps')->where($key)->update($values)

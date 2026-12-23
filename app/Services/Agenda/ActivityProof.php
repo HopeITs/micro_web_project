@@ -36,7 +36,7 @@ final class ActivityProof
         'full_form' => ['applications.edit', ''], 'price_quote' => ['purchasing.show', ''], 'equipment_receipt' => ['purchasing.show', ''],
         'disbursement' => ['applications.paper-data', ''], 'contract' => ['applications.paper-data', ''],
         'attachment_legal' => ['projects.show', '#attachments'], 'attachment_financial' => ['projects.show', '#attachments'], 'attachment_hold' => ['projects.show', '#attachments'],
-        'visit_opening' => ['visits.hub', ''], 'me_visit' => ['visits.hub', ''], 'me_visit_1' => ['visits.hub', ''], 'me_visit_2' => ['visits.hub', ''], 'me_visit_3' => ['visits.hub', ''], 'website_story' => ['projects.show', '#story'], 'checklist_print' => ['checklists.show', ''],
+        'visit_opening' => ['visits.hub', ''], 'me_visit' => ['visits.hub', ''], 'me_visit_1' => ['visits.hub', ''], 'me_visit_2' => ['visits.hub', ''], 'me_visit_3' => ['visits.hub', ''], 'me_visit_4' => ['visits.hub', ''], 'me_visit_5' => ['visits.hub', ''], 'website_story' => ['projects.show', '#story'], 'website_english' => ['projects.show', '#story'], 'website_published' => ['projects.show', '#story'], 'checklist_print' => ['checklists.show', ''],
     ];
 
     /** Kinds with no step of the path whose record is known (owner, 16 Dec 2026: zero form = the preliminary form, full = completed later). */
@@ -95,16 +95,31 @@ final class ActivityProof
     // ---------------------------------------------------------------- B1: the small form of the «done» window
 
     /**
+     * What window() and fill() need when there is no activity: a step pressed on the project follow-up page, dated today.
+     *
+     * @return array{project_id: int, city_id: int, on_date: string, starts_at: null, place: null, project: string, beneficiary: ?string}
+     */
+    public static function forProject(int $projectId): array
+    {
+        $p = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.id', $projectId)->first(['p.city_id', 'c.code', 'p.project_number']);
+        $person = DB::table('project_applicants as a')->join('people as pe', 'pe.id', '=', 'a.person_id')->where('a.project_id', $projectId)->whereNull('a.deleted_at')
+            ->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')->first(['pe.first_name', 'pe.last_name']);
+
+        return ['project_id' => $projectId, 'city_id' => (int) $p->city_id, 'on_date' => now()->toDateString(), 'starts_at' => null, 'place' => null,
+            'project' => $p->code.'-'.$p->project_number, 'beneficiary' => $person === null ? null : trim($person->first_name.' '.$person->last_name)];
+    }
+
+    /**
      * What the «done» window needs to fill the record: the fields, their defaults from the activity, and the lists to choose from.
      *
-     * @param  array<string, mixed>  $activity  as Agenda::find gives it
+     * @param  array<string, mixed>  $activity  as Agenda::find or forProject() gives it
      * @return array{proof: string, inline: bool, link: ?string, can: bool, defaults: array<string, string>, key_people: Collection, team: Collection, senders: Collection}
      */
     public function window(WebAccount $account, array $activity, string $proof): array
     {
         $project = DB::table('projects')->where('id', $activity['project_id'])->first(['id', 'city_id']);
         $inline = in_array($proof, self::INLINE, true);
-        $can = $inline && $this->checklists->canManage($account, $this->checklists->project($account, (int) $project->id));
+        $can = $inline && $this->access->check($account, (int) $project->city_id, 'assessments.view') && $this->checklists->canManage($account, $project);
         $city = (int) $project->city_id;
 
         return [

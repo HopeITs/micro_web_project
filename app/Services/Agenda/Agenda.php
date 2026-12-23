@@ -540,7 +540,9 @@ final class Agenda
         if ($status === 'done' && $projectId !== null && $kind->follow_step_id !== null) {
             $project = DB::table('projects')->where('id', $projectId)->first(['id', 'city_id', 'responsible_account_id', 'project_subtype_id']);
             $step = collect($this->path->paths(collect([$project]))[$projectId]['steps'])->firstWhere('id', (int) $kind->follow_step_id);
-            if ($step !== null && $step['applies'] === 'yes' && $step['status'] === 'open' && $this->path->canTick($account, $project, (object) $step)) {
+            // Never without its record (FollowPath::set refuses it): the activity is saved, the step waits for the record.
+            $provable = $step !== null && ($step['proof'] === 'manual' || $step['proved']);
+            if ($provable && $step['applies'] === 'yes' && $step['status'] === 'open' && $this->path->canTick($account, $project, (object) $step)) {
                 $this->path->set($account, $projectId, (int) $kind->follow_step_id, 'done', __('agenda.step_note', ['date' => $date], 'ar'));
                 $ticked = $step['name'];
             }

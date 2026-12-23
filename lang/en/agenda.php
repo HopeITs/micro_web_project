@@ -57,6 +57,8 @@ return [
             'equipment_receipt' => 'the equipment receipt (handover)', 'disbursement' => 'the disbursement order', 'contract' => 'the signed partnership contract',
             'attachment_legal' => 'a legal papers attachment', 'attachment_financial' => 'a financial papers attachment', 'attachment_hold' => 'the hold attachment',
             'visit_opening' => 'the opening visit', 'me_visit' => 'the M&E visit', 'website_story' => 'the beneficiary story sent to the website',
+            'me_visit_1' => 'the M&E visit M1', 'me_visit_2' => 'the M&E visit M2', 'me_visit_3' => 'the M&E visit M3', 'me_visit_4' => 'the M&E visit MFinal', 'me_visit_5' => 'the M&E visit M5',
+            'website_english' => 'the English story on the hcsyria website', 'website_published' => 'the publication on the hcsyria website',
             'checklist_print' => 'the checklist printing', 'zero_form' => 'the zero (preliminary) form', 'full_form' => 'the full form',
         ],
         'required' => 'It cannot be done before :record is recorded. Press "Done" on the day sheet to record it.',

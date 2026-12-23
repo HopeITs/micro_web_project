@@ -31,12 +31,21 @@ return [
     'anyone' => 'any team member',
     'errors' => [
         'responsible' => 'Choose a volunteer who has a role in the project\'s city.',
+        'no_record' => 'The step ":step" is not done before its record is filled in.',
         'responsible_required' => 'Choose the responsible volunteer before moving the project to "Under Review".',
+    ],
+    // The window that asks for the record of a step (partials/proof-window); the rest of its texts are agenda.proof.
+    'proof' => [
+        'intro_inline' => 'This step is done once :record is recorded. Fill it in here: it is saved in the checklist and the step becomes done.',
+        'intro_page' => 'Not recorded yet: :record. Open its page and record it; the step then becomes done by itself.',
+        'save' => 'Save',
+        'no_right' => 'This is not recorded yet, and you may not change the checklist in this city. Ask data entry to record it.',
+        'recorded' => 'Recorded: :record. The step is done now.',
     ],
     // X13.1b the project follow-up page.
     'board' => [
         'title' => 'Project follow-up',
-        'intro' => 'The team\'s files and the steps of each file in one place. Press a cell to tick the step, or open the project to see all its steps.',
+        'intro' => 'The team\'s files and the steps of each file in one place. Press a cell to fill in the step\'s record, which makes it done, or open the project to see all its steps.',
         'search' => 'Project number or beneficiary name',
         'team' => 'The team',
         'tabs' => ['mine' => 'My files', 'team' => 'Team files', 'stuck' => 'Stuck over 14 days', 'rejected' => 'Rejected, message not sent'],
@@ -51,7 +60,9 @@ return [
         'beneficiary' => 'Beneficiary',
         'not_needed' => 'not needed or not applicable',
         'tick' => 'Mark done',
+        'record' => 'Fill in its record',
         'untick' => 'Undo',
+        'untick_no_record' => 'This step is done without a record. If you undo it, it cannot be done again before its record is filled in. Undo it?',
         'stale' => 'The step changed a moment ago, so nothing was saved. See its state now.',
         'marks' => ['done' => 'done', 'next' => 'next step', 'open' => 'not done', 'later' => 'after acceptance', 'skip' => 'not needed'],
     ],

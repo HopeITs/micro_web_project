@@ -194,7 +194,8 @@ final class FollowBoard
                 default => 'open',
             };
             $can = $step['applies'] === 'yes' && in_array($step['status'], ['done', 'open'], true) && $this->path->canTick($account, $row['project'], (object) $step);
-            $out[] = ['id' => $step['id'], 'mark' => $mark, 'can' => $can];
+            // No record behind the step: an open one asks for it when pressed, a done one (the old board, an old tick) cannot be ticked again without it.
+            $out[] = ['id' => $step['id'], 'mark' => $mark, 'can' => $can, 'no_record' => $step['proof'] !== 'manual' && ! $step['proved']];
         }
 
         return $out;

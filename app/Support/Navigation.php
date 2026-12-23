@@ -63,7 +63,7 @@ final class Navigation
             ['key' => 'meetings_report', 'icon' => 'chart', 'route' => 'meetings.report', 'capability' => 'profession_meetings.view'],
         ],
         'tools' => [
-            // X13.1b: the team's files and their follow-up steps on one screen (replaces the task board once approved).
+            // X13.1b: the team's files and their follow-up steps on one screen (it replaced the old task board, whose address now leads here).
             ['key' => 'follow', 'icon' => 'task', 'route' => 'follow.index', 'capability' => 'tasks.view'],
             // X13.2: the team agenda.
             ['key' => 'agenda', 'icon' => 'calendar', 'route' => 'agenda.index', 'capability' => 'tasks.view'],
@@ -76,7 +76,6 @@ final class Navigation
             // X15: waive the instalments of a month for a whole city, a donor group or one project.
             ['key' => 'waivers', 'icon' => 'coins', 'route' => 'waivers.index', 'capability' => 'finance.waive'],
             ['key' => 'complaints', 'icon' => 'bell', 'route' => 'complaints.index', 'capability' => 'complaints.manage'],
-            ['key' => 'tasks', 'icon' => 'task', 'route' => 'tasks.board', 'capability' => 'tasks.view'],
             ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view'],
             ['key' => 'papers', 'icon' => 'printer', 'route' => 'papers.index', 'capability' => 'projects.view'],
         ],
@@ -170,7 +169,7 @@ final class Navigation
 
     /**
      * X6.2: the phone's bottom bar: home, the requests list, a new application in the middle, then Reports (X6.4: a menu item of its own with the
-     * data item's rule), or else the task board, or else the notices; each only when the sidebar offers it. The fifth button ("more")
+     * data item's rule), or else the project follow-up, or else the notices; each only when the sidebar offers it. The fifth button ("more")
      * opens the sidebar and is drawn by the layout.
      *
      * @param  array<string, list<array{key:string, icon:string, url:?string, current:bool, task:?string}>>  $nav
@@ -179,7 +178,7 @@ final class Navigation
     public static function bottomBar(array $nav): array
     {
         $items = collect($nav)->flatten(1)->filter(fn (array $item) => $item['url'] !== null)->keyBy('key');
-        $second = $items->has('reports') ? 'reports' : ($items->has('tasks') ? 'tasks' : 'notifications');
+        $second = $items->has('reports') ? 'reports' : ($items->has('follow') ? 'follow' : 'notifications');
 
         return collect(['home', 'requests', 'new_application', $second])->map(fn (string $key) => $items->get($key))->filter()->values()->all();
     }

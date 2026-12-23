@@ -244,7 +244,7 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
             // M4.18: printed minutes and survey of a final meeting (MeetingPaper rechecks profession_meetings.view in the city and audits papers.printed).
             Route::get('/profession-meetings/{meeting}/print/{kind}', [MeetingPaperController::class, 'show'])->whereNumber('meeting')->where('kind', 'minutes|survey')->name('meetings.print');
             Route::get('/profession-meetings/{meeting}/word/{kind}', [MeetingPaperController::class, 'word'])->whereNumber('meeting')->where('kind', 'minutes|survey')->middleware('throttle:30,1')->name('meetings.word');
-            // M4.16 task board (TaskBoardService / ProjectTaskService recheck tasks.view, applications.view, tasks.manage and the responsibility per city) and the notification box.
+            // The notification box, and the address of the old task board (M4.16), now a redirect to the follow-up page.
             // X13.1b the project follow-up page (FollowBoard rechecks tasks.view per city; FollowPath::set rechecks every tick).
             Route::get('/follow', [FollowBoardController::class, 'index'])->name('follow.index');
             // X13.2 the team agenda (Agenda rechecks tasks.view / tasks.manage per city and who may change each activity).

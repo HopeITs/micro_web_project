@@ -57,7 +57,7 @@ return [
         'special_cases' => ['view' => 'View special cases', 'manage' => 'Edit special cases', 'delete' => 'Delete special cases'], 'visits' => ['view' => 'View visits', 'manage' => 'Edit visits', 'delete' => 'Delete visits', 'visitor' => 'Can be chosen as a visitor', 'statistics' => 'Visitor statistics'],
         'me_visits' => ['view' => 'View M&E visits', 'manage' => 'Edit M&E visits', 'delete' => 'Delete M&E visits'],
         'profession_meetings' => ['view' => 'View profession meetings', 'manage' => 'Edit profession meetings', 'delete' => 'Delete profession meetings'],
-        'imported' => ['delete' => 'Delete and restore imported records'], 'tasks' => ['view' => 'View the task board', 'manage' => 'Change the tasks they are responsible for', 'manage_all' => 'Change any task'],
+        'imported' => ['delete' => 'Delete and restore imported records'], 'tasks' => ['view' => 'View project follow-up', 'manage' => 'Change the tasks they are responsible for', 'manage_all' => 'Change any task'],
         'notifications' => ['view' => 'Read notifications', 'send' => 'Send messages'], 'accounts' => ['manage' => 'Administer accounts'], 'lookups' => ['manage' => 'Edit the lists'],
         'papers' => ['manage' => 'Manage the official paper files'], 'reports' => ['export' => 'Export reports and lists'], 'strength' => ['delete' => 'Delete project strength assessments'],
     ],

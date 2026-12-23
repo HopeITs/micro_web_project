@@ -6,9 +6,9 @@ use App\Livewire\MyDesk;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\Desk\DeskSummary;
-use App\Services\Staff\TaskBoardService;
 use App\Support\Datasets\ProjectsDataset;
 use App\Support\Datasets\QuerySpec;
+use App\Support\Navigation;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,10 +79,10 @@ class MyDeskScenarioTest extends TestCase
     public function test_each_role_sees_exactly_the_tiles_its_capabilities_allow(): void
     {
         $expected = [
-            'administrator' => ['decisions', 'executive', 'installments', 'no_loan', 'notices', 'story_returns', 'tasks', 'visits'],
-            'financial' => ['executive', 'installments', 'no_loan', 'notices', 'tasks'],
-            'data-entry' => ['notices', 'story_returns', 'tasks', 'visits'],
-            'monitoring' => ['notices', 'tasks', 'visits'],
+            'administrator' => ['decisions', 'executive', 'installments', 'no_loan', 'notices', 'story_returns', 'visits'],
+            'financial' => ['executive', 'installments', 'no_loan', 'notices'],
+            'data-entry' => ['notices', 'story_returns', 'visits'],
+            'monitoring' => ['notices', 'visits'],
             'guest' => [],
         ];
         foreach ($expected as $role => $keys) {
@@ -163,26 +163,20 @@ class MyDeskScenarioTest extends TestCase
         $this->assertLessThan($tiles['executive']['count'], $two['executive']['count']);
     }
 
-    public function test_task_tile_counts_the_open_tasks_the_account_is_responsible_for(): void
+    public function test_the_old_task_board_is_gone_from_the_desk_and_the_menus_and_a_saved_layout_still_loads(): void
     {
-        $entry = $this->as('data-entry');
-        [$a, $b] = $this->cities;
-        $definition = (int) DB::table('task_definitions')->where('type', 'a')->where('state', 1)->orderBy('id')->value('id');
-        $this->assertSame(0, $this->tiles($entry)['tasks']['count']);
+        $admin = $this->as('administrator');
+        $actions = collect(app(DeskSummary::class)->quickActions($admin));
+        $this->assertStringContainsString('/follow', $actions->firstWhere('key', 'follow')['href']);
+        $this->assertFalse($actions->contains('key', 'task_board'));
+        $menu = collect(Navigation::for($admin))->flatten(1);
+        $this->assertTrue($menu->contains('key', 'follow'));
+        $this->assertFalse($menu->contains('key', 'tasks'));
+        $this->get('/ar')->assertOk()->assertDontSee('/task-board', false);
 
-        foreach ([$a, $b] as $city) {
-            $project = $this->projectIn($city, 0);
-            DB::table('project_tasks')->updateOrInsert(['project_id' => $project->id, 'task_definition_id' => $definition],
-                ['city_id' => $city, 'state' => 0, 'task_date' => null, 'created_at' => now(), 'updated_at' => now(), 'deleted_at' => null]);
-            DB::table('account_city_tasks')->insert(['account_id' => $entry->id, 'city_id' => $city, 'task_definition_id' => $definition, 'assigned_at' => now()]);
-        }
-        $this->assertSame(2, $this->tiles($entry)['tasks']['count']);
-
-        // The task board's own "my tasks" says the same.
-        $this->assertSame(2, app(TaskBoardService::class)->mine($entry)['total']);
-
-        $this->onlyCity($entry, $a);
-        $this->assertSame(1, $this->tiles($entry)['tasks']['count']);
+        DB::table('desk_layouts')->insert(['account_id' => $admin->id, 'layout' => json_encode([['key' => 'tasks', 'hidden' => false], ['key' => 'waiting', 'hidden' => false]]),
+            'created_at' => now(), 'updated_at' => now()]);
+        Livewire::test(MyDesk::class)->assertOk()->assertDontSeeHtml('data-key="tasks"')->assertSeeHtml('data-key="waiting"');
     }
 
     public function test_tile_links_open_the_lists_with_the_same_numbers(): void
@@ -204,7 +198,6 @@ class MyDeskScenarioTest extends TestCase
             $this->assertSame($tiles[$key]['count'], $list->count(), $key);
         }
         $this->assertStringContainsString('/payments', $tiles['installments']['href']);
-        $this->assertStringContainsString('/task-board', $tiles['tasks']['href']);
     }
 
     public function test_only_own_saved_items_show_default_first_and_private_ones_of_others_never(): void

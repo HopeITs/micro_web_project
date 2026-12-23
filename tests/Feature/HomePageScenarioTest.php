@@ -138,7 +138,7 @@ class HomePageScenarioTest extends TestCase
                 $this->assertNotNull($item['date'], $key);
             }
         }
-        $this->assertSame([], $desk->items($admin, 'tasks', 5));
+        $this->assertSame([], $desk->items($admin, 'notices', 5));
         $guest = $this->as('guest');
         foreach (['decisions', 'no_loan', 'installments', 'visits', 'executive'] as $key) {
             $this->assertSame([], $desk->items($guest, $key, 5), $key);
@@ -161,7 +161,7 @@ class HomePageScenarioTest extends TestCase
 
         // A kind with nothing is named once in the quiet line.
         $this->as('data-entry');
-        Livewire::test(MyDesk::class)->assertSeeHtml('data-desk-zero="tasks"')->assertDontSeeHtml('data-desk-tile="tasks"');
+        Livewire::test(MyDesk::class)->assertSeeHtml('data-desk-zero="notices"')->assertDontSeeHtml('data-desk-tile="notices"');
     }
 
     public function test_the_home_numbers_open_the_data_page_on_the_stage(): void

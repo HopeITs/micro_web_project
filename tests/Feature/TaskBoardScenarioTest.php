@@ -60,12 +60,13 @@ class TaskBoardScenarioTest extends TestCase
         return DB::table('project_tasks')->where('project_id', $project->id)->where('task_definition_id', $this->task($name))->first();
     }
 
-    public function test_administrator_opens_the_board_and_ticks_a_cell(): void
+    public function test_the_old_address_redirects_and_the_administrator_ticks_a_cell(): void
     {
         $this->as('role.administrator');
         $project = $this->project();
-        $this->get('/ar/task-board')->assertOk()->assertSeeLivewire(TaskBoard::class);
-        $this->get('/en/task-board')->assertOk()->assertSee('Task board');
+        // Old bookmarks land on the follow-up page, in the same language.
+        $this->get('/ar/task-board')->assertRedirect('/ar/follow');
+        $this->get('/en/task-board?kind=a')->assertRedirect('/en/follow');
 
         $cell = $this->cell($project, 'القصة انكليزي');
         Livewire::withQueryParams(['view' => 'grid'])->test(TaskBoard::class)->assertSee('القصة انكليزي')
@@ -143,16 +144,17 @@ class TaskBoardScenarioTest extends TestCase
         $this->get('/ar/notifications/send')->assertForbidden();
     }
 
-    public function test_the_grid_exports_and_unauthorised_accounts_are_refused(): void
+    public function test_the_old_export_address_redirects_and_the_follow_up_page_keeps_its_own_access(): void
     {
         $this->as('role.administrator');
         $this->project();
-        $this->get('/ar/task-board/export?kind=f&format=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->get('/ar/task-board/export?kind=f&format=csv')->assertRedirect('/ar/follow');
         $this->get('/ar/notifications/export?format=csv')->assertOk();
 
         $this->as('role.guest');
-        $this->get('/ar/task-board')->assertForbidden();
-        $this->get('/ar/task-board/export')->assertForbidden();
+        $this->get('/ar/task-board')->assertRedirect('/ar/follow');
+        $this->get('/ar/task-board/export')->assertRedirect('/ar/follow');
+        $this->get('/ar/follow')->assertForbidden();
     }
 
     /** X7 T10b: the three boards are tabs with counts; the state filter is multi-choice; the Excel file holds exactly the filtered rows. */
@@ -193,13 +195,9 @@ class TaskBoardScenarioTest extends TestCase
         $this->assertGreaterThanOrEqual($done, $page->viewData('rows')->total());
         $page->call('removeFilter', 'task-'.$task);
 
-        // The file holds exactly the filtered rows (csv through the same token), and is refused for an account without the export capability.
+        // The export address leads to the follow-up page now (the rows of the service's export are covered by TableToolsScenarioTest).
         $page->call('togglePick', 'state', (string) $financed)->call('exportList', 'csv');
-        $url = $page->effects['redirect'];
-        $body = $this->get($url)->assertOk()->streamedContent();
-        $this->assertSame($page->viewData('rows')->total() + 1, substr_count(trim($body), "\n") + 1);
-        $this->get($url)->assertNotFound();
-        $page->call('exportTable', 'xlsx')->assertRedirect();
+        $this->get($page->effects['redirect'])->assertRedirect('/ar/follow');
         $this->assertNotNull($project);
     }
 

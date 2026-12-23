@@ -63,7 +63,29 @@ Since then, on the site (reported by the session that did it; deploy log of 23 D
 
 In the mockup: a partial record is saved and the step stays open with "◐" and the list of what is missing; a complete record brings the question "mark it done?"; "not yet" keeps the record and leaves the step open with "؟". The responsible volunteer and the decision are not asked about: choosing them is the record. The two website steps cannot be marked by hand.
 
-Decided by the owner (23 December 2026): when nobody answers the question, the step stays waiting for confirmation, as in the mockup. Not decided yet: what completes the record of each step (the lists in `REC`, `follow.js`, are suggestions). Neither rule is built on the site.
+Decided by the owner (23 December 2026): when nobody answers the question, the step stays waiting for confirmation, as in the mockup. What completes each record was approved the same day (passed on by the session that builds it on the site; its words there: «فحص الخبرة اترك النتيجة اختيارية والباقي موافق نفذ»):
+
+| Step | Complete when it has |
+|---|---|
+| Church opinion | the text |
+| Key people | at least one person, with name and opinion |
+| Shop visit, home visit | date and first visitor |
+| Skills test | date, examiner, accompanying visitor; the result is optional |
+| First and second committee | date |
+| Told of the decision | date and who told them |
+| Checklist print | printed from the system |
+| Management course | date, trainer, place |
+| Price quote | supplier, date, at least one item with its price |
+| Contract | signing date |
+| Disbursement order | request number and date |
+| Legal papers scan | «سند أمانة» and «عقود وموافقات» |
+| Financial papers scan | «فاتورة» |
+| Handover protocol | receipt date and the «بروتوكول التسليم» attachment |
+| Hold | the «حجز» attachment |
+| Opening visit, M1, M2, M3, MFinal, M5 | the saved visit form |
+| Arabic story | sent to the website |
+
+Steps already done before this rule stay done, even when their old record is partial. The other session is building both rules on the current site.
 
 ## Checked in the mockup
 

@@ -63,7 +63,7 @@ Since then, on the site (reported by the session that did it; deploy log of 23 D
 
 In the mockup: a partial record is saved and the step stays open with "◐" and the list of what is missing; a complete record brings the question "mark it done?"; "not yet" keeps the record and leaves the step open with "؟". The responsible volunteer and the decision are not asked about: choosing them is the record. The two website steps cannot be marked by hand.
 
-Not decided by the owner: what completes the record of each step (the lists in `REC`, `follow.js`, are suggestions), and what happens to a step when nobody answers the question (the mockup leaves it open). Neither rule is built on the site.
+Decided by the owner (23 December 2026): when nobody answers the question, the step stays waiting for confirmation, as in the mockup. Not decided yet: what completes the record of each step (the lists in `REC`, `follow.js`, are suggestions). Neither rule is built on the site.
 
 ## Checked in the mockup
 

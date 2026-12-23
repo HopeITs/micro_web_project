@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * "Check lists" (desktop `bind_CheckList`, `CheckList.BuildChecklistReportQuery`): one row per checklist with its project, the home and project
  * visits, the professional test and trainings, the team and committee dates and the opinions of the key people, the team and the committee,
  * and the total of the need-assessment marks (computed by NeedAssessment, the same figure the checklist page shows).
- * The marks total is the only per-row computation (NeedAssessment reads each beneficiary's household); the rest is one query per page.
+ * The marks total and the opinions are read for the whole page of rows at once.
  */
 final class ChecklistSearch extends SearchMode
 {
@@ -102,7 +102,7 @@ final class ChecklistSearch extends SearchMode
             ->whereIn('o.person_id', $rows->pluck('person_id')->unique()->all() ?: [0])->whereNull('o.deleted_at')->orderBy('o.id')
             ->get(['o.person_id', 'o.location', 'o.notes', 'o.name_notes', 'o.role_notes', 'm.name_ar as member_ar', 'm.name_en as member_en', 'op.name_ar as opinion_ar', 'op.name_en as opinion_en'])
             ->groupBy('person_id');
-        $need = app(NeedAssessment::class);
+        $need = app(NeedAssessment::class)->computeMany($rows->map(fn ($r) => [(int) $r->project_id, (int) $r->person_id]));
         $flag = fn ($v, string $set) => $v === null ? '' : __('search.flag.'.$set.'.'.((int) $v === 1 ? 'on' : 'off'));
 
         return $rows->map(function ($r) use ($opinions, $need, $flag) {
@@ -135,7 +135,7 @@ final class ChecklistSearch extends SearchMode
                 (string) $r->social_media_training_result, (string) $r->notes, $r->rejection_message === null ? '' : ((int) $r->rejection_message > 0 ? __('search.flag.sent.on') : __('search.flag.sent.off')),
                 $this->day($r->rejection_message_date),
                 $key->count(), $text($key, true), $this->day($r->team_date), $team->count(), $text($team, false), $this->day($r->committee_date), $committee->count(), $text($committee, false),
-                $need->compute((int) $r->project_id, (int) $r->person_id)['total'] ?? '',
+                $need[$r->project_id.'-'.$r->person_id]['total'] ?? '',
             ];
         })->all();
     }

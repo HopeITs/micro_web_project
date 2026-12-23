@@ -168,6 +168,43 @@ class NeedAssessmentScenarioTest extends TestCase
         $this->assertSame(['indicator' => 'لا يوجد', 'mark' => 4], $this->rows($project, $a)['loss']);
     }
 
+    /** The checklist list exported in full took minutes: every row read its own household and the whole assets table. */
+    public function test_many_beneficiaries_are_read_together_with_the_same_result(): void
+    {
+        $pairs = [];
+        $assets = fn (int $person, string $year) => $this->row('person_assets', ['person_id' => $person, 'asset_kind_id' => DB::table('asset_kinds')->value('id'),
+            'asset_type_id' => $this->id('asset_types', 'ملك'), 'asset_benefit_id' => $this->id('asset_benefits', 'لا يوجد استفادة'), 'year_text' => $year]);
+        foreach (['متزوج/ة', 'عازب/ة', 'متزوج/ة', 'عازب/ة'] as $i => $status) {
+            [$project, $a] = $this->application(['marital_status_id' => $this->id('marital_statuses', $status), 'household_size' => $i + 1, 'birth_date' => '1980-01-01'],
+                ['has_loss' => $i !== 1, 'has_work' => $i === 2, 'has_illness' => true, 'has_assets' => true]);
+            $relative = $this->person(['birth_date' => '1940-01-01']);
+            $this->member($relative, $a, $i % 2 ? 'أب' : 'زوج/ة', $i < 2);
+            $this->row('person_losses', ['person_id' => $a, 'loss_type_id' => $this->id('loss_types', 'مركبة')]);
+            $this->row('person_illnesses', ['person_id' => $relative, 'illness_id' => $this->id('illnesses', 'مرض مزمن')]);
+            $i < 3 && $assets($relative, '202'.$i);
+            $i === 3 && $assets($a, '2010');
+            $pairs[] = [$project, $a];
+        }
+        $pairs[] = [$pairs[0][0], 0]; // no such person
+
+        $count = function (array $of) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $out = app(NeedAssessment::class)->computeMany($of);
+            DB::disableQueryLog();
+
+            return [$out, count(DB::getQueryLog())];
+        };
+        [$many, $queries] = $count($pairs);
+        [, $one] = $count([$pairs[0]]);
+        $this->assertSame($one, $queries, 'the number of queries does not grow with the rows');
+        foreach (array_slice($pairs, 0, 4) as [$project, $person]) {
+            $this->assertSame(app(NeedAssessment::class)->compute($project, $person), $many[$project.'-'.$person]);
+        }
+        $this->assertNull($many[$pairs[0][0].'-0']);
+        $this->assertGreaterThan(1, collect($many)->filter()->pluck('total')->unique()->count(), 'the beneficiaries differ');
+    }
+
     public function test_checklist_shows_the_need_assessment_read_only_and_prints_it(): void
     {
         [$project, $a] = $this->application(['household_size' => 2, 'home_ownership_id' => $this->id('asset_types', 'إعارة')], ['has_work' => false, 'has_loss' => false]);

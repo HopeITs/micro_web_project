@@ -258,6 +258,7 @@ final class AllDataExport
                     $key = $query->getModel()->getQualifiedKeyName();
                     $query->whereIn($key, $slice);
                     $rows = $dataset->order($dataset->selectColumns($query, $group['columns']), new QuerySpec)->toBase()->get();
+                    $dataset->prime($rows);
                     $this->append($token, $state, $index, $fields, $rows);
                     $group['done'] += count($slice);
                 }

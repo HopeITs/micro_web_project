@@ -1,5 +1,37 @@
 # Delivery task board
 
+## Where we stand — 26 December 2026
+
+Checked against the code, the deploy log and row counts on the server. `rebuild` and the site hold the same product code (server at `0e94779`; later commits are documents only).
+
+**Online:** X1–X16. Newest: X15 instalment actions and waivers (17 Dec), reports section (22 Dec), ready reports and the fast checklist Excel (23 Dec), follow-up steps that need a complete record and a confirmation (23 Dec).
+
+| Still open | Who |
+|---|---|
+| Restored items, cases 6–8: two missing material names, one unconfirmed recovery state (X14.6) | owner |
+| Military service item (X12); after the holidays: tell Fadi about the media tasks and decide on a media task board | Fadi / owner |
+| Stop the old Strength site (X9.8) | owner |
+| Staff acceptance per role; the guide is ready (M4 gate) | staff |
+| Online check with accounts of other roles: most online checks used the administrator account | staff sign-in |
+| Answering «is the step done?» on a real record, and an account that may not tick (X13.11) | owner / staff |
+| Offline visits on a real Android phone, tablet and Apple device, and sending a real visit (X10.T9) | owner |
+| Full extracts and the all-data file online after the export change (X12.4b) | Claude |
+| Website side of the story: pull, translate, return (X12.8); then schedule `story:sync-returns` | website programmer |
+| Read-only database users for the map and for the relief check | server administrator |
+| E-mail reminders of the agenda and the follow-up path: not built (X13.1, X13.2) | later |
+| Donor visits schedule; story and website statistics (X12) | deferred |
+| Final transfer from the latest sources, restored items last, then the after-transfer commands (M5, `staging-cpanel.md` section 7) | after staff acceptance |
+| Security, speed, sign-off, restore rehearsal, go-live (M6, M7) | after M5 |
+
+## Proposals for study (not approved, not scheduled)
+
+Nothing here is pending work, and nothing is built further or deployed until the owner decides.
+
+| Proposal | State |
+|---|---|
+| X17 Design: one screen for lists, statistics and reports, a «Today» page by role, a grouped sidebar (23 Dec 2026) | for study. [Proposal](../planning/x17-one-result/README.md) with an interactive mockup on invented data. Only its rules for follow-up steps were approved, and they are online (X13.8–X13.11). Four decisions and four stages are listed in the document |
+| X16 C1/C2 One condition builder for lists and summaries, conditions on related records, duplicate tabs of requests and people removed (22 Dec 2026) | for study with X17, which may change the same screens. Built on branch `claude/search-reports-improvement-8b86ec` (`82d781f`, `bcd242b`), not merged, not deployed; the full suite was not run |
+
 ## Profession Survey UX
 
 - Meeting list headcounts use the same alignment and sort indicators as the other columns in both languages. City selection is available under the City column, so the duplicate toolbar menu is hidden on this list.
@@ -39,6 +71,15 @@
 
 - Save actions at narrow widths use the shared action bar offset above the bottom navigation. Browser acceptance and online verification are pending.
 
+## X15: Instalment actions and waivers — 17 December 2026
+
+Plan: [x15-installments](../planning/x15-installments/plan.md). Schema v1.18 approved by the owner on 17 December.
+
+| Task | State |
+|---|---|
+| X15.1 Postpone, waive, cancel, part and advance payment, reschedule, append | **online 17 Dec** (`26cbdb6`, migration `2026_12_17_000121`) |
+| X15.2 Collective and single waivers with preview, apply, undo and an Excel list (`/waivers`, capability `finance.waive`) | **online 17 Dec** (`f34c211`, `f979c0c`): page, preview and row menu checked. No waiver applied online yet (26 Dec); applying and undoing are covered by tests only |
+
 ## X14: Restored Items — 14 December 2026
 
 Plan: [x14-restored-items](../planning/x14-restored-items/plan.md). The owner corrected the implementation path to `MicroProjects-Web`; `micro-projects-website` is not the target.
@@ -48,7 +89,7 @@ Plan: [x14-restored-items](../planning/x14-restored-items/plan.md). The owner co
 | X14.7 Screenshot UX corrections + real Excel source preview | PUBLISHED throughf8dbf8d:27tests/168assertions, Vite/Pint/Blade pass. Signed-in online auto first row/closed pickers/categories10/save→list, aligned desktop essentials/phone, batch title/target wrapping, readable item cell300px verified. Preview536/source-state differences/search/city/AR/EN/phone verified, private JSON403; financial hashes unchanged and QA fixture soft-deleted. No final inventory import; owner mapping decisions remain separate |
 | X14.0 Source/code review and owner decisions | approved: operational answers and physical schema v1.15 (15 Dec, "موافق على الملحق، تابع التنفيذ"); all six Excel sheets reviewed |
 | X14.1–X14.4 Storage, recovery UI, disposition operations and project links | implemented and locally verified; quantities, lineage, cross-city access and historical financial isolation included; evidence: [x14-restored-items](x14-restored-items.md) |
-| X14.5 Scenario checks, push, deployment and online verification | 16 Dec signed-in browser: multi-material/existing-purchase recovery, partial sale/free/destroy, cross-city transfer, repeat recovery, stale edit, atomic batch, project panel, filters/search/sort, AR/EN and390/820px passed; live financial hashes unchanged. QA4lots/5dispositions/2purchases soft-deleted after exact validation. XLSX server audit confirms filtered row1, browser download path unavailable. Separate role sign-ins still OPEN; automated role tests remain evidence. Batch page-title fix compiled, deployment pending. Earlier baseline5back-button failures remain open; see delivery report |
+| X14.5 Scenario checks, push, deployment and online verification | 16 Dec signed-in browser: multi-material/existing-purchase recovery, partial sale/free/destroy, cross-city transfer, repeat recovery, stale edit, atomic batch, project panel, filters/search/sort, AR/EN and390/820px passed; live financial hashes unchanged. QA4lots/5dispositions/2purchases soft-deleted after exact validation. XLSX server audit confirms filtered row1, browser download path unavailable. Separate role sign-ins still OPEN; automated role tests remain evidence. Batch page-title fix deployed 16 Dec with X14.7. Earlier baseline5back-button failures remain open; see delivery report |
 | X14.6 Historical Excel rehearsal, then final cut-over repeat | IMPORTED532materials/532historicalpurchases +397dispositions(211sale/127free/59destroy); remaining quantity222. Initial527import16Dec plus owner-approved supplemental5on17Dec, SHA265c5fabd4beacad07a937447c48bd92d1fa373b250ecd8151aa3d848c157b2f. Supplemental isolated write+replay passed with old527rowhashes preserved; fresh backup/gzip test/live dry-run passed; independent live verification0mismatches and all prior business/financial rows unchanged. Both manifests replay read-only0new; no new errors, AR/EN signed-out302/private JSON403. Cases6–8 explicitly held(2names/1state), plus1metadata-only row excluded. Browser unavailable for new-data visual acceptance; final cut-over repeat from latest sources remains required, using latest private decisions/identity package |
 
 - 10 Dec local Laragon: use the PHP 8.5 PDO MySQL constant so its deprecation warning cannot corrupt Livewire JavaScript. Checked the HTTPS asset on `micro_web_project.test` with `node --check` and Laravel startup on PHP 8.4 and 8.5. Signed-in browser save and online verification pending.
@@ -60,11 +101,15 @@ Plan and schema addendum v1.14 (approved 14 Dec, "موافق، ابدأ"): [x13-
 | Task | State |
 |---|---|
 | X13.0 Analysis of Gabi's tool, owner decisions of 14 Dec, step ← proof table, schema addendum v1.14 | approved by the owner 14 Dec; v1.14 migrations and models generated |
-| X13.1 Follow-up path (responsible volunteer, ordered steps, next step on the desk, rejection reminder, seed from old tasks) | built, tested locally: 22 steps (`FollowStepDefaults`) computed from the records at read time, manual decisions stored in `project_follow_steps`; path card on the project's state tab; Under Review asks for the responsible volunteer; desk card "My files" (mine / all for managers, rejected without message first); `php artisan follow:seed-from-old` (report, `--write`). Open: how the first/second committee map to the old team meeting and committee; the daily e-mail reminder is not built (the desk row is the reminder); old board kept for comparison |
-| X13.2 Activity agenda | waiting for the owner's list of activity names (internal / external) |
-| X13.3–X13.7 Monthly plan and report, lawyer and logistics queues with printing from the row, funding tranches, complaints, removing the old board | not started |
-| X13.8 No step done without its record (owner, 23 Dec 2026) | built 23 Dec: pressing a step on «متابعة المشاريع» opens the agenda's record window (one shared view, one set of rules) or the link to the record's page; `FollowPath::set()` refuses "done" without the record on the server; «كشف المحامي» stays ticked by hand; a tick taken back where there is no record follows the record later. Phone cards have no step buttons, as before: they open the project |
-| X13.9 English story and publication read from the hcsyria dashboard (owner, 23 Dec 2026) | built 23 Dec: proofs `website_english` (translated, checked or published) and `website_published`, stages read for all projects at once and kept 5 minutes; a website that does not answer leaves the steps open; data migration `2026_12_23_000122` |
+| X13.1 Follow-up path (responsible volunteer, ordered steps, next step on the desk, rejection reminder, seed from old tasks) | built, tested locally: 22 steps (`FollowStepDefaults`) computed from the records at read time, manual decisions stored in `project_follow_steps`; path card on the project's state tab; Under Review asks for the responsible volunteer; desk card "My files" (mine / all for managers, rejected without message first); `php artisan follow:seed-from-old` (report, `--write`). Open: how the first/second committee map to the old team meeting and committee; the daily e-mail reminder is not built (the desk row is the reminder); old board kept for comparison. **Now:** online since 15 Dec; the old team meeting carries over as the first committee (owner, 15 Dec); the old board is hidden (X13.10). Still not built: the daily e-mail reminder |
+| X13.2 Activity agenda | **online since 15 Dec** (`27c70dc`, `95c1929`, `b081617`, `1ff9727`). The owner's file «نشاطات المايكرو.xlsx» arrived on 15 Dec: 23 activities (12 external, 11 internal), 19 linked to a follow-up step, installed by migration `2026_12_15_000116`; counted online on 26 Dec: 23 kinds, all active, and the agenda is in use. Month calendar, day sheet, project-first form, volunteer cards, committee result window, Excel. Not built: e-mail reminders |
+| X13.3 Monthly plan and monthly report (`/plan`) | **online 15 Dec** (`68ceb5e`). No monthly target entered online yet (26 Dec) |
+| X13.4 Lawyer's queue and logistics queue, papers printed from the row | **online 16 Dec** (`8d9a0a5`, `05903b8`, `8cc9905`), checked as administrator |
+| X13.5 Funding tranches, balance check, no final tick without a tranche | **online 16 Dec** (`ce22615`, `1cdfb64`). The final tick with a tranche, and its refusal without one, are covered by tests only |
+| X13.6 Complaints (enter, logistics answer, project manager confirms) | **online 16 Dec** (`b095add`); saving, answering and confirming are covered by tests only |
+| X13.7 Old task board removed | hidden online 23 Dec (X13.10); its code and `project_tasks` are kept |
+| X13.8 No step done without its record (owner, 23 Dec 2026) | **online 23 Dec (`de5c1cf`)**: pressing a step on «متابعة المشاريع» opens the agenda's record window (one shared view, one set of rules) or the link to the record's page; `FollowPath::set()` refuses "done" without the record on the server; «كشف المحامي» stays ticked by hand; a tick taken back where there is no record follows the record later. Phone cards have no step buttons, as before: they open the project |
+| X13.9 English story and publication read from the hcsyria dashboard (owner, 23 Dec 2026) | **online 23 Dec (`de5c1cf`)**: proofs `website_english` (translated, checked or published) and `website_published`, stages read for all projects at once and kept 5 minutes; a website that does not answer leaves the steps open; data migration `2026_12_23_000122` |
 | X13.10 Old task board carried over, then hidden (owner, 23 Dec 2026) | done online 23 Dec: 9,563 M&E visit steps written after the owner's yes (16,720 `seeded` steps in all); old English story (20) and publication (22) ticks the website does not confirm stay not done (owner). The menu item, desk card and quick action are gone and `/task-board` leads to `/follow`; `project_tasks` and the code are kept. Repeat the carry-over at the final transfer (`staging-cpanel.md` section 7) |
 | X13.11 A step is done only when its record is complete and someone answers "yes, it is done" (owner, 23 Dec 2026) | online 23 Dec (eedc528; open: the question answered online, and an account that may not tick): what completes each record is the table the owner approved (`FollowPath::records()`; the result of the skills test stays optional); a partial record keeps the step open (◐) with what is missing; a complete one asks (؟) in the follow-up window and on the pages where records are saved (`StepConfirm`); "no" or no answer keeps it waiting (owner). No question for the volunteer, the decision and the two website steps; the lawyer check stays ticked by hand. Steps done before stay done through `follow:keep-done --write`, run once after the deploy and at every transfer (`staging-cpanel.md` section 7) |
 
@@ -74,15 +119,15 @@ Plan for the website link: [x12-website-link](../planning/x12-website-link/plan.
 
 | Task | State |
 |---|---|
-| X12.1 Digit-only fields (national number 11, phones 10), confirm before removing a row, no step counter on the application form | built, tested locally |
-| X12.2 Project states named by their own names everywhere | built, tested locally |
-| X12.3 USD funding filter error; loan totals on the projects data page (pound loans with a rate of 1 or less are counted apart; requested amounts are not summed: no currency column) | built, tested locally |
-| X12.4 Checklist: social media training (schema v1.12), strength result, decision and manager signature on print, no rejection-message line; no owner name or advice on the strength print | built, tested locally. The training fields were added to the checklist data export on 22 December 2026 (tested locally) |
+| X12.1 Digit-only fields (national number 11, phones 10), confirm before removing a row, no step counter on the application form | built; **online 11 Dec** (`ab396da`) |
+| X12.2 Project states named by their own names everywhere | built; **online 11 Dec** (`ab396da`) |
+| X12.3 USD funding filter error; loan totals on the projects data page (pound loans with a rate of 1 or less are counted apart; requested amounts are not summed: no currency column) | built; **online 11 Dec** (`ab396da`) |
+| X12.4 Checklist: social media training (schema v1.12), strength result, decision and manager signature on print, no rejection-message line; no owner name or advice on the strength print | **online 11 Dec** (`ab396da`). The training fields were added to the checklist data export on 22 December 2026 ; online 22 Dec, the five columns seen in the online Excel on 23 Dec |
 | X12.4b The Excel of the whole checklist list did not finish (found online 23 Dec) | cause: the need-assessment total was worked out row by row and each row read the whole assets table twice; now NeedAssessment::computeMany() reads 500 rows together, for the list files, the search type and the full extracts. Old and new results compared on all 9,632 checklists of the local copy: no difference, 200 s → 5 s. **Online 23 Dec (`c372ceb`)**: the whole file (9,631 rows) in 12–14 s |
-| X12.5 Projects map with search by number, locations read from the website database | built; checked locally (1,850 places). Needs a read-only database user and `WEBSITE_DB_*` in the server `.env` |
+| X12.5 Projects map with search by number, locations read from the website database | **online 11 Dec** (X12.7). Open: the map still needs a database user that may only read |
 | X12.7 Map search and filters (city, state, donor, category, video) with the website link; funded and sustainable figures on the data page (owner decisions of 11 Dec) | deployed and checked online 11 Dec (`6b9ae9b`): 1,913 places, 3,139 funded, 2,408 sustainable (77%), no errors |
-| X12.8 "Website story" tab on a financed or finished project for data entry (table `website_stories`, schema v1.13): draft, send (locks), reopen | built, tested locally. The website side (pull, translate, publish, return with notes) is not built |
-| X12.9 Totals strip per source (projects: project figures only; loan lists: loan money) and ticked rows added up on the page; project page: one card grid instead of tiles, link line and tab bar (user, 11 Dec 2026) | built, tested locally |
+| X12.8 "Website story" tab on a financed or finished project for data entry (table `website_stories`, schema v1.13): draft, send (locks), reopen | **online 17 Dec** (`73d36dd`): the tab opens from acceptance, one story field, view `website_story_export` (schema v1.17), return card on the desk; no story written online yet (26 Dec). Open: the website side (pull, translate, return; stages B–E of the [handoff](../planning/x12-website-link/dashboard-handoff.md)) with the website programmer, and `story:sync-returns` is not in the server crontab |
+| X12.9 Totals strip per source (projects: project figures only; loan lists: loan money) and ticked rows added up on the page; project page: one card grid instead of tiles, link line and tab bar (user, 11 Dec 2026) | built; **online 11 Dec** (`ab396da`) |
 | X12.6 Explanatory texts on screens | listed for the owner; nothing removed until decided |
 | Waiting | military service item (ask Fadi); donor visits schedule (deferred); story and website statistics (decisions in the plan) |
 
@@ -94,10 +139,10 @@ Design: [x11-my-desk](../planning/x11-my-desk/proposal.md).
 
 | Task | State |
 |---|---|
-| X11.1 Speed: grants read once per request, grouped city numbers, compression and caching rules, page-change motion | built and pushed (`7b7ff71`), full suite passed. Compression and cache headers not yet checked online |
+| X11.1 Speed: grants read once per request, grouped city numbers, compression and caching rules, page-change motion | built and pushed (`7b7ff71`), full suite passed. Online 9 Dec; compression and cache headers checked (X11.7) |
 | X11.2 Schema addendum v1.11 `desk_layouts` | approved 8 Dec, migration and model generated |
-| X11.3 Arrange the desk (drag, up/down, hide, ready layouts, reset), follow a project | built; scenario tests and a browser check on a scratch SQLite copy (Arabic, English, phone). Dragging with a real mouse or finger not checked (the test browser cannot drive it; the order is saved when the sort event fires). Not deployed |
-| X11.4 Upgrade: Laravel 13.45, Livewire 4.4.12, OpenSpout 5, PHPUnit 12, Tinker 3, Vite 8 | done 8 Dec locally: full suite passed (1257), JavaScript tests 188, no known advisories. Sessions keep the `php` format so nobody is signed out. Not deployed: on the server run `npm ci` before the build |
+| X11.3 Arrange the desk (drag, up/down, hide, ready layouts, reset), follow a project | built; scenario tests and a browser check on a scratch SQLite copy (Arabic, English, phone). Dragging with a real mouse or finger not checked (the test browser cannot drive it; the order is saved when the sort event fires). Online 9 Dec (X11.7) |
+| X11.4 Upgrade: Laravel 13.45, Livewire 4.4.12, OpenSpout 5, PHPUnit 12, Tinker 3, Vite 8 | done 8 Dec locally: full suite passed (1257), JavaScript tests 188, no known advisories. Sessions keep the `php` format so nobody is signed out. Online 9 Dec (`debfd6a`, X11.7) |
 | X11.5 P6: query budget per main page (`PageQueryBudgetTest`) | done 8 Dec. Open repeats it shows: roles asked once per city on every page (35 times on notifications), the person page reads the same person 25 times |
 | X11.6 P1: families page | 8 Dec, local copy (45k member rows): about 1.7 s to 0.8 s warm; the tab counts reuse the totals, projects and shared numbers are looked up only when needed. Same results as before on 14 filter cases. The 0.5 s aim is not met: two full scans remain |
 | X11.7 Deployed online 9 Dec (`debfd6a`), database backup taken first, migration v1.11 applied | Verified online as the administrator account: desk (Arabic, English, phone), arranging mode opens, Excel of families valid and one-use, gzip and one-year cache on assets, no log file for the day. **About 10 minutes of 403 during the deploy** (file mode, see staging-cpanel.md). Online times, before to after (8 Dec to 9 Dec): home 2.4-2.9 s to 1.5 s, families 3.8 to 1.6, people 2.5 to 2.2, data 3.8 to 3.0, notifications 0.9 to 0.64, report documents 0.6 to 0.19. Not checked online: other roles, printing, dragging with a finger |
@@ -115,9 +160,9 @@ Plan: [x10-offline-visits](../planning/x10-offline-visits/plan.md).
 | X10.T3 Server: send one visit (`OfflineVisitSend`, send route, two edits in `KoboVisitService`) | T2 | built 4 Dec (`8e03430`): 8 scenario tests, all result codes; the CSRF refusal (419) is not covered by a test |
 | X10.T4 Phone rules and autofill ports (`resources/js/offline/rules.js`, `autofill.js`, `tests/js/rules.test.mjs`) | T1 | built 4 Dec (`25ee6c5`): every case of the PHP vectors passes in JavaScript. Value types (number, date, valid choice) are checked by the server only |
 | X10.T5 Phone storage and queue (IndexedDB `mp-offline`: `db.js`, `queue.js`, `tests/js/db.test.mjs`) | T0, T1, T2 | built 4 Dec (`80b428e`), node tests on a fake IndexedDB |
-| X10.T6 Offline visits page and form (`visits.js`, `form.js`, page and layout, page route, Vite entry, `alpinejs`) | T2, T4, T5 | built 4 Dec (`e5898b2`, fixes `910a192`, `20787bf`). **Checked in the browser locally** (synthetic database, administrator and monitoring test accounts, 375 px, tablet, 1280 px, Arabic and English): download of 81 projects in 5 cities, the page opens with the server stopped, an opening form filled with show-if fields, saved as draft then ready, Send without a server says no connection, Send with it is accepted and the visit page opens, a second opening is refused with the reason. **Not checked:** GPS, repeat rows by hand, a real phone or tablet, an Apple device. **Not yet online** |
-| X10.T7 Service worker and install (`public/sw.js`, `public/offline.html`, `ManifestController.php`) | T6 | built 4 Dec (`1513f98`, `f270691`): 6 tests; the page opened from the cache with the server stopped. **Not yet online** |
-| X10.T8 Existing online form: draft key, "Continue offline", wipe on sign-out (`resources/js/app.js`, `kobo-visit-form.blade.php`, `kobo/index.blade.php`) | T6 | built 4 Dec (`a974144`, `20787bf`). Checked locally: sign-out asks when visits wait, removes the pack and the stored account id and keeps the waiting visits; afterwards the cached page opened without a server shows no visit; another account does not see them; an ended session shows the sign-in link. Change from the plan: unsent device drafts of the online form stay at sign-out. **Not checked:** the Continue offline button, the move of an old-format draft. **Not yet online** |
+| X10.T6 Offline visits page and form (`visits.js`, `form.js`, page and layout, page route, Vite entry, `alpinejs`) | T2, T4, T5 | built 4 Dec (`e5898b2`, fixes `910a192`, `20787bf`). **Checked in the browser locally** (synthetic database, administrator and monitoring test accounts, 375 px, tablet, 1280 px, Arabic and English): download of 81 projects in 5 cities, the page opens with the server stopped, an opening form filled with show-if fields, saved as draft then ready, Send without a server says no connection, Send with it is accepted and the visit page opens, a second opening is refused with the reason. **Not checked:** GPS, repeat rows by hand, a real phone or tablet, an Apple device. **Online 4 Dec** (X10.T9) |
+| X10.T7 Service worker and install (`public/sw.js`, `public/offline.html`, `ManifestController.php`) | T6 | built 4 Dec (`1513f98`, `f270691`): 6 tests; the page opened from the cache with the server stopped. **Online 4 Dec** (X10.T9) |
+| X10.T8 Existing online form: draft key, "Continue offline", wipe on sign-out (`resources/js/app.js`, `kobo-visit-form.blade.php`, `kobo/index.blade.php`) | T6 | built 4 Dec (`a974144`, `20787bf`). Checked locally: sign-out asks when visits wait, removes the pack and the stored account id and keeps the waiting visits; afterwards the cached page opened without a server shows no visit; another account does not see them; an ended session shows the sign-in link. Change from the plan: unsent device drafts of the online form stay at sign-out. **Not checked:** the Continue offline button, the move of an old-format draft. **Online 4 Dec** (X10.T9) |
 | X10.T9 Review of the whole diff, deployment, acceptance online (installed site, airplane mode, Android, tablet, Apple device) | T1–T8 | review of the whole change done 4 Dec: one blocker (waiting visits visible offline after sign-out) and 11 smaller findings, all fixed in `20787bf`. **Deployed 4 Dec (`e3a8192`, together with X9.9–X9.13):** pull, `npm ci`, build, caches, nothing to migrate. Checked online without signing in: both login pages 200, the offline page, session and pack answer 401 to a signed-out request, `sw.js` serves `mp-shell-v3` and `mp-offline-pages-v1`, `offline.html` and the manifest carry the offline visits links, `/.env` 403, no new entry in the server log. **Checked online signed in (owner's account, 375 px, Arabic and English, 4 Dec):** download of 1,810 projects in 5 cities and 46 forms in about 4 seconds, under 1 MB, with no mobile-like or 11-digit number in the stored pack; search; the forms a project may get, with the opening marked as already recorded; a monitoring form opened (27 fields, 2 from the project file), saved as a draft and discarded; both pages kept by the service worker without a CSRF token or Livewire; the link on the Kobo visits page; no console error, no new server log entry. **Not done online:** sending a visit (real data: only with the owner, on a project she names), sign-out, the airplane-mode run on an Android phone, a tablet and an Apple device, other roles **5 Dec:** the owner's own trial ended with a visit saved as a draft and Send off. Checked: all 46 real forms filled through the page's editor on real projects of the five cities (1,444 form/project pairs, Western and Arabic digits) reach "ready" when complete, except where the visit number is already recorded for that person (the server would refuse it too); no fault found that keeps a complete visit a draft, the exact cause of her draft is not known (her device's draft was not seen). Made clearer (5c336b3, deployed 5 Dec): after a draft save the page goes to the first missing question, each missing item is a link to its question, and a note says Send is off while only incomplete drafts wait. Checked locally at 375 px AR/EN (synthetic); online only without sign-in (new script served, 401/302 for signed-out, no pending migration, no new log entry); signed-in check online and the owner's second trial still open. |
 
 ## X9: project strength score (merge of the Strength tool) — approved 4 December 2026
@@ -128,11 +173,11 @@ Plan: [x9-project-strength](../planning/x9-project-strength/plan.md).
 |---|---|---|
 | X9.1 Schema addendum v1.10: `project_strength_assessments` | owner approval | **approved 4 Dec** (SHA-256 `9216ce14…de40822d`), migration and model generated (`41ad501`). The table reached the online database on 4 Dec with another session's deployment (`7b3346f`): empty, no screen used it then |
 | X9.2 Scoring engine and parity test | — | built 4 Dec (`346fa76`): 282 parity cases against the source engine at `f73c917`, same marks and same Arabic texts. Final comparison with the source after the owner declares the rules final (expected 7 Dec) |
-| X9.3 Assessment form on the project page | X9.1, X9.2 | built 4 Dec (`f836e0d`), 7 scenario tests. Checked in the browser on the local synthetic database with the data-entry test account: header read from the project file, live score 78.0 matching a hand calculation, save, 375 px wide without side scroll. **Not yet online** (needs the front-end build) |
+| X9.3 Assessment form on the project page | X9.1, X9.2 | built 4 Dec (`f836e0d`), 7 scenario tests. Checked in the browser on the local synthetic database with the data-entry test account: header read from the project file, live score 78.0 matching a hand calculation, save, 375 px wide without side scroll. **Online 4 Dec** (X9.11); 3 assessments stored online on 26 Dec |
 | X9.4 A4 report and appendix | X9.3 | built 4 Dec (`f836e0d`). **Print check 5 Dec** (local synthetic database, Chromium print to PDF, data entry and the read-only guest, Arabic and English): the guest opens the form with every field locked and no save or delete, prints the report and opens the appendix; A4, the appendix link hidden on paper, no national number or mobile, no console error. Three faults found and **fixed 8 Dec** (owner's request): (1) the signatures of a short report fell alone on a second page: rows a little lower and the signatures kept with the "prepared by" line, a full report now fits one A4 sheet, a long one keeps both together on page 2; (2) the appendix printed as a site page on Letter paper: A4, the centre's letterhead, no back button or notice, every part open, boxes not cut, light colours even in the dark theme; (3) the minus sign of an amount moved inside Arabic sentences: `StrengthScoring::display()` isolates each amount on the page while `render()` stays equal to the source engine. Rechecked locally in the same way (guest in the dark theme). **Not checked:** printing on real paper; online (no assessment exists online, creating one writes to real data) |
 | X9.5 List, Excel, data page source | X9.3 | list built 4 Dec (`b7758ce`), 6 scenario tests; columns, row height and header filters added with X9.12. **5 Dec: a source of the data page** (`search_strength`, "Project strength scores", under "Project files and details"; `StrengthSearchDataset`): one row per assessment where the account holds `projects.view`, file where it also holds `reports.export`; every stored answer and amount is a field (filter, sort, group, amounts summed per currency); score, status and net monthly profit are worked out per row as in the list, so they are shown and exported (score and profit as numbers in Excel) but cannot be filtered, sorted or grouped there (the list's status tabs stay for that); also a sheet of "All data"; no national number or mobile. 4 scenario tests (`StrengthSearchSourceScenarioTest`): listing per capability, same score/status/profit as the list, Excel and CSV with filters, refused without `reports.export`, "All data" sheet. **Excel opened by hand locally 5 Dec** (synthetic, 15 assessments, administrator, Arabic 1280 and English 375 without side scroll, no console error): "what I see" and "all" from the data page's download dialog, numbers right, SYP and USD rows, update time in local time. **Deployed 7 Dec (`ab05b38`)**: pull, caches, nothing to migrate, no asset build; on the server the source has its 30 columns, `/ar/explore?ds=search_strength` sends a signed-out visitor to the login (302), both login pages 200, no new server log line. One assessment exists online. **Not yet checked online signed in** (the data page with this source, the Excel, other roles) |
 | X9.6 Move of the Strength assessments | X9.3 | **closed 22 Dec without a move** (owner, 22 Dec): the data in the old Strength tool was test data, so there is nothing to move |
-| X9.7 Tests, deployment, check online | X9.3–X9.6 | todo |
+| X9.7 Tests, deployment, check online | X9.3–X9.6 | done as the administrator 4–7 Dec (`e3a8192`, `ab05b38`). Open: a writer who is not an administrator, a read-only role, an account without the city, printing on paper |
 | X9.8 Old Strength site stopped | owner acceptance | todo |
 | X9.9 Manual project analysis removed from the screens (attention line, scores card, stage need) | owner, 4 Dec | **verified online 4 Dec (`e3a8192`)**: the project page no longer shows the line; the checklist's automatic analysis untouched. Left without a screen: the save path of `state['scores']` in `ApplicationService`, `ProjectScores`, unused lang keys |
 | X9.10 Strength score on "add on a project" and as a pre-funding need of the stage | X9.3 | **verified online 4 Dec**: the item after Checklist opens the form; the stage need covered by tests, seen locally only |
@@ -370,6 +415,8 @@ Full plan: [rebuild-plan-2026-11.md](../planning/rebuild-plan-2026-11.md). User 
 
 ## Desktop parity and design audit (proposed 28 October 2026; **approved by the user the same day**: "يفضل حفظ واحد، نعم أوافق على المقترح. ابدأ" — single save chosen)
 
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
+
 The review and audit were analysis only; implementation started on the approval. Source: [desktop-web-parity-review.md](../planning/desktop-web-parity-review.md) (33 application/person differences, 10 checklist, 8 finance, 4 executive/purchasing/special-case, 3 annex, 10 field) and [design-audit-tasks.md](../planning/design-audit-tasks.md) (D1–D17; screenshots outside the repository under `MicroProjects-TestRuntime/p64-design-audit-shots`). New tasks are numbered after the existing ones; delivered task history is unchanged.
 
 | Task | State | Scope / size |
@@ -386,6 +433,8 @@ Immediate reorders (review §10.1) **delivered 28 October 2026**: `PaperOrder` (
 
 ## Phase 6 — reporting, exports and printing
 
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
+
 | Task | State | Evidence / remaining acceptance |
 |---|---|---|
 | P6.1 Search/statistics | implemented locally for applications; acceptance review open | Started 24 Oct 2026 on the user's instruction "start p6.1"; deliberately independent of Phase 5. [Delivery](p6-1-search-statistics.md). Stage, lifecycle-status and request-date filters on the application list, plus a permitted cross-city statistics page with coverage indicators. Run on MySQL 8.4 through the 100-application sample on 26 Oct: the statistics equal the desktop's own counts (11 cells) and the filter matrix equals the desktop rows ([P6.3](p6-3-report-oracle.md)). Open: money/visit statistics, projects-page filters, staff acceptance |
@@ -393,6 +442,8 @@ Immediate reorders (review §10.1) **delivered 28 October 2026**: `PaperOrder` (
 | P6.3 Report oracle | tool built; 0 unexplained differences on the sample; full-scale run open | 26 Oct 2026. [Delivery](p6-3-report-oracle.md), tool in `tools/report-oracle`. The desktop's own SQL on the restored Latakia and AlWadi sources compared with the web: applications and a filter matrix (boundaries, empty result), statistics, 84 loans × 15 figures, instalments by city/currency/state (523 paid rows), 443 family persons, every row of all 20 other search modes (3,432 rows) 27 loan-filter cases, 21 lookup tables and 409 project state rows. It found and fixed a CSV placeholder bug, a rejected open-ended amount range, an unresolved-link gap (Latakia `person_aidsource` has no declared foreign key; the importer is unchanged) and an export memory risk. Open: run on the full five-city import (P9.3), cities outside the sample, decide whether the importer resolves undeclared source links |
 
 ## Phase 9 — full import from the latest databases (final phase)
+
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
 
 Added 22 October 2026 on the user's instruction; see [plan](../planning/team-execution-plan.md). Until it runs, testing uses a 100-application sample from more than one city.
 
@@ -407,6 +458,8 @@ Added 22 October 2026 on the user's instruction; see [plan](../planning/team-exe
 
 ## Phase 5 — finance, monitoring and daily operations
 
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
+
 Started 21 October 2026 on the user's instruction “start executing phase 5 task p5.1.” Phase 5 depends on Phase 4's stable project interfaces; the P4.4 gate is still open.
 
 | Task | State | Evidence / remaining acceptance |
@@ -417,6 +470,8 @@ Started 21 October 2026 on the user's instruction “start executing phase 5 tas
 | P5.4 Integration review | automated journey passes; acceptance review open | Started 26 Oct 2026 on the user's instruction "start P5.4". [Delivery](p5-4-integration-review.md). `ProjectJourneyTest`: accepted → donor → loan (Financed, visit notices) → opening visit → full repayment (Finished), with retries, stale forms, rejected project, missing grants and a city without a Monitoring account; 5 tests / 70 assertions; full suite 244 tests / 7,737 assertions. A sweep of the 100-application real-data sample found and fixed a 500 on the application page for imported records that reference desktop users; all 400 sample pages now open. SQLite only; MySQL re-run, recipient routing and staff acceptance remain open |
 
 ## Phase 4 — project intake and lifecycle
+
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
 
 Started 19 October 2026 on the user's instruction “start p4.1.” Phase 4 may run beside Phase 3 using synthetic fixtures under the execution plan.
 
@@ -440,6 +495,8 @@ Done requires independent review and acceptance checks; produced artifacts alone
 
 ## Required project-completion question
 
+> **Answered:** the site has been on the hosting (cPanel) since 26 November 2026.
+
 Before deployment, ask the user for the hosting target/provider, production PHP/MySQL capabilities and internet-wide versus office/VPN access. User explicitly requested deferral until the end of the project; do not repeatedly block local work on this question. Carry this item into the application's delivery board and release checklist when created. No scheduled automation created.
 
 Updated 17 October 2026: Phase 1 provisional MariaDB restores completed in the separate planning folder (616 tables, 1,721,699 rows, 10,512 projects; matching table counts). On 17 October the user explicitly approved the existing preservation schema. Its migrations and isolated MySQL 8.4.8 lifecycle/constraint checks now pass. Final operational table definitions and source-value verification remain open; approval is recorded in `../planning/phase-1/schema-approval.md`. See `phase-2-foundation.md` for checked chat/file provenance. Existing `p1-2-*` drafts are not approved schema contracts.
@@ -448,6 +505,8 @@ Delivery policy: commit coherent changes for every task/phase and push them to t
 
 
 ## Phase 2 — local foundation
+
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
 
 The table below records the original completed slice. The user's subsequent unified-login and city-filter revision supersedes its single-source account/navigation behavior; see P2.R1–R4 below. Original passing tests do not certify the requested revision.
 
@@ -479,6 +538,8 @@ Updated after implementation: **P2.R1–R3 are implemented**, and automated/live
 
 ## Unified login and city filters — confirmed revision
 
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
+
 User confirmed administrator-assigned cities, explicit duplicate-account review, the same password for one person across legacy databases, and independent permissions per city, then explicitly approved the [physical schema](../planning/unified-account-city-filter-revision.md). The local runtime now implements the revision using one reviewed synthetic account. No source business data, production credentials or staff grants were changed.
 
 | Task | State | Deliverable / dependency |
@@ -492,6 +553,8 @@ User confirmed administrator-assigned cities, explicit duplicate-account review,
 Verification: [unified-account-revision.md](unified-account-revision.md) records interfaces, safe upgrade, test results, live HTTP evidence, privilege fix and browser limitation. The staff administration web interface stays in P5.3; controlled assignment services exist now. Historical source tables remain in the one database pending the later approved shared operational-domain schema/importer.
 
 ## Phase 3 — shared operational design and import
+
+> **Replaced by the rebuild plan M0–M7 (19 November 2026).** Kept as a record; its open states are not pending work.
 
 Started on the user's instruction on 17 October 2026; continued through 18 October. See [start record](phase-3-start.md), [schema approval](../planning/phase-3/schema-approval.md) and [importer delivery/operation](phase-3-importer.md). Approved core migrations, staged importer and independent core reconciler are implemented and tested on invented isolated data. No full private-data import, live FTP access or complete five-city rehearsal is claimed. The user then approved sharing only whole identical tables; implementation and operation are recorded in [sharing delivery](phase-3-sharing.md).
 
@@ -520,33 +583,30 @@ Plan approved by the user: a field-panel pivot («تحليل») as a tab in each
 
 | Task | State |
 |---|---|
-| M1 shared pivot workbench, `/analyze` | built; local tests pass; not deployed |
-| M2 «القروض والأقساط»: one menu item; tabs loans, instalments, analyze; `search_loans` leaves the data page list; a number opens that section's list | built; local tests pass; checked locally on a synthetic database as administrator (Arabic 1440px; English 375px on the analyze tab; refused role by test only); not deployed; waiting for the user's look |
+| M1 shared pivot workbench, `/analyze` | **online 22 Dec** (`8da262a`) |
+| M2 «القروض والأقساط»: one menu item; tabs loans, instalments, analyze; `search_loans` leaves the data page list; a number opens that section's list | built; local tests pass; checked locally on a synthetic database as administrator (Arabic 1440px; English 375px on the analyze tab; refused role by test only); **online 22 Dec** (`8da262a`) |
 | M3 analyze tab in projects, visits, people; central entry replaces the quick summary | replaced by W4 |
-| W4 «البحث الذكي» (owner, 21 Dec 2026): menu «البيانات» renamed; one head shared by `/analyze` (جدول / رسم, PivotWorkbench) and `/explore` (سجلات, ExplorePage): source once, one box read by the ask parser into chips, «+ فلتر», cities, view switch, one download; «المحفوظة» (presets, 15 axes, finance views, own and shared saved views) and «حفظ» (save, update, rename, share, default, delete, «أضف إلى مكتبي»); `/analyze?view=ID` opens the view; the finance analysis tab, the quick summary and `/statistics` redirect to it; «تحليل» buttons on loans, instalments, families, people, Kobo visits and the visit schedule; the report editor takes median and recorded / not recorded values | built; local tests pass; not checked in a browser; not deployed |
-| M4 ready reports per section | built 22 Dec: a «تقارير جاهزة» tab in requests, people, finance and visits (`/ready/{section}`, `App\Support\ReadyReports`) listing the ready views of «البحث الذكي» (new ones for the two visit sources), only the sources the account reads. Checked locally on synthetic data (roles, AR, 375px for the tab pages); not deployed |
-| R1 report basket (owner approved «نعم، ابنِ السلة», 21 Dec 2026): «+ إلى التقرير» on the analysis and data pages adds the result without leaving (short confirmation, «تقريري: N»); `/reports/mine` (MyReport) orders (drag, ▲▼), table / chart / numbers, one-line comment, remove, title, PDF / Word / PowerPoint; the basket is an ordinary saved report (`template_key` basket, ReportStore rules, no schema change); «المحرر الكامل» opens it. No templates or automatic sentences | built; `tests/Feature/ReportBasketTest.php` and the touched add-to-report tests run locally; not checked in a browser; not deployed |
+| W4 «البحث الذكي» (owner, 21 Dec 2026): menu «البيانات» renamed; one head shared by `/analyze` (جدول / رسم, PivotWorkbench) and `/explore` (سجلات, ExplorePage): source once, one box read by the ask parser into chips, «+ فلتر», cities, view switch, one download; «المحفوظة» (presets, 15 axes, finance views, own and shared saved views) and «حفظ» (save, update, rename, share, default, delete, «أضف إلى مكتبي»); `/analyze?view=ID` opens the view; the finance analysis tab, the quick summary and `/statistics` redirect to it; «تحليل» buttons on loans, instalments, families, people, Kobo visits and the visit schedule; the report editor takes median and recorded / not recorded values | **online 22 Dec** (`8da262a`), grouped under «التقارير» by W5; browser check of 22 Dec below |
+| M4 ready reports per section | built 22 Dec: a «تقارير جاهزة» tab in requests, people, finance and visits (`/ready/{section}`, `App\Support\ReadyReports`) listing the ready views of «البحث الذكي» (new ones for the two visit sources), only the sources the account reads. Checked locally on synthetic data (roles, AR, 375px for the tab pages). **Online 23 Dec** (`1643707`): all 43 ready reports open with the owner's account |
+| R1 report basket (owner approved «نعم، ابنِ السلة», 21 Dec 2026): «+ إلى التقرير» on the analysis and data pages adds the result without leaving (short confirmation, «تقريري: N»); `/reports/mine` (MyReport) orders (drag, ▲▼), table / chart / numbers, one-line comment, remove, title, PDF / Word / PowerPoint; the basket is an ordinary saved report (`template_key` basket, ReportStore rules, no schema change); «المحرر الكامل» opens it. No templates or automatic sentences | built; `tests/Feature/ReportBasketTest.php` and the touched add-to-report tests run locally. **Online 22 Dec** (`8da262a`); title kept after reload, print, Word and PowerPoint checked online 23 Dec. Not checked online: the texts of the full editor |
 
 Known limits of M1: no quarter grouping and no number bands in the panel; filters are lost on reload; a saved multi-value analysis opened in the old quick summary keeps only its first row and value (goes away with M3).
 
 W4 notes: the menu item still opens the records (`/explore`, the projects list staff use daily); the box searches on Enter (no longer while typing); the «how is this calculated» panel stays on the records only; the ReportSummary component remains in code (no route) until its tests are retired.
-22 December 2026, browser check of X16 (W4, R1, M4) on synthetic data: ten roles on the analysis, data and report pages (AR and EN, desktop and 375px), the basket per role, Excel/CSV/Word/PowerPoint/print downloads. Found and fixed: with Livewire 4, `wire:model.blur` no longer sends a request, so the basket title and the report editor's name, years and texts were not saved on leaving the field (now `wire:model.live.blur`). Open: a chart of two measures on very different scales (loan count beside loan amount) makes the small one invisible. Not deployed; signed-in pages not checked online.
+22 December 2026, browser check of X16 (W4, R1, M4) on synthetic data: ten roles on the analysis, data and report pages (AR and EN, desktop and 375px), the basket per role, Excel/CSV/Word/PowerPoint/print downloads. Found and fixed: with Livewire 4, `wire:model.blur` no longer sends a request, so the basket title and the report editor's name, years and texts were not saved on leaving the field (now `wire:model.live.blur`). Open: a chart of two measures on very different scales (loan count beside loan amount) makes the small one invisible. Online 22–23 Dec; checked signed in with the owner's account only.
 
 ## Profession meetings statistics on the shared bar (owner, 21 December 2026)
 
 - Karam's `profession-survey-ux` merged into `rebuild`. The list page no longer repeats the statistics button (it stays in the sidebar).
 - The statistics page uses the shared list bar (cities menu, filters drawer with years, professions and meeting dates, chips, clear), the shared back button, and «لقاءات» as the one Arabic word. Left out on this page by the owner's choice: columns, row height and «اسأل»; there is no list to search.
-- Checked locally on synthetic data: desktop dark, phone and tablet, Arabic and English; meeting scenarios pass.
+- Checked locally on synthetic data: desktop dark, phone and tablet, Arabic and English; meeting scenarios pass. **Online 21 Dec** (`c764471`), checked signed in.
+
 ## Requests list and filling from an ID image — 21 December 2026
 
 Owner request. Sidebar "كل الطلبات" opens the data page's projects source (stage tabs = the application path) with a "new request" button. "Fill from the ID image" on the new/edit person form, the application's beneficiary and each family row: the values are reviewed before they go into the fields; the image is attached on save (to the person, or to the project for an application). Tests: `tests/Feature/RequestsAndIdFillScenarioTest.php` and the related scenario files pass locally; checked in the browser at desktop and phone width, Arabic, with the Tesseract engine and an invented image.
 
-Follow-up, same day (owner): "كل الطلبات" is no longer the whole data page. The requests and people sections carry their own data sources as tabs (`App\Support\Sections`, `explore.index?s=requests|people`), with the source list hidden there; the general data page is unchanged for now (first step towards retiring it). "طلب جديد" left the sidebar (still on the requests list, My desk and the phone's bottom bar). An identity document can be read from several images (front and back). Known limit: Tesseract reads real card photos poorly (tried on the server with up-scaling and grey-scale, no dependable gain).
+Follow-up, same day (owner): "كل الطلبات" is no longer the whole data page. The requests and people sections carry their own data sources as tabs (`App\Support\Sections`, `explore.index?s=requests|people`), with the source list hidden there; the general data page is unchanged for now (first step towards retiring it). "طلب جديد" left the sidebar (still on the requests list, My desk and the phone's bottom bar). An identity document can be read from several images (front and back). Known limit: Tesseract reads real card photos poorly (tried on the server with up-scaling and grey-scale, no dependable gain). **Online 21 Dec** (`89571c6`, `2d458e3`); signed-in pages were not checked in those deployments.
 
 ### W5 — Reports consolidation (owner, 21 December 2026)
 
-Owner decision: «سميه التقارير وابني». The Reports sidebar now groups analysis (tables/charts and saved analyses) and report documents. Record lists remain inside their section tabs; the general data entry is hidden. Integrated the section-source work and the newer meetings/identity changes. Local verification in progress; not deployed. Remaining: confirm loan outstanding totals, browser/role/phone checks, then push and online verification.
-
-## X17: one result, one screen (requested 23 December 2026)
-
-Status: proposal, waiting for the owner's approval; nothing in the product has changed. Findings on the current screens, an interactive mockup with invented data, the decisions needed and the stages are in `docs/planning/x17-one-result/README.md`.
+Owner decision: «سميه التقارير وابني». The Reports sidebar now groups analysis (tables/charts and saved analyses) and report documents. Record lists remain inside their section tabs; the general data entry is hidden. Integrated the section-source work and the newer meetings/identity changes. **Online 22 Dec** (`8da262a`), full suite green before it. Remaining: confirm the loan outstanding totals, and other roles online.

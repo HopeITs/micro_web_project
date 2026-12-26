@@ -1,6 +1,6 @@
 # X17: one result, one screen (proposal, 23 December 2026)
 
-Status: **proposal, waiting for the owner's approval. Nothing in the product has changed.**
+Status: **proposal for study (owner, 26 December 2026): not approved and not scheduled.** Of this document only the rules for follow-up steps were approved; they are online since 23 December.
 
 Requested by the owner on 23 December 2026: the team finds "My desk", the reports page, the search and filter pages and the sidebar complicated; the desktop program showed everything simply. Propose screens and a way of working that let each user reach all information and build reports and statistics without a programmer.
 

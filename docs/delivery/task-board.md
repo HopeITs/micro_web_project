@@ -546,3 +546,7 @@ Follow-up, same day (owner): "كل الطلبات" is no longer the whole data p
 ### W5 — Reports consolidation (owner, 21 December 2026)
 
 Owner decision: «سميه التقارير وابني». The Reports sidebar now groups analysis (tables/charts and saved analyses) and report documents. Record lists remain inside their section tabs; the general data entry is hidden. Integrated the section-source work and the newer meetings/identity changes. Local verification in progress; not deployed. Remaining: confirm loan outstanding totals, browser/role/phone checks, then push and online verification.
+
+## X17: one result, one screen (requested 23 December 2026)
+
+Status: proposal, waiting for the owner's approval; nothing in the product has changed. Findings on the current screens, an interactive mockup with invented data, the decisions needed and the stages are in `docs/planning/x17-one-result/README.md`.

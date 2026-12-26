@@ -1,0 +1,118 @@
+# X17: one result, one screen (proposal, 23 December 2026)
+
+Status: **proposal, waiting for the owner's approval. Nothing in the product has changed.**
+
+Requested by the owner on 23 December 2026: the team finds "My desk", the reports page, the search and filter pages and the sidebar complicated; the desktop program showed everything simply. Propose screens and a way of working that let each user reach all information and build reports and statistics without a programmer.
+
+## Mockup
+
+`mockup.html` with `mockup.css`, `data.js`, `follow.js`, `app.js`. All names and numbers are invented (fixed seed). `node build.mjs <output.html>` writes one self-contained file.
+
+## What was found on the current site
+
+Measured as administrator at 1440×900 on synthetic data: 32 sidebar items; "All requests" shows 77 controls and its first row starts at 556 px.
+
+AI agents acting as staff tried 11 tasks (finance, data entry, manager, monitoring): 3 completed. They are not staff, so the numbers show direction only. Faults worth fixing whatever is decided:
+
+- The global search listed another person's actions first, and Enter opened the wrong file.
+- A question in plain words was silently answered with a different question.
+- The report element "funding per year" gave wrong or empty output, and this was exported to Word.
+- "Funded" gave 90 or 110 on the same data, depending on the screen.
+- Going back after opening a number lost the report.
+
+## The idea
+
+1. One screen for all records: "I want to see" (the desktop's "Search By"), a few conditions, "+ another condition", ranges and "all except".
+2. The title is a sentence made of the conditions; each part can be changed or removed there.
+3. List and statistics are two looks at the same conditions. Every number and every bar opens its own list.
+4. "Add to report" collects results in one document.
+5. "Today" is a home page by role. The sidebar: see the second version below.
+6. One search box shows what it understood, the number of results, and the words it did not understand.
+
+## Second version (owner feedback, 23 December 2026)
+
+The owner liked the shorter menu but found it cut too much: some things were hidden, permissions were mixed inside one door, and the ordered follow-up path (X13, from the Gabi project) was no longer visible. Changes:
+
+- Sidebar: five daily items always visible (Today, Project follow-up, Agenda, Plan and monthly report, Reports), then six groups by kind of work: Requests and families, Finance, Legal, Logistics, Monitoring, Administration. 28 items for the administrator, against 32 today.
+- Each item carries one permission, taken from `AccessRoles`, and shows only to its holders; "view only" is written beside items the role cannot change. The first version wrongly showed instalments to logistics, data entry and monitoring.
+- Merged only: the two visits items, meetings with their statistics, "add on a project" inside "New", notices in the bell. The old task board has no item (owner, 23 December 2026: no longer wanted).
+- Project follow-up is a full screen again: the 29 steps in their order and three phases, the role of each step, and the number of files standing at each step. A role ticks only its own steps. The same path is inside each project file.
+- Suggestions drawn: files waiting for my step, where the files stand, pinned items. Not drawn: preview as another account, last opened files.
+- In the mockup, quote and handover are given to logistics (plan of 14 December); the site leaves these two steps, and "told of the decision", without a role.
+
+## Follow-up steps: done only with their record (owner, 23 December 2026)
+
+The owner decided: the old task board goes; its done tasks are carried into the new follow-up path as done; a step may be marked done only when the thing it stands for is filled in (the first committee, for example, in the Checklist), and pressing a step opens that part.
+
+State of the code on `rebuild` when this was decided (before the change deployed the same day, `de5c1cf`):
+
+- The path already reads each step from its record (`FollowPath::proofs`), and the agenda already refuses "done" without the record and shows the small form (`ActivityProof`).
+- The follow-up page does not: `FollowBoardPage::toggle` calls `FollowPath::set`, which writes a manual "done" with no check of the record and opens nothing. This is the gap to close, by using the agenda's window there.
+- `follow:seed-from-old` carries the old ticks, but links only 9 steps. No run of it is recorded in the deploy log; in the local copy of the real data `project_follow_steps` is empty. Online state not checked.
+
+Counts in the local copy (3 December 2026 data, read only), for the 15 steps that have an old task of the same meaning (the 9 linked, plus M1, M2, M3, MFinal, M5, "Story in English" and "Published on the website"): 22,210 done tasks on 3,256 projects. 13,274 already have their record; 8,936 do not, of which 2,912 are signed contracts, 3,015 English stories and 2,480 website publications. They would be carried as done with the source "old task board", so nobody is asked to fill them again.
+
+Without a step in the new path: photographs and videos, purchases tasks, map location, French story, story checking, clearance. Their data stays in `project_tasks`.
+
+Since then, on the site (reported by the session that did it; deploy log of 23 December 2026): "done" without a record is refused on the page and in `FollowPath::set()`, pressing a step opens its record window or its page, the English story and the publication are read from the hcsyria website, the old board is hidden, and its ticks are carried over (16,720 steps with the source "seeded"). Only the lawyer check has no record and is marked by hand.
+
+### Two further rules (owner, 23 December 2026)
+
+1. A step becomes done only when its record is really complete, not at the first partial entry.
+2. When the record is complete, preferably ask whether to mark the step done.
+
+In the mockup: a partial record is saved and the step stays open with "◐" and the list of what is missing; a complete record brings the question "mark it done?"; "not yet" keeps the record and leaves the step open with "؟". The responsible volunteer and the decision are not asked about: choosing them is the record. The two website steps cannot be marked by hand.
+
+Decided by the owner (23 December 2026): when nobody answers the question, the step stays waiting for confirmation, as in the mockup. What completes each record was approved the same day (passed on by the session that builds it on the site; its words there: «فحص الخبرة اترك النتيجة اختيارية والباقي موافق نفذ»):
+
+| Step | Complete when it has |
+|---|---|
+| Church opinion | the text |
+| Key people | at least one person, with name and opinion |
+| Shop visit, home visit | date and first visitor |
+| Skills test | date, examiner, accompanying visitor; the result is optional |
+| First and second committee | date |
+| Told of the decision | date and who told them |
+| Checklist print | printed from the system |
+| Management course | date, trainer, place |
+| Price quote | supplier, date, at least one item with its price |
+| Contract | signing date |
+| Disbursement order | request number and date |
+| Legal papers scan | «سند أمانة» and «عقود وموافقات» |
+| Financial papers scan | «فاتورة» |
+| Handover protocol | receipt date and the «بروتوكول التسليم» attachment |
+| Hold | the «حجز» attachment |
+| Opening visit, M1, M2, M3, MFinal, M5 | the saved visit form |
+| Arabic story | sent to the website |
+
+Steps already done before this rule stay done, even when their old record is partial. The other session is building both rules on the current site.
+
+## Checked in the mockup
+
+- Second tester: 10 of 11 tasks completed, one partial (bars of a compared chart opened a wider list). Fixed afterwards; the tester did not repeat the task.
+- After the fix, 9,758 chart bars and table numbers were compared with the lists behind them: no difference.
+- Second version: six roles at 1440 and 375 px, every menu item, phase and tab opened, no script errors, no instalment figures for roles without finance; 11,426 chart bars and table numbers equal their lists. The testers did not repeat their tasks on it.
+- No sideways page scroll at 375, 768, 1024, 1280, 1366 and 1440 px, no script errors. The project table itself still scrolls about 80 px inside its frame at 1024 and 1280, and more at 768.
+
+## Not checked
+
+- Real staff have not tried it.
+- Speed of live counts on the real data.
+- Excel, Word, PowerPoint and PDF are only simulated; data entry screens are not redesigned; English is not in the mockup.
+- 5 of the record types are in the mockup; the others appear as names only.
+
+## Decisions needed from the owner
+
+1. Column filters open from the column name, in place of the always visible row (changes the list standard of 4 December 2026).
+2. One meaning of "funded" everywhere: every project that received a loan, running or finished, counted by funding year.
+3. The six groups of the sidebar and their names (second version below).
+4. Who sees loan amounts. By the code, `ProjectsDataset` needs only `projects.view` and holds the loan amount and the overdue count, while the instalments list needs `finance.view`. The mockup shows the loan amount to everyone who sees projects, and hides paid, left and overdue from those without `finance.view`. Not confirmed on the screens of the site.
+
+## Stages, if approved
+
+1. Sidebar and "Today", with the count of files at each step on the follow-up page.
+2. List and statistics screen for projects and money, beside the current screens until accepted.
+3. Other record types and the single search box.
+4. Report document; then removal of the old screens after the owner's approval.
+
+To keep in mind when building: the conditions belong in the page address so that a result can be shared and "back" works; permissions, city scope and exports stay on the existing data engine. No new tables are expected so far; any schema change needs its own approval.

@@ -109,7 +109,7 @@ The owner could not decide on the remaining screens because the mockup only name
 
 Ten suggestions for searching, **all ten approved by the owner on 28 December 2026** ("أعتمد العشرة كلها"): press a value in a cell to show only it or hide it; an empty result names the condition that emptied it; ready periods beside dates; last conditions offered on return; files opened lately; screens and new record types in the one search box; next and previous inside a file; one action on several rows with undo; a calendar with the same conditions; links from a project file to its rows in the other screens.
 
-The approval covers the two that are wider than the site today: acting on several rows at once (the site has it only for restored items), and hiding a value from the cell. When built, an action on several rows must check the permission and the state of every row, apply the same record rules as a single action, and log each change. The approval is for these ten helpers; the four decisions below and the start of building are still open.
+The approval covers the two that are wider than the site today: acting on several rows at once (the site has it only for restored items), and hiding a value from the cell. When built, an action on several rows must check the permission and the state of every row, apply the same record rules as a single action, and log each change. The approval is for these ten helpers; the decisions below are separate.
 
 ## Checked in the mockup
 
@@ -127,12 +127,19 @@ The approval covers the two that are wider than the site today: acting on severa
 - Excel, Word, PowerPoint and PDF are only simulated; data entry screens are not redesigned; English is not in the mockup.
 - The rest of the screens use invented rows; amounts, places and names there are examples. The map is a sketch, and printing, uploading and the national number check are simulated.
 
-## Decisions needed from the owner
+## Decisions of the owner
 
-1. Column filters open from the column name, in place of the always visible row (changes the list standard of 4 December 2026).
-2. One meaning of "funded" everywhere: every project that received a loan, running or finished, counted by funding year.
-3. The six groups of the sidebar and their names (second version below).
-4. Who sees loan amounts. By the code, `ProjectsDataset` needs only `projects.view` and holds the loan amount and the overdue count, while the instalments list needs `finance.view`. The mockup shows the loan amount to everyone who sees projects, and hides paid, left and overdue from those without `finance.view`. Not confirmed on the screens of the site.
+Answered on 28 December 2026:
+
+1. **"Funded" (الممولة)** means every project that received money, whatever its state now: funded, finished, cancelled or closed (on the site these last three come only after funding), counted by funding year. The state "funded" alone is one press under the title, a choice in the state filter, or the words "حالة ممول فقط" in the search box. A short explanation shows under the title until the person dismisses it. Applies to search, reports and "Today".
+2. The six groups of the sidebar and their names: approved.
+3. Amounts: approved ("نعم مالية ومدير"). The loan amount for everyone who sees projects; paid, left and overdue only for finance and the manager.
+4. The comfortable / compact rows button is removed. One row height (44 px, text at least 14.4 px, long text on two lines, the list never wider than 1,240 px).
+
+Still open:
+
+5. Column filters open from the column name, in place of the always visible row (changes the list standard of 4 December 2026). The owner did not understand the question; explained again with a drawing.
+6. The start of building on the site.
 
 ## Stages, if approved
 

@@ -544,4 +544,4 @@ Owner decision: «سميه التقارير وابني». The Reports sidebar no
 
 ## X17: one result, one screen (requested 23 December 2026)
 
-Status: proposal; nothing in the product has changed. The ten search and filter helpers were approved by the owner on 28 December 2026; the other decisions and the start of building are still open. Findings on the current screens, an interactive mockup with invented data, the decisions needed and the stages are in `docs/planning/x17-one-result/README.md`.
+Status: proposal; nothing in the product has changed. The ten search and filter helpers were approved by the owner on 28 December 2026; the meaning of "funded", the sidebar groups, who sees amounts and one row height were decided the same day. Column filters and the start of building are still open. Findings on the current screens, an interactive mockup with invented data, the decisions needed and the stages are in `docs/planning/x17-one-result/README.md`.

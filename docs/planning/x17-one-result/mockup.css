@@ -122,7 +122,7 @@ dialog{border:0;padding:0;background:var(--surface);color:var(--ink);box-shadow:
 @media(prefers-reduced-motion:no-preference){.br i{transition:width .35s cubic-bezier(.22,1,.36,1)}#panel[open]{animation:in .22s ease-out}@keyframes in{from{transform:translateX(-24px);opacity:0}}}
 .rng{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;padding:.2rem 0 .5rem}.rng .sel{padding:.2rem .4rem;font-size:.9rem}
 .within{width:220px;min-height:38px}.sortm{width:auto;min-height:38px}@media(min-width:761px){.sortm{display:none}}
-.dense td{padding-block:.2rem}.wide4{margin-bottom:1.25rem}.wide4 .figs{grid-template-columns:repeat(4,minmax(0,1fr))}.wide4 .fig{border-bottom:0;border-inline-end:1px solid var(--line)}.wide4 .fig:last-child{border:0}.fig b{font-size:1.7rem}
+.wide4{margin-bottom:1.25rem}.wide4 .figs{grid-template-columns:repeat(4,minmax(0,1fr))}.wide4 .fig{border-bottom:0;border-inline-end:1px solid var(--line)}.wide4 .fig:last-child{border:0}.fig b{font-size:1.7rem}
 .opt.zero{opacity:1;color:var(--muted)}
 @media(pointer:coarse){.opt,.btn.s,.x,.seg{min-height:44px}.x{min-width:40px}}
 .cards td[data-f=name]{position:sticky;inset-inline-start:0;background:inherit}.cards tbody tr{background:var(--surface)}
@@ -209,3 +209,10 @@ td.selc label{display:grid;place-items:center;min-height:36px;margin:-.4rem 0;cu
 .ev{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
 @media(max-width:760px){.cards.own td:nth-child(n){grid-column:auto;font-weight:400;order:0;position:static}.cards.own td:nth-child(n)::before{content:attr(data-l) ": "}.cards.own td.m:nth-child(n){order:-3;grid-column:1/-1;font-weight:700}.cards.own td.m::before,.cards.own td[data-f=city]::before,.cards.own td[data-f=st]::before,.cards.own td[data-f=act]::before{content:""!important}.cards.own td[data-f=no]{display:block}.cards.own td[data-f=act]:nth-child(n){grid-column:1/-1}.cards.own td[data-f=act]:empty,.cards.own td.selc:nth-child(n){display:none}
 .look button{padding-inline:.7rem;white-space:nowrap;font-size:.92rem}.look{max-width:100%}}
+
+/* one row height for every list: 44px, text never under 14.4px, long text on two lines, and no line stretched beyond easy reading */
+@media(min-width:761px){.cards{font-size:.94rem}.cards td{height:44px;padding-block:.35rem;padding-inline:.7rem;line-height:1.45}.cards th button,.cards th.s{padding-inline:.7rem}.cards td.m,.cards td[data-f=name]{white-space:normal;min-width:9.5em;max-width:22em}.cards tbody tr.go:hover{background:var(--surface-3)}.cards tbody tr.go:hover td[data-f=act]{background:var(--surface-3)}.xp.wide{max-width:1240px}}
+@media(min-width:761px) and (max-width:1420px){.cards{font-size:.9rem}.cards td,.cards th button,.cards th.s{padding-inline:.42rem}}
+@media(min-width:761px) and (max-width:1500px){.cards td{white-space:normal}.cards th button,.cards th.s{white-space:normal;line-height:1.3}.cards td[data-f=id],.cards td[data-f=act],.cards td[data-f=no],.cards td.n{white-space:nowrap}.cards td.m,.cards td[data-f=name]{min-width:7.5em}}
+@media(min-width:761px) and (max-width:1300px){.cards td,.cards th button,.cards th.s{padding-inline:.3rem}}
+.again .link{margin-inline-start:.7rem}

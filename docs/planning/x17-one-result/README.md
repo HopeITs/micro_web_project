@@ -100,6 +100,17 @@ Reports could only be started from a ready question, and "New report" opened an 
 
 The live site has neither change.
 
+## Sixth version: every screen, and easier searching (28 December 2026)
+
+The owner could not decide on the remaining screens because the mockup only named them. Every menu item now opens a working screen, with the fields, states and words read from the site (`lang/ar` and the Livewire lists); rows are invented (`more.js`, `screens.js`).
+
+- Sixteen lists use the one list engine: agenda, Checklist, strength, attachments, executive files, lawyer queue, logistics queue, purchases, restored items, special cases, profession meetings, complaints, funding tranches, waivers, accounts, audit log. The next action is a button at the end of the row; roles that may only read have no buttons.
+- Screens of their own: monthly plan and report, official papers (pick a project, see what its stage needs), map, national number check, lookups.
+
+Ten suggestions for searching, waiting for the owner's yes or no on each: press a value in a cell to show only it or hide it; an empty result names the condition that emptied it; ready periods beside dates; last conditions offered on return; files opened lately; screens and new record types in the one search box; next and previous inside a file; one action on several rows with undo; a calendar with the same conditions; links from a project file to its rows in the other screens.
+
+Two of the actions are wider than the site today and need a decision before building: acting on several rows at once (the site has it only for restored items), and hiding a value from the cell.
+
 ## Checked in the mockup
 
 - Second tester: 10 of 11 tasks completed, one partial (bars of a compared chart opened a wider list). Fixed afterwards; the tester did not repeat the task.
@@ -107,12 +118,14 @@ The live site has neither change.
 - Second version: six roles at 1440 and 375 px, every menu item, phase and tab opened, no script errors, no instalment figures for roles without finance; 11,426 chart bars and table numbers equal their lists. The testers did not repeat their tasks on it.
 - No sideways page scroll at 375, 768, 1024, 1280, 1366 and 1440 px, no script errors. The project table itself still scrolls about 80 px inside its frame at 1024 and 1280, and more at 768.
 
+- Sixth version: six roles, every menu item, list and statistics, at 1440 and 375 px: no errors, no instalment figures without finance. 19,000 chart bars and table numbers equal their lists; "show only" plus "hide" equals the whole for 494 values; 18 calendar months, 219 plan and report numbers and 2,005 links from files equal their lists. Forms refuse missing data; undo restores the rows. A tick on a row also opened its file: found and fixed.
+
 ## Not checked
 
 - Real staff have not tried it.
 - Speed of live counts on the real data.
 - Excel, Word, PowerPoint and PDF are only simulated; data entry screens are not redesigned; English is not in the mockup.
-- 5 of the record types are in the mockup; the others appear as names only.
+- The rest of the screens use invented rows; amounts, places and names there are examples. The map is a sketch, and printing, uploading and the national number check are simulated.
 
 ## Decisions needed from the owner
 

@@ -107,9 +107,9 @@ The owner could not decide on the remaining screens because the mockup only name
 - Sixteen lists use the one list engine: agenda, Checklist, strength, attachments, executive files, lawyer queue, logistics queue, purchases, restored items, special cases, profession meetings, complaints, funding tranches, waivers, accounts, audit log. The next action is a button at the end of the row; roles that may only read have no buttons.
 - Screens of their own: monthly plan and report, official papers (pick a project, see what its stage needs), map, national number check, lookups.
 
-Ten suggestions for searching, waiting for the owner's yes or no on each: press a value in a cell to show only it or hide it; an empty result names the condition that emptied it; ready periods beside dates; last conditions offered on return; files opened lately; screens and new record types in the one search box; next and previous inside a file; one action on several rows with undo; a calendar with the same conditions; links from a project file to its rows in the other screens.
+Ten suggestions for searching, **all ten approved by the owner on 28 December 2026** ("أعتمد العشرة كلها"): press a value in a cell to show only it or hide it; an empty result names the condition that emptied it; ready periods beside dates; last conditions offered on return; files opened lately; screens and new record types in the one search box; next and previous inside a file; one action on several rows with undo; a calendar with the same conditions; links from a project file to its rows in the other screens.
 
-Two of the actions are wider than the site today and need a decision before building: acting on several rows at once (the site has it only for restored items), and hiding a value from the cell.
+The approval covers the two that are wider than the site today: acting on several rows at once (the site has it only for restored items), and hiding a value from the cell. When built, an action on several rows must check the permission and the state of every row, apply the same record rules as a single action, and log each change. The approval is for these ten helpers; the four decisions below and the start of building are still open.
 
 ## Checked in the mockup
 

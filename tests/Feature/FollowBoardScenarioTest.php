@@ -62,10 +62,10 @@ class FollowBoardScenarioTest extends TestCase
         $this->get('/ar/follow')->assertOk()->assertSee(__('follow.board.title'))->assertSeeLivewire(FollowBoardPage::class);
         $this->get('/ar')->assertSeeHtml('/ar/follow"');
 
-        // A volunteer opens on their own files; the study steps are the columns and the next step is marked.
+        // A volunteer opens on their own steps, one button per file; in all files the study steps are the columns and the next step is marked.
         $church = $this->step('رأي الطائفة');
-        $page = Livewire::test(FollowBoardPage::class)->assertSet('tab', 'mine')->assertSeeHtml('data-file="'.$mine.'"')
-            ->assertSeeHtml('data-step="'.$church.'" data-mark="next"');
+        $page = Livewire::test(FollowBoardPage::class)->assertSet('tab', 'mine')->assertSeeHtml('data-group="'.$church.'"')->assertSeeHtml('data-file="'.$mine.'"')->assertSee(__('follow.board.act.fill'))
+            ->call('selectTab', 'team')->assertSeeHtml('data-step="'.$church.'" data-mark="next"');
 
         // Pressing the step opens the small form of its record and stores nothing; an empty form is refused; over the saved record the same window asks whether the step is done.
         $this->church($mine);
@@ -133,7 +133,8 @@ class FollowBoardScenarioTest extends TestCase
     {
         $file = $this->project('Accepted', 0, now()->subDays(1)->toDateString());
         $this->actingAs($this->account('role.administrator'));
-        $page = Livewire::test(FollowBoardPage::class)->call('selectPhase', 'accepted');
+        // The file still stands at the first study step: it is among the files of other phases.
+        $page = Livewire::test(FollowBoardPage::class)->call('selectPhase', 'accepted')->call('showOthers', true);
 
         // A record with its own page: the window says it is missing and links to the page, in both languages.
         $quote = $this->step('عرض السعر');
@@ -165,7 +166,7 @@ class FollowBoardScenarioTest extends TestCase
             ->assertSee(__('follow.proof.no_right'))->assertDontSeeHtml('data-proof-save');
     }
 
-    public function test_the_manager_sees_the_team_with_a_tile_per_volunteer_and_the_tabs(): void
+    public function test_the_manager_sees_all_files_with_the_volunteers_and_the_conditions(): void
     {
         $volunteer = $this->account('role.data-entry');
         $study = $this->project('Under Review', 0, now()->subDays(2)->toDateString());
@@ -182,8 +183,8 @@ class FollowBoardScenarioTest extends TestCase
         foreach ([$study, $stuck, $rejected, $accepted] as $id) {
             $this->assertContains($id, $ids);
         }
-        $this->assertSame([$stuck], array_column(array_filter($board->inTab($files, 'stuck', $manager->id), fn ($r) => in_array($r['id'], [$study, $stuck, $rejected], true)), 'id'));
-        $this->assertContains($rejected, array_column($board->inTab($files, 'rejected', $manager->id), 'id'));
+        $this->assertSame([$stuck], array_column(array_filter($board->inTab($files, 'stuck'), fn ($r) => in_array($r['id'], [$study, $stuck, $rejected], true)), 'id'));
+        $this->assertContains($rejected, array_column($board->inTab($files, 'rejected'), 'id'));
         $this->assertTrue($files[0]['urgent'], 'a rejection waiting for its message comes first');
         // An old rejection nobody works on stays out; with a responsible volunteer it comes back.
         $old = $this->project('Rejected', 4, now()->subDays(FollowBoard::RECENT_DAYS + 30)->toDateString());
@@ -195,11 +196,11 @@ class FollowBoardScenarioTest extends TestCase
         $page = Livewire::test(FollowBoardPage::class)->assertSet('tab', 'team')
             ->assertSeeHtml('data-volunteer="'.$volunteer->id.'"')->assertSeeHtml('data-volunteer="0"')->assertSee($volunteer->username)
             ->set('state', ['Accepted'])->assertSeeHtml('data-file="'.$accepted.'"')->set('state', []);
-        // The volunteer's tile shows only their files.
-        $page->call('pickVolunteer', (string) $volunteer->id)->assertSeeHtml('data-file="'.$study.'"')->assertDontSeeHtml('data-file="'.$accepted.'"');
-        $page->call('selectTab', 'rejected')->assertSeeHtml('data-file="'.$rejected.'"')->assertDontSeeHtml('data-file="'.$study.'"')->assertSee(__('follow.desk.urgent'));
+        // Choosing the volunteer shows only their files, with a chip to take it back.
+        $page->call('togglePick', 'responsible', (string) $volunteer->id)->assertSeeHtml('data-chip="responsible-'.$volunteer->id.'"')->assertSeeHtml('data-file="'.$study.'"')->assertDontSeeHtml('data-file="'.$accepted.'"');
+        $page->call('selectTab', 'rejected')->assertSeeHtml('data-file="'.$rejected.'"')->assertDontSeeHtml('data-file="'.$study.'"')->assertSee(__('follow.board.told_tag'))->assertSeeHtml('data-chip="tab"');
         // The phase buttons change the columns: the accepted file shows its price quote step.
-        Livewire::test(FollowBoardPage::class)->call('selectPhase', 'accepted')->assertSeeHtml('data-step="'.$this->step('عرض السعر').'"');
+        Livewire::test(FollowBoardPage::class)->call('selectPhase', 'accepted')->call('showOthers', true)->assertSeeHtml('data-step="'.$this->step('عرض السعر').'"');
 
         // The Excel file holds the team's files with a column per step.
         $page = Livewire::test(FollowBoardPage::class)->call('exportTable', 'xlsx');

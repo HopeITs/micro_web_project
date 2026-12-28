@@ -117,6 +117,7 @@ final class FollowBoard
                 ->groupBy('project_id')->selectRaw('project_id, MAX(done_on) as last_on')->pluck('last_on', 'project_id'));
         }
         $en = app()->getLocale() === 'en';
+        $cityNames = $this->cities($account)->pluck($en ? 'name_en' : 'name_ar', 'id');
         $today = now()->startOfDay();
 
         $rows = [];
@@ -128,29 +129,38 @@ final class FollowBoard
             }
             $since = max((string) substr((string) $path['changed_on'], 0, 10), (string) substr((string) ($lastStep[$id] ?? ''), 0, 10));
             $days = $since === '' ? null : (int) Carbon::parse($since)->startOfDay()->diffInDays($today);
+            $urgent = FollowPath::awaitsMessage($path);
             $rows[] = [
-                'id' => $id, 'city_id' => (int) $p->city_id, 'code' => $codes[$p->city_id] ?? '', 'number' => $p->project_number, 'name' => $people[$id] ?? null,
+                'id' => $id, 'city_id' => (int) $p->city_id, 'city' => $cityNames[$p->city_id] ?? '', 'code' => $codes[$p->city_id] ?? '', 'number' => $p->project_number, 'name' => $people[$id] ?? null,
                 'state' => $path['state_ar'] === null ? null : ($en ? $path['state'] : $path['state_ar']), 'state_en' => $path['state'],
                 'responsible_id' => $p->responsible_account_id === null ? null : (int) $p->responsible_account_id,
                 'responsible' => $p->responsible_account_id === null ? null : ($names[$p->responsible_account_id] ?? null),
-                'next' => $path['next'], 'done' => $path['done'], 'total' => $path['total'], 'steps' => $path['steps'],
+                'next' => $path['next'],
+                // Where the file stands: a rejected file waits for its message first, whatever study step is still open.
+                'at' => $urgent ? collect($path['steps'])->firstWhere('proof', 'notified') : $path['next'],
+                'done' => $path['done'], 'total' => $path['total'], 'steps' => $path['steps'],
                 'since' => $since === '' ? null : $since, 'days' => $days,
-                'urgent' => FollowPath::awaitsMessage($path),
+                'urgent' => $urgent,
                 'stuck' => $days !== null && $days > self::STUCK_DAYS,
                 'project' => $p,
             ];
         }
-        // Rejections waiting for their message first, then the files waiting longest.
+
+        return self::ordered($rows);
+    }
+
+    /** Rejections waiting for their message first, then the files waiting longest. @param list<array<string, mixed>> $rows */
+    public static function ordered(array $rows): array
+    {
         usort($rows, fn ($a, $b) => [$b['urgent'], (string) $a['since'], $a['id']] <=> [$a['urgent'], (string) $b['since'], $b['id']]);
 
         return $rows;
     }
 
-    /** @param  list<array<string, mixed>>  $rows */
-    public function inTab(array $rows, string $tab, int $accountId): array
+    /** The files of a tab of "all files"; "my steps" is MySteps::rows(). @param  list<array<string, mixed>>  $rows */
+    public function inTab(array $rows, string $tab): array
     {
         return array_values(array_filter($rows, fn ($r) => match ($tab) {
-            'mine' => $r['responsible_id'] === $accountId,
             'stuck' => $r['stuck'],
             'rejected' => $r['urgent'],
             default => true,
@@ -158,7 +168,7 @@ final class FollowBoard
     }
 
     /**
-     * The manager's strip: one tile per volunteer (and one for files without a volunteer) with their files and how many are stuck.
+     * The volunteers of the files (and one entry for files without a volunteer) with their files and how many are stuck.
      *
      * @param  list<array<string, mixed>>  $rows
      * @return list<array{id: string, name: ?string, files: int, stuck: int}>
@@ -177,7 +187,7 @@ final class FollowBoard
         return array_values($out);
     }
 
-    /** The cells of a phase for one row: the step, its mark and whether the account may tick it here. */
+    /** The cells of a phase for one row: the step, its mark, whether the file stands there (`next`) and whether the account may tick it here. */
     public function cells(WebAccount $account, array $row, string $phase): array
     {
         $out = [];
@@ -191,15 +201,17 @@ final class FollowBoard
                 $step['status'] === 'done' => 'done',
                 $step['ask'] => 'ask',
                 $step['record'] === 'partial' => 'partial',
-                $row['next']['id'] === $step['id'] => 'next',
+                $row['at']['id'] === $step['id'] => 'next',
                 default => 'open',
             };
             // What the website says cannot be taken back here.
             $fixed = $step['status'] === 'done' && $step['source'] === 'auto' && in_array($step['proof'], FollowPath::AUTOMATIC, true);
             $can = $step['applies'] === 'yes' && in_array($step['status'], ['done', 'open'], true) && ! $fixed && $this->path->canTick($account, $row['project'], (object) $step);
             // No complete record behind the step: an open one asks for it when pressed, a done one (the old board, an old tick) cannot be ticked again without it.
-            $out[] = ['id' => $step['id'], 'mark' => $mark, 'next' => $row['next']['id'] === $step['id'], 'can' => $can, 'no_record' => $step['proof'] !== 'manual' && ! $step['proved'],
-                'hint' => $step['hint']];
+            $out[] = ['id' => $step['id'], 'mark' => $mark, 'next' => $row['at']['id'] === $step['id'], 'can' => $can, 'no_record' => $step['proof'] !== 'manual' && ! $step['proved'],
+                'hint' => $step['hint'],
+                // The volunteer and the decision are set on the project page, by whoever may.
+                'set' => $step['applies'] === 'yes' && $step['status'] === 'open' && in_array($step['proof'], FollowPath::SET_ELSEWHERE, true) && $this->path->canAssign($account, $row['city_id']) ? $step['proof'] : null];
         }
 
         return $out;
@@ -210,7 +222,7 @@ final class FollowBoard
     {
         $en = app()->getLocale() === 'en';
 
-        return $this->path->steps()->where('phase', $phase)->map(fn ($s) => (object) ['id' => (int) $s->id, 'label' => $en && $s->name_en ? $s->name_en : $s->name_ar])->values()->all();
+        return $this->path->steps()->where('phase', $phase)->map(fn ($s) => (object) ['id' => (int) $s->id, 'label' => $en && $s->name_en ? $s->name_en : $s->name_ar, 'role' => $s->role])->values()->all();
     }
 
     /** The volunteers who appear as responsible in the account's cities (the filter's choices). */

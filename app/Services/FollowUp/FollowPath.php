@@ -38,7 +38,7 @@ final class FollowPath
     public const FINAL_STATES = [LifecycleService::FINISHED, LifecycleService::CLOSED, LifecycleService::CANCELED, LifecycleService::WITHDREW];
 
     /** Proofs that are set elsewhere: never ticked on the path. */
-    private const SET_ELSEWHERE = ['responsible', 'decision'];
+    public const SET_ELSEWHERE = ['responsible', 'decision'];
 
     /** The key person of the checklist lists whose opinion is the church's («رأي الطائفة»). */
     public const CHURCH_MEMBER = 'الطائفة';
@@ -496,6 +496,7 @@ final class FollowPath
         $label = fn (string $s) => $step->name_ar.' — '.__('follow.status.'.$s, [], 'ar');
         $this->audit->record($account->id, 'follow.step_set', 'succeeded', $city, subjectType: 'application_entity', subjectId: $projectId,
             details: [['field' => 'follow_step', 'before' => $label($was), 'after' => $label($status)]]);
+        MySteps::forget((int) $account->id);
     }
 
     /** Names the responsible volunteer (or clears it). */
@@ -525,6 +526,7 @@ final class FollowPath
         $name = fn (?int $id) => $id === null ? null : DB::table('web_accounts')->where('id', $id)->value('username');
         $this->audit->record($account->id, 'follow.responsible_set', 'succeeded', $city, subjectType: 'application_entity', subjectId: (int) $project->id,
             details: [['field' => 'responsible', 'before' => $name($before), 'after' => $name($accountId)]]);
+        MySteps::forget((int) $account->id);
     }
 
     /** A rejected file waits first for its message, whatever study step is still open (meeting of 12 Dec 2026); a recorded message that only lacks a detail or the answer is not waited for. */

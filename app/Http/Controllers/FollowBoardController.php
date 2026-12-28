@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AccountAccess;
 use App\Services\FollowUp\FollowBoard;
+use App\Services\FollowUp\MySteps;
 use App\Services\Reports\TableExport;
 use App\Support\TableTools\ExportSnapshot;
 use Illuminate\Http\Request;
@@ -22,8 +23,8 @@ final class FollowBoardController
         return view('follow.index');
     }
 
-    /** Every file of the current tab, search, cities and filters (all pages), one column per step; only cities where the account holds `reports.export`. */
-    public function export(Request $request, string $locale, FollowBoard $board, AccountAccess $access, TableExport $export): StreamedResponse
+    /** Every file of the current view (my steps, all files, stuck, waiting to be told, one step), search, cities and filters (all pages and phases), one column per step; only cities where the account holds `reports.export`. */
+    public function export(Request $request, string $locale, FollowBoard $board, MySteps $my, AccountAccess $access, TableExport $export): StreamedResponse
     {
         $account = $request->user();
         $filters = ExportSnapshot::pull($request, 'follow-board');
@@ -33,7 +34,7 @@ final class FollowBoardController
         $chosen = array_values(array_intersect(array_map('intval', $filters['cities'] ?? []), $allowed));
         $filters['cities'] = $chosen === [] ? $allowed : $chosen;
         $tab = in_array($filters['tab'] ?? '', FollowBoard::TABS, true) ? $filters['tab'] : 'team';
-        $rows = $board->inTab($board->files($account, $filters), $tab, (int) $account->id);
+        $rows = $my->view($account, $board->files($account, $filters), $tab, isset($filters['step']) ? (int) $filters['step'] : null);
 
         $steps = [];
         foreach (FollowBoard::PHASES as $phase) {

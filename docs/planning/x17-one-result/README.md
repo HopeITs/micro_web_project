@@ -1,6 +1,6 @@
 # X17: one result, one screen (proposal, 23 December 2026)
 
-Status: **proposal, waiting for the owner's approval. Nothing in the product has changed.**
+Status: **approved by the owner on 28 December 2026; building starts with stage 1.** Every screen and its state: [screens.md](screens.md). The look before X17 is kept on the branch `design-before-x17`.
 
 Requested by the owner on 23 December 2026: the team finds "My desk", the reports page, the search and filter pages and the sidebar complicated; the desktop program showed everything simply. Propose screens and a way of working that let each user reach all information and build reports and statistics without a programmer.
 
@@ -136,16 +136,27 @@ Answered on 28 December 2026:
 3. Amounts: approved ("نعم مالية ومدير"). The loan amount for everyone who sees projects; paid, left and overdue only for finance and the manager.
 4. The comfortable / compact rows button is removed. One row height (44 px, text at least 14.4 px, long text on two lines, the list never wider than 1,240 px).
 
-Still open:
+5. Column filters open from the column name; the always visible row of boxes goes (replaces that part of the list standard of 4 December 2026).
+6. Building on the site: approved ("نعم"), with the instructions: write the stages in the task board; keep the present look on a branch of its own; miss no screen; keep the data and the databases; check screen sizes and colours; start stage 1 in its own session.
 
-5. Column filters open from the column name, in place of the always visible row (changes the list standard of 4 December 2026). The owner did not understand the question; explained again with a drawing.
-6. The start of building on the site.
+## Rules for every stage
 
-## Stages, if approved
+- **Data and database.** No migration and no data command belongs to X17. Saved rows, saved views, desk arrangements and pins stay. A stage that seems to need a schema change stops and asks the owner. Permissions, city scope, exports and calculations stay on the present engine. The two exceptions are decisions of the owner: the meaning of "funded", and paid / left / overdue only for finance and the manager (screens, statistics, reports and exports).
+- **Going back.** `design-before-x17` is the code that was online before X17 (`89f0186`); nobody commits to it. Because the database does not change, the old look returns by code alone: revert the X17 merges on `rebuild` (this keeps later fixes), or build the site from that branch in an emergency. Any other work deployed after 28 December is not on that branch.
+- **No screen forgotten.** `node coverage.mjs` must say "all covered", and the state in `screens.md` is updated with each deploy.
+- **Old addresses keep working**, with their conditions (saved links, notices, bookmarks).
+- **Sizes and colours.** Every screen at 375, 768, 1024, 1280, 1440 and 1920 px, Arabic and English, light and dark; no sideways page scroll; one row height of 44 px; text contrast at least 4.5:1; colours only from the tokens in `app.css`; touch targets of 44 px on phones.
+- **Roles.** Each screen with a role that may change it, one that may only read, and one that may not open it.
+- **Delivery.** Tests, push, deploy from `rebuild` with the deploy log lines, check online. The mockup is the reference; screens marked "Not drawn" keep their content, and a different layout is shown to the owner first.
 
-1. Sidebar and "Today", with the count of files at each step on the follow-up page.
-2. List and statistics screen for projects and money, beside the current screens until accepted.
-3. Other record types and the single search box.
-4. Report document; then removal of the old screens after the owner's approval.
+## Stages
 
-To keep in mind when building: the conditions belong in the page address so that a result can be shared and "back" works; permissions, city scope and exports stay on the existing data engine. No new tables are expected so far; any schema change needs its own approval.
+1. Page frame, sidebar, Today, project follow-up.
+2. The list and statistics screen: requests, people, loans and instalments, purchases; meaning of "funded"; filters from the column name; who sees amounts.
+3. The other lists, the one search box, and the ten helpers on all lists.
+4. Reports: ready questions, from scratch, the report document.
+5. Record pages and entry forms.
+6. Administration, account, sign-in, offline visits, messages.
+7. Final sweep; old views removed after the owner's approval.
+
+The conditions of a list belong in the page address, so that a result can be shared and "back" works. The branch `claude/search-reports-improvement-8b86ec` (two commits, one condition builder, not merged) must be read before stage 2.

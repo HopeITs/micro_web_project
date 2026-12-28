@@ -262,8 +262,8 @@ final class ChecklistService
 
     // ---------------------------------------------------------------- state
 
-    /** The form state of an applicant's checklist in a project. */
-    public function load(WebAccount $account, int $projectId, ?int $personId = null): array
+    /** The form state of an applicant's checklist in a project; `$audit` false for the redraw of a window whose opening was recorded. */
+    public function load(WebAccount $account, int $projectId, ?int $personId = null, bool $audit = true): array
     {
         $project = $this->project($account, $projectId);
         $person = $this->assessee($projectId, $personId);
@@ -288,7 +288,7 @@ final class ChecklistService
                 ];
             }
         }
-        if ($header !== null) {
+        if ($header !== null && $audit) {
             $this->audit->record($account->id, 'assessments.view', 'succeeded', (int) $project->city_id, subjectType: 'application_entity', subjectId: $projectId);
         }
 

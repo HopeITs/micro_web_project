@@ -72,12 +72,13 @@ final class NextStep
     private function pathStep(array $step, WebAccount $account, int $city, int $projectId, ?string $toPath): array
     {
         $roles = $step['role'] === null ? ['administrator'] : [$step['role']];
-        if ((str_starts_with((string) $step['proof'], 'visit') || str_starts_with((string) $step['proof'], 'me_visit'))
+        if (! $step['ask'] && (str_starts_with((string) $step['proof'], 'visit') || str_starts_with((string) $step['proof'], 'me_visit'))
             && ($this->access->check($account, $city, 'visits.manage') || $this->access->check($account, $city, 'me_visits.manage'))) {
             return $this->step('task', $roles, route('visits.hub', ['locale' => app()->getLocale(), 'project' => $projectId]), 'open_visits', ['task' => $step['name']]);
         }
 
-        return $this->step('task', $roles, $toPath, 'see_path', ['task' => $step['name']]);
+        // Recorded: only the answer to "is it done?" is missing, asked beside this box of whoever may tick the step.
+        return $this->step($step['ask'] ? 'confirm' : 'task', $roles, $toPath, 'see_path', ['task' => $step['name']]);
     }
 
     /** @param list<string> $roles */

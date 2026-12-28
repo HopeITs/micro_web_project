@@ -118,8 +118,8 @@ final class FullExtract
         ])));
 
         $query = $dataset->order($dataset->selectColumns($query, $columns), new QuerySpec)->toBase();
-        $rows = (function () use ($query, $fields) {
-            foreach ($query->lazy(500) as $row) {
+        $rows = (function () use ($dataset, $query, $fields) {
+            foreach ($dataset->exportRows($query) as $row) {
                 yield array_map(fn ($f) => $f->cell($row)['export'], $fields);
             }
         })();

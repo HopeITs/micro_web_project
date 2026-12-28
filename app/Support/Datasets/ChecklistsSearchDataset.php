@@ -6,6 +6,7 @@ use App\Models\Checklist;
 use App\Services\Assessments\NeedAssessment;
 use App\Services\ProjectNumberAllocator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,6 +18,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class ChecklistsSearchDataset extends SearchTypeDataset
 {
+    /** @var array<string, int|string> marks total by "project-person", read by prime() for the rows being exported */
+    private array $marks = [];
+
+    /** @var array<int, iterable<object>> opinions by person, read by prime() for the rows being exported */
+    private array $opinionRows = [];
+
     public function mode(): string
     {
         return 'checklists';
@@ -72,7 +79,7 @@ final class ChecklistsSearchDataset extends SearchTypeDataset
             $count('key_people_count', 'k'), $worked('key_people', fn ($project, $person) => $this->opinions($person, 'k')),
             $date('team_date', 'team_date'), $count('team_count', 't'), $worked('team_opinion', fn ($project, $person) => $this->opinions($person, 't')),
             $date('committee_date', 'committee_date'), $count('committee_count', 'c'), $worked('committee_opinion', fn ($project, $person) => $this->opinions($person, 'c')),
-            $worked('total_marks', fn ($project, $person) => app(NeedAssessment::class)->compute($project, $person)['total'] ?? ''),
+            $worked('total_marks', fn ($project, $person) => $this->marks[$project.'-'.$person] ?? app(NeedAssessment::class)->compute($project, $person)['total'] ?? ''),
             ...$this->projectFields('checklist', ['city', 'donor']),
         ];
     }
@@ -89,16 +96,42 @@ final class ChecklistsSearchDataset extends SearchTypeDataset
             ]);
     }
 
+    /** The marks and opinions of all the rows at once, only for the columns shown. */
+    public function prime(Collection $rows): void
+    {
+        $this->marks = $this->opinionRows = [];
+        $first = $rows->first();
+        if ($first === null) {
+            return;
+        }
+        if (property_exists($first, 'col_total_marks')) {
+            $need = app(NeedAssessment::class)->computeMany($rows->map(fn ($r) => [(int) $r->row_ck_project, (int) $r->row_ck_person]));
+            $this->marks = array_map(fn ($n) => $n['total'] ?? '', $need);
+        }
+        if (property_exists($first, 'col_key_people') || property_exists($first, 'col_team_opinion') || property_exists($first, 'col_committee_opinion')) {
+            $people = $rows->map(fn ($r) => (int) $r->row_ck_person)->unique()->all();
+            $this->opinionRows = $this->readOpinions($people) + array_fill_keys($people, []);
+        }
+    }
+
+    /** @param  array<int, int>  $people  @return array<int, Collection<int, object>> by person */
+    private function readOpinions(array $people): array
+    {
+        return DB::table('checklist_member_opinions as o')->leftJoin('checklist_members as m', 'm.id', '=', 'o.checklist_member_id')
+            ->leftJoin('checklist_opinions as op', 'op.id', '=', 'o.checklist_opinion_id')
+            ->whereIn('o.person_id', $people)->whereNull('o.deleted_at')->orderBy('o.id')
+            ->get(['o.person_id', 'o.location', 'o.notes', 'o.name_notes', 'o.role_notes', 'm.name_ar as member_ar', 'm.name_en as member_en', 'op.name_ar as opinion_ar', 'op.name_en as opinion_en'])
+            ->groupBy('person_id')->all();
+    }
+
     /** The opinions of one place (k key people, t team, c committee) as the Search page writes them, one per line. */
     private function opinions(int $person, string $where): string
     {
         $en = app()->getLocale() === 'en';
         $pick = fn ($ar, $enName) => $en && (string) $enName !== '' ? (string) $enName : (string) $ar;
 
-        return DB::table('checklist_member_opinions as o')->leftJoin('checklist_members as m', 'm.id', '=', 'o.checklist_member_id')
-            ->leftJoin('checklist_opinions as op', 'op.id', '=', 'o.checklist_opinion_id')
-            ->where('o.person_id', $person)->whereNull('o.deleted_at')->whereRaw('LOWER(o.location) = ?', [$where])->orderBy('o.id')
-            ->get(['o.notes', 'o.name_notes', 'o.role_notes', 'm.name_ar as member_ar', 'm.name_en as member_en', 'op.name_ar as opinion_ar', 'op.name_en as opinion_en'])
+        return collect($this->opinionRows[$person] ?? $this->readOpinions([$person])[$person] ?? [])
+            ->filter(fn ($o) => strtolower((string) $o->location) === $where)
             ->map(function ($o) use ($where, $pick) {
                 $member = $pick($o->member_ar, $o->member_en);
                 $notes = (string) $o->notes;

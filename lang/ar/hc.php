@@ -14,7 +14,7 @@ return [
     'nav_home' => 'الرئيسية', 'nav_projects' => 'المشاريع', 'nav_new_application' => 'طلب جديد', 'nav_people' => 'الأشخاص والعائلات',
     'nav_checklist' => 'Checklist', 'nav_strength' => 'مؤشر قوة المشروع', 'nav_map' => 'خريطة المشاريع', 'nav_national_number' => 'فحص الرقم الوطني', 'nav_loans' => 'القروض والتمويل', 'nav_payments' => 'جدول الدفعات',
     'nav_attachments' => 'المرفقات', 'nav_visits' => 'جدول الزيارات', 'nav_visit_results' => 'نتائج الزيارات', 'nav_visitor_statistics' => 'إحصائيات الزوار', 'nav_special_cases' => 'الحالات الخاصة', 'nav_kobo' => 'الزيارات', 'nav_purchases' => 'المشتريات', 'nav_executive_files' => 'الملفات التنفيذية (القانونية)', 'nav_meetings_report' => 'إحصاءات اللقاءات', 'nav_meetings' => 'لقاءات المهن',
-    'nav_notifications' => 'الإشعارات', 'nav_search' => 'البحث', 'nav_statistics' => 'الإحصاءات', 'nav_follow' => 'متابعة المشاريع', 'nav_agenda' => 'أجندة الفريق', 'nav_plan' => 'الخطة والتقرير الشهري', 'nav_tasks' => 'لوحة المهام القديمة', 'nav_accounts' => 'الحسابات والصلاحيات', 'nav_lookups' => 'القوائم', 'nav_audit' => 'سجل الأحداث', 'nav_papers' => 'الأوراق الرسمية', 'nav_design' => 'مكونات التصميم',
+    'nav_notifications' => 'الإشعارات', 'nav_search' => 'البحث', 'nav_statistics' => 'الإحصاءات', 'nav_follow' => 'متابعة المشاريع', 'nav_agenda' => 'أجندة الفريق', 'nav_plan' => 'الخطة والتقرير الشهري', 'nav_accounts' => 'الحسابات والصلاحيات', 'nav_lookups' => 'القوائم', 'nav_audit' => 'سجل الأحداث', 'nav_papers' => 'الأوراق الرسمية', 'nav_design' => 'مكونات التصميم',
 
     // login
     'login_title' => 'تسجيل الدخول', 'login_heading' => 'نظام إدارة المشاريع الصغيرة',

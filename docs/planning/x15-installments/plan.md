@@ -1,6 +1,6 @@
 # X15 — Dynamic instalments and collective waivers (proposal, 17 December 2026)
 
-Status: **waiting for the owner's approval of the physical schema below** (AGENTS.md: any schema change needs a new approval). Nothing here is built yet. The finance page itself (one save, donor group with the loan, responsive loan card) is already done and needs no schema.
+Status: **schema v1.18 approved by the owner on 17 December 2026; built and online the same day.** The text below is the proposal as it was written. The finance page itself (one save, donor group with the loan, responsive loan card) is already done and needs no schema.
 
 ## Owner decisions (17 December 2026)
 

@@ -93,8 +93,8 @@ final class WorkspaceListExport
         ])));
 
         $rows = $dataset->order($dataset->selectColumns($query, $columns), new QuerySpec([], $spec->sort))->toBase();
-        $lines = (function () use ($rows, $fields) {
-            foreach ($rows->lazy(500) as $row) {
+        $lines = (function () use ($dataset, $rows, $fields) {
+            foreach ($dataset->exportRows($rows) as $row) {
                 yield array_map(fn ($f) => $f->cell($row)['export'], $fields);
             }
         })();

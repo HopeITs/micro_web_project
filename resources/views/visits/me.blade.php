@@ -7,5 +7,6 @@
         <x-hc.alert type="info" style="margin-block-end:12px">{{ __('visits.me.partner_offer', ['n' => $partner['number'], 'name' => $partner['name']]) }}
             <a class="hc-btn hc-btn-secondary hc-btn-sm" style="margin-inline-start:8px" href="{{ route('visits.me.create', ['locale' => app()->getLocale(), 'project' => $project->id, 'person' => $partner['id'], 'number' => $partner['number']]) }}">{{ __('visits.me.partner_go') }}</a></x-hc.alert>
     @endif
+    <livewire:step-confirm :project-id="$project->id" :city-id="$project->city_id" />
     <livewire:me-visit-form :project-id="$project->id" :person-id="$person" :visit-id="$visit" :suggested="$number" />
 </x-layouts.hc>

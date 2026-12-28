@@ -106,6 +106,7 @@ class VisitForm extends Component
         }
         $this->load();
         $this->notice = __('visits.saved');
+        $this->dispatch('project-progress');
     }
 
     public function delete(): void

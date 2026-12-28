@@ -197,7 +197,7 @@ class AgendaPage extends Component
             return false;
         }
         $this->resetErrorBag();
-        $this->proofWin = ['id' => $id, 'proof' => $proof, 'data' => $proofs->window(auth()->user(), $row, $proof)['defaults']];
+        $this->proofWin = ['id' => $id, 'proof' => $proof, 'data' => $proofs->window(auth()->user(), $row, $proof, true)['defaults']];
 
         return true;
     }
@@ -453,8 +453,7 @@ class AgendaPage extends Component
         $window = $this->decision === null ? null : $agenda->committeeWindow($account, (int) $this->decision['id']);
         $proofWindow = null;
         if ($this->proofWin !== null && ($proofRow = $agenda->find($account, (int) $this->proofWin['id'])) !== null) {
-            $proofWindow = app(ActivityProof::class)->window($account, $proofRow, (string) $this->proofWin['proof']) + ['activity' => $proofRow,
-                'filled' => app(ActivityProof::class)->filledDate((int) $proofRow['project_id'], (string) $this->proofWin['proof'])];
+            $proofWindow = app(ActivityProof::class)->window($account, $proofRow, (string) $this->proofWin['proof']) + ['activity' => $proofRow];
         }
         $counts = array_count_values(array_column($rows, 'status'));
 

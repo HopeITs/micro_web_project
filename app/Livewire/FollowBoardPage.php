@@ -7,9 +7,11 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
+use App\Services\Agenda\ActivityProof;
 use App\Services\FollowUp\FollowBoard;
 use App\Services\FollowUp\FollowPath;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -47,6 +49,18 @@ class FollowBoardPage extends Component
 
     public string $notice = '';
 
+    /**
+     * The pressed step (project, step), whose record is missing or, with `ask`, complete and waiting for the answer to "is it done?": set
+     * here only, never by the browser.
+     *
+     * @var ?array{project: int, step: int, ask: bool}
+     */
+    #[Locked]
+    public ?array $proofStep = null;
+
+    /** What is typed in the record window. @var ?array{data: array<string, string>} */
+    public ?array $proofWin = null;
+
     public function mount(): void
     {
         if (! in_array($this->tab, FollowBoard::TABS, true)) {
@@ -55,9 +69,9 @@ class FollowBoardPage extends Component
         in_array($this->phase, FollowBoard::PHASES, true) || $this->phase = 'study';
     }
 
-    public function updated(): void
+    public function updated(string $property): void
     {
-        $this->resetPage();
+        str_starts_with($property, 'proofWin') || $this->resetPage();
     }
 
     public function selectTab(string $key): void
@@ -92,7 +106,11 @@ class FollowBoardPage extends Component
         $this->resetPage();
     }
 
-    /** Ticks or unticks a cell; `expected` is what the page showed, so a stale click changes nothing. FollowPath::set rechecks the rights. */
+    /**
+     * Ticks or unticks a cell; `expected` is what the page showed, so a stale click changes nothing. A step with a record of its own opens
+     * the window instead: it asks for what the record misses, or, once the record is complete, whether the step is done (owner, 23 Dec
+     * 2026). FollowPath::set rechecks the rights and the record.
+     */
     public function toggle(int $project, int $step, bool $expected): void
     {
         $account = auth()->user();
@@ -104,8 +122,87 @@ class FollowBoardPage extends Component
 
             return;
         }
+        $this->notice = '';
+        if (! $expected && $current['can'] && $current['proof'] !== 'manual') {
+            $this->resetErrorBag();
+            $this->proofStep = ['project' => $project, 'step' => $step, 'ask' => $current['ask']];
+            $this->proofWin = ['data' => $current['ask'] ? [] : app(ActivityProof::class)->window($account, ActivityProof::forProject($project), $current['proof'], true)['defaults']];
+
+            return;
+        }
         $path->set($account, $project, $step, $expected ? 'open' : 'done');
         $this->notice = __('follow.saved');
+    }
+
+    public function closeProof(): void
+    {
+        $this->proofStep = $this->proofWin = null;
+        $this->resetErrorBag();
+    }
+
+    /** The pressed step as it is now; the account must still be able to tick it. @return array<string, mixed> */
+    private function pressedStep(): array
+    {
+        abort_if($this->proofStep === null, 422);
+        $current = collect(app(FollowPath::class)->card(auth()->user(), $this->proofStep['project'])['steps'] ?? [])->firstWhere('id', $this->proofStep['step']);
+        abort_unless($current !== null && $current['can'], 403);
+
+        return $current;
+    }
+
+    /** Saves the record the window asked for (ChecklistService: its rules, rights and audit); the same window then asks whether the step is done. */
+    public function saveProof(): void
+    {
+        $this->resetErrorBag();
+        $current = $this->pressedStep();
+        if ($current['proved'] || $current['status'] !== 'open') {
+            // Recorded by someone else while the window was open: nothing is written twice.
+            $this->closeProof();
+            $this->notice = __('follow.board.stale');
+
+            return;
+        }
+        app(ActivityProof::class)->fill(auth()->user(), ActivityProof::forProject($this->proofStep['project']), $current['proof'], (array) ($this->proofWin['data'] ?? []));
+        $this->proofStep['ask'] = $this->pressedStep()['ask'];
+        $this->proofWin = ['data' => []];
+    }
+
+    /** «نعم، منجزة»: the answer is stored and the step is done. */
+    public function confirmStep(): void
+    {
+        $current = $this->pressedStep();
+        ['project' => $project, 'step' => $step] = $this->proofStep;
+        $this->closeProof();
+        if (! $current['ask']) {
+            $this->notice = __('follow.board.stale');
+
+            return;
+        }
+        app(FollowPath::class)->set(auth()->user(), $project, $step, 'done');
+        $this->notice = __('follow.saved');
+    }
+
+    /** «لا، لسا ناقصة»: nothing is stored, the step keeps waiting. */
+    public function leaveStep(): void
+    {
+        $this->closeProof();
+        $this->notice = __('follow.ask.left');
+    }
+
+    /** @return ?array<string, mixed> what partials/proof-window shows */
+    private function proofWindow(): ?array
+    {
+        $step = $this->proofStep === null ? null : app(FollowPath::class)->steps()->firstWhere('id', $this->proofStep['step']);
+        if ($step === null) {
+            return null;
+        }
+        $proofs = app(ActivityProof::class);
+        $project = ActivityProof::forProject($this->proofStep['project']);
+
+        $activity = $project + ['kind' => app()->getLocale() === 'en' && $step->name_en ? $step->name_en : $step->name_ar];
+
+        return $this->proofStep['ask'] ? ['ask' => true, 'proof' => $step->proof, 'activity' => $activity]
+            : $proofs->window(auth()->user(), $project, $step->proof) + ['activity' => $activity];
     }
 
     /** @return array<string, mixed> */
@@ -188,7 +285,7 @@ class FollowBoardPage extends Component
 
         return view('livewire.follow-board', [
             'rows' => $shown, 'total' => count($rows), 'page' => $page, 'pages' => $pages, 'columns' => $board->columns($this->phase),
-            'team' => $team, 'listBar' => $listBar, 'stuckDays' => FollowBoard::STUCK_DAYS,
+            'team' => $team, 'proofWindow' => $this->proofWindow(), 'listBar' => $listBar, 'stuckDays' => FollowBoard::STUCK_DAYS,
         ]);
     }
 }

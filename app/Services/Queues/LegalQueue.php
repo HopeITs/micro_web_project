@@ -198,7 +198,7 @@ final class LegalQueue
             throw ValidationException::withMessages(['done' => __('queues.legal.needs_record', ['record' => __('agenda.proof.labels.'.$proof)])]);
         }
         $changed = [];
-        DB::transaction(function () use ($account, $row, &$changed) {
+        DB::transaction(function () use ($account, $row, $proof, &$changed) {
             DB::table('legal_queue_items')->where('id', $row->id)->update(['done_on' => now()->toDateString(), 'done_by_account_id' => $account->id, 'updated_at' => now()]);
             $this->audit->record($account->id, 'legal_queue.done', 'succeeded', (int) $row->city_id, subjectType: 'application_entity', subjectId: (int) $row->project_id,
                 details: [['field' => 'kind', 'before' => null, 'after' => $row->kind]]);
@@ -207,22 +207,22 @@ final class LegalQueue
             $agenda = app(Agenda::class);
             $activity = isset($details['activity_id']) ? $agenda->find($account, (int) $details['activity_id']) : null;
             if ($activity !== null && in_array($activity['stored_status'], Agenda::OPEN, true)) {
-                // The lawyer may not edit the team's activity: it is marked done for them, said on the page and in the audit (a contract
-                // and a hold are proved by their records, so the path follows by itself; a check is ticked below).
+                // The lawyer may not edit the team's activity: it is marked done for them, said on the page and in the audit (its
+                // step is ticked below).
                 DB::table('activities')->where('id', $activity['id'])->update(['status' => 'done', 'result' => trim(($activity['result'] ?? '').' '.__('queues.legal.result', [], 'ar')),
                     'updated_by_account_id' => $account->id, 'updated_at' => now()]);
                 $this->audit->record($account->id, 'agenda.synced', 'succeeded', (int) $row->city_id, details: [['field' => 'activity',
                     'before' => __('agenda.status.'.$activity['stored_status'], [], 'ar'), 'after' => $activity['kind'].' — '.$activity['project'].' — '.$activity['on_date']]]);
                 $changed[] = __('queues.legal.changed_activity', ['kind' => $activity['kind'], 'date' => $activity['on_date']]);
             }
-            // The lawyer's check has no record of its own: its step is ticked here.
-            if ($row->kind === 'inspection') {
-                $step = $this->path->steps()->firstWhere('name_ar', 'كشف المحامي');
-                $project = DB::table('projects')->where('id', $row->project_id)->first();
-                if ($step !== null && $this->path->canTick($account, $project, $step)) {
-                    $this->path->set($account, (int) $row->project_id, (int) $step->id, 'done');
-                    $changed[] = __('queues.legal.changed_step', ['step' => $step->name_ar]);
-                }
+            // The lawyer's check has no record of its own; for a contract and a hold, done here is the answer "yes, the step is done" over
+            // the record checked above.
+            $step = $proof === null ? ($row->kind === 'inspection' ? $this->path->steps()->firstWhere('name_ar', 'كشف المحامي') : null) : $this->path->steps()->firstWhere('proof', $proof);
+            $project = DB::table('projects')->where('id', $row->project_id)->first();
+            if ($step !== null && $this->path->canTick($account, $project, $step)
+                && ($proof === null || collect($this->path->paths(collect([$project]))[(int) $project->id]['steps'])->firstWhere('id', (int) $step->id)['ask'])) {
+                $this->path->set($account, (int) $row->project_id, (int) $step->id, 'done');
+                $changed[] = __('queues.legal.changed_step', ['step' => $step->name_ar]);
             }
         });
 

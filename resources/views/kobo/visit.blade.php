@@ -4,5 +4,6 @@
         @if($submission)<a class="hc-btn hc-btn-ghost" href="{{ route('kobo.visit.print', ['locale' => app()->getLocale(), 'submission' => $submission]) }}" target="_blank" rel="noopener"><x-hc.icon name="printer" :size="18"/>{{ __('kobo.visit.print') }}</a>@endif
     </div>
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:12px">{{ session('status') }}</x-hc.alert>@endif
+    <livewire:step-confirm :project-id="$project->id" :city-id="$project->city_id" />
     <livewire:kobo-visit-form :project-id="$project->id" :submission-id="$submission" :start="$formUid" />
 </x-layouts.hc>

@@ -100,7 +100,7 @@ final class PurchasePaper
             $forms[$form] = ['head' => $head, 'rows' => $rows, 'saved' => $record !== null];
         }
 
-        return ['number' => ProjectNumberAllocator::display($code, (int) $project->project_number), 'canManage' => $this->purchasing->canManage($account, (int) $project->city_id), 'forms' => $forms];
+        return ['cityId' => (int) $project->city_id, 'number' => ProjectNumberAllocator::display($code, (int) $project->project_number), 'canManage' => $this->purchasing->canManage($account, (int) $project->city_id), 'forms' => $forms];
     }
 
     /** @param array<string, mixed> $input */

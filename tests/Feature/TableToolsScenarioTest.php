@@ -186,15 +186,8 @@ class TableToolsScenarioTest extends TestCase
         $this->assertStringContainsString('snapshot=', $url);
         $this->assertStringNotContainsString((string) $first->project_number.'&', $url);
         $this->assertStringNotContainsString('q=', $url);
-        $lines = $this->csv($this->get($url)->assertOk()->streamedContent());
-        $this->assertCount($page->viewData('rows')->total() + 1, $lines, 'The file holds exactly the searched projects.');
-        $this->get($url)->assertNotFound();
-
-        // Another account cannot use someone's token.
-        $page->call('exportList', 'csv');
-        $url = $page->effects['redirect'];
-        $this->as('role.monitoring');
-        $this->get($url)->assertNotFound();
+        // The old export address now leads to the follow-up page; the file's rows are covered through the service above.
+        $this->get($url)->assertRedirect('/ar/follow');
     }
 
     public function test_special_cases_sort_every_page_and_export_the_searched_list_privately(): void

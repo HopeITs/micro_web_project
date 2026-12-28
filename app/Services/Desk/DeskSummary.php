@@ -9,10 +9,8 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
 use App\Services\Lifecycle\LifecycleService;
-use App\Services\Lifecycle\ProjectTaskService;
 use App\Services\Reports\ReportQuery;
 use App\Services\Staff\NotificationInboxService;
-use App\Services\Staff\TaskBoardService;
 use App\Services\Website\StoryService;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
@@ -29,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  * The data of "My desk" (UX F4, X3): what waits on the account, its own saved views and reports as live cards, and the quick actions its
  * capabilities allow. Rules:
  *  - a tile exists only when the account holds its capability in at least one city, and its number counts only the cities that hold it;
- *  - every number is one aggregate query (the task tile adds one small query per city to know which tasks the account may tick);
+ *  - every number is one aggregate query;
  *  - the saved items are the account's own (`saved_views.account_id`), never another account's, shared or not; a card counts or ranks
  *    only what the account may read now, because the dataset's own city rule is applied again each time.
  * The tiles link to the page that already lists the same thing, with the equivalent filters where the page reads them from its address.
@@ -45,7 +43,7 @@ final class DeskSummary
     public const EXPIRY_DAYS = 30;
 
     /** X6.2: the order in which the home page looks for the kind whose items it lists. */
-    public const ORDER = ['story_returns', 'decisions', 'no_loan', 'tasks', 'visits', 'executive', 'installments', 'notices'];
+    public const ORDER = ['story_returns', 'decisions', 'no_loan', 'visits', 'executive', 'installments', 'notices'];
 
     /** X6.2: the kinds that may take the one alert of the home page, the most pressing first. */
     public const URGENT = ['installments', 'executive'];
@@ -63,8 +61,6 @@ final class DeskSummary
 
     public function __construct(
         private AccountAccess $access,
-        private TaskBoardService $board,
-        private ProjectTaskService $tasks,
         private NotificationInboxService $inbox,
     ) {}
 
@@ -107,28 +103,24 @@ final class DeskSummary
             $tiles[] = ['key' => $key, 'count' => $count, 'tone' => $count > 0 ? $tone : null, 'icon' => $icon, 'href' => $href];
         };
 
-        // 1. My open tasks: the task board's "My tasks" rule (cities with tasks.view + applications.view, tasks the account is assigned and may tick).
-        if ($this->board->cities($account)->isNotEmpty()) {
-            $add('tasks', $this->openTasks($account), 'warn', 'task', route('tasks.board', $locale));
-        }
-        // 2. Unseen notices: the size of the notification box (cities with notifications.view).
+        // 1. Unseen notices: the size of the notification box (cities with notifications.view).
         if ($this->inbox->cities($account)->isNotEmpty()) {
             $add('notices', $this->inbox->count($account), 'info', 'bell', route('notifications.index', $locale));
         }
-        // 3. Applications waiting for a decision (lifecycle.manage): current state Waiting or Under Review.
+        // 2. Applications waiting for a decision (lifecycle.manage): current state Waiting or Under Review.
         if (($cities = $this->ids($account, ['lifecycle.manage', 'projects.view'])) !== []) {
             $states = $this->stateIds([LifecycleService::WAITING, LifecycleService::UNDER_REVIEW]);
             $add('decisions', $this->inState($cities, $states)->count(), 'warn', 'clipboard',
                 route('projects.index', $locale + ['f' => ['state' => ['op' => 'in', 'values' => array_map('strval', $states)]]]));
         }
-        // 4. Accepted projects without a loan (finance.view).
+        // 3. Accepted projects without a loan (finance.view).
         if (($cities = $this->ids($account, ['finance.view', 'projects.view'])) !== []) {
             $states = $this->stateIds([LifecycleService::ACCEPTED]);
             $count = $this->inState($cities, $states)->whereNotExists(fn (Builder $l) => $l->selectRaw('1')->from('loans as l')->whereColumn('l.project_id', 'p.id')->whereNull('l.deleted_at'))->count();
             $add('no_loan', $count, 'warn', 'wallet',
                 route('projects.index', $locale + ['f' => ['state' => ['op' => 'in', 'values' => array_map('strval', $states)], 'loan_amount' => ['op' => 'empty', 'values' => []]]]));
         }
-        // 5. Instalments overdue or due within the week (applications.view + finance.view, as the payment schedule).
+        // 4. Instalments overdue or due within the week (applications.view + finance.view, as the payment schedule).
         if (($cities = $this->ids($account, ['applications.view', 'finance.view'])) !== []) {
             $until = now()->addDays(self::WEEK)->toDateString();
             $count = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->join('projects as p', 'p.id', '=', 'l.project_id')
@@ -137,18 +129,18 @@ final class DeskSummary
             $add('installments', $count, 'danger', 'calendar', route('finance.payments', $locale + ['f' => [
                 'due_on' => ['op' => 'lt', 'values' => [$until]], 'status' => ['op' => 'in', 'values' => ['overdue', 'unpaid']]]]));
         }
-        // 6. Visits due (visits.manage): unseen shared visit notices dated within the week, overdue ones included.
+        // 5. Visits due (visits.manage): unseen shared visit notices dated within the week, overdue ones included.
         if (($cities = $this->ids($account, ['applications.view', 'visits.view', 'visits.manage'])) !== []) {
             $count = DB::table('web_notices as n')->whereIn('n.city_id', $cities)->where('n.kind', 'visit')->whereNull('n.account_id')->where('n.seen', false)
                 ->where('n.notice_date', '<', now()->addDays(self::WEEK)->toDateString())->count();
             $add('visits', $count, 'warn', 'map', route('visits.schedule', $locale));
         }
-        // 7. Executive files expiring within 30 days or already expired (executive_files.view).
+        // 6. Executive files expiring within 30 days or already expired (executive_files.view).
         if (($cities = $this->ids($account, ['applications.view', 'executive_files.view'])) !== []) {
             $add('executive', $this->expiringFiles($cities), 'danger', 'file', $this->executiveHref($account));
         }
 
-        // 8. Website stories the dashboard returned with a note (applications.manage). The dashboard's returns are taken in at most every 5 minutes.
+        // 7. Website stories the dashboard returned with a note (applications.manage). The dashboard's returns are taken in at most every 5 minutes.
         if (($cities = $this->ids($account, ['applications.manage'])) !== []) {
             Cache::add('story-returns-sync', 1, 300) && app(StoryService::class)->syncReturns();
             $count = DB::table('website_stories as s')->join('projects as p', 'p.id', '=', 's.project_id')->whereNull('s.deleted_at')->whereNull('p.deleted_at')
@@ -200,8 +192,8 @@ final class DeskSummary
     }
 
     /**
-     * The first items behind a tile, the most pressing first, under the tile's own city rule. Tasks and notices have no list here: they
-     * open their own pages. An item is ['id', 'code', 'number', 'title', 'date', 'amount', 'currency', 'href'].
+     * The first items behind a tile, the most pressing first, under the tile's own city rule. Notices have no list here: they
+     * open their own page. An item is ['id', 'code', 'number', 'title', 'date', 'amount', 'currency', 'href'].
      *
      * @return list<array<string, mixed>>
      */
@@ -267,7 +259,7 @@ final class DeskSummary
     }
 
     /**
-     * Rows of a query joined to `projects as p`, as home page items. The beneficiary's name (as on the task board: the beneficiary before
+     * Rows of a query joined to `projects as p`, as home page items. The beneficiary's name (the beneficiary before
      * a partner) comes from one more query for the listed projects only.
      *
      * @param  list<string>  $columns
@@ -291,35 +283,6 @@ final class DeskSummary
                 'amount' => isset($row->amount) ? (float) $row->amount : null, 'currency' => $row->currency ?? null,
                 'href' => $href($row), 'row' => $row];
         })->all();
-    }
-
-    /** Open task cells the account is responsible for: the same rule as `TaskBoardService::mine`. */
-    private function openTasks(WebAccount $account): int
-    {
-        $cities = $this->board->cities($account)->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $assigned = DB::table('account_city_tasks')->where('account_id', $account->id)->whereIn('city_id', $cities)->whereNull('revoked_at')->get(['city_id', 'task_definition_id'])->groupBy('city_id');
-        $perCity = [];
-        foreach ($assigned as $city => $list) {
-            $defs = collect($list->pluck('task_definition_id')->map(fn ($id) => (int) $id)->all())->intersect($this->tasks->tickable($account, (int) $city))->values()->all();
-            if ($defs !== []) {
-                $perCity[(int) $city] = $defs;
-            }
-        }
-        if ($perCity === []) {
-            return 0;
-        }
-        $funded = $this->stateIds(TaskBoardService::FUNDED_STATES);
-
-        return DB::table('project_tasks as t')->join('task_definitions as d', 'd.id', '=', 't.task_definition_id')->join('projects as p', 'p.id', '=', 't.project_id')
-            ->whereNull('p.deleted_at')->whereNull('t.deleted_at')->where('t.state', 0)->where('d.state', 1)
-            ->where(function (Builder $any) use ($perCity) {
-                foreach ($perCity as $city => $defs) {
-                    $any->orWhere(fn (Builder $one) => $one->where('p.city_id', $city)->whereIn('t.task_definition_id', $defs));
-                }
-            })
-            ->whereExists(fn (Builder $s) => $s->selectRaw('1')->from('project_state_history as h')->whereColumn('h.project_id', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at')
-                ->where(fn ($w) => $w->where('d.type', 'a')->orWhereIn('h.project_state_id', $funded ?: [0])))
-            ->count();
     }
 
     /** Executive files whose expiry date (current date plus months) falls before today plus the window. */
@@ -363,7 +326,7 @@ final class DeskSummary
         $holds('people.manage') && $out[] = ['key' => 'national_check', 'icon' => 'id', 'href' => route('people.national', $locale)];
         $holds('finance.view') && $out[] = ['key' => 'payments', 'icon' => 'coins', 'href' => route('finance.payments', $locale)];
         $holds('people.manage') && $out[] = ['key' => 'add_person', 'icon' => 'user', 'href' => route('people.create', $locale)];
-        $holds('tasks.view') && $out[] = ['key' => 'task_board', 'icon' => 'task', 'href' => route('tasks.board', $locale)];
+        $holds('tasks.view') && $out[] = ['key' => 'follow', 'icon' => 'task', 'href' => route('follow.index', $locale)];
         $holds('notifications.send') && $out[] = ['key' => 'send_message', 'icon' => 'mail', 'href' => route('notifications.create', $locale)];
         DatasetRegistry::readableBy($account) !== [] && $out[] = ['key' => 'reports', 'icon' => 'chart', 'href' => route('reports.documents', $locale)];
 

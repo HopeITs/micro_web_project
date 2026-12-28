@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The first list of follow-up steps (X13.1, owner decisions of 14 Dec 2026), in order. Gabi's 20 stages plus the steps of the
- * meeting of 12 Dec. `proof` names the record that marks a step done by itself (FollowPath::proofs); `manual` steps are ticked.
+ * meeting of 12 Dec. `proof` names the record that proves a step (FollowPath::records); `manual` steps are ticked.
  * `task` is the old task board's task with the same meaning: its ticks seed the new path once (follow:seed-from-old).
  * The list stays editable afterwards: these rows are only the start.
  */
@@ -37,14 +37,14 @@ final class FollowStepDefaults
         ['بروتوكول التسليم', 'Handover protocol', 'financed', 'all', 'accepted', null, 'equipment_receipt', null],
         ['الحجز', 'Hold on the equipment', 'financed', 'all', 'accepted', 'legal', 'attachment_hold', null],
         ['الزيارة الافتتاحية', 'Opening visit', 'financed', 'all', 'accepted', 'monitoring', 'visit_opening', 'Opening Visit'],
-        ['الزيارة M1', 'Visit M1', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_1', null],
-        ['الزيارة M2', 'Visit M2', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_2', null],
-        ['الزيارة M3', 'Visit M3', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_3', null],
-        ['الزيارة النهائية MFinal', 'Final visit (MFinal)', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_4', null],
-        ['الزيارة M5 (زراعية)', 'Visit M5 (agricultural)', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_5', null],
+        ['الزيارة M1', 'Visit M1', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_1', 'M1'],
+        ['الزيارة M2', 'Visit M2', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_2', 'M2'],
+        ['الزيارة M3', 'Visit M3', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_3', 'M3'],
+        ['الزيارة النهائية MFinal', 'Final visit (MFinal)', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_4', 'MFinal'],
+        ['الزيارة M5 (زراعية)', 'Visit M5 (agricultural)', 'financed', 'all', 'accepted', 'monitoring', 'me_visit_5', 'M5'],
         ['القصة بالعربي', 'Story in Arabic', 'financed', 'all', 'accepted', 'data-entry', 'website_story', 'Story'],
-        ['القصة بالإنكليزي', 'Story in English', 'financed', 'all', 'accepted', 'data-entry', 'manual', null],
-        ['النشر على الموقع', 'Published on the website', 'financed', 'all', 'accepted', 'data-entry', 'manual', null],
+        ['القصة بالإنكليزي', 'Story in English', 'financed', 'all', 'accepted', 'data-entry', 'website_english', null],
+        ['النشر على الموقع', 'Published on the website', 'financed', 'all', 'accepted', 'data-entry', 'website_published', null],
     ];
 
     /** Inserts the list into an empty table; a table that already has steps is left as it is. Returns how many were added. */

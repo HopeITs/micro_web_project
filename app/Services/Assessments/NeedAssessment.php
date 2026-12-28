@@ -46,20 +46,116 @@ final class NeedAssessment
 
     private bool $en = false;
 
+    /** @var array<string, array<int, list<object>>> what load() read for the current batch: set => person id => rows */
+    private array $data = [];
+
+    /** @var array<int, object> */
+    private array $assetTypes = [];
+
     /**
      * @return array{rows: list<array{key: string, indicator: string, mark: ?int}>, total: int}|null null without a beneficiary
      */
     public function compute(int $projectId, ?int $personId): ?array
     {
-        $project = DB::table('projects')->where('id', $projectId)->first();
-        $person = $personId ? DB::table('people')->where('id', $personId)->first() : null;
-        if ($project === null || $person === null) {
-            return null;
-        }
-        $this->en = app()->getLocale() === 'en';
-        $applicant = DB::table('project_applicants')->where('project_id', $projectId)->where('person_id', $personId)->whereNull('deleted_at')->orderBy('id')->first();
-        $marital = $person->marital_status_id ? DB::table('marital_statuses')->where('id', $person->marital_status_id)->first() : null;
+        return $personId ? $this->computeMany([[$projectId, $personId]])[$projectId.'-'.$personId] : null;
+    }
 
+    /**
+     * The same assessment for many beneficiaries, each table read once for all of them (a list or an export asks per page of rows).
+     *
+     * @param  iterable<array{0: int, 1: int}>  $pairs  project id, person id
+     * @return array<string, array{rows: list<array{key: string, indicator: string, mark: ?int}>, total: int}|null> by "project-person"
+     */
+    public function computeMany(iterable $pairs): array
+    {
+        $pairs = collect($pairs)->unique(fn ($p) => $p[0].'-'.$p[1]);
+        $this->en = app()->getLocale() === 'en';
+        $projects = DB::table('projects')->whereIn('id', $pairs->pluck(0)->unique())->get(['id', 'place_type_id'])->keyBy('id');
+        $people = DB::table('people')->whereIn('id', $pairs->pluck(1)->unique())->get()->keyBy('id');
+        $applicants = DB::table('project_applicants')->whereIn('project_id', $projects->keys())->whereIn('person_id', $people->keys())->whereNull('deleted_at')
+            ->orderByDesc('id')->get()->keyBy(fn ($a) => $a->project_id.'-'.$a->person_id); // the lowest id wins
+        $maritals = DB::table('marital_statuses')->whereIn('id', $people->pluck('marital_status_id')->filter()->unique())->get()->keyBy('id');
+        $this->load($people, $projects, $applicants);
+
+        $out = [];
+        foreach ($pairs as [$projectId, $personId]) {
+            $key = $projectId.'-'.$personId;
+            $person = $people->get($personId);
+            $out[$key] = $person === null || ! $projects->has($projectId) ? null
+                : $this->assess($projects->get($projectId), $person, $applicants->get($key), $maritals->get($person->marital_status_id));
+        }
+        $this->data = $this->assetTypes = [];
+
+        return $out;
+    }
+
+    /** Reads the rows behind the criteria of the whole batch; the ones only a "yes" answer needs are read for those people alone. */
+    private function load(Collection $people, Collection $projects, Collection $applicants): void
+    {
+        $ids = $people->keys();
+        $yes = fn (string $flag) => $applicants->filter(fn ($a) => $this->flag($a->{$flag}) === 1)->pluck('person_id')->unique()->values();
+        $by = fn (Builder $query, string $column, array $columns) => $query->get([$column.' as for_person', ...$columns])->groupBy('for_person')->map->all()->all();
+
+        $this->assetTypes = DB::table('asset_types')->whereIn('id', $people->pluck('home_ownership_id')->merge($projects->pluck('place_type_id'))->filter()->unique())
+            ->get()->keyBy('id')->all();
+        $this->data = [
+            'losses' => $by(DB::table('person_losses as pl')->leftJoin('loss_types as l', 'l.id', '=', 'pl.loss_type_id')->whereIn('pl.person_id', $yes('has_loss'))
+                ->whereNull('pl.deleted_at')->orderBy('pl.id'), 'pl.person_id', ['l.name_ar', 'l.name_en', 'l.mark']),
+            // The current jobs (W_Status = yes).
+            'jobs' => $by(DB::table('person_work_experiences as w')->leftJoin('work_types as t', 't.id', '=', 'w.work_type_id')->whereIn('w.person_id', $ids)
+                ->whereNull('w.deleted_at')->whereRaw('LOWER(w.status) = ?', ['yes'])->orderBy('w.id'), 'w.person_id', ['t.name_ar', 't.name_en', 't.mark']),
+            // Household rows whose provider is the person and whose person state is Active (person_family ⨝ person ⨝ personstate).
+            'household' => $by(DB::table('family_members as fm')->join('people as p', fn ($j) => $j->on('p.id', '=', 'fm.person_id')->whereNull('p.deleted_at'))
+                ->join('person_states as s', 's.id', '=', 'p.person_state_id')
+                ->whereIn('fm.provider_person_id', $ids)->whereNull('fm.deleted_at')->whereRaw('LOWER(s.type) = ?', [self::ACTIVE]),
+                'fm.provider_person_id', ['p.id', 'p.birth_date', 'fm.has_work']),
+            'illnesses' => $by(DB::table('person_illnesses as pi')->leftJoin('illnesses as i', 'i.id', '=', 'pi.illness_id')
+                ->join('family_members as fm', fn ($j) => $j->on('fm.person_id', '=', 'pi.person_id')->whereNull('fm.deleted_at'))
+                ->join('people as p', fn ($j) => $j->on('p.id', '=', 'fm.person_id')->whereNull('p.deleted_at'))
+                ->join('person_states as s', 's.id', '=', 'p.person_state_id')
+                ->whereIn('fm.provider_person_id', $yes('has_illness'))->whereRaw('LOWER(s.type) = ?', [self::ACTIVE])->whereNull('pi.deleted_at')
+                ->orderBy('pi.id'), 'fm.provider_person_id', ['i.name_ar', 'i.name_en', 'i.mark']),
+            'assets' => $this->loadAssets($yes('has_assets')),
+            'power' => $by(DB::table('person_power_sources as pp')->leftJoin('power_sources as s', 's.id', '=', 'pp.power_source_id')->whereIn('pp.person_id', $ids)
+                ->whereNull('pp.deleted_at')->orderBy('pp.id'), 'pp.person_id', ['s.name_ar', 's.name_en', 's.mark']),
+        ];
+    }
+
+    /** The assets of the people and of the household members they provide for, under each of them. @return array<int, list<object>> */
+    private function loadAssets(Collection $ids): array
+    {
+        if ($ids->isEmpty()) {
+            return [];
+        }
+        $members = DB::table('family_members')->whereIn('provider_person_id', $ids)->whereNull('deleted_at')->pluck('person_id');
+        $out = [];
+        foreach (DB::table('person_assets as pa')
+            ->leftJoin('asset_kinds as k', 'k.id', '=', 'pa.asset_kind_id')->leftJoin('asset_types as t', 't.id', '=', 'pa.asset_type_id')
+            ->leftJoin('asset_benefits as b', 'b.id', '=', 'pa.asset_benefit_id')
+            ->leftJoin('family_members as fm', fn ($j) => $j->on('fm.person_id', '=', 'pa.person_id')->whereNull('fm.deleted_at'))
+            ->leftJoin('relations as r', 'r.id', '=', 'fm.relation_id')
+            ->leftJoin('people as p', fn ($j) => $j->on('p.id', '=', 'pa.person_id')->whereNull('p.deleted_at'))
+            ->leftJoin('person_states as s', 's.id', '=', 'p.person_state_id')
+            ->whereIn('pa.person_id', $ids->merge($members)->unique()->values())->whereNull('pa.deleted_at')->orderBy('pa.id')
+            ->get(['pa.person_id', 'pa.year_text', 'fm.provider_person_id', 'k.name_ar as kind_ar', 'k.name_en as kind_en', 't.name_ar as type_ar',
+                'b.name_ar as benefit_ar', 'b.name_en as benefit_en', 'b.mark as benefit_mark', 'r.name_ar as relation_ar', 'r.name_en as relation_en', 's.type as state_type']) as $row) {
+            foreach (array_unique(array_filter([(int) $row->person_id, (int) $row->provider_person_id])) as $person) {
+                $out[$person][] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /** What load() read for one person. */
+    private function of(string $set, object $person): Collection
+    {
+        return collect($this->data[$set][(int) $person->id] ?? []);
+    }
+
+    /** @return array{rows: list<array{key: string, indicator: string, mark: ?int}>, total: int} */
+    private function assess(object $project, object $person, ?object $applicant, ?object $marital): array
+    {
         $rows = [
             'loss' => $this->loss($person, $applicant),
             'worktype' => $this->workType($person, $applicant),
@@ -96,8 +192,7 @@ final class NeedAssessment
         if ($has === null) {
             return [__('checklists.need.incomplete'), 0];
         }
-        $rows = DB::table('person_losses as pl')->leftJoin('loss_types as l', 'l.id', '=', 'pl.loss_type_id')->where('pl.person_id', $person->id)->whereNull('pl.deleted_at')
-            ->orderBy('pl.id')->get(['l.name_ar', 'l.name_en', 'l.mark']);
+        $rows = $this->of('losses', $person);
         $names = $this->concat($rows, ',');
         $mark = $rows->isEmpty() ? null : ($rows->count() > 1 ? 12 : ($rows[0]->mark === null ? null : (int) $rows[0]->mark));
 
@@ -107,9 +202,7 @@ final class NeedAssessment
     private function workType(object $person, ?object $applicant): array
     {
         $has = $this->flag($applicant?->has_work);
-        // The current jobs (W_Status = yes).
-        $jobs = DB::table('person_work_experiences as w')->leftJoin('work_types as t', 't.id', '=', 'w.work_type_id')->where('w.person_id', $person->id)->whereNull('w.deleted_at')
-            ->whereRaw('LOWER(w.status) = ?', ['yes'])->orderBy('w.id')->get(['t.name_ar', 't.name_en', 't.mark']);
+        $jobs = $this->of('jobs', $person);
         $several = $jobs->count() > 1;
         $public = $several && $this->contains($jobs, self::PUBLIC_EMPLOYEE);
         $private = $several && ! $public && $this->contains($jobs, self::PRIVATE_EMPLOYEE);
@@ -150,7 +243,7 @@ final class NeedAssessment
 
     private function workers(object $person, ?object $applicant): array
     {
-        $working = ($this->flag($applicant?->has_work) === 1 ? 1 : 0) + $this->household($person)->where('fm.has_work', true)->where('p.id', '<>', $person->id)->count();
+        $working = ($this->flag($applicant?->has_work) === 1 ? 1 : 0) + $this->of('household', $person)->filter(fn ($m) => (int) $m->has_work === 1 && (int) $m->id !== (int) $person->id)->count();
         $n = $person->household_size === null ? null : (int) $person->household_size;
         if ($n === null) {
             return ['', null];
@@ -164,8 +257,8 @@ final class NeedAssessment
     private function childElder(object $person): array
     {
         $count = 0;
-        foreach ($this->household($person)->pluck('p.birth_date') as $birth) {
-            $age = $this->age($birth);
+        foreach ($this->of('household', $person) as $member) {
+            $age = $this->age($member->birth_date);
             if ($age !== null && ($age >= 70 || $age <= 3)) {
                 $count++;
             }
@@ -185,12 +278,7 @@ final class NeedAssessment
         if ($has === null) {
             return [__('checklists.need.incomplete'), 0];
         }
-        $rows = DB::table('person_illnesses as pi')->leftJoin('illnesses as i', 'i.id', '=', 'pi.illness_id')
-            ->join('family_members as fm', fn ($j) => $j->on('fm.person_id', '=', 'pi.person_id')->whereNull('fm.deleted_at'))
-            ->join('people as p', fn ($j) => $j->on('p.id', '=', 'fm.person_id')->whereNull('p.deleted_at'))
-            ->join('person_states as s', 's.id', '=', 'p.person_state_id')
-            ->where('fm.provider_person_id', $person->id)->whereRaw('LOWER(s.type) = ?', [self::ACTIVE])->whereNull('pi.deleted_at')
-            ->orderBy('pi.id')->get(['i.name_ar', 'i.name_en', 'i.mark']);
+        $rows = $this->of('illnesses', $person);
         if ($rows->isEmpty()) {
             return [__('checklists.need.incomplete'), 0];
         }
@@ -207,7 +295,7 @@ final class NeedAssessment
 
     private function assetType(mixed $id, string $column): array
     {
-        $type = $id ? DB::table('asset_types')->where('id', $id)->first() : null;
+        $type = $id ? $this->assetTypes[$id] ?? null : null;
 
         return [$type ? $this->name($type) : __('checklists.need.unset'), $type && $type->{$column} !== null ? (int) $type->{$column} : 0];
     }
@@ -229,22 +317,13 @@ final class NeedAssessment
         };
         $relations = array_map([Transforms::class, 'nameKey'], $relations);
         // The view's two subqueries join the person state through different rows: the indicator through the household row
-        // (person_family.Person_ID), the mark through the asset's owner (person_asset.Person_ID).
-        $base = fn (string $stateVia) => DB::table('person_assets as pa')
-            ->leftJoin('asset_kinds as k', 'k.id', '=', 'pa.asset_kind_id')->leftJoin('asset_types as t', 't.id', '=', 'pa.asset_type_id')
-            ->leftJoin('asset_benefits as b', 'b.id', '=', 'pa.asset_benefit_id')
-            ->leftJoin('family_members as fm', fn ($j) => $j->on('fm.person_id', '=', 'pa.person_id')->whereNull('fm.deleted_at'))
-            ->leftJoin('relations as r', 'r.id', '=', 'fm.relation_id')
-            ->leftJoin('people as p', fn ($j) => $j->on('p.id', '=', $stateVia)->whereNull('p.deleted_at'))
-            ->leftJoin('person_states as s', 's.id', '=', 'p.person_state_id')
-            ->whereNull('pa.deleted_at')->orderBy('pa.id')
-            ->get(['pa.person_id', 'pa.year_text', 'fm.provider_person_id', 'k.name_ar as kind_ar', 'k.name_en as kind_en', 't.name_ar as type_ar',
-                'b.name_ar as benefit_ar', 'b.name_en as benefit_en', 'b.mark as benefit_mark', 'r.name_ar as relation_ar', 'r.name_en as relation_en', 's.type as state_type'])
-            ->filter(fn ($r) => ((int) $r->person_id === (int) $person->id
-                    || ($relations !== [] && (int) $r->provider_person_id === (int) $person->id && in_array(Transforms::nameKey($r->relation_ar), $relations, true)))
-                && strtolower((string) $r->state_type) === self::ACTIVE && Transforms::nameKey($r->type_ar) === Transforms::nameKey(self::OWNED))->values();
+        // (person_family.Person_ID), the mark through the asset's owner (person_asset.Person_ID). They are the same person whenever there is
+        // a household row; without one the relation is missing too, so the indicator skips that asset below.
+        $owned = $this->of('assets', $person)->filter(fn ($r) => ((int) $r->person_id === (int) $person->id
+                || ($relations !== [] && (int) $r->provider_person_id === (int) $person->id && in_array(Transforms::nameKey($r->relation_ar), $relations, true)))
+            && strtolower((string) $r->state_type) === self::ACTIVE && Transforms::nameKey($r->type_ar) === Transforms::nameKey(self::OWNED))->values();
 
-        $lines = $base('fm.person_id')->map(function ($r) {
+        $lines = $owned->map(function ($r) {
             $kind = $this->en && $r->kind_en ? $r->kind_en : $r->kind_ar;
             $benefit = $this->en && $r->benefit_en ? $r->benefit_en : $r->benefit_ar;
             $relation = $this->en && $r->relation_en ? $r->relation_en : ($r->relation_ar === null ? null : 'ال'.$r->relation_ar);
@@ -253,7 +332,6 @@ final class NeedAssessment
             return in_array(null, [$kind, $r->year_text, $benefit, $relation], true) ? null : $kind.' - '.$r->year_text.' - '.$benefit.' - '.$relation;
         })->filter()->values();
 
-        $owned = $base('pa.person_id');
         $mark = null;
         if ($owned->count() > 1) {
             $mark = -20;
@@ -267,8 +345,7 @@ final class NeedAssessment
 
     private function powerSource(object $person): array
     {
-        $rows = DB::table('person_power_sources as pp')->leftJoin('power_sources as s', 's.id', '=', 'pp.power_source_id')->where('pp.person_id', $person->id)->whereNull('pp.deleted_at')
-            ->orderBy('pp.id')->get(['s.name_ar', 's.name_en', 's.mark']);
+        $rows = $this->of('power', $person);
         if ($rows->isEmpty()) {
             return [__('checklists.need.incomplete'), 0];
         }
@@ -279,14 +356,6 @@ final class NeedAssessment
     }
 
     // ---------------------------------------------------------------- helpers
-
-    /** Household rows whose provider is the person and whose person state is Active (person_family ⨝ person ⨝ personstate). */
-    private function household(object $person): Builder
-    {
-        return DB::table('family_members as fm')->join('people as p', fn ($j) => $j->on('p.id', '=', 'fm.person_id')->whereNull('p.deleted_at'))
-            ->join('person_states as s', 's.id', '=', 'p.person_state_id')
-            ->where('fm.provider_person_id', $person->id)->whereNull('fm.deleted_at')->whereRaw('LOWER(s.type) = ?', [self::ACTIVE]);
-    }
 
     /** 1, 0 or null (the desktop's -1 "not answered" is null in the unified schema). */
     private function flag(mixed $value): ?int

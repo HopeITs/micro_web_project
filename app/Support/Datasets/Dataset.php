@@ -6,6 +6,7 @@ use App\Services\People\Households;
 use App\Support\ContactAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 
@@ -203,6 +204,21 @@ abstract class Dataset
 
         return $query->select([...$select, ...array_values($with)]);
     }
+
+    /** Every row of an ordered query for a file, 500 at a time, each chunk primed before its cells are drawn. @return \Generator<int, object> */
+    public function exportRows(QueryBuilder $query): \Generator
+    {
+        foreach ($query->lazy(500)->chunk(500) as $chunk) {
+            $rows = $chunk->collect()->values();
+            $this->prime($rows);
+            foreach ($rows as $row) {
+                yield $row;
+            }
+        }
+    }
+
+    /** A source whose cells read other tables in PHP reads them here for all the rows at once. */
+    public function prime(Collection $rows): void {}
 
     /** The order when the user sorted nothing. */
     protected function defaultOrder(Builder $query): void {}

@@ -59,8 +59,8 @@ final class DatasetExport
 
         $query = $dataset->order($dataset->selectColumns($query, $columns), $spec)->toBase();
         $numeric = array_keys(array_filter($fields, fn ($f) => $f->exportsNumber()));
-        $generator = (function () use ($query, $fields) {
-            foreach ($query->lazy(500) as $row) {
+        $generator = (function () use ($dataset, $query, $fields) {
+            foreach ($dataset->exportRows($query) as $row) {
                 yield array_map(fn ($f) => $f->cell($row)['export'], $fields);
             }
         })();

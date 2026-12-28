@@ -87,6 +87,19 @@ Decided by the owner (23 December 2026): when nobody answers the question, the s
 
 Steps already done before this rule stay done, even when their old record is partial. The other session is building both rules on the current site.
 
+## Follow-up screen made calmer, and reports from scratch (owner, 28 December 2026)
+
+The owner found the follow-up screen crowded, asked that whoever is not the project manager sees first what waits for them, and found the role name under each step title hard to read. Before: ten buttons and tabs above the first file, four lines of similar weight in every column head, a ring around every step.
+
+- "My steps" is the first view for every role except the manager: a list grouped by step, longest wait first, rejected files waiting to be told on top, one button per file. "All files" is one press away; the manager starts there.
+- City and volunteer are inside one "Filter" button and show as removable chips. "Stuck" and "waiting to be told" are links in one sentence instead of tabs. Excel and the meaning of the signs moved below the table.
+- The role is a band above the steps it carries out, once for neighbouring steps; the reader's own role is dark and its columns are tinted.
+- The waiting step carries the number of days, red after 14; the "since" column is gone. Done steps are a plain tick. The old board's origin shows only inside the step's window.
+
+Reports could only be started from a ready question, and "New report" opened an empty page. "Start from scratch" (about what, list or numbers, divided by what) is now in Reports and in the empty report; ready questions stay as the second choice.
+
+The live site has neither change.
+
 ## Checked in the mockup
 
 - Second tester: 10 of 11 tasks completed, one partial (bars of a compared chart opened a wider list). Fixed afterwards; the tester did not repeat the task.

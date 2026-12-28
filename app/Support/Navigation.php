@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
+use App\Services\FollowUp\MySteps;
 use App\Services\Search\GlobalSearch;
 use App\Support\Datasets\ProjectsDataset;
 use Illuminate\Support\Facades\Route;
@@ -24,7 +25,7 @@ final class Navigation
         'main' => [
             ['key' => 'home', 'icon' => 'home', 'route' => 'home', 'capability' => 'projects.view'],
             // X13.1b: the team's files and their follow-up steps on one screen (it replaced the old task board, whose address now leads here).
-            // Its `badge` stays null here: the number of files waiting for the account's own step is wired in with the follow-up screen (X17.1).
+            // Its `badge`: the files waiting for the account's own step (MySteps).
             ['key' => 'follow', 'icon' => 'path', 'route' => 'follow.index', 'capability' => 'tasks.view'],
             ['key' => 'agenda', 'icon' => 'calendar', 'route' => 'agenda.index', 'capability' => 'tasks.view'], // X13.2
             ['key' => 'plan', 'icon' => 'trend', 'route' => 'plan.index', 'capability' => 'tasks.view'], // X13.3
@@ -127,7 +128,9 @@ final class Navigation
                 }
                 $hidden = $item['hidden'] ?? false;
                 $out[$group][] = [
-                    'key' => $item['key'], 'icon' => $item['icon'], 'url' => $url, 'hidden' => $hidden, 'badge' => null,
+                    'key' => $item['key'], 'icon' => $item['icon'], 'url' => $url, 'hidden' => $hidden,
+                    // The last count that Today or the follow-up page worked out; nothing is computed for the menu.
+                    'badge' => $item['key'] === 'follow' ? app(MySteps::class)->cachedCount($account) : null,
                     'readonly' => isset($item['manage']) && ! $holds($item['manage']),
                     'current' => $item['key'] === $sectionItem || match ($item['key']) {
                         'data' => request()->routeIs(...DataHub::DATA_ROUTES) && ! request()->routeIs('projects.*') && $sectionItem === null,

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\WebAccount;
+use App\Services\FollowUp\MySteps;
 use App\Support\Navigation;
 use App\Support\NewMenu;
 use App\Support\Sections;
@@ -201,6 +202,16 @@ class SidebarScenarioTest extends TestCase
         $line = view('partials.nav-link', ['item' => $item, 'pin' => false])->render();
         $this->assertStringContainsString('aria-label="'.__('hc.badge_waiting', ['count' => 7]).'"', $line);
         $this->assertStringNotContainsString('hc-nav-badge', view('partials.nav-link', ['item' => ['badge' => null] + $item, 'pin' => false])->render());
+    }
+
+    public function test_the_number_beside_the_follow_up_is_the_last_known_one_and_the_menu_computes_nothing(): void
+    {
+        $account = $this->as('legal');
+        $badge = fn () => collect(Navigation::for($account)['main'])->firstWhere('key', 'follow')['badge'];
+        $this->assertNull($badge());
+        app(MySteps::class)->remember($account, 4);
+        $this->assertSame(4, $badge());
+        $this->assertNull(collect(Navigation::for($this->as('financial'))['main'])->firstWhere('key', 'follow')['badge']);
     }
 
     public function test_an_account_without_notices_has_neither_the_old_line_nor_the_bell(): void

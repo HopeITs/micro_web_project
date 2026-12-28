@@ -2,7 +2,7 @@
     X7 T8a (owner, 4 Dec 2026): the one-row bar of the data page for every list, with the same markup and classes as livewire/explore-page.
     <x-hc.list-bar :bar="$listBar" :picker="$columnPicker" :export="true"/> where $listBar = $this->listBar($rows->total())
     (App\Livewire\Concerns\HasListBar). Draws, top to bottom: the tabs with counts (when the list has any), one row with the search box
-    (several lines pasted become commas), «اسأل», the city menu, «فلاتر» with the count of filters, the columns and the row density,
+    (several lines pasted become commas), «اسأل», the city menu, «فلاتر» with the count of filters, the columns,
     the ask note, the applied filters as chips, "N results" + Clear, and the side panel holding <x-hc.filter-bar> (without its own ask box).
     Its Alpine state is its own; ids and wire:keys carry the bar's id, so two bars never collide.
     Props: cityAction (default toggleCity), clearAction (default clearFilters), searchModel (default search), export (the one Excel button: the picker's, or alone when the list has no picker; shown only when bar.can_export; default on).

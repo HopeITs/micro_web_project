@@ -4,5 +4,5 @@
 @if($bare)
 <x-hc.button variant="ghost" :href="$back['url']"><x-hc.icon name="arrow" :size="18" class="hc-back-icon"/>{{ $back['label'] }}</x-hc.button>
 @else
-<p style="margin-block-end:12px"><a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ $back['url'] }}"><x-hc.icon name="arrow" :size="16" class="hc-back-icon"/>{{ $back['label'] }}</a></p>
+<p class="hc-back"><a class="hc-btn hc-btn-ghost hc-btn-sm" href="{{ $back['url'] }}"><x-hc.icon name="arrow" :size="16" class="hc-back-icon"/>{{ $back['label'] }}</a></p>
 @endif

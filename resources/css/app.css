@@ -47,7 +47,7 @@
     --radius: 12px;
     --radius-sm: 8px;
     --header-h: 64px;
-    --sidebar-w: 248px;
+    --sidebar-w: 238px;
     --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand);
     color-scheme: light;
 }
@@ -79,26 +79,10 @@ h3 { font-size: 1rem; font-weight: 700; }
 .skip-link:focus { inset-block-start: 12px; }
 
 /* ------------------------------------------------------------------ shell */
-.hc-header { position: fixed; inset-block-start: 0; inset-inline: 0; height: var(--header-h); z-index: 40; display: flex; align-items: center; gap: 12px; padding-inline: 16px; background: var(--surface); border-block-end: 1px solid var(--line); }
-.hc-header::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: 0; height: 3px; background: var(--brand); }
-.hc-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.hc-header-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 4px; }
-.hc-sidebar { position: fixed; inset-block: var(--header-h) 0; inset-inline-start: 0; width: var(--sidebar-w); background: var(--surface); border-inline-end: 1px solid var(--line); padding: 16px 12px; overflow-y: auto; z-index: 30; display: flex; flex-direction: column; gap: 4px; transition: transform .2s ease; }
-.hc-nav-group { font-size: .75rem; font-weight: 700; color: var(--muted); letter-spacing: .04em; padding: 14px 12px 6px; }
-.hc-nav-link { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--ink-2); font-weight: 500; }
-.hc-nav-link svg { flex: 0 0 20px; color: var(--muted); }
-.hc-nav-link:hover { background: var(--surface-2); color: var(--ink); }
-.hc-nav-link[aria-current="page"] { background: var(--brand-soft); color: var(--brand); font-weight: 700; }
-.hc-nav-link[aria-current="page"] svg { color: var(--brand); }
-.hc-nav-link .soon { margin-inline-start: auto; font-size: .7rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
-.hc-main { margin-inline-start: var(--sidebar-w); padding: calc(var(--header-h) + 24px) clamp(16px, 3vw, 40px) 40px; max-width: 1480px; }
 .hc-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .4); z-index: 25; border: 0; }
 .hc-menu-toggle { display: none; }
 @media (max-width: 1023px) {
     .hc-menu-toggle { display: inline-flex; }
-    .hc-sidebar { transform: translateX(calc(-100% - 1px)); width: min(86vw, 300px); }
-    [dir="rtl"] .hc-sidebar { transform: translateX(calc(100% + 1px)); }
-    .hc-sidebar.is-open { transform: none; box-shadow: var(--shadow); }
     .hc-main { margin-inline-start: 0; }
 }
 
@@ -260,10 +244,8 @@ h3 { font-size: 1rem; font-weight: 700; }
 [dir="rtl"] svg[data-icon="arrow"]:not(.hc-back-icon) { transform: scaleX(-1); }
 [dir="ltr"] svg[data-icon="arrow"].hc-back-icon { transform: scaleX(-1); }
 
-/* Table numbers and dates never wrap; sidebar labels stay on one line. */
+/* Table numbers and dates never wrap. */
 .hc-table td.num, .hc-table th.num, .hc-table td .hc-pnum { white-space: nowrap; }
-.hc-nav-link > span:not(.soon) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hc-nav-link .soon { flex: none; font-size: .75rem; padding: 0 6px; }
 
 /* Official logos (Micro Projects and Hope Center SVGs from hcsyria.org). Both are #BE1F24 artwork:
    kept as is on light surfaces, turned white on the red panel and in dark mode. */
@@ -533,6 +515,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/restored-items.css';
 @import './modules/identity.css';
 @import './modules/touch.css';
+@import './modules/frame.css';
 
 /* Finance page: header strip, summary, sectioned loan form; every block wraps by available width, no fixed columns. */
 .hc-fin-head { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }

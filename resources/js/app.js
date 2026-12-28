@@ -1,5 +1,6 @@
 // Alpine is provided by Livewire; do not initialize a second instance.
 import Sortable from 'sortablejs';
+import './modules/frame';
 import './modules/project';
 import './modules/people';
 import './modules/tables';

@@ -4,6 +4,7 @@
 <div class="hc-meeting-report">
     <x-hc.back :to="route('meetings.index', ['locale' => $locale])" :label="__('field.meeting.back')"/>
     <div class="hc-page-head"><div><h1>{{ __('field.meeting.report') }}</h1><p>{{ __('field.meeting.report_intro') }}</p></div></div>
+    @include('partials.section-tabs', ['section' => 'meetings', 'current' => 'statistics'])
 
     <x-hc.card :flush="true" class="hc-data-card" style="margin-block-end:16px">
         <x-hc.list-bar :bar="$listBar" :export="false">

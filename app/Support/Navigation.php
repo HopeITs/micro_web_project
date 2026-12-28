@@ -6,160 +6,135 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
 use App\Services\Search\GlobalSearch;
-use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ProjectsDataset;
 use Illuminate\Support\Facades\Route;
 
 /**
- * The sidebar, grouped like the desktop menu (Application, Financial, M&E, Tools). An item shows when the
- * account holds its capability in at least one city. Items whose page is not rebuilt yet carry the plan task
- * (M4.x) and are shown as "soon" instead of a link. X6.2: the groups are folded except the current one, and
- * the component catalogue (`design`, a developer page) has no item; the phone's bottom bar is built from the same list.
+ * X17.1 (owner, 28 December 2026): the sidebar. Five daily items always visible, then six groups by kind of work. An item shows when the account
+ * holds its capability in at least one city (or by its `gate`); `manage` is the capability that changes its records, and an account without it in
+ * any city reads "view only" beside the item. `match` = the route patterns of its pages. `hidden` items have no line in the sidebar: their pages
+ * are tabs of another item, inside the "New" menu or in the bell, and stay findable by name in the search box.
  */
 final class Navigation
 {
+    /** Every group is open for an account with at most this many items. */
+    public const OPEN_ALL = 16;
+
     public const GROUPS = [
         'main' => [
             ['key' => 'home', 'icon' => 'home', 'route' => 'home', 'capability' => 'projects.view'],
-            // X5.4: the projects list is the first source of the search page, so it has no item of its own.
-            // X6.4 (owner, 3 Dec 2026): two places. "Data" searches, filters and downloads; "Reports" summarises (quick summary and
-            // report documents, App\Support\DataHub). Both keep the single rule of the former "Data & reports" item: a dataset readable.
-            ['key' => 'data', 'icon' => 'table', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub'],
-            // W4: «البيانات» is «البحث الذكي» (records, table and chart in one screen); «التقارير» keeps the report documents.
+            // X13.1b: the team's files and their follow-up steps on one screen (it replaced the old task board, whose address now leads here).
+            // Its `badge` stays null here: the number of files waiting for the account's own step is wired in with the follow-up screen (X17.1).
+            ['key' => 'follow', 'icon' => 'path', 'route' => 'follow.index', 'capability' => 'tasks.view'],
+            ['key' => 'agenda', 'icon' => 'calendar', 'route' => 'agenda.index', 'capability' => 'tasks.view'], // X13.2
+            ['key' => 'plan', 'icon' => 'trend', 'route' => 'plan.index', 'capability' => 'tasks.view'], // X13.3
+            // X6.4: «التقارير» summarises (App\Support\DataHub); shown when some dataset is readable, like the data page.
             ['key' => 'reports', 'icon' => 'chart', 'route' => 'reports.documents', 'capability' => 'reports.view', 'gate' => 'hub'],
+            // Owner, 21 Dec 2026: the data page left the menus; its sources are tabs of their sections (Sections).
+            ['key' => 'data', 'icon' => 'table', 'route' => 'explore.index', 'capability' => 'reports.view', 'gate' => 'hub', 'hidden' => true],
+            // The notices are the bell of the top row (the same capability, NotificationInboxService::cities).
+            ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view', 'hidden' => true],
         ],
         'applications' => [
             // Owner, 21 Dec 2026: the requests list is the data page's projects source (its stage tabs are the application path).
-            ['key' => 'requests', 'icon' => 'folder', 'route' => 'explore.index', 'capability' => 'projects.view', 'gate' => 'requests'],
-            ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write', 'hidden' => true],
-            // X7 T6: the general "add on a project" shortcut (search a project, then add loan, legal file, special case, checklist, purchasing, visit, files).
-            ['key' => 'quick_add', 'icon' => 'plus', 'route' => 'quick-add', 'capability' => 'projects.view', 'gate' => 'add', 'kind' => ''],
+            ['key' => 'requests', 'icon' => 'folder', 'route' => 'explore.index', 'capability' => 'projects.view', 'gate' => 'requests', 'match' => ['projects.*', 'applications.*']],
             // Opens on the families view; the individuals view is its second tab.
-            ['key' => 'people', 'icon' => 'users', 'route' => 'families.index', 'capability' => 'people.view'],
-            ['key' => 'checklist', 'icon' => 'clipboard', 'route' => 'checklists.index', 'capability' => 'assessments.view'],
+            ['key' => 'people', 'icon' => 'users', 'route' => 'families.index', 'capability' => 'people.view', 'manage' => 'people.manage',
+                'match' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity']],
+            ['key' => 'checklist', 'icon' => 'clipboard', 'route' => 'checklists.index', 'capability' => 'assessments.view', 'manage' => 'assessments.manage', 'match' => ['checklists.*']],
             // X9.5: the list of all project strength assessments (each row opens the project's assessment page).
-            ['key' => 'strength', 'icon' => 'chart', 'route' => 'strength.index', 'capability' => 'projects.view'],
+            ['key' => 'strength', 'icon' => 'trend', 'route' => 'strength.index', 'capability' => 'projects.view', 'match' => ['strength.*']],
             ['key' => 'map', 'icon' => 'map', 'route' => 'map.index', 'capability' => 'projects.view'],
+            ['key' => 'papers', 'icon' => 'printer', 'route' => 'papers.index', 'capability' => 'projects.view', 'match' => ['papers.*']],
+            ['key' => 'attachments', 'icon' => 'clip', 'route' => 'attachments.index', 'capability' => 'attachments.download'],
             ['key' => 'national_number', 'icon' => 'id', 'route' => 'people.national', 'capability' => 'people.manage'],
+            // In the "New" menu (App\Support\NewMenu), not in the sidebar.
+            ['key' => 'new_application', 'icon' => 'plus', 'route' => 'applications.create', 'capability' => 'applications.manage', 'gate' => 'write', 'hidden' => true],
+            ['key' => 'quick_add', 'icon' => 'plus', 'route' => 'quick-add', 'capability' => 'projects.view', 'gate' => 'add', 'hidden' => true], // X7 T6
         ],
         'finance' => [
-            // M4.9: loans are recorded from each project's finance page; one item holds the loans, the instalment schedule and the analysis (tabs).
-            // X7 T7c: the list of all loans and funding; its head carries the add (+) button (search a project, then its finance page), like special cases.
-            ['key' => 'loans', 'icon' => 'wallet', 'route' => 'finance.loans', 'capability' => 'finance.view'],
-            // X7 T12: the lists of all purchases and of all executive (legal) files; each project's own page opens from its row.
-            ['key' => 'purchases', 'icon' => 'cart', 'route' => 'finance.purchases', 'capability' => 'purchasing.view'],
-            ['key' => 'restored', 'icon' => 'layers', 'route' => 'restored.index', 'capability' => 'restored.view'],
-            ['key' => 'executive_files', 'icon' => 'folder', 'route' => 'executive.index', 'capability' => 'executive_files.view'],
-            ['key' => 'attachments', 'icon' => 'file', 'route' => 'attachments.index', 'capability' => 'attachments.download'],
-        ],
-        'field' => [
-            // The visits section (the Kobo forms entered on the website; owner, 1 Dec 2026: named "Visits", no sync wording).
-            ['key' => 'kobo', 'icon' => 'map', 'route' => 'kobo.index', 'capability' => 'visits.manage'],
-            // M4.12 / X4 W3b: ONE item; the schedule, the results report and the visitor statistics are its tabs (App\Support\VisitsHub).
-            ['key' => 'visits', 'icon' => 'calendar', 'route' => 'visits.schedule', 'capability' => 'visits.view', 'gate' => 'visits_hub'],
-            // M4.13: the list of all special cases (each project's cases open from its page).
-            ['key' => 'special_cases', 'icon' => 'cases', 'route' => 'special-cases.index', 'capability' => 'special_cases.view'],
-            ['key' => 'meetings', 'icon' => 'meeting', 'route' => 'meetings.index', 'capability' => 'profession_meetings.view'],
-            ['key' => 'meetings_report', 'icon' => 'chart', 'route' => 'meetings.report', 'capability' => 'profession_meetings.view'],
-        ],
-        'tools' => [
-            // X13.1b: the team's files and their follow-up steps on one screen (it replaced the old task board, whose address now leads here).
-            ['key' => 'follow', 'icon' => 'task', 'route' => 'follow.index', 'capability' => 'tasks.view'],
-            // X13.2: the team agenda.
-            ['key' => 'agenda', 'icon' => 'calendar', 'route' => 'agenda.index', 'capability' => 'tasks.view'],
-            // X13.3: the monthly plan and report.
-            ['key' => 'plan', 'icon' => 'chart', 'route' => 'plan.index', 'capability' => 'tasks.view'],
-            // X13.4: the lawyer's queue and the logistics queue, each paper printed from its row.
-            ['key' => 'legal_queue', 'icon' => 'folder', 'route' => 'legal-queue.index', 'capability' => 'legal_queue.manage'],
-            ['key' => 'logistics_queue', 'icon' => 'cart', 'route' => 'logistics-queue.index', 'capability' => 'logistics_queue.manage'],
-            ['key' => 'funding', 'icon' => 'wallet', 'route' => 'funding.index', 'capability' => 'funding.manage'],
+            // M4.9: one item holds the loans, the instalment schedule and the analysis (tabs).
+            ['key' => 'loans', 'icon' => 'wallet', 'route' => 'finance.loans', 'capability' => 'finance.view', 'manage' => 'finance.manage', 'match' => ['finance.loans', 'finance.payments', 'finance.show']],
             // X15: waive the instalments of a month for a whole city, a donor group or one project.
             ['key' => 'waivers', 'icon' => 'coins', 'route' => 'waivers.index', 'capability' => 'finance.waive'],
-            ['key' => 'complaints', 'icon' => 'bell', 'route' => 'complaints.index', 'capability' => 'complaints.manage'],
-            ['key' => 'notifications', 'icon' => 'bell', 'route' => 'notifications.index', 'capability' => 'notifications.view'],
-            ['key' => 'papers', 'icon' => 'printer', 'route' => 'papers.index', 'capability' => 'projects.view'],
+            ['key' => 'funding', 'icon' => 'bank', 'route' => 'funding.index', 'capability' => 'funding.manage'],
+        ],
+        'legal' => [
+            // X13.4: the lawyer's queue and the logistics queue, each paper printed from its row.
+            ['key' => 'legal_queue', 'icon' => 'scales', 'route' => 'legal-queue.index', 'capability' => 'legal_queue.manage'],
+            ['key' => 'executive_files', 'icon' => 'folder', 'route' => 'executive.index', 'capability' => 'executive_files.view', 'manage' => 'executive_files.manage', 'match' => ['executive.*']],
+        ],
+        'logistics' => [
+            ['key' => 'logistics_queue', 'icon' => 'truck', 'route' => 'logistics-queue.index', 'capability' => 'logistics_queue.manage'],
+            ['key' => 'purchases', 'icon' => 'cart', 'route' => 'finance.purchases', 'capability' => 'purchasing.view', 'manage' => 'purchasing.manage', 'match' => ['finance.purchases', 'purchases.*', 'purchasing.*']],
+            ['key' => 'restored', 'icon' => 'return', 'route' => 'restored.index', 'capability' => 'restored.view', 'manage' => 'restored.manage', 'match' => ['restored.*']],
+        ],
+        'field' => [
+            // ONE item for the Kobo forms and the visit pages: each is a tab with its own rule, and the item opens the first tab allowed (App\Support\VisitsHub).
+            ['key' => 'visits', 'icon' => 'calendar', 'route' => 'visits.schedule', 'capability' => 'visits.view', 'gate' => 'visits_hub', 'manage' => 'visits.manage'],
+            ['key' => 'kobo', 'icon' => 'map', 'route' => 'kobo.index', 'capability' => 'visits.manage', 'hidden' => true],
+            ['key' => 'visit_schedule', 'icon' => 'calendar', 'route' => 'visits.schedule', 'capability' => 'visits.view', 'gate' => 'visit_schedule', 'hidden' => true],
+            ['key' => 'special_cases', 'icon' => 'star', 'route' => 'special-cases.index', 'capability' => 'special_cases.view', 'manage' => 'special_cases.manage', 'match' => ['special-cases.*']],
+            // The meetings statistics are its second tab.
+            ['key' => 'meetings', 'icon' => 'meeting', 'route' => 'meetings.index', 'capability' => 'profession_meetings.view', 'manage' => 'profession_meetings.manage', 'match' => ['meetings.*']],
+            ['key' => 'meetings_report', 'icon' => 'chart', 'route' => 'meetings.report', 'capability' => 'profession_meetings.view', 'hidden' => true],
+            ['key' => 'complaints', 'icon' => 'flag', 'route' => 'complaints.index', 'capability' => 'complaints.manage'],
         ],
         'admin' => [
-            ['key' => 'accounts', 'icon' => 'shield', 'route' => 'admin.accounts.index', 'capability' => 'accounts.manage'],
-            ['key' => 'lookups', 'icon' => 'layers', 'route' => 'lookups.index', 'capability' => 'lookups.manage'],
-            ['key' => 'audit', 'icon' => 'clock', 'route' => 'admin.audit', 'capability' => 'accounts.manage'],
+            ['key' => 'accounts', 'icon' => 'shield', 'route' => 'admin.accounts.index', 'capability' => 'accounts.manage', 'match' => ['admin.accounts.*', 'admin.tasks', 'admin.staff']],
+            ['key' => 'lookups', 'icon' => 'layers', 'route' => 'lookups.index', 'capability' => 'lookups.manage', 'match' => ['lookups.*']],
+            ['key' => 'audit', 'icon' => 'clock', 'route' => 'admin.audit', 'capability' => 'accounts.manage', 'match' => ['admin.audit*']],
         ],
     ];
 
-    /** @return array<string, list<array{key:string, icon:string, url:?string, current:bool, task:?string}>> */
+    /**
+     * Every item the account may open, the hidden ones included. `readonly` = it changes nothing there in any city; `badge` = a count drawn beside the item.
+     *
+     * @return array<string, list<array{key: string, icon: string, url: ?string, current: bool, hidden: bool, readonly: bool, badge: ?int}>>
+     */
     public static function for(WebAccount $account): array
     {
         $access = app(AccountAccess::class);
         $held = [];
-        $out = [];
+        $holds = function (string $capability) use ($access, $account, &$held): bool {
+            return $held[$capability] ??= $access->cities($account, $capability)->isNotEmpty();
+        };
         // A section's tabs and the data page share a route: `s=` says which menu item is current.
-        $section = request()->routeIs('explore.index') ? request()->query('s') : null;
-        $sectionItem = Sections::item($section);
-        $onRequests = request()->routeIs('projects.*') || $sectionItem === 'requests';
+        $sectionItem = request()->routeIs('explore.index') ? Sections::item(request()->query('s')) : null;
+        $sectionItem ??= request()->routeIs('ready-reports') ? Sections::item(request()->route('section')) : null;
+        $locale = ['locale' => app()->getLocale()];
+        $out = [];
         foreach (self::GROUPS as $group => $items) {
             foreach ($items as $item) {
-                if (($item['gate'] ?? null) === 'requests') {
-                    if ($access->citiesWithAll($account, (new ProjectsDataset)->viewCapabilities())->isNotEmpty() && Route::has($item['route'])) {
-                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null,
-                            'url' => route($item['route'], ['locale' => app()->getLocale(), 's' => 'requests', 'ds' => 'projects']), 'current' => $onRequests];
-                    }
-
+                $route = $item['route'];
+                $match = $item['match'] ?? [$route];
+                if (! Route::has($route)) {
                     continue;
                 }
-                if (($item['gate'] ?? null) === 'hub') {
-                    $entry = $item['key'] === 'reports' ? DataHub::entry($account)
-                        : (DataHub::allows($account, 'data') && Route::has($item['route']) ? route($item['route'], ['locale' => app()->getLocale()]) : null);
-                    if ($entry !== null) {
-                        $routes = $item['key'] === 'reports' ? DataHub::REPORT_ROUTES : DataHub::DATA_ROUTES;
-                        // The data page left the menus (owner, 21 Dec 2026): its sources are tabs of their sections (Sections).
-                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'hidden' => $item['key'] === 'data',
-                            'current' => request()->routeIs($routes) && ! ($item['key'] === 'data' && ($onRequests || $sectionItem !== null))];
-                    }
-
-                    continue;
-                }
-                if (($item['gate'] ?? null) === 'visits_hub') {
-                    $entry = VisitsHub::entry($account);
-                    if ($entry !== null) {
-                        $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null, 'url' => $entry, 'current' => request()->routeIs(VisitsHub::ROUTES) || $sectionItem === 'visits'];
-                    }
-
-                    continue;
-                }
-                if (($item['gate'] ?? null) === 'add') {
-                    // Shown when some city allows at least one add action (GlobalSearch::ADD_ACTIONS); both items open the same page.
-                    if (app(GlobalSearch::class)->addCities($account, $item['kind']) === []) {
-                        continue;
-                    }
-                    $out[$group][] = ['key' => $item['key'], 'icon' => $item['icon'], 'task' => null,
-                        'url' => Route::has($item['route']) ? route($item['route'], ['locale' => app()->getLocale()] + ($item['kind'] !== '' ? ['kind' => $item['kind']] : [])) : null,
-                        'current' => request()->routeIs($item['route']) && (request()->query('kind') === 'finance') === ($item['kind'] === 'finance')];
-
-                    continue;
-                }
-                if (($item['gate'] ?? null) === 'write') {
+                $url = match ($item['gate'] ?? null) {
+                    'requests' => $access->citiesWithAll($account, (new ProjectsDataset)->viewCapabilities())->isNotEmpty() ? route($route, $locale + ['s' => 'requests', 'ds' => 'projects']) : null,
+                    'hub' => $item['key'] === 'reports' ? DataHub::entry($account) : (DataHub::allows($account, 'data') ? route($route, $locale) : null),
+                    'visits_hub' => VisitsHub::entry($account),
+                    'visit_schedule' => VisitsHub::allows($account, 'schedule') ? route($route, $locale) : null,
+                    // Shown when some city allows at least one add action (GlobalSearch::ADD_ACTIONS).
+                    'add' => app(GlobalSearch::class)->addCities($account) !== [] ? route($route, $locale) : null,
                     // The application form needs applications.manage and people.manage in one city (ApplicationService::cities).
-                    $writes ??= app(ApplicationService::class)->cities($account) !== [];
-                    if (! $writes) {
-                        continue;
-                    }
-                } else {
-                    $held[$item['capability']] ??= $item['capability'] === 'reports.view'
-                        ? DatasetRegistry::readableBy($account) !== [] // not a grant: at least one dataset is readable
-                        : $access->cities($account, $item['capability'])->isNotEmpty();
-                    if (! $held[$item['capability']]) {
-                        continue;
-                    }
+                    'write' => app(ApplicationService::class)->cities($account) !== [] ? route($route, $locale) : null,
+                    default => $holds($item['capability']) ? route($route, $locale) : null,
+                };
+                if ($url === null) {
+                    continue;
                 }
-                $route = $item['route'] ?? null;
-                $inSection = $item['key'] === $sectionItem;
+                $hidden = $item['hidden'] ?? false;
                 $out[$group][] = [
-                    'key' => $item['key'], 'icon' => $item['icon'], 'task' => $item['task'] ?? null,
-                    'url' => $route && Route::has($route) ? route($route, ['locale' => app()->getLocale()]) : null,
-                    'hidden' => $item['hidden'] ?? false,
-                    'current' => $inSection || $route !== null && ! ($route === 'meetings.index' && request()->routeIs('meetings.report*')) && request()->routeIs(match ($route) {
-                        'meetings.index' => 'meetings.*', 'meetings.report' => 'meetings.report*', 'finance.purchases' => ['finance.purchases', 'purchases.*'], 'executive.index' => ['executive.index', 'executive.export'], 'strength.index' => ['strength.index', 'strength.export'], 'admin.accounts.index' => ['admin.accounts.*', 'admin.tasks', 'admin.staff'], 'admin.audit' => 'admin.audit*', 'lookups.index' => 'lookups.*', 'families.index' => ['families.*', 'people.index', 'people.show', 'people.edit', 'people.create', 'people.identity'],'checklists.index' => ['checklists.index', 'checklists.show', 'checklists.print'], 'finance.loans' => ['finance.loans', 'finance.payments', 'finance.show'], default => $route
-                    }),
+                    'key' => $item['key'], 'icon' => $item['icon'], 'url' => $url, 'hidden' => $hidden, 'badge' => null,
+                    'readonly' => isset($item['manage']) && ! $holds($item['manage']),
+                    'current' => $item['key'] === $sectionItem || match ($item['key']) {
+                        'data' => request()->routeIs(...DataHub::DATA_ROUTES) && ! request()->routeIs('projects.*') && $sectionItem === null,
+                        'reports' => request()->routeIs(...DataHub::REPORT_ROUTES),
+                        'visits' => request()->routeIs(...VisitsHub::ROUTES),
+                        default => ! $hidden && request()->routeIs(...$match),
+                    },
                 ];
             }
         }
@@ -168,18 +143,45 @@ final class Navigation
     }
 
     /**
-     * X6.2: the phone's bottom bar: home, the requests list, a new application in the middle, then Reports (X6.4: a menu item of its own with the
-     * data item's rule), or else the project follow-up, or else the notices; each only when the sidebar offers it. The fifth button ("more")
-     * opens the sidebar and is drawn by the layout.
+     * The groups as the sidebar draws them, without the hidden items. All are open for an account with few items (OPEN_ALL); otherwise only the group
+     * of the current page, and for an account administrator the requests when no group holds it.
      *
-     * @param  array<string, list<array{key:string, icon:string, url:?string, current:bool, task:?string}>>  $nav
-     * @return list<array{key:string, icon:string, url:string, current:bool}>
+     * @param  array<string, list<array<string, mixed>>>  $nav
+     * @return array<string, array{items: list<array<string, mixed>>, open: bool}>
      */
-    public static function bottomBar(array $nav): array
+    public static function sidebar(array $nav): array
     {
-        $items = collect($nav)->flatten(1)->filter(fn (array $item) => $item['url'] !== null)->keyBy('key');
-        $second = $items->has('reports') ? 'reports' : ($items->has('follow') ? 'follow' : 'notifications');
+        $shown = array_filter(array_map(fn (array $items) => array_values(array_filter($items, fn (array $item) => ! $item['hidden'])), $nav));
+        $all = array_merge(...array_values($shown ?: [[]]));
+        $few = count($all) <= self::OPEN_ALL;
+        $groups = array_diff_key($shown, ['main' => true]);
+        $here = array_filter($groups, fn (array $items) => in_array(true, array_column($items, 'current'), true));
+        $fallback = $here === [] && in_array('accounts', array_column($all, 'key'), true) ? 'applications' : null;
+        $out = [];
+        foreach ($shown as $group => $items) {
+            $out[$group] = ['items' => $items, 'open' => $group === 'main' || $few || isset($here[$group]) || $group === $fallback];
+        }
 
-        return collect(['home', 'requests', 'new_application', $second])->map(fn (string $key) => $items->get($key))->filter()->values()->all();
+        return $out;
+    }
+
+    /**
+     * The phone's bottom bar: Today, the follow-up (or else the requests), "New" in the middle for an account with something to add, then Reports
+     * (or else the agenda, or else the requests). The last button ("more") opens the drawer with every item and is drawn by the layout.
+     *
+     * @param  array<string, list<array<string, mixed>>>  $nav
+     * @return list<array{key: string, icon: string, url: ?string, current: bool}> the key `new` opens the "New" panel and has no address
+     */
+    public static function bottomBar(array $nav, bool $new = false): array
+    {
+        $items = collect($nav)->flatten(1)->reject(fn (array $item) => $item['hidden'])->keyBy('key');
+        $first = fn (string ...$keys) => collect($keys)->map(fn (string $key) => $items->get($key))->filter()->first();
+
+        return collect([
+            $items->get('home'),
+            $first('follow', 'requests'),
+            $new ? ['key' => 'new', 'icon' => 'plus', 'url' => null, 'current' => false] : null,
+            $first('reports', 'agenda', 'requests'),
+        ])->filter()->unique('key')->values()->all();
     }
 }

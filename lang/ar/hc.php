@@ -9,11 +9,11 @@ return [
     'soon' => 'قريباً', 'soon_title' => 'تُبنى في المهمة :task',
     'synthetic_notice' => 'نسخة تجريبية: كل الأسماء والأرقام في هذه البيئة وهمية لأغراض البناء والاختبار.',
     'real_data_notice' => 'تجربة نقل: البيانات حقيقية وخاصة، منسوخة من البرنامج. لا تشاركها ولا تصوّر الشاشة، وما تُدخله هنا لن يُحفظ في النظام النهائي.',
-    'group_applications' => 'الطلبات', 'nav_requests' => 'كل الطلبات', 'section_views' => 'تبويبات القسم', 'group_finance' => 'المالية', 'group_field' => 'المتابعة والتقييم', 'group_tools' => 'أدوات العمل', 'group_data' => 'البيانات والتقارير', 'group_admin' => 'الإدارة',
-    'bottom_navigation' => 'التنقل السريع', 'bottom_home' => 'الرئيسية', 'bottom_data' => 'البيانات', 'bottom_requests' => 'الطلبات', 'meeting_records' => 'سجل اللقاءات', 'bottom_new_application' => 'طلب جديد', 'bottom_reports' => 'التقارير', 'bottom_tasks' => 'المهام', 'bottom_notifications' => 'الإشعارات', 'bottom_more' => 'المزيد',
-    'nav_home' => 'الرئيسية', 'nav_projects' => 'المشاريع', 'nav_new_application' => 'طلب جديد', 'nav_people' => 'الأشخاص والعائلات',
-    'nav_checklist' => 'Checklist', 'nav_strength' => 'مؤشر قوة المشروع', 'nav_map' => 'خريطة المشاريع', 'nav_national_number' => 'فحص الرقم الوطني', 'nav_loans' => 'القروض والتمويل', 'nav_payments' => 'جدول الدفعات',
-    'nav_attachments' => 'المرفقات', 'nav_visits' => 'جدول الزيارات', 'nav_visit_results' => 'نتائج الزيارات', 'nav_visitor_statistics' => 'إحصائيات الزوار', 'nav_special_cases' => 'الحالات الخاصة', 'nav_kobo' => 'الزيارات', 'nav_purchases' => 'المشتريات', 'nav_executive_files' => 'الملفات التنفيذية (القانونية)', 'nav_meetings_report' => 'إحصاءات اللقاءات', 'nav_meetings' => 'لقاءات المهن',
+    'group_applications' => 'الطلبات والعائلات', 'group_legal' => 'القانونية', 'group_logistics' => 'اللوجستية', 'nav_requests' => 'كل الطلبات', 'section_views' => 'تبويبات القسم', 'group_finance' => 'المالية', 'group_field' => 'المتابعة والتقييم', 'group_tools' => 'أدوات العمل', 'group_data' => 'البيانات والتقارير', 'group_admin' => 'الإدارة',
+    'bottom_navigation' => 'التنقل السريع', 'bottom_home' => 'اليوم', 'bottom_follow' => 'المتابعة', 'bottom_agenda' => 'الأجندة', 'bottom_new' => 'جديد', 'bottom_requests' => 'الطلبات', 'meeting_records' => 'سجل اللقاءات', 'bottom_reports' => 'التقارير', 'bottom_more' => 'المزيد',
+    'nav_home' => 'اليوم', 'nav_projects' => 'المشاريع', 'nav_new_application' => 'طلب جديد', 'nav_people' => 'الأشخاص والعائلات',
+    'nav_checklist' => 'Checklist', 'nav_strength' => 'مؤشر قوة المشروع', 'nav_map' => 'خريطة المشاريع', 'nav_national_number' => 'فحص الرقم الوطني', 'nav_loans' => 'القروض والأقساط', 'tab_loans' => 'القروض والتمويل', 'nav_payments' => 'جدول الدفعات',
+    'nav_attachments' => 'المرفقات', 'nav_visits' => 'الزيارات', 'nav_visit_schedule' => 'جدول الزيارات', 'nav_visit_results' => 'نتائج الزيارات', 'nav_visitor_statistics' => 'إحصائيات الزوار', 'nav_special_cases' => 'الحالات الخاصة', 'nav_kobo' => 'استمارات الزيارات', 'nav_purchases' => 'المشتريات', 'nav_executive_files' => 'الملفات التنفيذية', 'nav_meetings_report' => 'إحصاءات اللقاءات', 'nav_meetings' => 'لقاءات المهن',
     'nav_notifications' => 'الإشعارات', 'nav_search' => 'البحث', 'nav_statistics' => 'الإحصاءات', 'nav_follow' => 'متابعة المشاريع', 'nav_agenda' => 'أجندة الفريق', 'nav_plan' => 'الخطة والتقرير الشهري', 'nav_accounts' => 'الحسابات والصلاحيات', 'nav_lookups' => 'القوائم', 'nav_audit' => 'سجل الأحداث', 'nav_papers' => 'الأوراق الرسمية', 'nav_design' => 'مكونات التصميم',
 
     // login
@@ -60,7 +60,7 @@ return [
     'path_now' => 'الآن', 'path_stopped' => 'متوقف', 'path_state_done' => 'مكتملة', 'path_state_now' => 'المرحلة الحالية', 'path_state_todo' => 'لم تبدأ', 'path_state_stopped' => 'توقف الطلب هنا', 'path_state_paused' => 'متوقف مؤقتاً', 'path_state_withdrawn' => 'انسحب المستفيد هنا', 'path_state_complete' => 'اكتمل المسار',
     'next_step' => 'الخطوة التالية', 'waiting_on' => 'بانتظار: :who', 'quick_filters' => 'فلاتر سريعة',
     // F3 Ctrl+K search
-    'cmdk_trigger' => 'ابحث عن شخص أو مشروع أو صفحة', 'cmdk_title' => 'البحث السريع', 'cmdk_placeholder' => 'اسم، رقم وطني، رقم مشروع مثل DAM-1001، أو صفحة…',
+    'cmdk_trigger' => 'اكتب اسماً أو رقم مشروع أو اسم صفحة', 'cmdk_title' => 'البحث السريع', 'cmdk_placeholder' => 'اسم، رقم وطني، رقم مشروع مثل DAM-1001، أو صفحة…',
     'cmdk_recent' => 'فتحتها مؤخراً', 'cmdk_commands' => 'إجراءات', 'cmdk_projects' => 'المشاريع', 'cmdk_people' => 'الأشخاص', 'cmdk_pages' => 'الصفحات',
     'picker_placeholder' => 'رقم المشروع (مثل DAM-1041) أو اسم المستفيد', 'picker_choose' => 'اختر المشروع', 'picker_hint' => 'اكتب رقم المشروع أو جزءاً من اسم المستفيد أو اسم المشروع.', 'picker_none' => 'لا يوجد مشروع مطابق في المدن التي تملك فيها صلاحية الإضافة.',
     'cmdk_none_title' => 'لا توجد نتائج', 'cmdk_none' => 'جرّب جزءاً من الاسم، أو الرقم الوطني، أو رقم المشروع.', 'cmdk_move' => 'للتنقل', 'cmdk_open' => 'للفتح', 'cmdk_close' => 'للإغلاق',
@@ -104,7 +104,10 @@ return [
     'nav_data' => 'البحث الذكي',
     'collapse_menu' => 'طيّ القائمة', 'expand_menu' => 'توسيع القائمة',
     'stat_beneficiaries' => 'المستفيدون', 'home_by_path' => 'المشاريع حسب المرحلة', 'home_by_city' => 'المشاريع والمستفيدون حسب المدينة', 'total' => 'المجموع',
-    'density' => ['label' => 'تصغير ارتفاع صفوف الجداول', 'comfortable' => 'مريحة', 'compact' => 'مضغوطة'],
+    // X17.1: the frame (the sidebar's helpers and the "New" menu; order and rules in App\Support\NewMenu)
+    'view_only' => 'عرض فقط', 'open_groups' => 'افتح كل المجموعات', 'fold_groups' => 'اطوِ المجموعات', 'pinned' => 'المثبّتة', 'pin' => 'ثبّت :name في الأعلى', 'unpin' => 'أزل تثبيت :name', 'badge_waiting' => ':count بانتظارك',
+    'new_menu' => 'جديد', 'new_menu_title' => 'ماذا تريد أن تضيف؟', 'close' => 'إغلاق',
+    'new' => ['application' => 'طلب جديد', 'project' => 'إضافة على مشروع', 'visit' => 'زيارة', 'visit_offline' => 'زيارة دون إنترنت', 'payment' => 'دفعة أو قرض', 'paper' => 'ورقة رسمية', 'executive' => 'ملف تنفيذي', 'purchase' => 'مشتريات', 'restored' => 'مواد مستردة', 'special_case' => 'حالة خاصة', 'complaint' => 'شكوى', 'meeting' => 'لقاء مهن'],
     'nav_quick_add' => 'إضافة على مشروع', 'nav_add_loan' => 'إضافة قرض وتمويل', 'cmd_quick_add' => 'إضافة على مشروع', 'cmd_add_loan' => 'إضافة قرض وتمويل',
     'add_act' => ['loan' => 'القرض والتمويل', 'executive' => 'الملف القانوني والتنفيذي', 'deeds' => 'سندات الرهن', 'special_case' => 'حالة خاصة', 'checklist' => 'Checklist', 'purchasing' => 'المشتريات', 'visit' => 'الزيارات', 'attachments' => 'المرفقات'],
     // X7 T9c: الزر المشترك «رجوع» (App\Support\BackLink): وجهته حين يعيد إلى الصفحة التي جاء منها المستخدم.

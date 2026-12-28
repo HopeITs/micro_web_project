@@ -57,6 +57,16 @@
         'id' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17a3.5 3.5 0 0 1 7 0M15 10h4M15 14h3"/>',
         'phone' => '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
         'copy' => '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1"/>',
+        // X17.1: the sidebar
+        'path' => '<circle cx="5" cy="4" r="2"/><path d="M5 6v6h14v6"/><circle cx="19" cy="20" r="2"/>',
+        'trend' => '<path d="M4 5v14h16"/><path d="m8 15 4-5 3 3 5-7"/>',
+        'clip' => '<path d="m20 11-8 8a5 5 0 0 1-7-7l8-8a3 3 0 0 1 5 5l-8 8a1 1 0 0 1-2-2l7-7"/>',
+        'bank' => '<path d="m3 10 9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>',
+        'scales' => '<path d="M12 3v18M6 21h12M4 7h16"/><path d="m4 7-2 7h5zM20 7l-3 7h5z"/>',
+        'truck' => '<path d="M2 6h12v11H2zM14 10h5l3 3v4h-8"/><circle cx="6" cy="18.500" r="2"/><circle cx="18" cy="18.500" r="2"/>',
+        'return' => '<path d="M4 9h11a5 5 0 0 1 0 10H9"/><path d="M8 5 4 9l4 4"/>',
+        'star' => '<path d="m12 3 2.700 5.700 6.300.800-4.600 4.300 1.200 6.200-5.600-3.100L6.400 20l1.200-6.200L3 9.500l6.300-.800z"/>',
+        'pin' => '<path d="M6 3h12l-2 7 3 4H5l3-4zM12 14v7"/>',
         'pencil' => '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14 7 3 3"/>',
     ];
 @endphp

@@ -1,10 +1,6 @@
 /* Module styles: people (UX restructure, 25 November 2026). Imported by ../app.css; uses its colour tokens. */
 
 /* ------------------------------------------------------------------ views (families | individuals) and tabs */
-.fam-viewtabs { display: inline-flex; gap: 4px; padding: 4px; margin-block-end: 16px; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.fam-viewtabs a { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 18px; border-radius: var(--radius-sm); color: var(--ink-2); font-weight: 700; }
-.fam-viewtabs a:hover { background: var(--surface-2); }
-.fam-viewtabs a[aria-current="page"] { background: var(--brand-soft); color: var(--brand); }
 
 .hc-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; border-block-end: 1px solid var(--line); margin-block-end: 16px; }
 .hc-tabs [role="tab"] { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 0; border-block-end: 3px solid transparent; background: transparent; color: var(--ink-2); font: inherit; font-weight: 700; font-size: .92rem; cursor: pointer; }
@@ -169,8 +165,6 @@
     .person-avatar { display: none; }
     .person-actions > * { flex: 1 1 calc(50% - 4px); white-space: normal; text-align: center; }
     .person-actions > .hc-btn-primary { flex-basis: 100%; }
-    .fam-viewtabs { display: flex; }
-    .fam-viewtabs a { flex: 1; justify-content: center; padding-inline: 8px; }
     .fam-member, .fam-block, .fam-records { padding-inline: 14px; }
 }
 @media (pointer: coarse) { .fam-copy, .fam-row-actions .hc-icon-btn { width: 44px; height: 44px; } }

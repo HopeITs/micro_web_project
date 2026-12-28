@@ -1,36 +1,4 @@
-/* X6.2: the folded sidebar groups, the phone's bottom bar and the home page (alert, what waits, the cities' numbers). */
-
-/* ------------------------------------------------------------------ sidebar groups */
-.hc-nav-section { display: grid; gap: 2px; }
-.hc-nav-section > .hc-nav-group { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; margin-block-start: 4px; padding: 6px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font: inherit; font-size: .82rem; font-weight: 700; text-align: start; cursor: pointer; transition: background .15s var(--ease), color .15s var(--ease); }
-.hc-nav-section > .hc-nav-group:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--ink); }
-.hc-nav-group svg { flex: none; transform: rotate(-90deg); transition: transform .15s var(--ease); }
-[dir="rtl"] .hc-nav-group svg { transform: rotate(90deg); }
-.hc-nav-section.is-open > .hc-nav-group { color: var(--ink); }
-.hc-nav-section.is-open > .hc-nav-group svg { transform: none; }
-.hc-nav-items { display: none; gap: 2px; }
-.hc-nav-section.is-open > .hc-nav-items { display: grid; }
-@media (min-width: 1024px) {
-    /* the narrow rail has no room for group names: every icon shows, a line separates the groups */
-    body:is(.is-rail, html.rail-pending *) .hc-nav-section { margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--line); }
-    body:is(.is-rail, html.rail-pending *) .hc-nav-section > .hc-nav-group { display: none; }
-    body:is(.is-rail, html.rail-pending *) .hc-nav-items { display: grid; }
-}
-
-/* ------------------------------------------------------------------ phone bottom bar */
-.hc-bottombar { display: none; }
-@media screen and (max-width: 720px) {
-    :root { --bottombar-h: calc(58px + env(safe-area-inset-bottom)); }
-    .hc-bottombar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 24; height: var(--bottombar-h); padding-block-end: env(safe-area-inset-bottom); background: var(--surface); border-block-start: 1px solid var(--line); }
-    .hc-bottombar > :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 4px 2px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .75rem; font-weight: 600; line-height: 1.3; cursor: pointer; }
-    .hc-bottombar > :is(a, button) > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .hc-bottombar > [aria-current="page"] { color: var(--brand); font-weight: 700; }
-    .hc-bottombar-icon { display: grid; place-items: center; height: 24px; }
-    .hc-bottombar > .is-add .hc-bottombar-icon { width: 42px; height: 42px; margin-block-start: -22px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); box-shadow: var(--shadow-lg); }
-    .hc-main { padding-block-end: calc(var(--bottombar-h) + 32px); }
-    /* what sticks to the bottom of a page stands above the bar */
-    .hc-action-bar { inset-block-end: calc(var(--bottombar-h) + 16px); }
-}
+/* X6.2: the home page (alert, what waits, the cities' numbers). */
 
 /* ------------------------------------------------------------------ home */
 .hc-home, .hc-desk { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -100,5 +68,5 @@
 }
 
 @media print {
-    .hc-bottombar, .hc-home-tools, .hc-home-alert-actions, .hc-desk-editbar, .hc-desk-controls { display: none !important; }
+    .hc-home-tools, .hc-home-alert-actions, .hc-desk-editbar, .hc-desk-controls { display: none !important; }
 }

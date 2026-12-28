@@ -178,7 +178,7 @@ class HomePageScenarioTest extends TestCase
         $admin = $this->as('administrator');
         $menu = Navigation::for($admin);
         $this->assertNotContains('design', collect($menu)->flatten(1)->pluck('key')->all());
-        $this->assertSame(['home', 'requests', 'new_application', 'reports'], array_column(Navigation::bottomBar($menu), 'key'));
+        $this->assertSame(['home', 'follow', 'new', 'reports'], array_column(Navigation::bottomBar($menu, true), 'key'));
         // On the Reports pages (X6.4: the quick summary and the documents) their own slot is the current one, not the data slot.
         foreach (['/ar/reports/documents'] as $address) {
             preg_match_all('~data-bottom="([a-z_]+)"\s+aria-current="page"~', $this->get($address)->assertOk()->getContent(), $current);
@@ -194,6 +194,7 @@ class HomePageScenarioTest extends TestCase
             $this->assertSame($group[2] === 'finance', $group[1] !== '', $group[2]);
         }
         $this->assertStringContainsString('class="hc-bottombar"', $html);
+        $this->assertStringContainsString('data-bottom="new"', $html);
         $this->assertStringContainsString('data-bottom="more"', $html);
         $this->assertStringNotContainsString('/ar/design', $html);
         // The page itself stays for the account administrator.
@@ -201,6 +202,6 @@ class HomePageScenarioTest extends TestCase
 
         $guest = $this->as('guest');
         $this->assertSame(['home', 'requests', 'reports'], array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'));
-        $this->assertNotContains('new_application', array_column(Navigation::bottomBar(Navigation::for($guest)), 'key'));
+        $this->get('/ar')->assertOk()->assertDontSee('data-bottom="new"', false)->assertDontSee('data-new-open', false);
     }
 }

@@ -9,11 +9,11 @@ return [
     'soon' => 'Soon', 'soon_title' => 'Built in task :task',
     'synthetic_notice' => 'Test version: every name and number in this environment is invented for building and testing.',
     'real_data_notice' => 'Transfer rehearsal: the records are real and private, copied from the program. Do not share them or take screenshots; what you enter here will not be kept.',
-    'group_applications' => 'Applications', 'nav_requests' => 'All requests', 'section_views' => 'Section tabs', 'group_finance' => 'Finance', 'group_field' => 'Monitoring & evaluation', 'group_tools' => 'Work tools', 'group_data' => 'Data & reports', 'group_admin' => 'Administration',
-    'bottom_navigation' => 'Quick navigation', 'bottom_home' => 'Home', 'bottom_requests' => 'Requests', 'meeting_records' => 'Meeting records', 'bottom_data' => 'Data', 'bottom_new_application' => 'New', 'bottom_reports' => 'Reports', 'bottom_tasks' => 'Tasks', 'bottom_notifications' => 'Notices', 'bottom_more' => 'More',
-    'nav_home' => 'Home', 'nav_projects' => 'Projects', 'nav_new_application' => 'New application', 'nav_people' => 'People & families',
-    'nav_checklist' => 'Checklist', 'nav_strength' => 'Strength scores', 'nav_map' => 'Projects map', 'nav_national_number' => 'National number check', 'nav_loans' => 'Loans and instalments', 'nav_payments' => 'Payment schedule',
-    'nav_attachments' => 'Attachments', 'nav_visits' => 'Visit schedule', 'nav_visit_results' => 'Visit results', 'nav_visitor_statistics' => 'Visitor statistics', 'nav_special_cases' => 'Special cases', 'nav_kobo' => 'Visits', 'nav_purchases' => 'Purchases', 'nav_executive_files' => 'Executive (legal) files', 'nav_meetings_report' => 'Meetings statistics', 'nav_meetings' => 'Profession meetings',
+    'group_applications' => 'Requests & families', 'group_legal' => 'Legal', 'group_logistics' => 'Logistics', 'nav_requests' => 'All requests', 'section_views' => 'Section tabs', 'group_finance' => 'Finance', 'group_field' => 'Monitoring & evaluation', 'group_tools' => 'Work tools', 'group_data' => 'Data & reports', 'group_admin' => 'Administration',
+    'bottom_navigation' => 'Quick navigation', 'bottom_home' => 'Today', 'bottom_follow' => 'Follow-up', 'bottom_agenda' => 'Agenda', 'bottom_new' => 'New', 'bottom_requests' => 'Requests', 'meeting_records' => 'Meeting records', 'bottom_reports' => 'Reports', 'bottom_more' => 'More',
+    'nav_home' => 'Today', 'nav_projects' => 'Projects', 'nav_new_application' => 'New application', 'nav_people' => 'People & families',
+    'nav_checklist' => 'Checklist', 'nav_strength' => 'Strength scores', 'nav_map' => 'Projects map', 'nav_national_number' => 'National number check', 'nav_loans' => 'Loans and instalments', 'tab_loans' => 'Loans and funding', 'nav_payments' => 'Payment schedule',
+    'nav_attachments' => 'Attachments', 'nav_visits' => 'Visits', 'nav_visit_schedule' => 'Visit schedule', 'nav_visit_results' => 'Visit results', 'nav_visitor_statistics' => 'Visitor statistics', 'nav_special_cases' => 'Special cases', 'nav_kobo' => 'Visit forms', 'nav_purchases' => 'Purchases', 'nav_executive_files' => 'Executive files', 'nav_meetings_report' => 'Meetings statistics', 'nav_meetings' => 'Profession meetings',
     'nav_notifications' => 'Notifications', 'nav_search' => 'Search', 'nav_statistics' => 'Statistics', 'nav_follow' => 'Project follow-up', 'nav_agenda' => 'Team agenda', 'nav_plan' => 'Monthly plan and report', 'nav_accounts' => 'Accounts & permissions', 'nav_lookups' => 'Lists', 'nav_audit' => 'Audit log', 'nav_papers' => 'Official papers', 'nav_design' => 'Design components',
 
     'login_title' => 'Sign in', 'login_heading' => 'Micro Projects management',
@@ -55,7 +55,7 @@ return [
     'path_now' => 'Now', 'path_stopped' => 'Stopped', 'path_state_done' => 'done', 'path_state_now' => 'current stage', 'path_state_todo' => 'not started', 'path_state_stopped' => 'the application stopped here', 'path_state_paused' => 'paused', 'path_state_withdrawn' => 'the beneficiary withdrew here', 'path_state_complete' => 'path complete',
     'next_step' => 'Next step', 'waiting_on' => 'Waiting on: :who', 'quick_filters' => 'Quick filters',
     // F3 Ctrl+K search
-    'cmdk_trigger' => 'Search a person, project or page', 'cmdk_title' => 'Quick search', 'cmdk_placeholder' => 'Name, national number, project number like DAM-1001, or a page…',
+    'cmdk_trigger' => 'Type a name, a project number or a page', 'cmdk_title' => 'Quick search', 'cmdk_placeholder' => 'Name, national number, project number like DAM-1001, or a page…',
     'cmdk_recent' => 'Recently opened', 'cmdk_commands' => 'Actions', 'cmdk_projects' => 'Projects', 'cmdk_people' => 'People', 'cmdk_pages' => 'Pages',
     'picker_placeholder' => 'Project number (e.g. DAM-1041) or beneficiary name', 'picker_choose' => 'Choose the project', 'picker_hint' => 'Type the project number or part of the beneficiary or project name.', 'picker_none' => 'No matching project in the cities where you may add.',
     'cmdk_none_title' => 'No results', 'cmdk_none' => 'Try part of the name, the national number or the project number.', 'cmdk_move' => 'to move', 'cmdk_open' => 'to open', 'cmdk_close' => 'to close',
@@ -99,7 +99,10 @@ return [
     'nav_data' => 'Smart search',
     'collapse_menu' => 'Collapse the menu', 'expand_menu' => 'Expand the menu',
     'stat_beneficiaries' => 'Beneficiaries', 'home_by_path' => 'Projects by stage', 'home_by_city' => 'Projects and beneficiaries by city', 'total' => 'Total',
-    'density' => ['label' => 'Compact table rows', 'comfortable' => 'Comfortable', 'compact' => 'Compact'],
+    // X17.1: the frame (the sidebar's helpers and the "New" menu; order and rules in App\Support\NewMenu)
+    'view_only' => 'View only', 'open_groups' => 'Open all groups', 'fold_groups' => 'Fold the groups', 'pinned' => 'Pinned', 'pin' => 'Pin :name to the top', 'unpin' => 'Unpin :name', 'badge_waiting' => ':count waiting for you',
+    'new_menu' => 'New', 'new_menu_title' => 'What do you want to add?', 'close' => 'Close',
+    'new' => ['application' => 'New application', 'project' => 'Add on a project', 'visit' => 'Visit', 'visit_offline' => 'Visit without internet', 'payment' => 'Payment or loan', 'paper' => 'Official paper', 'executive' => 'Executive file', 'purchase' => 'Purchases', 'restored' => 'Restored materials', 'special_case' => 'Special case', 'complaint' => 'Complaint', 'meeting' => 'Profession meeting'],
     'nav_quick_add' => 'Add on a project', 'nav_add_loan' => 'Add loan and funding', 'cmd_quick_add' => 'Add on a project', 'cmd_add_loan' => 'Add loan and funding',
     'add_act' => ['loan' => 'Loan and funding', 'executive' => 'Legal and executive file', 'deeds' => 'Pledge deeds', 'special_case' => 'Special case', 'checklist' => 'Checklist', 'purchasing' => 'Purchasing', 'visit' => 'Visits', 'attachments' => 'Attachments'],
     // X7 T9c: the shared back button (App\Support\BackLink): where it goes when it returns to the page the person came from.

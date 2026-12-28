@@ -25,13 +25,14 @@ final class Sections
             'sources' => ['family_members', 'search_educations', 'search_work_experiences', 'search_current_works', 'search_courses', 'search_goals',
                 'search_assets', 'search_losses', 'search_illness', 'search_home_power', 'search_relief_aids', 'search_aid_sources']],
         'finance' => ['title' => 'hc.group_finance', 'item' => 'loans',
-            'pages' => ['loans' => ['finance.loans', 'hc.nav_loans', 'finance.view'], 'payments' => ['finance.payments', 'hc.nav_payments', 'finance.view']],
+            'pages' => ['loans' => ['finance.loans', 'hc.tab_loans', 'finance.view'], 'payments' => ['finance.payments', 'hc.nav_payments', 'finance.view']],
             'sources' => ['search_loans']],
-        'visits' => ['title' => 'hc.nav_visits', 'item' => 'visits', 'pages' => [], // its pages are the tabs of VisitsHub
-            'sources' => ['search_visit_dates', 'search_me_visits']],
-        'kobo' => ['title' => 'hc.nav_kobo', 'item' => 'kobo', 'pages' => ['kobo' => ['kobo.index', 'hc.nav_kobo', 'visits.manage']],
-            'sources' => ['search_kobo']],
-        'meetings' => ['title' => 'hc.nav_meetings', 'item' => 'meetings', 'pages' => ['meetings' => ['meetings.index', 'hc.nav_meetings', 'profession_meetings.view']],
+        // Its pages are the tabs of VisitsHub: the Kobo forms, the schedule, the results and the statistics.
+        'visits' => ['title' => 'hc.nav_visits', 'item' => 'visits', 'pages' => [],
+            'sources' => ['search_kobo', 'search_visit_dates', 'search_me_visits']],
+        // X17.1: the Kobo forms were a section of their own; its old addresses (`s=kobo`) open the visits section.
+        'kobo' => ['title' => 'hc.nav_visits', 'item' => 'visits', 'pages' => [], 'sources' => [], 'as' => 'visits'],
+        'meetings' => ['title' => 'hc.nav_meetings', 'item' => 'meetings', 'pages' => ['meetings' => ['meetings.index', 'hc.nav_meetings', 'profession_meetings.view'], 'statistics' => ['meetings.report', 'hc.nav_meetings_report', 'profession_meetings.view']],
             'sources' => ['search_meetings']],
     ];
 
@@ -67,6 +68,7 @@ final class Sections
     /** @return list<array{key: string, label: string, url: string}> */
     public static function tabs(string $section, WebAccount $account): array
     {
+        $section = self::ALL[$section]['as'] ?? $section;
         $readable = DatasetRegistry::readableBy($account);
         $locale = app()->getLocale();
         $out = [];

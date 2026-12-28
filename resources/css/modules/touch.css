@@ -1,10 +1,9 @@
 /* Hope Center fit (19 Dec 2026): touch targets of at least 44px.
  * Loaded last. On a touch screen every control reaches 44px; with a mouse the dense desktop sizes stay,
- * except the main buttons, fields and navigation rows, which are 44px everywhere. */
-.hc-btn, .hc-input, .hc-select, .hc-textarea, .hc-nav-link { min-height: 44px; }
+ * except the main buttons and fields, which are 44px everywhere. */
+.hc-btn, .hc-input, .hc-select, .hc-textarea { min-height: 44px; }
 .hc-icon-btn { width: 44px; height: 44px; }
-.hc-nav-section > .hc-nav-group, .hc-brand { min-height: 44px; }
-.hc-brand { min-width: 44px; }
+.hc-brand { min-height: 44px; min-width: 44px; }
 .hc-password-toggle { height: 44px; width: 44px; }
 
 @media (pointer: coarse) {
@@ -12,7 +11,7 @@
     .hc-dropdown a, .hc-dropdown button, .hc-filter-option, .hc-filter-ops .hc-chip, .hc-city-check,
     .hc-all-check, .hc-all-options label, .hc-guided-step, .hc-pj-more > summary, .hc-pj-recent .hc-chip,
     .hc-summary-bar .hc-chip, .hc-data-bar .hc-btn, .hc-data-bar .hc-column-picker > .hc-chip,
-    .hc-data-actions .hc-btn, .hc-data-bar .hc-density-toggle, .hc-column-list li,
+    .hc-data-actions .hc-btn, .hc-column-list li,
     .hc-per-page .hc-select, .hc-ts .hc-input, .hc-ts .hc-select, .hc-all-years .hc-input,
     .ins-link, .ins-switch, .ins-city, .ins-chip-main, .ins-add-button, .ins-clear, .ins-seg button,
     .ins-find, .ins-find input, .ins-options label, .ins-presets button, .ins-report, .ins-menu-group button,

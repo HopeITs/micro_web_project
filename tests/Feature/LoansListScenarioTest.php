@@ -104,7 +104,7 @@ class LoansListScenarioTest extends TestCase
         $this->assertSame([(int) $dam->city_id], collect($rows->items())->map(fn ($r) => (int) DB::table('loans')->where('id', $r->id)->value('city_id'))->unique()->values()->all());
     }
 
-    /** X7 T8a: the one-row list bar (tabs with counts, search and ask, city menu, filters drawer, chips, columns and density). */
+    /** X7 T8a: the one-row list bar (tabs with counts, search and ask, city menu, filters drawer, chips, columns). */
     public function test_the_list_bar_tabs_cities_ask_and_drawer_filter_the_loans(): void
     {
         foreach (DB::table('cities')->pluck('id') as $city) {
@@ -116,7 +116,7 @@ class LoansListScenarioTest extends TestCase
         app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
 
         $html = $this->get('/ar/loans')->assertOk()->getContent();
-        foreach (['data-list-bar=', 'hc-stage-tabs', 'data-tab="all"', 'data-ask="search"', 'data-open="filters"', 'hc-drawer', 'hc-density-toggle', 'column-picker-panel'] as $part) {
+        foreach (['data-list-bar=', 'hc-stage-tabs', 'data-tab="all"', 'data-ask="search"', 'data-open="filters"', 'hc-drawer', 'column-picker-panel'] as $part) {
             $this->assertStringContainsString($part, $html, $part);
         }
         $this->get('/en/loans')->assertOk()->assertSee(__('hc.list_bar.filters', [], 'en'))->assertSee(__('hc.list_bar.ask', [], 'en'));

@@ -106,9 +106,10 @@
 .hc-fw-table thead em { display: block; color: var(--muted); font-style: normal; }
 .hc-fw-mark { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); font: inherit; }
 button.hc-fw-mark, a.hc-fw-mark { cursor: pointer; }
-button.hc-fw-mark:hover, a.hc-fw-mark:hover { border-color: currentColor; background: var(--surface-3); }
+button.hc-fw-mark:hover, a.hc-fw-mark:hover { border-color: currentColor; background: var(--surface-2); }
 .hc-fw-mark:focus-visible { box-shadow: var(--focus); border-radius: 999px; }
 .hc-fw-mark.is-done { color: var(--ok); }
+.is-own .hc-fw-mark.is-done, .hc-fw-mark.is-done:hover { color: color-mix(in srgb, var(--ok) 85%, var(--ink)); }
 .is-own > span.hc-fw-mark:is(.is-open, .is-later, .is-skip) { color: var(--ink-2); }
 .hc-fw-mark.is-ask, .hc-fw-mark.is-partial { color: var(--ink); }
 /* A ring that can be pressed is drawn as the button itself. */

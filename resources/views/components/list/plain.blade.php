@@ -11,11 +11,12 @@
     sort, dir: the column the rows are ordered by; the component answers sortTo('key' | '-key' | ''). toggle: the call that ticks a value of a column filter.
     search-model: the name of the search property (null: no search). rows: a paginator, or null for a list without pages (then give total).
     Slots: actions, own (more buttons of a wide screen), menu (the same on a phone, role="menuitem"), lead (a <th> before the columns), last (a <th> after them, for the next action),
-    tools (beside the search: columns), notes (lines under the conditions), empty, filters (the panel's sections; left out: <x-hc.plain-filters>), totals, foot, windows.
+    above (inside the card, before the table: a calendar), tools (beside the search: columns), notes (lines under the conditions), empty, filters (the panel's sections; left out: <x-hc.plain-filters>), totals, foot, windows.
+    tab-in-title: false when the page's own title already says which tab is open.
     Leave the default slot out of a list that is not a table and give `body` instead (cards, a board): the card then holds only that.
 --}}
 @props(['bar', 'all', 'noun', 'count', 'rows' => null, 'total' => null, 'columns' => [], 'sort' => '', 'dir' => 'asc', 'toggle' => 'togglePick', 'searchModel' => 'search',
-    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search'])
+    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search', 'tabInTitle' => true])
 @php
     $total ??= $rows?->total() ?? 0;
     $comma = app()->isLocale('en') ? ', ' : '، ';
@@ -23,7 +24,7 @@
     $cities = array_map(fn ($name) => trim(explode(' · ', (string) $name)[0]), array_values(array_intersect_key($bar['cities'], array_flip($bar['chosen_cities']))));
     $tab = collect($bar['tabs'])->first(fn ($t) => $t['active'] && ! in_array($t['key'], ['', 'all'], true));
     $tails = array_map(fn ($c) => $c['label'].': '.$c['summary'], $bar['chips']);
-    $title = \App\Support\Datasets\ListTitle::plain($all, $noun, $cities, [...($tab ? [$tab['label']] : []), ...$tails], $words);
+    $title = \App\Support\Datasets\ListTitle::plain($all, $noun, $cities, [...($tab && $tabInTitle ? [$tab['label']] : []), ...$tails], $words);
     // One chip per condition; the tab is shown by the tabs themselves.
     $chips = [
         ...($words !== '' && $searchModel ? [['key' => 'search', 'label' => __('lists.search_chip'), 'summary' => $words, 'remove' => "\$set('{$searchModel}', '')", 'edit' => '']] : []),
@@ -97,6 +98,7 @@
         </x-slot:tabs>
     @endif
 
+    {{ $above ?? '' }}
     @isset($body)
         {{ $body }}
     @else

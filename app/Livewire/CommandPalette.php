@@ -3,26 +3,28 @@
 namespace App\Livewire;
 
 use App\Models\WebAccount;
-use App\Services\Ask\AskChips;
-use App\Services\Ask\AskLinks;
 use App\Services\Ask\AskService;
-use App\Services\Search\GlobalSearch;
-use App\Support\Datasets\DatasetRegistry;
+use App\Services\Search\SearchBox;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * F3 "Ctrl+K" search box in the header: people, projects, pages and commands the account may open.
+ * F3 "Ctrl+K" search box in the header: people, projects, questions in words, pages and what can be started, as far as the account may open them.
  * The term is component state sent in the Livewire request body, so a name or national number never
  * lands in a URL, the history or a server access log.
  *
- * X1: when the typed text reads as a question with at least one filter ("financed projects in Aleppo"), the first item offers the
- * matching list with those filters. The address holds ids only; the question is recorded (redacted, engine "local") only when the item is chosen.
+ * X17.3.5: the one search box. What it answers, in which order, and which entry Enter opens is App\Services\Search\SearchBox. The box is on every
+ * page, so it is drawn empty and asks the database nothing until it is opened (wake()). A question is recorded (redacted, engine "local") only
+ * when it is chosen.
  */
 class CommandPalette extends Component
 {
     public string $term = '';
+
+    /** The box was opened on this page: until then nothing is read. */
+    #[Locked]
+    public bool $awake = false;
 
     #[Locked]
     public string $locale = 'ar';
@@ -38,63 +40,47 @@ class CommandPalette extends Component
         $this->projectId = is_numeric($project) ? (int) $project : (is_object($project) && isset($project->id) ? (int) $project->id : null);
     }
 
+    public function wake(): void
+    {
+        $this->awake = true;
+    }
+
     public function updatedTerm(): void
     {
+        $this->awake = true;
         $this->term = mb_substr($this->term, 0, 100);
     }
 
     /** Opens the filtered list the typed question stands for (and records the question in ai_queries, redacted). */
-    public function openAsk(AskService $ask): mixed
+    public function openAsk(SearchBox $box, AskService $ask): mixed
     {
         app()->setLocale($this->locale);
         $account = auth()->user();
-        $found = $account instanceof WebAccount ? $ask->guess($account, $this->term) : null;
-        $url = $found === null ? null : AskLinks::listUrl(DatasetRegistry::find($found[0]), $found[1]->filters);
+        $url = $account instanceof WebAccount ? $box->questionUrl($account, trim($this->term)) : null;
         if ($url === null) {
             return null;
         }
-        $ask->ask($account, $found[0], $this->term);
+        $ask->ask($account, $ask->guess($account, trim($this->term))[0], $this->term);
 
         return $this->redirect($url);
     }
 
-    /** @return array{dataset: string, summary: string}|null */
-    private function askOffer(AskService $ask, ?WebAccount $account): ?array
-    {
-        $term = trim($this->term);
-        if ($account === null || mb_strlen($term) < 6 || ! str_contains($term, ' ')) {
-            return null;
-        }
-        $found = $ask->guess($account, $term);
-        if ($found === null || $found[1]->filters === []) {
-            return null;
-        }
-        $dataset = DatasetRegistry::find($found[0]);
-        if (AskLinks::listUrl($dataset, $found[1]->filters) === null) {
-            return null;
-        }
-        $summary = implode(' · ', array_map(fn ($c) => $c['label'].': '.$c['summary'], AskChips::for($dataset, $found[1]->filters)));
-
-        return ['dataset' => __('ask.list_'.$found[0]), 'summary' => $summary];
-    }
-
-    public function render(GlobalSearch $search, AskService $ask): View
+    /** Opens the list of requests or people searched for the typed words. */
+    public function openAll(string $source, SearchBox $box): mixed
     {
         app()->setLocale($this->locale);
         $account = auth()->user();
-        $account = $account instanceof WebAccount ? $account : null;
-        $results = $account ? $search->search($account, $this->term) : ['people' => [], 'projects' => [], 'pages' => [], 'commands' => []];
-        $offer = $this->askOffer($ask, $account);
-        $context = $account && $this->projectId ? $search->projectContext($account, $this->projectId, $this->term) : null;
-        if ($context !== null) {
-            // The open project's own actions are not repeated under "commands" when its number is typed.
-            $urls = array_column($context['actions'], 'url');
-            $results['commands'] = array_values(array_filter($results['commands'], fn ($c) => ! in_array($c['url'], $urls, true)));
-        }
+        $url = $account instanceof WebAccount ? $box->wordsUrl($account, $source, $this->term) : null;
 
-        return view('livewire.command-palette', [
-            'results' => $results, 'context' => $context,
-            'total' => array_sum(array_map('count', $results)) + ($offer ? 1 : 0) + count($context['actions'] ?? []), 'askOffer' => $offer,
-        ]);
+        return $url === null ? null : $this->redirect($url);
+    }
+
+    public function render(SearchBox $box): View
+    {
+        app()->setLocale($this->locale);
+        $account = $this->awake ? auth()->user() : null;
+
+        return view('livewire.command-palette', $account instanceof WebAccount ? $box->answer($account, $this->term, $this->projectId)
+            : ['groups' => [], 'best' => null, 'question' => null, 'examples' => [], 'lists' => []]);
     }
 }

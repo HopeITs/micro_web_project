@@ -362,7 +362,7 @@ final class ReportItemEditor
             return [$filters, $tree];
         }
         // The flat filters were moved into the form when there was no tree; with a tree they stay beside it.
-        $kept = $original !== null ? $filters : [];
+        $kept = $original !== null ? $filters : array_values(array_filter($filters, self::pickedRows(...)));
 
         return [$kept, $this->tree($account, $dataset, (array) ($holder['where'] ?? []))];
     }
@@ -386,10 +386,16 @@ final class ReportItemEditor
         ];
     }
 
+    /** X17.2: rows picked in a list stay a filter of their own beside the form, which has no way to show them. */
+    private static function pickedRows(array $filter): bool
+    {
+        return ($filter['field'] ?? null) === Dataset::ROW;
+    }
+
     /** The conditions part of a draft (data or measure): the form, its starting point and what the item held. */
     private static function conditionsDraft(array $filters, ?array $where): array
     {
-        $tree = self::treeDraft($where ?? Conditions::fromFilters($filters));
+        $tree = self::treeDraft($where ?? Conditions::fromFilters(array_values(array_filter($filters, fn ($f) => ! self::pickedRows($f)))));
 
         return ['filters' => $filters, 'whereOriginal' => $where, 'where' => $tree, 'whereStart' => $tree, 'reset' => false];
     }

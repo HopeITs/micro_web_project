@@ -19,7 +19,7 @@ return [
     'mode_table' => 'جدول',
     'mode_chart' => 'رسم',
     'mode_records' => 'قائمة',
-    'mode_summary' => 'أعداد ومجاميع',
+    'mode_summary' => 'إحصاء ورسم',
     'view_records_hint' => 'سطر لكل سجل، بالفلاتر والشروط نفسها',
     'view_summary_hint' => 'مجاميع ورسوم للسجلات نفسها، بالفلاتر والشروط نفسها',
     'download' => 'تنزيل',

@@ -376,7 +376,8 @@ final class ReportDefinition
         }
 
         // Sensitive and contact fields never, anywhere: a report cannot group, filter or count by them.
-        foreach ($spec->fieldKeys() as $key) {
+        // (X17.2: the rows picked in a list are ids only, and only a filter: ReportSpec refuses them anywhere else.)
+        foreach (array_diff($spec->fieldKeys(), [Dataset::ROW]) as $key) {
             $field = $dataset->field($key);
             if ($field === null || $field->sensitive || $field->contact) {
                 $this->refuse($at);
@@ -401,7 +402,7 @@ final class ReportDefinition
         }
         foreach ($filters as $filter) {
             $field = $dataset->field($filter['field']);
-            if ($field->type === 'text' || $field->key === 'city') {
+            if ($field->key === Dataset::ROW ? preg_grep('/\A[0-9][0-9-]{0,60}\z/', array_map('strval', $filter['values']), PREG_GREP_INVERT) !== [] : $field->type === 'text' || $field->key === 'city') {
                 $this->refuse("{$at}.filters");
             }
         }

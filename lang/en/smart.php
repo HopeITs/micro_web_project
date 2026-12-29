@@ -19,7 +19,7 @@ return [
     'mode_table' => 'Table',
     'mode_chart' => 'Chart',
     'mode_records' => 'List',
-    'mode_summary' => 'Counts & totals',
+    'mode_summary' => 'Statistics & charts',
     'view_records_hint' => 'One row per record, with the same filters and conditions',
     'view_summary_hint' => 'Totals and charts of the same records, with the same filters and conditions',
     'download' => 'Download',

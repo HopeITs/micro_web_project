@@ -201,7 +201,7 @@ class ProjectPageScenarioTest extends TestCase
         DB::table('project_scores')->where('project_id', $this->project)->delete();
         DB::table('attachments')->where('project_id', $this->project)->delete();
         DB::table('loans')->where('project_id', $this->project)->update(['deleted_at' => now()]);
-        $loan = DB::table('loans')->insertGetId(['city_id' => $this->city, 'project_id' => $this->project, 'currency' => 'SYP', 'amount' => 1000000, 'taken_on' => now()->subYear(), 'created_at' => now(), 'updated_at' => now()]);
+        $loan = DB::table('loans')->insertGetId(['city_id' => $this->city, 'project_id' => $this->project, 'currency' => 'SYP', 'amount' => 1000000, 'returned_amount' => 1000000, 'taken_on' => now()->subYear(), 'created_at' => now(), 'updated_at' => now()]);
         foreach ([[now()->subMonths(2), false], [now()->subMonth(), true], [now(), false], [now()->addMonth(), false]] as [$due, $paid]) {
             DB::table('loan_installments')->insert(['city_id' => $this->city, 'loan_id' => $loan, 'amount' => 250000, 'due_on' => $due->toDateString(), 'is_paid' => $paid, 'created_at' => now(), 'updated_at' => now()]);
         }

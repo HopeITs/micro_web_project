@@ -81,9 +81,10 @@ class ProjectFileScenarioTest extends TestCase
     private function loan(int $project): void
     {
         $city = DB::table('projects')->where('id', $project)->value('city_id');
-        $loan = DB::table('loans')->insertGetId(['city_id' => $city, 'project_id' => $project, 'currency' => 'SYP', 'amount' => 7654321, 'taken_on' => now()->subYear(), 'created_at' => now(), 'updated_at' => now()]);
-        foreach ([[1234567, 3, true], [2345678, 2, false], [4074076, -1, false]] as [$amount, $monthsAgo, $paid]) {
-            DB::table('loan_installments')->insert(['city_id' => $city, 'loan_id' => $loan, 'amount' => $amount, 'due_on' => now()->subMonths($monthsAgo)->toDateString(), 'is_paid' => $paid, 'created_at' => now(), 'updated_at' => now()]);
+        $loan = DB::table('loans')->insertGetId(['city_id' => $city, 'project_id' => $project, 'currency' => 'SYP', 'amount' => 7654321, 'returned_amount' => 5000000, 'taken_on' => now()->subYear(), 'created_at' => now(), 'updated_at' => now()]);
+        // The last one is waived: neither paid, nor left, nor late.
+        foreach ([[1234567, 3, true, null], [2345678, 2, false, null], [1419755, -1, false, null], [3111222, 4, false, 'waived']] as [$amount, $monthsAgo, $paid, $adjustment]) {
+            DB::table('loan_installments')->insert(['adjustment' => $adjustment, 'city_id' => $city, 'loan_id' => $loan, 'amount' => $amount, 'due_on' => now()->subMonths($monthsAgo)->toDateString(), 'is_paid' => $paid, 'created_at' => now(), 'updated_at' => now()]);
         }
     }
 
@@ -304,7 +305,7 @@ class ProjectFileScenarioTest extends TestCase
     {
         $project = $this->project('Financed', 'visit_opening');
         $this->loan($project);
-        $amounts = ['7,654,321', '1,234,567', '6,419,754', '2,345,678'];
+        $amounts = ['7,654,321', '1,234,567', '3,765,433', '2,345,678'];
 
         $this->as('role.financial');
         $html = $this->page($project);
@@ -312,11 +313,13 @@ class ProjectFileScenarioTest extends TestCase
             $this->assertSame(1, substr_count($html, $amount), $amount);
         }
         $this->assertStringContainsString(__('desk.do.payment'), $html);
+        $this->assertStringContainsString('5,000,000', $html);
+        $this->assertStringContainsString(__('project_page.tile.paid', ['percent' => 25]), $html);
         // Sees finance, does not manage it (MoneyAccess): the loan amount alone, nothing paid, left or late, no button.
         $this->as('role.legal');
         $html = $this->page($project);
         $this->assertStringContainsString($amounts[0], $html);
-        foreach ([$amounts[1], $amounts[2], $amounts[3], 'data-attention="overdue"', __('project_file.loan.left'), __('project_file.loan.overdue_amount'), __('project_page.tile.paid', ['percent' => 16])] as $absent) {
+        foreach ([$amounts[1], $amounts[2], $amounts[3], 'data-attention="overdue"', __('project_file.loan.left'), __('project_file.loan.overdue_amount'), '5,000,000', 'hc-pf-of'] as $absent) {
             $this->assertStringNotContainsString($absent, $html, 'role.legal · '.$absent);
         }
         $this->assertStringContainsString(__('project_file.loan.all'), $html);

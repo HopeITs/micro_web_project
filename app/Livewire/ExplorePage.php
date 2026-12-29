@@ -6,9 +6,11 @@ use App\Livewire\Concerns\AddsToBasket;
 use App\Livewire\Concerns\HasConditions;
 use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\PicksRows;
 use App\Models\Report;
 use App\Models\SavedView;
 use App\Models\WebAccount;
+use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Applications\ApplicationService;
 use App\Services\Ask\AskService;
@@ -31,12 +33,15 @@ use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ExplorePresets;
+use App\Support\Datasets\Field;
 use App\Support\Datasets\InvalidQuerySpec;
+use App\Support\Datasets\ListTitle;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use App\Support\Datasets\SearchTerms;
 use App\Support\Datasets\SearchTypeDataset;
 use App\Support\ProjectStatus;
+use App\Support\Sections;
 use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -46,6 +51,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -79,6 +85,11 @@ use Throwable;
  * W4 (owner, Dec 2026): the data page is the «سجلات» mode of «البحث الذكي» (App\Support\SmartSearch); «جدول» and «رسم» are the
  * workbench (PivotWorkbench, /analyze), which replaces the quick summary. Both draw the same head (smart-search/head), and the switch
  * carries the source, filters, cities, search words (session token) and the workbench's own analysis both ways.
+ *
+ * X17.2 (Stitch 4, 9, 11): the data page is drawn with the list pieces (resources/views/components/list): the title is the sentence of the
+ * conditions, every condition is a chip, the panel of conditions is closed until asked for, each column name opens its own menu, and rows
+ * can be picked (PicksRows). The address holds the whole state: the AND / OR conditions in `w`, and in `h` a session token for the search
+ * words and text filters, which never travel themselves.
  */
 class ExplorePage extends Component
 {
@@ -90,6 +101,7 @@ class ExplorePage extends Component
     use HasSmartFilters {
         applyView as traitApplyView;
     }
+    use PicksRows;
     use WithPagination;
 
     public const CHARTS = ['bar', 'stacked', 'line', 'pie', 'doughnut'];
@@ -100,9 +112,16 @@ class ExplorePage extends Component
     /** How many handoffs a session keeps (older ones are dropped; a dropped token only loses the search words). */
     public const HANDOFF_KEEP = 10;
 
-    /** The token of a handoff (handoffUrl); read once on opening, then cleared from the address. */
+    /**
+     * The token of a handoff (handoffUrl), read on opening. While the list has search words or text filters the address keeps a token
+     * for them (keepPrivate()), so a reload and the browser's back show the same rows; another person's session finds nothing under it.
+     */
     #[Url(as: 'h', except: '')]
     public string $handoff = '';
+
+    /** X17.2: the AND / OR conditions in force, as JSON (field keys, codes, numbers and dates only: Conditions refuses anything sensitive). */
+    #[Url(as: 'w', except: '')]
+    public string $whereParam = '';
 
     #[Url(as: 'ds', except: '')]
     public string $source = '';
@@ -161,6 +180,11 @@ class ExplorePage extends Component
 
     /** What the last question in the search box left unsaid: nothing understood, or the words that were not used. */
     public string $askNote = '';
+
+    /** What the words just written in the search box were read as; said once, then the chips say it. */
+    private string $askRead = '';
+
+    private bool $askEmpty = false;
 
     private ?Dataset $datasetInstance = null;
 
@@ -346,10 +370,10 @@ class ExplorePage extends Component
     }
 
     /**
-     * What each shown column offers under its header: a box for words and numbers, a list for coded values, ready periods for dates
-     * and a button to the side panel for amounts. `__multi` and `__range` stand for a filter the header cannot show as one choice.
+     * What the menu of each shown column offers (<x-list.column-menu>): a box for words and numbers, the values to tick for coded ones,
+     * ready periods for dates, and a range. `value` is '' when the column has no filter; `words` / `from` / `to` fill the boxes.
      *
-     * @return array<string, array{kind: string, label: string, value: string, options: array<string, string>}>
+     * @return array<string, array{kind: string, label: string, value: string, options: array<string, string>, selected: list<string>, words: string, from: string, to: string}>
      */
     private function columnFilters(): array
     {
@@ -364,10 +388,14 @@ class ExplorePage extends Component
             $filter = $active[$key] ?? null;
             $op = (string) ($filter['op'] ?? '');
             $values = array_map('strval', (array) ($filter['values'] ?? []));
-            $entry = ['kind' => 'text', 'label' => $field->label(), 'value' => '', 'options' => []];
+            $two = $op === 'between' && count($values) === 2;
+            $entry = ['kind' => 'text', 'label' => $field->label(), 'value' => '', 'options' => [], 'selected' => [],
+                'words' => in_array($op, ['contains', 'in'], true) ? implode(', ', $values) : '', 'from' => $two ? $values[0] : '', 'to' => $two ? $values[1] : ''];
             if ($field->hasOptions()) {
-                $one = $op === 'in' && count($values) === 1;
-                $entry = [...$entry, 'kind' => 'select', 'options' => $field->options(), 'value' => $filter === null ? '' : ($one ? $values[0] : '__multi')];
+                $options = $field->options();
+                // "Not X" ticks every other value: what is ticked is always what the list shows.
+                $selected = $op === 'not_in' ? array_values(array_diff(array_map('strval', array_keys($options)), $values)) : ($op === 'in' ? $values : []);
+                $entry = [...$entry, 'kind' => 'multi', 'options' => $options, 'selected' => $selected, 'value' => $filter === null ? '' : $this->summary($field, $filter)];
             } elseif ($field->type === 'text' || $field->type === 'number') {
                 $simple = in_array($op, ['contains', 'in'], true);
                 $entry['value'] = $filter === null ? '' : ($simple ? implode(', ', $values) : $this->summary($field, $filter));
@@ -387,8 +415,8 @@ class ExplorePage extends Component
     // ---------------------------------------------------------------- X6.1: one box searches and takes questions
 
     /**
-     * The search box read as a question (the local parser of the ask box; nothing leaves the server). What it understood becomes
-     * filters, a grouping or project numbers; when it understood nothing, the words stay as the search they already are.
+     * The search box read as a question (the local parser of the ask box; nothing leaves the server). What it understood is added to the
+     * conditions, or is a grouping or project numbers; when it understood nothing, the words stay as the search they already are.
      */
     public function askSearch(AskService $service): void
     {
@@ -398,18 +426,10 @@ class ExplorePage extends Component
         if ($question === '' || ! $service->allowed($account, $this->source)) {
             return;
         }
-        $result = $service->ask($account, $this->source, $question);
-        if ($result === null) {
-            return;
-        }
-        if ($result->isEmpty()) {
+        $this->search = '';
+        $this->askWords($question);
+        if ($this->askEmpty) {
             $this->askNote = __('ask.nothing_understood');
-
-            return;
-        }
-        $this->applyAsk($this->source, $result->spec(), $result->report);
-        if ($result->unknown !== []) {
-            $this->askNote = __('ask.not_understood').' '.implode(app()->isLocale('en') ? ', ' : '، ', $result->unknown);
         }
     }
 
@@ -463,7 +483,7 @@ class ExplorePage extends Component
         $view = $this->isSummary() ? $this->show === 'chart' : $this->show !== 'list';
 
         return $this->filters !== [] || $this->rows !== '' || $this->columns !== '' || $this->measure !== 'count' || $view
-            || $this->tableColumns !== '' || $this->tableSort !== '' || $this->search !== '' || $this->textFilters !== [];
+            || $this->tableColumns !== '' || $this->tableSort !== '' || $this->search !== '' || $this->textFilters !== [] || $this->conditions['groups'] !== [];
     }
 
     protected function savedViewExtra(): array
@@ -525,6 +545,10 @@ class ExplorePage extends Component
     {
         $this->normalizeSource();
         $this->filters = $this->sanitizeFilters($this->filters, false);
+        $where = $this->whereParam === '' ? null : json_decode($this->whereParam, true, 8);
+        if (is_array($where) && Conditions::errors($this->dataset(), $where) === []) {
+            $this->conditions = $this->cleanConditions(ReportItemEditor::treeDraft($where));
+        }
         $this->takeHandoff();
         $asked = $this->show;
         $view = $this->openView > 0 ? $this->openableView($this->openView) : null;
@@ -585,15 +609,45 @@ class ExplorePage extends Component
             $private['conditions'] = $this->conditions;
         }
         if ($private['search'] !== '' || $private['textFilters'] !== [] || isset($private['pivot']) || isset($private['conditions'])) {
-            $token = Str::random(16);
-            $kept = session(self::HANDOFF_KEY, []);
-            $kept = is_array($kept) ? $kept : [];
-            $kept[$token] = $private;
-            session([self::HANDOFF_KEY => array_slice($kept, -self::HANDOFF_KEEP, null, true)]);
-            $query['h'] = $token;
+            $query['h'] = $this->putPrivate(Str::random(16), $private);
+        }
+        if ($route === 'explore.index' && $this->section !== '') {
+            $query['s'] = $this->section;
         }
 
         return route($route, ['locale' => app()->getLocale(), ...$query]);
+    }
+
+    private function putPrivate(string $token, array $state): string
+    {
+        $kept = session(self::HANDOFF_KEY, []);
+        $kept = is_array($kept) ? $kept : [];
+        unset($kept[$token]);
+        $kept[$token] = $state;
+        session([self::HANDOFF_KEY => array_slice($kept, -self::HANDOFF_KEEP, null, true)]);
+
+        return $token;
+    }
+
+    /** X17.2: what the address says of this list: the conditions in force, and a token for the words that may not be in it. */
+    private function keepAddress(): void
+    {
+        $where = $this->whereTree();
+        $this->whereParam = $where === null ? '' : (string) json_encode($where, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $private = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true)];
+        if ($private['search'] === '' && $private['textFilters'] === []) {
+            $this->handoff = '';
+
+            return;
+        }
+        if ($this->pivotState !== []) {
+            $private['pivot'] = $this->pivotState;
+        }
+        $token = preg_match('/\A[A-Za-z0-9]{16}\z/', $this->handoff) === 1 ? $this->handoff : Str::random(16);
+        if ((session(self::HANDOFF_KEY, [])[$token] ?? null) !== $private) {
+            $this->putPrivate($token, $private);
+        }
+        $this->handoff = $token;
     }
 
     /** Puts back the search words and text filters a handoff stored for this account's session (a token of another source is ignored). */
@@ -605,20 +659,27 @@ class ExplorePage extends Component
             return;
         }
         $state = session(self::HANDOFF_KEY, [])[$token] ?? null;
-        if (! is_array($state) || ($state['source'] ?? null) !== $this->source) {
+        if (! is_array($state)) {
+            $this->askNote = $this->isSummary() ? '' : __('lists.words_stay'); // a link from another session, or an old one
+
+            return;
+        }
+        if (($state['source'] ?? null) !== $this->source) {
             return;
         }
         $this->search = mb_substr((string) ($state['search'] ?? ''), 0, 1000);
         $this->textFilters = $this->sanitizeFilters(is_array($state['textFilters'] ?? null) ? $state['textFilters'] : [], true);
         $this->pivotState = is_array($state['pivot'] ?? null) ? $state['pivot'] : [];
-        $this->conditions = $this->cleanConditions($state['conditions'] ?? null);
+        if (isset($state['conditions'])) {
+            $this->conditions = $this->cleanConditions($state['conditions']);
+        }
     }
 
     /** «تلخيص» of the switch: the analysis with this list's source, cities, filters, conditions, search and grouping. */
     public function toSummary(): void
     {
         $this->enforce(false);
-        $this->redirect($this->handoffUrl('analyze'));
+        $this->onPicked(fn () => $this->redirect($this->handoffUrl('analyze')));
     }
 
     /** "Edit filters" on the summary: the data page with the same state. */
@@ -805,15 +866,102 @@ class ExplorePage extends Component
         };
     }
 
-    /** The source switch (chosen once in the head): the old one's columns, sort and filters do not apply. */
+    /**
+     * «أريد أن أرى» (X17.2): another source with the same search and every condition it also has; the ones it does not have are named. The old
+     * one's columns and sort do not apply. Inside a section the source opens under its own section, so its tabs are the right ones.
+     */
     public function setSource(string $key): void
     {
-        if ($key === $this->source || ! isset($this->readable()[$key])) {
+        $target = $this->readable()[$key] ?? null;
+        if ($key === $this->source || $target === null) {
             return;
         }
+        [$filters, $conditions, $dropped] = $this->carriedTo($target);
+        $search = $this->search;
         $this->source = $key;
         $this->pivotState = [];
         $this->updatedSource();
+        $this->search = $search;
+        $this->filters = $this->sanitizeFilters($filters, false);
+        $this->textFilters = $this->sanitizeFilters($filters, true);
+        $this->conditions = $this->cleanConditions($conditions);
+        $note = $dropped === [] ? '' : __('lists.dropped', ['names' => implode(app()->isLocale('en') ? ', ' : '، ', $dropped)]);
+        if ($this->section !== '') {
+            $this->section = Sections::sectionForSource($key) ?? '';
+            $note !== '' && session()->flash('status', $note);
+            $this->redirect($this->handoffUrl('explore.index'));
+
+            return;
+        }
+        $this->askNote = $note;
+    }
+
+    /**
+     * What of this list's conditions means the same in another source: the same field (key, type and name) with the same values. A
+     * condition inside an "or" cannot leave alone (the rest would mean something else), so its whole group goes.
+     *
+     * @return array{0: array<string, array>, 1: array, 2: list<string>} the filters, the conditions draft, the names of what was left out
+     */
+    private function carriedTo(Dataset $target): array
+    {
+        $from = $this->dataset();
+        $fits = function (string $key, string $op, array $values) use ($from, $target): bool {
+            [$old, $new] = [$from->field($key), $target->filterable()[$key] ?? null];
+            if ($old === null || $new === null || $old->type !== $new->type || $old->label() !== $new->label()) {
+                return false;
+            }
+            if ($old->hasOptions() && array_diff_assoc(array_intersect_key($old->options(), array_flip($values)), $new->options()) !== []) {
+                return false;
+            }
+
+            return $values === [] || QuerySpec::filterErrors($target, ['field' => $key, 'op' => $op, 'values' => $values]) === [];
+        };
+        $filters = [];
+        $dropped = [];
+        foreach ([...$this->sanitizeFilters($this->filters, false), ...$this->sanitizeFilters($this->textFilters, true)] as $key => $filter) {
+            if ($key === Dataset::ROW) {
+                continue; // picked rows belong to the list they were picked in
+            }
+            $fits($key, $filter['op'], array_map('strval', $filter['values'])) ? $filters[$key] = $filter : $dropped[] = (string) $from->field($key)?->label();
+        }
+        $labels = $this->conditions['groups'] === [] ? [] : array_map(fn (array $s) => $s['label'], $this->conditionBuilder()['subjects']);
+        $relations = array_intersect_key($this->conditionRelations(), app(ReportItemEditor::class)->relations($this->account(), $target));
+        $groups = [];
+        $whole = true;
+        foreach ($this->conditions['groups'] as $group) {
+            $kept = array_values(array_filter($group['items'], fn (array $i) => str_starts_with($i['subject'], '@')
+                ? isset($relations[substr($i['subject'], 1)]) : $fits($i['subject'], $i['op'], in_array($i['op'], ['in', 'not_in'], true) ? $i['values'] : [])));
+            if (count($kept) < count($group['items'])) {
+                $whole = false;
+                $kept = $group['join'] === 'or' ? [] : $kept;
+                foreach ($group['items'] as $item) {
+                    in_array($item, $kept, true) || $dropped[] = $labels[$item['subject']] ?? '';
+                }
+            }
+            $kept !== [] && $groups[] = [...$group, 'items' => $kept];
+        }
+        if (! $whole && $this->conditions['join'] === 'or') {
+            $groups = [];
+            array_push($dropped, ...array_values($labels));
+        }
+
+        return [$filters, ['join' => $this->conditions['join'], 'groups' => $groups], array_values(array_unique(array_filter($dropped)))];
+    }
+
+    // ---------------------------------------------------------------- X17.2: "funded" said plainly, and the states it holds
+
+    /** Whether the list is narrowed to the funded projects (financed, finished, cancelled, closed): the page then says what that means. */
+    private function saysFunded(): bool
+    {
+        return $this->source === 'projects' && ($this->filters['funded'] ?? null) === ['op' => 'in', 'values' => ['funded']];
+    }
+
+    /** One press of the "funded" line: only the projects whose state is Financed now, or all the funded ones again. */
+    public function fundedStateOnly(bool $only = true): void
+    {
+        if ($this->saysFunded()) {
+            $only ? $this->put($this->dataset()->field('state'), 'in', $this->stageStates()['financed'] ?? []) : $this->removeFilter('state');
+        }
     }
 
     /**
@@ -836,6 +984,7 @@ class ExplorePage extends Component
         $this->resetPage();
         if ($result->isEmpty()) {
             $this->search = $text;
+            $this->askEmpty = true;
 
             return;
         }
@@ -847,6 +996,9 @@ class ExplorePage extends Component
             return;
         }
         $this->putFilters($checked->filters);
+        $added = array_column($checked->filters, 'field');
+        $words = array_filter($this->filterBar()['chips'], fn (array $chip) => in_array($chip['key'], $added, true));
+        $this->askRead = implode(app()->isLocale('en') ? ', ' : '، ', array_map(fn (array $chip) => $chip['label'].': '.$chip['summary'], $words));
         $terms = array_filter(SearchTerms::split($result->search), fn ($t) => preg_match('/\d{10,}/', $t) !== 1);
         if ($terms !== []) {
             $this->search = implode(', ', $terms);
@@ -1063,6 +1215,11 @@ class ExplorePage extends Component
      */
     public function exportTable(string $format): void
     {
+        $this->onPicked(fn () => $this->exportList($format)); // X17.2: the picked rows, or the whole list when none is picked
+    }
+
+    private function exportList(string $format): void
+    {
         abort_unless(in_array($format, TableExport::FORMATS, true), 422);
         $account = $this->account();
         abort_unless($this->canExportTable(), 403);
@@ -1211,10 +1368,10 @@ class ExplorePage extends Component
     }
 
     /** @return array{count: int, money: list<array{field: string, label: string, currency: string, total: float}>} */
-    private function kpis(): array
+    private function kpis(?int $count = null): array
     {
         $dataset = $this->dataset();
-        $count = (int) $this->filteredQuery()->toBase()->reorder()->count();
+        $count ??= (int) $this->filteredQuery()->toBase()->reorder()->count();
         $money = [];
         $currency = $dataset->currencyField() === null ? null : $dataset->field($dataset->currencyField());
         if ($currency !== null && $count > 0) {
@@ -1234,6 +1391,151 @@ class ExplorePage extends Component
         }
 
         return ['count' => $count, 'money' => $money];
+    }
+
+    /** @return array{reach: ?array, kpis: array} the numbers of figures(); $count when the page of rows already knows it */
+    private function totals(?int $count = null): array
+    {
+        return ['reach' => $this->source === 'projects' ? app(ReachCounter::class)->count($this->filteredQuery()) : null, 'kpis' => $this->kpis($count)];
+    }
+
+    /**
+     * The totals of the rows the query holds: for projects the three counting units and the website's two figures, for the other sources
+     * the count and the money per currency (never added across currencies). The same figures serve the whole list and the picked rows.
+     *
+     * @return list<array{key: ?string, label: string, value: string, hint: ?string}>
+     */
+    private function figures(array $totals): array
+    {
+        $number = fn (float|int $n) => number_format((float) $n, fmod((float) $n, 1.0) === 0.0 ? 0 : 2);
+        $out = [];
+        if ($this->source === 'projects') {
+            foreach (['projects', 'beneficiaries', 'reached'] as $key) {
+                $out[] = ['key' => $key, 'label' => __('hc.reach_'.$key), 'value' => $number($totals['reach'][$key]), 'hint' => __('hc.reach_'.$key.'_def')];
+            }
+            foreach ($this->fundedTotals() as $total) {
+                $out[] = ['key' => null, 'label' => $total['label'], 'value' => $number($total['total']), 'hint' => $total['hint']];
+            }
+
+            return $out;
+        }
+        $kpis = $totals['kpis'];
+        $out[] = ['key' => null, 'label' => __('lists.count_label'), 'value' => $number($kpis['count']), 'hint' => null];
+        foreach ($kpis['money'] as $money) {
+            $out[] = ['key' => null, 'label' => $money['label'], 'value' => $number($money['total']).' '.($money['currency'] === 'SYP' ? __('lists.syp') : $money['currency']), 'hint' => null];
+        }
+
+        return $out;
+    }
+
+    /** X17.2: the same totals for the rows picked in the browser (no redraw). */
+    #[Renderless]
+    public function pickedFigures(): array
+    {
+        return $this->picking() ? ($this->onPicked(fn () => $this->figures($this->totals())) ?? []) : [];
+    }
+
+    protected function pickScope(): string
+    {
+        return (string) json_encode([$this->source, $this->sanitizeFilters($this->filters, false), $this->sanitizeFilters($this->textFilters, true), trim($this->search), $this->whereTree()]);
+    }
+
+    /**
+     * Every condition in force as a chip (<x-list.conditions>): the search words, the filters, then the AND conditions one by one. Conditions
+     * joined by "or" are one chip, because taking one out changes what the others mean.
+     *
+     * @return array{chips: list<array{key: string, label: string, summary: string, remove: string, edit: ?string}>, conditions: list<array{label: string, summary: string}>|null, count: int}
+     */
+    private function conditionChips(array $filterChips, array $builder): array
+    {
+        $chips = [];
+        if (trim($this->search) !== '') {
+            $chips[] = ['key' => 'search', 'label' => __('lists.search_chip'), 'summary' => $this->search, 'remove' => 'clearSearch', 'edit' => null];
+        }
+        foreach ($filterChips as $chip) {
+            $chips[] = [...$chip, 'remove' => "removeFilter('{$chip['key']}')", 'edit' => $chip['key'] === Dataset::ROW ? null : "\$wire.openFilter('{$chip['key']}')"];
+        }
+        $groups = $builder['draft']['groups'];
+        $items = array_merge(...array_column($groups, 'items'), ...[[]]);
+        $or = (count($groups) > 1 && $builder['draft']['join'] === 'or') || array_filter($groups, fn (array $g) => $g['join'] === 'or' && count($g['items']) > 1) !== [];
+        if ($or) {
+            $names = array_values(array_unique(array_map(fn (array $i) => $builder['subjects'][$i['subject']]['label'] ?? '', $items)));
+            $chips[] = ['key' => 'conditions', 'label' => __('lists.joined_or'), 'summary' => implode(app()->isLocale('en') ? ', ' : '، ', $names), 'remove' => 'clearConditions', 'edit' => ''];
+
+            return ['chips' => $chips, 'conditions' => $this->whereTree() === null ? [] : null, 'count' => count($items)];
+        }
+        $said = [];
+        foreach ($groups as $g => $group) {
+            foreach ($group['items'] as $i => $item) {
+                $subject = $builder['subjects'][$item['subject']] ?? ['label' => '', 'ops' => [], 'options' => [], 'type' => null];
+                $complete = $this->conditionApplies($item);
+                $words = $this->conditionSummary($item, $subject);
+                $chips[] = ['key' => "c{$g}-{$i}", 'label' => $subject['label'], 'summary' => $complete ? $words : __('lists.incomplete'), 'remove' => "removeCondition({$g}, {$i})", 'edit' => ''];
+                $complete && $said[] = ['label' => $subject['label'], 'summary' => $words];
+            }
+        }
+
+        return ['chips' => $chips, 'conditions' => $said, 'count' => count($said)];
+    }
+
+    /** Whether one condition of the panel is complete, so it narrows the list. */
+    private function conditionApplies(array $item): bool
+    {
+        $all = $this->conditions;
+        $this->conditions = ['join' => 'and', 'groups' => [['join' => 'and', 'items' => [$item]]]];
+        $applies = $this->whereTree() !== null;
+        $this->conditions = $all;
+
+        return $applies;
+    }
+
+    private function conditionSummary(array $item, array $subject): string
+    {
+        $names = array_map(fn ($v) => $subject['options'][$v] ?? $v, $item['values']);
+        $what = count($names) > 2 ? implode('، ', array_slice($names, 0, 2)).' +'.(count($names) - 2) : implode('، ', $names);
+        if ($item['from'] !== '' || $item['to'] !== '') {
+            $what = trim($item['from'].($item['to'] !== '' ? ' – '.$item['to'] : ''));
+        }
+
+        return $item['op'] === 'in' ? $what : trim(($subject['ops'][$item['op']] ?? '').' '.$what);
+    }
+
+    /**
+     * How a row reads as a phone card: the name, "project • number" under it and the state; the other columns show only when the person
+     * chose the columns.
+     *
+     * @return array{title: string, sub: list<string>, state: ?string, all: bool}
+     */
+    private function card(): array
+    {
+        $columns = $this->visibleColumns();
+        $first = fn (array $keys) => array_values(array_intersect($keys, $columns))[0] ?? null;
+        $title = $first(['beneficiary', 'member', 'person', 'name', 'head']) ?? $columns[0];
+        $state = $first(['state', 'status', 'result']);
+        $sub = array_slice(array_values(array_diff(array_intersect(['name', 'project', 'head', 'number', 'project_number', 'amount', 'due_on', 'relation', 'family_number', 'visit_date', 'date'], $columns), [$title])), 0, 3);
+        if (count($sub) < 2 && $title !== 'city' && in_array('city', $columns, true)) {
+            $sub[] = 'city';
+        }
+        if ($sub === []) {
+            $sub = array_slice(array_values(array_diff($columns, array_filter([$title, $state]))), 0, 2);
+        }
+
+        return ['title' => $title, 'sub' => $sub, 'state' => $state, 'all' => $this->tableColumns !== ''];
+    }
+
+    /** @return list<array{label: string, href: string}> «أريد أن أرى»: the lists that are pages of their own, for who may open them */
+    private function ownPages(): array
+    {
+        $cities = array_map('intval', ($this->filters['city']['op'] ?? null) === 'in' ? $this->filters['city']['values'] : []);
+        $pages = ['families.index' => ['families.view_families', ['people.view'], 'city'], 'finance.purchases' => ['hc.nav_purchases', ['applications.view', 'purchasing.view'], 'cities']];
+        $out = [];
+        foreach ($pages as $route => [$label, $capabilities, $param]) {
+            if (app(AccountAccess::class)->citiesWithAll($this->account(), $capabilities)->isNotEmpty()) {
+                $out[] = ['label' => __($label), 'href' => route($route, ['locale' => app()->getLocale(), ...($cities === [] ? [] : [$param => $cities])])];
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -1347,6 +1649,11 @@ class ExplorePage extends Component
      */
     public function addToReport(int|string|null $id = null): void
     {
+        $this->onPicked(fn () => $this->addListToReport($id)); // X17.2: the picked rows, or the whole list when none is picked
+    }
+
+    private function addListToReport(int|string|null $id): void
+    {
         $account = $this->account();
         abort_unless(app(ReportStore::class)->allowed($account), 403);
         $target = null;
@@ -1362,7 +1669,7 @@ class ExplorePage extends Component
         $carried = [];
         foreach ($this->querySpec()->filters as $filter) {
             $field = $dataset->field($filter['field']);
-            if ($field === null || $field->key === 'city' || $field->type === 'text' || $field->sensitive || $field->contact) {
+            if ($field === null || ($field->key !== Dataset::ROW && ($field->key === 'city' || $field->type === 'text' || $field->sensitive || $field->contact))) {
                 if ($field?->key === 'city') {
                     // The summary leaves the cities to the report; the data page's cities start a new report.
                     if ($this->isSummary() || $target !== null) {
@@ -1505,6 +1812,33 @@ class ExplorePage extends Component
         return array_key_first($groupable);
     }
 
+    /**
+     * What the list pieces draw (X17.2): the title sentence and the count, the chips, the totals, the "funded" line, the phone cards and
+     * the pages «أريد أن أرى» opens. It also settles the picked rows and the address.
+     */
+    private function listParts(array $filterChips, int $total, array $totals): array
+    {
+        $this->keepPicked();
+        $this->keepAddress();
+        $builder = $this->conditionBuilder();
+        ['chips' => $chips, 'conditions' => $conditions, 'count' => $count] = $this->conditionChips($filterChips, $builder);
+        $dataset = $this->dataset();
+        $filters = array_map(fn (array $f) => ['op' => $f['op'], 'values' => $f['values']], array_column($this->querySpec()->filters, null, 'field'));
+
+        return [
+            'title' => ListTitle::make($dataset, $filters, $filterChips, $this->search, $conditions, $count),
+            'count' => ListTitle::count($dataset, $total),
+            'chips' => $chips,
+            'builder' => $builder,
+            'figures' => $this->figures($totals),
+            'funded' => $this->saysFunded() ? ($this->activeStage() === 'financed' ? 'state' : 'all') : null,
+            'card' => $this->card(),
+            'currency' => $dataset->currencyField() === null ? null : 'row_currency', // selected on every row (render())
+            'read' => $this->askRead,
+            'pages' => $this->ownPages(),
+        ];
+    }
+
     public function render(): View
     {
         $account = $this->account();
@@ -1518,8 +1852,17 @@ class ExplorePage extends Component
         if ($errors === []) {
             $this->audit($spec);
         }
-        $rows = $this->show === 'list' ? $this->tableQuery()->toBase()->paginate($this->perPage()) : null;
+        $rows = null;
+        if ($this->show === 'list') {
+            $query = $this->tableQuery();
+            if ($dataset->currencyField() !== null) {
+                $query->addSelect(DB::raw($dataset->field($dataset->currencyField())->sql.' as row_currency')); // whatever the columns: it heads the amounts
+            }
+            $rows = $query->toBase()->paginate($this->perPage());
+        }
         $filterBar = $this->filterBar();
+        $totals = $this->isSummary() ? ['reach' => null, 'kpis' => $this->kpis()] : $this->totals($rows?->total());
+        $list = $this->isSummary() ? null : $this->listParts($filterBar['chips'], (int) $rows?->total(), $totals);
         $downloads = $this->isSummary() ? null : $this->downloads($rows?->total());
         $cityChips = $this->cityChips();
         $chosenCities = ($this->filters['city']['op'] ?? null) === 'in' ? array_map('strval', $this->filters['city']['values']) : [];
@@ -1527,6 +1870,7 @@ class ExplorePage extends Component
 
         return view($this->isSummary() ? 'livewire.report-summary' : 'livewire.explore-page', [
             'downloads' => $downloads,
+            'list' => $list,
             // W4: the head of «البحث الذكي» (the same partial as the workbench's).
             'head' => $this->isSummary() ? null : [
                 'mode' => 'records', 'source' => $this->source, 'summary' => false,
@@ -1543,10 +1887,6 @@ class ExplorePage extends Component
             'canAddPerson' => $this->source === 'people' && ! $this->isSummary() && app(PeopleService::class)->cityIds($account, 'people.manage') !== [],
             // X16: the people list keeps its two tabs, with and without projects.
             'projectTabs' => $this->source === 'people' && ! $this->isSummary() ? $this->projectTabs() : [],
-            // X4: projects · beneficiaries · people reached for exactly the filtered projects (other sources keep their count tiles).
-            'reach' => $this->source === 'projects' && ! $this->isSummary() ? app(ReachCounter::class)->count($this->filteredQuery()) : null,
-            'fundedTotals' => $this->source === 'projects' && ! $this->isSummary() ? $this->fundedTotals() : [],
-            'currencyAlias' => $this->dataset()->currencyField() === null ? null : $this->dataset()->field($this->dataset()->currencyField())->alias(),
             'calc' => $this->calculation($spec, $result, $filterBar['chips']),
             'datasets' => array_map(fn (Dataset $d) => $d->label(), array_filter($this->readable(), fn (Dataset $d) => $d->group() === '')),
             // X4 W2b part 2: the search types, grouped as on the Search page.
@@ -1561,7 +1901,8 @@ class ExplorePage extends Component
             'questions' => $this->isSummary() ? array_values(array_filter(ExplorePresets::for($this->source), fn (array $q) => $q['view'] !== 'list')) : [],
             'axes' => $this->isSummary() ? ExplorePresets::axes($this->source) : [],
             'canExport' => $this->isSummary() && $this->canExportReport(),
-            'kpis' => $this->kpis(),
+            // X4: projects, beneficiaries and people reached for exactly the filtered projects; the count and money per currency for the others.
+            ...$totals,
             'rowsPage' => $rows,
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),
@@ -1581,7 +1922,7 @@ class ExplorePage extends Component
             })() : 0,
             'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
             'reportMenu' => $this->reportMenu(),
-            'builder' => $this->isSummary() ? null : $this->conditionBuilder(),
+            'builder' => $list['builder'] ?? null,
             'conditionWords' => $this->conditionWords(),
             'canAsk' => app(AskService::class)->allowed($account, $this->source),
             'cityChips' => $cityChips,

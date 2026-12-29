@@ -62,7 +62,7 @@ final class ProjectWorkspace
             'city', 'career', 'projectCategory', 'projectType', 'donor',
             'projectApplicants' => fn ($q) => $q->orderBy('id'), 'projectApplicants.person',
             'projectStateHistory' => fn ($q) => $q->with('projectState')->orderBy('changed_on')->orderBy('id'),
-            'loans' => fn ($q) => $q->orderBy('id'), 'loans.loanInstallments' => fn ($q) => $q->orderBy('due_on')->orderBy('id'),
+            'loans' => fn ($q) => $q->orderBy('id'), 'loans.loanInstallments' => fn ($q) => $q->whereNull('adjustment')->orderBy('due_on')->orderBy('id'),
         ])->findOrFail($id);
     }
 
@@ -222,7 +222,9 @@ final class ProjectWorkspace
 
     /**
      * The loan in short; "overdue" is the finance module's rule: unpaid and due before today. Without finance.manage in the city
-     * (MoneyAccess) only the amount is told: `paid`, `left` and `percent` are null and there are no instalment rows.
+     * (MoneyAccess) only the amount is told: `paid`, `left`, `return` and `percent` are null and there are no instalment rows. What is left
+     * and the percent are of the amount to be returned, usually less than the loan, as on the finance page (LoanMath::summary()); waived
+     * and canceled instalments are not counted.
      */
     private function loan(Project $project): ?array
     {
@@ -240,14 +242,16 @@ final class ProjectWorkspace
         ]);
         $amount = (float) $loan->amount;
         $paid = (float) $rows->where('paid', true)->sum('amount');
+        $return = (float) $loan->returned_amount;
         $late = $rows->where('late', true);
 
         return [
             'amount' => $amount,
             'currency' => (string) $loan->currency,
             'paid' => $sees ? $paid : null,
-            'left' => $sees ? $amount - $paid : null,
-            'percent' => ! $sees ? null : ($amount > 0 ? (int) min(100, round($paid / $amount * 100)) : 0),
+            'return' => $sees && $return > 0 ? $return : null,
+            'left' => $sees && $return > 0 ? max(0.0, $return - $paid) : null,
+            'percent' => $sees && $return > 0 ? (int) min(100, round($paid / $return * 100)) : null,
             'rows' => $rows->all(),
             'overdue' => $late->count(),
             'overdueAmount' => (float) $late->sum('amount'),

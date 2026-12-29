@@ -13,7 +13,7 @@ return [
     'phases' => ['label' => 'Phases of the path', 'count' => ':done of :total', 'none' => 'does not apply', 'show' => 'Show the steps of this phase', 'done' => 'complete', 'now' => 'current phase', 'open' => 'not complete yet'],
     'tabs' => ['state' => 'State and its history'],
     'loan' => [
-        'left' => 'Left', 'overdue_amount' => 'Overdue', 'all' => 'All instalments',
+        'left' => 'Left', 'of' => 'of :amount to be returned', 'overdue_amount' => 'Overdue', 'all' => 'All instalments',
         'overdue' => '{1} One instalment is overdue, it was due on :day.|[2,*] :count instalments are overdue, the oldest was due on :day.',
         'next' => 'The next instalment is due on :day.',
     ],

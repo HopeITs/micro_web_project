@@ -60,13 +60,13 @@ class RequestsAndIdFillScenarioTest extends TestCase
     {
         $this->actingAs($this->admin());
         // X16: no detail tabs under requests and people; an opened detail list shows as a tab of its section.
-        $this->get('/ar/explore?s=requests&ds=projects')->assertOk()->assertSee('data-section-tab="ready"', false)->assertDontSee('data-section-tab="search_', false)->assertDontSee('data-sources', false);
+        $this->get('/ar/explore?s=requests&ds=projects')->assertOk()->assertSee('data-section-tab="ready"', false)->assertDontSee('data-section-tab="search_', false)->assertDontSee('data-want="top"', false);
         $this->get('/ar/explore?s=requests&ds=search_materials')->assertOk()->assertSee('data-section-tab="search_materials"', false)->assertDontSee('data-section-tab="search_attachments"', false);
-        $this->get('/ar/explore?s=people&ds=search_illness')->assertOk()->assertSee('data-section-tab="families"', false)->assertSee('data-section-tab="search_illness"', false)->assertDontSee('data-sources', false);
+        $this->get('/ar/explore?s=people&ds=search_illness')->assertOk()->assertSee('data-section-tab="families"', false)->assertSee('data-section-tab="search_illness"', false)->assertDontSee('data-want="top"', false);
         $this->get('/ar/families')->assertOk()->assertSee('data-section-tab="people"', false)->assertDontSee('data-section-tab="search_educations"', false)->assertDontSee('data-section-tab="individuals"', false);
         $this->get('/ar/explore?s=people&ds=people')->assertOk()->assertSee('data-new-person', false)->assertSee('data-project-tab="without"', false);
         $this->get('/ar/people?city[]=1')->assertRedirectContains('ds=people');
-        $this->get('/ar/explore?ds=projects')->assertOk()->assertSee('data-sources', false);
+        $this->get('/ar/explore?ds=projects')->assertOk()->assertSee('data-want="top"', false);
         // Not in the sidebar any more; the phone's bottom bar keeps it.
         $this->assertDoesNotMatchRegularExpression('#class="hc-nav-link" href="[^"]*/applications/create"#', $this->get('/ar/families')->getContent());
     }
@@ -78,7 +78,7 @@ class RequestsAndIdFillScenarioTest extends TestCase
             $html = $this->get($page)->assertOk()->assertSee('data-section-tab="'.$tab.'"', false)->getContent();
             $this->assertDoesNotMatchRegularExpression('#class="hc-nav-link" href="[^"]*/ar/explore"#', $html);
         }
-        $this->get('/ar/explore?s=finance&ds=search_loans')->assertOk()->assertSee('data-section-tab="payments"', false)->assertDontSee('data-sources', false);
+        $this->get('/ar/explore?s=finance&ds=search_loans')->assertOk()->assertSee('data-section-tab="payments"', false)->assertDontSee('data-want="top"', false);
     }
 
     public function test_a_new_person_is_filled_from_the_image_and_the_image_is_attached_on_save(): void

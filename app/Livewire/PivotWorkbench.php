@@ -1564,7 +1564,7 @@ class PivotWorkbench extends Component
         $filters = [];
         foreach ($this->querySpec()->filters as $filter) {
             $field = $dataset->field($filter['field']);
-            if ($field === null || $field->key === 'city' || $field->type === 'text' || $field->sensitive || $field->contact) {
+            if ($field === null || ($field->key !== Dataset::ROW && ($field->key === 'city' || $field->type === 'text' || $field->sensitive || $field->contact))) {
                 $notes[] = __('reports_page.question_dropped');
 
                 continue;

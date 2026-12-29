@@ -84,6 +84,7 @@
 .hc-pf-amounts div { min-width: 0; }
 .hc-pf-amounts dt { color: var(--ink-2); font-size: max(.95rem, 14.4px); }
 .hc-pf-amounts dd { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1.12rem; font-weight: 700; overflow-wrap: anywhere; }
+.hc-pf-amounts .hc-pf-of { color: var(--ink-2); font-size: max(.9rem, 14.4px); font-weight: 400; }
 .hc-pf-amounts .hc-pf-late dt { color: inherit; }
 .hc-pf-loan .hc-progress { height: 6px; }
 .hc-pf-loan .hc-progress span { background: var(--ok); }

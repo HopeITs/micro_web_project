@@ -37,8 +37,12 @@ class DataTotalsStripTest extends TestCase
 
     public function test_a_loan_list_shows_its_money_and_lets_rows_be_ticked_with_their_amounts(): void
     {
-        $html = Livewire::test(ExplorePage::class)->set('source', 'search_loans')->assertSeeHtml('data-figures')->assertSeeHtml('class="hc-pick"')->assertSeeHtml('data-picked')->html();
+        $page = Livewire::test(ExplorePage::class)->set('source', 'search_loans')->assertSeeHtml('data-figures')->assertSeeHtml('data-pick>')->assertSeeHtml('data-picked');
+        $html = $page->html();
         $this->assertDoesNotMatchRegularExpression('/data-reach="/', $html);
-        $this->assertMatchesRegularExpression('/data-sel="\[\[[^"]*(SYP|USD)/', $html);
+        // X17.2: the money of the ticked rows comes from the list's own query, by currency.
+        $row = $page->viewData('rowsPage')->items()[0];
+        $page->set('picked', [(string) $row->id])->call('pickedFigures');
+        $this->assertMatchesRegularExpression('/SYP|USD|ل\.س/u', json_encode($page->effects['returns'][0], JSON_UNESCAPED_UNICODE));
     }
 }

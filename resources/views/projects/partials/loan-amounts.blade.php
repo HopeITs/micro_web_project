@@ -15,7 +15,8 @@
             <div><dt>{{ __('hc.amount') }}</dt><dd class="num">{{ $amount($loan['amount']) }}</dd></div>
             @if($loan['paid'] !== null)
             <div><dt>{{ __('hc.paid') }}</dt><dd class="num">{{ $amount($loan['paid']) }}</dd></div>
-            <div><dt>{{ __('project_file.loan.left') }}</dt><dd class="num">{{ $amount($loan['left']) }}</dd></div>
+            <div><dt>{{ __('project_file.loan.left') }}</dt><dd class="num">{{ $loan['left'] === null ? __('hc.not_set') : $amount($loan['left']) }}</dd>
+                @if($loan['return'] !== null)<dd class="hc-pf-of">{{ __('project_file.loan.of', ['amount' => $amount($loan['return'])]) }}</dd>@endif</div>
             @endif
             @if($loan['overdue'] > 0)<div class="hc-pf-late"><dt>{{ __('project_file.loan.overdue_amount') }}</dt><dd class="num"><x-hc.icon name="warning" :size="17"/>{{ $amount($loan['overdueAmount']) }}</dd></div>@endif
         </dl>

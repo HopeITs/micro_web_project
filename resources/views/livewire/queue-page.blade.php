@@ -15,7 +15,7 @@
             : ['tick1' => ['label' => __('queues.logistics.tick1'), 'kind' => 'date'], 'tick2' => ['label' => __('queues.logistics.tick2'), 'kind' => 'date'], 'amount' => ['label' => __('queues.logistics.final_amount'), 'kind' => 'number']]),
         'state' => ['label' => __('queues.state')]];
 @endphp
-<div class="mo-page" data-queue="{{ $queue }}">
+<div class="mo-page" data-queue="{{ $queue }}" data-file-order="{{ $fileOrder }}">
     @if($notice !== '')<x-hc.alert type="success" role="status" data-queue-notice>{{ $notice }}</x-hc.alert>@endif
     @if($errors->isNotEmpty() && $ticking === null && ! $adding && $window === null)<x-hc.alert type="danger" data-queue-error>{{ $errors->has('picked') ? '' : __('queues.failed') }} {{ $errors->first() }}</x-hc.alert>@endif
     @if($synced !== [])

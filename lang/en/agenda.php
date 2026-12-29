@@ -5,7 +5,7 @@ return [
     'title' => 'Team agenda',
     'intro' => 'The team\'s activities on a calendar. An activity linked to a project ticks its step on the follow-up path when done.',
     'search' => 'Project number, activity or place',
-    'heading' => ['mine' => 'My activities in :month', 'team' => 'The team\'s activities in :month'], 'whose' => 'Whose activities',
+    'heading' => ['mine' => 'My activities in :month', 'team' => 'The team\'s activities in :month'], 'heading_all' => ['mine' => 'My activities', 'team' => 'All activities'], 'whose' => 'Whose activities',
     'count_words' => '{0} no activities|{1} :count activity|[2,*] :count activities',
     'looks' => ['label' => 'How to show them', 'cal' => 'Calendar', 'list' => 'List'], 'time' => 'Time', 'missed' => 'Past its day', 'none_month' => 'No activities this month with these conditions',
     'tabs' => ['mine' => 'My activities', 'team' => 'All activities'],

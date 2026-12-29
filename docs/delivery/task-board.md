@@ -642,8 +642,8 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.3.3 Monitoring: visits, visit forms, special cases, meetings and statistics, complaints | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
 | X17.3.4 Agenda, monthly plan and report | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
 | X17.3.5 One search box: names, numbers, questions, screens | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
-| X17.3.6 The ten search helpers; several rows at once with permission, record rules and log per row | in progress (29 Dec), three branches: in the lists, in the project file and the search box, several rows and calendar |
-| X17.3.7 Checks, deploy, online check | to do |
+| X17.3.6 The ten search helpers; several rows at once with permission, record rules and log per row | built on branch `x17-c-all` (29 Dec): search inside a column, last search, value menus, nearest result without a condition, files opened lately, next and previous in a file, its rows in the other screens, calendars, several rows with undo. The pages of a list read the Checklist marks at once (184 queries to 22). Not online yet, not checked by the owner |
+| X17.3.7 Checks, deploy, online check | in progress (29 Dec): full suite, browser and roles on the branch; deploy waits for the owner |
 | **Stage 4, reports** | |
 | X17.4.1 Reports page: ready questions, start from scratch, saved reports | to do |
 | X17.4.2 One report document; Excel, Word, PowerPoint, PDF; saved reports still open | to do |

@@ -65,7 +65,7 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
-| [~] | Project file, with its follow-up path | `projects.show` | `projects/*`, `project-next-step`, `project-needs`, `project-follow-path`, `project-lifecycle`, `lifecycle/panel`, `partials/lifecycle-history-item`, `website-story-panel`, `components/project/copy`, `attachments-panel`, `partials/attachment-drop-zone` | partly |
+| [~] | Project file, with its follow-up path | `projects.show` | `projects/*`, `project-next-step`, `project-needs`, `project-follow-path`, `project-lifecycle`, `lifecycle/panel`, `partials/lifecycle-history-item`, `website-story-panel`, `components/project/copy`, `components/project/step`, `project-elsewhere`, `attachments-panel`, `partials/attachment-drop-zone` | partly |
 | [ ] | Application, new and edit; annex | `applications.create`, `applications.edit`, `applications.annex` | `application-form`, `application-drafts`, `project-annex`, `applications/_grid` | no |
 | [ ] | Person: file, new, edit, identity review, ID image | `people.show`, `people.create`, `people.edit`, `people.identity` | `person-form`, `person-details`, `identity-review`, `people/*` | no |
 | [ ] | Family file | `families.show` | `family-panel`, `people/family` | no |

@@ -83,6 +83,16 @@ final class RestoredItemsDataset extends SearchTypeDataset
             ->whereIn('pr.city_id', $ids === [] ? [0] : $ids);
     }
 
+    /** The items recovered from a project or delivered to it. */
+    public static function ofProject(Builder $query, int $project): Builder
+    {
+        return $query->where(function (Builder $q) use ($project) {
+            $q->where('restored_items.source_project_id', $project)
+                ->orWhereExists(fn ($target) => $target->selectRaw('1')->from('restored_dispositions as project_disposition')
+                    ->whereColumn('project_disposition.restored_item_id', 'restored_items.id')->where('project_disposition.target_project_id', $project)->whereNull('project_disposition.deleted_at'));
+        });
+    }
+
     public static function quantitySql(string $state): string
     {
         $sum = fn (?string $kind) => '(SELECT COALESCE(SUM(rd.quantity), 0) FROM restored_dispositions rd WHERE rd.restored_item_id = restored_items.id AND rd.deleted_at IS NULL'

@@ -100,6 +100,16 @@ final class Agenda
     }
 
     /**
+     * The days a list of activities covers: its month, or every day when it is the list of one project (`project`, `look` = list).
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function days(string $month, array $filters): array
+    {
+        return isset($filters['project']) && ($filters['look'] ?? '') === 'list' ? ['2000-01-01', '2100-12-31'] : [$month.'-01', Carbon::createFromFormat('Y-m-d', $month.'-01')->endOfMonth()->toDateString()];
+    }
+
+    /**
      * A project's activities for its page (owner, 16 Dec 2026): the open ones, then the last done ones.
      *
      * @return array{open: list<array<string, mixed>>, done: list<array<string, mixed>>}

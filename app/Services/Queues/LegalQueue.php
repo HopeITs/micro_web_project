@@ -73,6 +73,7 @@ final class LegalQueue
             ->leftJoin('web_accounts as pb', 'pb.id', '=', 'i.printed_by_account_id')->leftJoin('web_accounts as db', 'db.id', '=', 'i.done_by_account_id')
             ->whereNull('i.deleted_at')->whereIn('i.city_id', $cities)
             ->when(isset($filters['ids']), fn ($w) => $w->whereIn('i.id', array_map('intval', $filters['ids'])))
+            ->when(isset($filters['project']), fn ($w) => $w->where('i.project_id', (int) $filters['project']))
             ->when($kinds !== [], fn ($w) => $w->whereIn('i.kind', $kinds))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';

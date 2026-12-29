@@ -29,7 +29,7 @@
     $analyzeUrl = \App\Support\SmartSearch::analyzeUrl(auth()->user(), 'search_kobo');
     $offline = route('offline.visits', ['locale' => $locale]);
 @endphp
-<x-list.plain :bar="$listBar" :all="__('kobo.all_titles.'.$tab)" :noun="__('kobo.nouns.'.$tab)" :tab-in-title="false" :count="$count($tab === 'results' ? 'submissions' : $tab)"
+<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('kobo.all_titles.'.$tab)" :noun="__('kobo.nouns.'.$tab)" :tab-in-title="false" :count="$count($tab === 'results' ? 'submissions' : $tab)"
     :rows="$forms ? $submissions : null" :total="$total" :columns="$columns" :sort="$sortKey" :dir="$sortDir" toggle="toggleFilterValue" :search-model="$data ? 'search' : ''" :hint="$listBar['placeholder']"
     :table="$forms ? 'mon-table mon-forms' : 'mon-table mon-answers'" class="mon-kobo" :tabs-label="__('kobo.title')" :empty-title="__('kobo.none')" :empty-text="__('kobo.none_hint')" empty-icon="clipboard">
     <x-slot:actions>

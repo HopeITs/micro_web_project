@@ -6,8 +6,10 @@ use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
+use App\Livewire\Concerns\OnOneFile;
 use App\Services\AccountAccess;
 use App\Services\Attachments\AttachmentService;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -24,6 +26,7 @@ class AttachmentsIndex extends Component
     use ExportsPrivately;
     use HasPlainListBar;
     use HasTableSort;
+    use OnOneFile;
     use WithPagination;
 
     /** Kept out of the address: it may be a person's name. */
@@ -57,7 +60,7 @@ class AttachmentsIndex extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'cities', 'category', 'types', 'owners');
+        $this->reset('search', 'file', 'cities', 'category', 'types', 'owners');
         $this->resetPage();
     }
 
@@ -138,7 +141,7 @@ class AttachmentsIndex extends Component
     /** @return array<string, mixed> the page's filters, as the service reads them */
     private function filters(string $category = ''): array
     {
-        return ['q' => $this->search, 'cities' => array_map('intval', $this->cities), 'category' => $category, 'types' => array_map('intval', $this->types), 'owners' => $this->owners];
+        return ['q' => $this->search, 'project' => $this->file, 'cities' => array_map('intval', $this->cities), 'category' => $category, 'types' => array_map('intval', $this->types), 'owners' => $this->owners];
     }
 
     protected function lastProperties(): array
@@ -200,6 +203,7 @@ class AttachmentsIndex extends Component
 
         return view('livewire.attachments-index', [
             'rows' => $rows,
+            'fileOrder' => app(FileOrder::class)->ofQuery($service->searchQuery($account, $this->filters($category) + $this->sortFilters())->select('a.project_id as file_id')),
             'filters' => $this->columnFilters($cities),
             'listBar' => $this->plainBar($tabs, $rows->total(), $this->search, __('attachments.search_placeholder'), $cities, $this->cities, $this->canExportTable()),
         ]);

@@ -8,7 +8,7 @@
     $isMine = $tab === 'mine';
     $comma = app()->isLocale('ar') ? '، ' : ', ';
 @endphp
-<div class="hc-fw" data-follow-board data-view="{{ $isMine ? 'mine' : 'files' }}">
+<div class="hc-fw" data-follow-board data-view="{{ $isMine ? 'mine' : 'files' }}" data-file-order="{{ $fileOrder }}">
     @if($notice !== '')<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
     @if($errors->isNotEmpty() && $proofWindow === null)<x-hc.alert type="danger">{{ $errors->first() }}</x-hc.alert>@endif
 

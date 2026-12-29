@@ -106,13 +106,13 @@ final class ExecutiveFilesList
     }
 
     /** @return Collection<int, object> every file of the cities that matches the search, with its expiry and status (no tab or filter yet) */
-    public function all(array $cities, string $search): Collection
+    public function all(array $cities, string $search, ?int $project = null): Collection
     {
         $today = CarbonImmutable::today();
         $soon = $today->addDays(self::EXPIRY_DAYS)->toDateString();
         $now = $today->toDateString();
 
-        return $this->base($cities, $search)->get(['ef.id', 'ef.project_id', 'ef.city_id', 'ef.file_number', 'ef.begin_on', 'ef.current_on', 'ef.impound_on', 'ef.impound_type', 'ef.months',
+        return $this->base($cities, $search)->when($project !== null, fn (Builder $q) => $q->where('pr.id', $project))->get(['ef.id', 'ef.project_id', 'ef.city_id', 'ef.file_number', 'ef.begin_on', 'ef.current_on', 'ef.impound_on', 'ef.impound_type', 'ef.months',
             'pr.project_number', 'ci.code as city_code', 'ci.name_ar as city_ar', 'ci.name_en as city_en', 'bp.first_name', 'bp.last_name'])
             ->map(function ($row) use ($now, $soon) {
                 $row->begin_on = Fields::day($row->begin_on);

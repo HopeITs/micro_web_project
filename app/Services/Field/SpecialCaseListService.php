@@ -225,12 +225,13 @@ final class SpecialCaseListService
     {
         $permitted = $this->permitted($account, false);
         $cities = $this->ids($permitted, $filters);
-        $page = $this->ordered($this->query($cities, $filters), $filters)->paginate(self::PER_PAGE);
+        $query = $this->ordered($this->query($cities, $filters), $filters);
+        $page = (clone $query)->paginate(self::PER_PAGE);
         $links = $page->getCollection()->map(fn ($c) => ['id' => (int) $c->id, 'project' => (int) $c->project_id])->values()->all();
         $page->setCollection($this->rows($page->getCollection()));
 
         return [
-            'rows' => $page, 'links' => $links, 'cityOptions' => $permitted, 'headings' => self::headings(),
+            'rows' => $page, 'order' => $query->select('s.project_id as file_id'), 'links' => $links, 'cityOptions' => $permitted, 'headings' => self::headings(),
             'canExport' => $permitted->contains(fn ($c) => $this->access->check($account, (int) $c->id, 'reports.export')),
         ];
     }

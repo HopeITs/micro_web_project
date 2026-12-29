@@ -166,6 +166,14 @@ abstract class Dataset
      */
     public function page(Builder $query, int $perPage, int $total): LengthAwarePaginator
     {
+        $page = $this->readPage($query, $perPage, $total);
+        $this->prime($page->getCollection());
+
+        return $page;
+    }
+
+    private function readPage(Builder $query, int $perPage, int $total): LengthAwarePaginator
+    {
         $base = $query->toBase();
         if ($total < static::PAGE_BY_ID_FROM || $base->groups !== null || $base->distinct || $base->unions !== null) {
             return $base->paginate($perPage, total: $total);

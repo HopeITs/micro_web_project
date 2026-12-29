@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\CommandPalette;
 use App\Livewire\ExplorePage;
 use App\Livewire\ReportSummary;
 use App\Models\WebAccount;
@@ -79,7 +80,9 @@ class DataWorkspaceScenarioTest extends TestCase
             app()->setLocale($locale);
             $this->get(route('reports.documents', ['locale' => $locale]))->assertOk()->assertSee(__('data.reports_title'));
             $this->get(route('reports.summary', ['locale' => $locale]))->assertRedirect(route('analyze', ['locale' => $locale]));
-            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee(__('smart.title'))->assertDontSee('data-hub-tab', false);
+            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee('<title>'.__('data.tab.explore'), false)->assertDontSee('data-hub-tab', false);
+            // The search box reads the screens when it is opened, so its names are not in the page: the screen is found by its name there.
+            Livewire::test(CommandPalette::class)->set('term', __('smart.title'))->assertSee(route('explore.index', ['locale' => $locale]), false);
         }
     }
 

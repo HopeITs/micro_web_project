@@ -139,12 +139,12 @@ final class StrengthListQuery
     }
 
     /** @return Collection<int, object> every assessment of the cities that matches the search, scored (no tab or filter yet) */
-    public function all(array $cities, string $search): Collection
+    public function all(array $cities, string $search, ?int $project = null): Collection
     {
         $en = app()->isLocale('en');
         $pick = fn (?string $ar, ?string $english): string => (string) ($en ? (($english ?? '') !== '' ? $english : $ar) : $ar);
 
-        return $this->base($cities, $search)->get(['sa.*', 'pr.project_number', 'ci.code as city_code', 'ci.name_ar as city_ar', 'ci.name_en as city_en',
+        return $this->base($cities, $search)->when($project !== null, fn (Builder $q) => $q->where('pr.id', $project))->get(['sa.*', 'pr.project_number', 'ci.code as city_code', 'ci.name_ar as city_ar', 'ci.name_en as city_en',
             'ca.name_ar as trade_ar', 'ca.name_en as trade_en', 'st.name_ar as hood_ar', 'st.name_en as hood_en', 'ua.username as updated_by_name',
             'bp.first_name', 'bp.father_name', 'bp.last_name'])
             ->map(function ($row) use ($pick) {

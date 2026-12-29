@@ -7,6 +7,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\LoansSearchDataset;
+use App\Support\FileOrder;
 use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -152,6 +153,7 @@ class LoansList extends Component
 
         return view('livewire.loans-list', [
             'rows' => $rows,
+            'fileOrder' => app(FileOrder::class)->ofDataset($this->dataset(), $this->tableQuery()),
             'listBar' => $bar,
             'screen' => $this->listScreen($rows, $bar, $sums),
             'add' => $add,

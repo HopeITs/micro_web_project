@@ -6,6 +6,7 @@ namespace App\Services\Search;
 
 use App\Livewire\ExplorePage;
 use App\Models\WebAccount;
+use App\Services\AccountAccess;
 use App\Services\Ask\AskChips;
 use App\Services\Ask\AskExamples;
 use App\Services\Ask\AskLinks;
@@ -21,6 +22,7 @@ use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\SearchTerms;
 use App\Support\NewMenu;
 use App\Support\Sections;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -34,10 +36,15 @@ use Illuminate\Support\Str;
  */
 final class SearchBox
 {
+    /** X17.3.6: the project files opened lately: ids only, newest first, in the server session. */
+    private const RECENT = 'hc.files.recent';
+
+    private const RECENT_KEEP = 5;
+
     /** From this many letters on the words are read as a question too. */
     private const ASK_FROM = 4;
 
-    public function __construct(private GlobalSearch $search, private AskService $ask, private ReportQuery $reports) {}
+    public function __construct(private GlobalSearch $search, private AskService $ask, private ReportQuery $reports, private AccountAccess $access) {}
 
     /**
      * `lists`: the lists that can be searched for the words when nothing was found.
@@ -53,7 +60,7 @@ final class SearchBox
         $found = $this->search->search($account, $term);
         $question = null;
         if ($term === '') {
-            $groups += ['commands' => $this->keyed('commands', $found['commands'], $taken), 'pages' => $this->keyed('pages', $found['pages'], $taken)];
+            $groups += ['files' => $this->recent($account, $projectId), 'commands' => $this->keyed('commands', $found['commands'], $taken), 'pages' => $this->keyed('pages', $found['pages'], $taken)];
 
             return $this->ready($groups, $groups['context'][0]['id'] ?? null, null, $context, $this->examples($account), []);
         }
@@ -91,6 +98,36 @@ final class SearchBox
         $lists = array_filter($groups) === [] ? array_values(array_filter(['projects', 'people'], fn (string $s) => $this->ask->allowed($account, $s))) : [];
 
         return $this->ready($groups, $best, $question, $context, [], $lists);
+    }
+
+    /** Remembers that a project's file was opened. */
+    public static function opened(int $project): void
+    {
+        // One more than are shown: the file that is open now is left out of its own list.
+        session([self::RECENT => array_slice(array_values(array_unique([$project, ...array_map('intval', (array) session(self::RECENT, []))])), 0, self::RECENT_KEEP + 1)]);
+    }
+
+    /** The files opened lately that the account may still see, the open one left out; their names are read now. */
+    private function recent(WebAccount $account, ?int $open): array
+    {
+        $ids = array_values(array_diff(array_map('intval', (array) session(self::RECENT, [])), [$open]));
+        if ($ids === []) {
+            return [];
+        }
+        $en = app()->isLocale('en');
+        $found = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->whereIn('p.id', $ids)->whereNull('p.deleted_at')
+            ->whereIn('p.city_id', $this->access->cities($account, 'projects.view')->pluck('id')->all())
+            ->get(['p.id', 'p.name', 'p.project_number', 'c.code', 'c.name_ar', 'c.name_en'])->keyBy('id');
+        $files = [];
+        foreach ($ids as $id) {
+            if (isset($found[$id]) && count($files) < self::RECENT_KEEP) {
+                $number = ProjectNumberAllocator::display((string) $found[$id]->code, (int) $found[$id]->project_number);
+                $files[] = ['title' => (string) $found[$id]->name ?: $number, 'meta' => $number.' · '.($en ? $found[$id]->name_en : $found[$id]->name_ar),
+                    'url' => route('projects.show', ['locale' => app()->getLocale(), 'project' => $id]), 'icon' => 'clock'];
+            }
+        }
+
+        return $this->keyed('files', $files);
     }
 
     /** The address of the list (or the table of numbers) a question stands for; null when it stands for nothing. */

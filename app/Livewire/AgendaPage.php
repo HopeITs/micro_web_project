@@ -8,12 +8,14 @@ use App\Livewire\Concerns\ActsOnRows;
 use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\OnOneFile;
 use App\Services\AccountAccess;
 use App\Services\Agenda\ActivityProof;
 use App\Services\Agenda\Agenda;
 use App\Services\Queues\LegalQueue;
 use App\Services\Queues\LogisticsQueue;
 use App\Support\AccountLabel;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -36,6 +38,7 @@ class AgendaPage extends Component
     use EasesSearching;
     use ExportsPrivately;
     use HasPlainListBar;
+    use OnOneFile;
     use WithPagination;
 
     /** Rows of one page of the month's list. */
@@ -191,7 +194,7 @@ class AgendaPage extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['q', 'cities', 'kind', 'status', 'place', 'assignee']);
+        $this->reset(['q', 'file', 'cities', 'kind', 'status', 'place', 'assignee']);
         $this->resetPage();
     }
 
@@ -510,8 +513,8 @@ class AgendaPage extends Component
     private function monthRows(): array
     {
         $account = auth()->user();
-        $first = $this->month.'-01';
-        $all = app(Agenda::class)->between($account, $first, Carbon::createFromFormat('Y-m-d', $first)->endOfMonth()->toDateString(), $this->filters());
+        $filters = $this->filters();
+        $all = app(Agenda::class)->between($account, ...[...Agenda::days($this->month, $filters), $filters]);
 
         return ['all' => $all, 'mine' => array_values(array_filter($all, fn ($r) => in_array((int) $account->id, array_column($r['team'], 'id'), true)))];
     }
@@ -521,7 +524,7 @@ class AgendaPage extends Component
     /** @return array<string, mixed> */
     public function filters(): array
     {
-        return ['tab' => $this->tab, 'month' => $this->month, 'q' => mb_substr($this->q, 0, 100), 'cities' => array_map('intval', $this->cities),
+        return ['tab' => $this->tab, 'month' => $this->month, 'look' => $this->look, 'project' => $this->file, 'q' => mb_substr($this->q, 0, 100), 'cities' => array_map('intval', $this->cities),
             'kind' => array_values(array_map('strval', $this->kind)), 'status' => array_values(array_map('strval', $this->status)),
             'place' => array_values(array_map('strval', $this->place)), 'assignee' => array_values(array_map('strval', $this->assignee))];
     }
@@ -647,6 +650,8 @@ class AgendaPage extends Component
         }
 
         return view('livewire.agenda-page', [
+            'fileOrder' => app(FileOrder::class)->ofIds(array_column($this->ordered($this->look === 'list' ? $rows : $byDay[$this->day] ?? []), 'project_id')),
+            'always' => $this->file !== null && $this->look === 'list',
             'pickActions' => $this->rowActions(), 'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $shown, 'total' => count($rows), 'listBar' => $listBar,
             'monthName' => Carbon::createFromFormat('Y-m-d', $first)->locale(app()->getLocale() === 'ar' ? 'ar_SY' : 'en')->translatedFormat('F Y'),
             'kinds' => $agenda->kinds(), 'canAdd' => $agenda->canAdd($account), 'counts' => $counts,

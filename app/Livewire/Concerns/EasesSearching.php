@@ -56,7 +56,7 @@ trait EasesSearching
     /** False while the list is narrowed by something that is not a condition to come back to (picked rows, one project). */
     protected function worthRemembering(): bool
     {
-        return true;
+        return ! property_exists($this, 'file') || $this->file === null; // OnOneFile
     }
 
     // ---------------------------------------------------------------- an empty list
@@ -103,8 +103,8 @@ trait EasesSearching
             $this->conditions = ['join' => 'and', 'groups' => []];
         } elseif (preg_match('/\Ac(\d+)-(\d+)\z/', $key, $m) === 1) {
             unset($this->conditions['groups'][(int) $m[1]]['items'][(int) $m[2]]);
-        } elseif ($key === 'project' && property_exists($this, 'project')) {
-            $this->project = null;
+        } elseif (in_array($key, ['project', 'file'], true) && property_exists($this, $key)) {
+            $this->{$key} = null; // the list of one project file
         } elseif (property_exists($this, 'filters')) {
             unset($this->filters[$key], $this->textFilters[$key]);
         } else {

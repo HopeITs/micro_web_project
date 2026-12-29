@@ -12,6 +12,7 @@ use App\Services\AccountAccess;
 use App\Services\FollowUp\FollowBoard;
 use App\Services\FollowUp\FollowPath;
 use App\Services\FollowUp\MySteps;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
@@ -306,7 +307,12 @@ class FollowBoardPage extends Component
         $chips = $this->chips($cities);
         $exportable = $this->canExportTable() ? array_filter($cities, fn ($id) => app(AccountAccess::class)->check($account, $id, 'reports.export'), ARRAY_FILTER_USE_KEY) : [];
 
-        return view('livewire.follow-board', ($this->tab === 'mine' ? $this->myData($my, $view) : $this->allData($board, $my, $all, $view)) + [
+        $data = $this->tab === 'mine' ? $this->myData($my, $view) : $this->allData($board, $my, $all, $view);
+        $order = $data['order'];
+        unset($data['order']);
+
+        return view('livewire.follow-board', $data + [
+            'fileOrder' => app(FileOrder::class)->ofIds($order),
             'canAct' => $canAct, 'tabs' => $tabs, 'canAsk' => $ask['can_ask'], 'cityChoices' => $cities, 'chips' => $chips,
             'chosen' => count(array_filter($chips, fn ($c) => ! in_array($c['key'], ['tab', 'step', 'others'], true))),
             'volunteers' => $this->volunteerChoices($board), 'states' => $this->plainFilters()['state'], 'proofWindow' => $this->proofWindow(),
@@ -318,13 +324,14 @@ class FollowBoardPage extends Component
     private function myData(MySteps $my, array $view): array
     {
         $account = auth()->user();
+        $all = $my->groups($view);
         $groups = array_map(function (array $g) use ($my, $account) {
             $shown = in_array($g['id'], array_map('intval', $this->opened), true) ? $g['rows'] : array_slice($g['rows'], 0, self::GROUP_ROWS);
 
             return ['total' => count($g['rows']), 'rows' => array_map(fn ($r) => $r + ['action' => $my->action($account, $r)], $shown)] + $g;
-        }, $my->groups($view));
+        }, $all);
 
-        return ['groups' => $groups, 'longest' => MySteps::longest($view)];
+        return ['order' => array_column(array_merge(...array_column($all, 'rows')), 'id'), 'groups' => $groups, 'longest' => MySteps::longest($view)];
     }
 
     /**
@@ -362,7 +369,7 @@ class FollowBoardPage extends Component
             $c->first ? $bands[] = ['role' => $c->role, 'own' => $c->own, 'span' => 1] : $bands[array_key_last($bands)]['span']++;
         }
 
-        return ['rows' => $shown, 'total' => count($rows), 'page' => $page, 'pages' => $pages, 'phases' => $phases, 'columns' => $columns, 'bands' => $bands,
+        return ['order' => array_column($rows, 'id'), 'rows' => $shown, 'total' => count($rows), 'page' => $page, 'pages' => $pages, 'phases' => $phases, 'columns' => $columns, 'bands' => $bands,
             'elsewhere' => $this->step === '' && ! $this->others ? count($view) - count($rows) : 0,
             'stuck' => count($board->inTab($all, 'stuck')), 'rejected' => count($board->inTab($all, 'rejected'))];
     }

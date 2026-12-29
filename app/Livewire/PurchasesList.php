@@ -9,6 +9,7 @@ use App\Services\AccountAuditTrail;
 use App\Support\CityContext;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\PurchasesListDataset;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -189,6 +190,7 @@ class PurchasesList extends Component
 
         return view('livewire.purchases-list', [
             'rows' => $rows,
+            'fileOrder' => app(FileOrder::class)->ofDataset($this->dataset(), $this->tableQuery()),
             'listBar' => $bar,
             'screen' => $this->listScreen($rows, $bar, $sums),
             'add' => $this->addButton('purchasing.show', 'purchasing.manage', ['purchasing.view', 'applications.view'], __('purchases_list.add')),

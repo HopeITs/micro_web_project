@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\HasVisitListBar;
 use App\Services\Field\VisitScheduleService;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -280,6 +281,7 @@ class VisitSchedule extends Component
         $data = $schedule->schedule(auth()->user(), $this->filters());
 
         return view('livewire.visit-schedule', $data + [
+            'fileOrder' => app(FileOrder::class)->ofQuery($data['order']),
             // The filters a column name offers; the others (year, months, kind, hidden) stay in the conditions panel.
             'menus' => ['visit' => $this->columnFilter('visits'), 'date' => $this->columnFilter('due'), 'type' => $this->columnFilter('types'), 'project_area' => $this->columnFilter('streets')],
             'listBar' => $this->plainBar([

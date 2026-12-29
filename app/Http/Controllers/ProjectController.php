@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AccountAccess;
+use App\Services\Search\SearchBox;
 use App\Support\ProjectListAddress;
 use App\Support\ProjectWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +24,7 @@ class ProjectController
     public function show(Request $request, string $locale, int $project, ProjectWorkspace $workspace): View
     {
         $project = ProjectWorkspace::load($project);
+        SearchBox::opened((int) $project->id);
 
         return view('projects.show', ['project' => $project, 'page' => $workspace->build($request->user(), $project)]);
     }

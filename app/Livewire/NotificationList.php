@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
 use App\Services\Staff\NotificationInboxService;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -160,6 +161,6 @@ class NotificationList extends Component
         $en = app()->isLocale('en');
         $cities = $data['cities']->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all();
 
-        return view('livewire.notification-list', $data + ['listBar' => $this->plainBar($tabs, $data['rows']->total(), $this->search, __('tables.notifications_placeholder'), $cities, $this->cities, $this->canExportTable())]);
+        return view('livewire.notification-list', $data + ['fileOrder' => app(FileOrder::class)->ofQuery($data['order']), 'listBar' => $this->plainBar($tabs, $data['rows']->total(), $this->search, __('tables.notifications_placeholder'), $cities, $this->cities, $this->canExportTable())]);
     }
 }

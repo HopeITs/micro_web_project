@@ -11,7 +11,7 @@
     $title = in_array('owner', $shown, true) ? 'owner' : (array_values(array_diff($shown, ['status']))[0] ?? $shown[0]);
     $custom = $shown !== \App\Services\Strength\StrengthListQuery::COLUMNS;
 @endphp
-<x-list.plain :bar="$listBar" :all="__('strength.list.all_title')" :noun="__('strength.list.noun')" :count="trans_choice('strength.list.count', $rows->total(), ['count' => number_format($rows->total())])"
+<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('strength.list.all_title')" :noun="__('strength.list.noun')" :count="trans_choice('strength.list.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sort" :dir="$direction" toggle="toggleColumnValue" :per-page="$perPageChoices" table="str-table {{ $custom ? 'is-all' : '' }}"
     :empty-title="__('strength.list.none')" :empty-text="__('strength.list.none_hint')" empty-icon="clipboard">
     <x-slot:tools><x-hc.column-picker :picker="$this->columnPicker()" :export="false"/></x-slot:tools>

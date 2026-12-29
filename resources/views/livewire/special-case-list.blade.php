@@ -14,7 +14,7 @@
     $canAdd = app(\App\Services\AccountAccess::class)->cities(auth()->user(), 'special_cases.manage')->isNotEmpty();
     $bar = ['chips' => array_map(fn ($c) => [...$c, 'edit' => "\$wire.openFilter('{$c['key']}')"], $listBar['chips'])] + $listBar;
 @endphp
-<x-list.plain :bar="$bar" :all="__('special_cases.list.all_title')" :noun="__('special_cases.list.title')" :tab-in-title="false" :count="trans_choice('special_cases.list.count', $rows->total(), ['count' => number_format($rows->total())])"
+<x-list.plain :data-file-order="$fileOrder" :bar="$bar" :all="__('special_cases.list.all_title')" :noun="__('special_cases.list.title')" :tab-in-title="false" :count="trans_choice('special_cases.list.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sortKey" :dir="$sortDir" toggle="toggleColumnValue" :hint="__('special_cases.list.q_placeholder')" table="mon-table" class="mon-special" :tabs-label="__('special_cases.columns.type')"
     :empty-title="__('special_cases.list.none')" :empty-text="__('special_cases.list.none_hint')" empty-icon="clipboard">
     <x-slot:actions>

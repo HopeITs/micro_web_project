@@ -104,6 +104,16 @@ final class KoboReadService
      */
     public function submissions(WebAccount $account, array $filters): LengthAwarePaginator
     {
+        $page = $this->submissionQuery($account, $filters)->paginate(self::PER_PAGE, [...self::COLUMNS, DB::raw('COALESCE(mr.visit_date, v.visit_date, DATE(s.submitted_at)) as visit_day')]);
+        $names = $this->visitorNames($page->getCollection()->pluck('id')->all());
+        $page->setCollection($page->getCollection()->map(fn ($row) => $this->decorate($row, $names)));
+
+        return $page;
+    }
+
+    /** The submissions of the filters in the order of the list (aliases as in base()). */
+    public function submissionQuery(WebAccount $account, array $filters): Builder
+    {
         $query = $this->base($this->permitted($account, $filters['cities'] ?? []));
         $groups = array_values(array_intersect(array_keys(self::STATUSES), self::many($filters, 'statuses', 'status')));
         if ($groups !== []) {
@@ -134,12 +144,8 @@ final class KoboReadService
             }
         }
         TableSort::apply($query, $this->sortColumns(), $filters['sort'] ?? null, $filters['dir'] ?? null);
-        $page = $query->orderByDesc(DB::raw('COALESCE(mr.visit_date, v.visit_date, DATE(s.submitted_at))'))->orderByDesc('s.id')
-            ->paginate(self::PER_PAGE, [...self::COLUMNS, DB::raw('COALESCE(mr.visit_date, v.visit_date, DATE(s.submitted_at)) as visit_day')]);
-        $names = $this->visitorNames($page->getCollection()->pluck('id')->all());
-        $page->setCollection($page->getCollection()->map(fn ($row) => $this->decorate($row, $names)));
 
-        return $page;
+        return $query->orderByDesc(DB::raw('COALESCE(mr.visit_date, v.visit_date, DATE(s.submitted_at))'))->orderByDesc('s.id');
     }
 
     /** What each header of the submissions table orders by (the status in the order of its groups). */

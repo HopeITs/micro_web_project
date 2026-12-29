@@ -67,6 +67,7 @@ final class Complaints
         $en = app()->isLocale('en');
         $rows = DB::table('complaints as m')->join('cities as c', 'c.id', '=', 'm.city_id')->leftJoin('projects as p', 'p.id', '=', 'm.project_id')
             ->whereNull('m.deleted_at')->whereIn('m.city_id', $cities)
+            ->when(isset($filters['project']), fn ($w) => $w->where('m.project_id', (int) $filters['project']))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $w->where('m.body', 'like', $like)->orWhere('m.area', 'like', $like);

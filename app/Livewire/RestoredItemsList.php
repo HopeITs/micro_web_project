@@ -9,6 +9,7 @@ use App\Services\RestoredItems\RestoredItemsService;
 use App\Support\CityContext;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\RestoredItemsDataset;
+use App\Support\FileOrder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,11 +117,7 @@ class RestoredItemsList extends Component
             if (! $visible) {
                 $query->whereRaw('1 = 0');
             } else {
-                $query->where(function (Builder $q) {
-                    $q->where('restored_items.source_project_id', $this->project)
-                        ->orWhereExists(fn ($target) => $target->selectRaw('1')->from('restored_dispositions as project_disposition')
-                            ->whereColumn('project_disposition.restored_item_id', 'restored_items.id')->where('project_disposition.target_project_id', $this->project)->whereNull('project_disposition.deleted_at'));
-                });
+                RestoredItemsDataset::ofProject($query, $this->project);
             }
         }
         if ($exceptField !== 'status' && in_array($this->status, RestoredItemsDataset::STATES, true)) {
@@ -263,6 +260,7 @@ class RestoredItemsList extends Component
         $bar = $this->listBar($rows->total());
 
         return view('livewire.restored-items-list', [
+            'fileOrder' => app(FileOrder::class)->ofQuery($this->tableQuery()->toBase()->select('restored_items.source_project_id as file_id')),
             'rows' => $rows, 'listBar' => $bar, 'table' => $this->dataTable(), 'columnPicker' => $this->columnPicker(), 'screen' => $this->screen($rows, $bar),
             'canAdd' => app(RestoredItemsService::class)->cities(auth()->user(), true)->isNotEmpty(),
             'canManage' => $this->permittedCities()->contains(fn ($city) => app(RestoredItemsService::class)->canManage(auth()->user(), (int) $city->id)),

@@ -64,6 +64,7 @@ return [
     'cmdk_all' => 'اعرض كل من يطابق «:term»', 'cmdk_table' => 'إحصاء: :title', 'cmdk_by' => 'حسب :field', 'cmdk_question' => 'فهمت من كلماتك',
     'cmdk_unknown' => 'لم أفهم: :words. النتيجة لا تأخذها بالحسبان.', 'cmdk_nothing' => 'لم أجد «:term»', 'cmdk_in_projects' => 'ابحث عنها في قائمة الطلبات', 'cmdk_in_people' => 'ابحث عنها في قائمة الأشخاص',
     'cmdk_examples' => 'جرّب مثلاً', 'cmdk_loading' => 'لحظة…', 'cmdk_new_words' => 'جديد جديدة إضافة أضف سجل تسجيل',
+    'cmdk_files' => 'ملفات فتحتها مؤخراً', 'one_file' => 'المشروع',
     'cmdk_recent' => 'فتحتها مؤخراً', 'cmdk_commands' => 'إجراءات', 'cmdk_projects' => 'المشاريع', 'cmdk_people' => 'الأشخاص', 'cmdk_pages' => 'الصفحات',
     'picker_placeholder' => 'رقم المشروع (مثل DAM-1041) أو اسم المستفيد', 'picker_choose' => 'اختر المشروع', 'picker_hint' => 'اكتب رقم المشروع أو جزءاً من اسم المستفيد أو اسم المشروع.', 'picker_none' => 'لا يوجد مشروع مطابق في المدن التي تملك فيها صلاحية الإضافة.',
     'cmdk_none_title' => 'لا توجد نتائج', 'cmdk_none' => 'جرّب جزءاً من الاسم، أو الرقم الوطني، أو رقم المشروع.', 'cmdk_move' => 'للتنقل', 'cmdk_open' => 'للفتح', 'cmdk_close' => 'للإغلاق',

@@ -97,6 +97,10 @@ trait HasPlainListBar
 
     public function removeFilter(string $key): void
     {
+        if ($key === 'file' && property_exists($this, 'file')) { // OnOneFile
+            $this->file = null;
+            $this->plainReset();
+        }
         if (isset($this->plainFilters()[$key])) {
             $this->plainSet($key, []);
             $this->plainReset();
@@ -153,7 +157,7 @@ trait HasPlainListBar
     {
         return $this->askBar($tabs, $cities, true, $this->plainFilters() !== []) + [
             'id' => 'lb-'.$this->getId(), 'search' => $search, 'placeholder' => $placeholder,
-            'chips' => $this->plainChips(), 'cities' => $cities, 'chosen_cities' => array_map('strval', $chosenCities), 'tabs' => $tabs, 'total' => $total, 'can_export' => $canExport,
+            'chips' => [...(method_exists($this, 'fileChips') ? $this->fileChips() : []), ...$this->plainChips()], 'cities' => $cities, 'chosen_cities' => array_map('strval', $chosenCities), 'tabs' => $tabs, 'total' => $total, 'can_export' => $canExport,
         ];
     }
 }

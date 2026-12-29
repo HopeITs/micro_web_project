@@ -2,7 +2,7 @@
     $en = app()->getLocale() === 'en';
     $locale = app()->getLocale();
 @endphp
-<div>
+<div data-file-order="{{ $fileOrder }}">
     @if($notice)<x-hc.alert type="success" style="margin-block-end:16px">{{ $notice }}</x-hc.alert>@endif
     <x-hc.card :flush="true">
         {{-- X7 T10b: the shared list bar (tabs = kinds with counts, search, cities, multi-choice filters, one Excel export). --}}

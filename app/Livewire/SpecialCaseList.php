@@ -11,6 +11,7 @@ use App\Services\Field\SpecialCaseListService;
 use App\Services\Finance\Fields;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\SpecialCasesSearchDataset;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -274,7 +275,7 @@ class SpecialCaseList extends Component
 
         $report = $list->report(auth()->user(), $filters);
 
-        return view('livewire.special-case-list', $report + ['filters' => $filters, 'private' => $private,
+        return view('livewire.special-case-list', $report + ['fileOrder' => app(FileOrder::class)->ofQuery($report['order']), 'filters' => $filters, 'private' => $private,
             'query' => array_filter(array_diff_key($filters, ['spec' => 1]), fn ($v) => $v !== null && $v !== [] && $v !== ''),
             'menus' => $this->columnMenusFor(['date' => 'case_date', 'type' => 'case_type'] + array_combine(SpecialCaseListService::SORT_KEYS, SpecialCaseListService::SORT_KEYS)),
             'listBar' => $this->listBar($report['rows']->total())]);

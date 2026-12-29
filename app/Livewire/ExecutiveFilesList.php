@@ -5,9 +5,11 @@ namespace App\Livewire;
 use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\OnOneFile;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Finance\ExecutiveFilesList as ExecutiveFilesQuery;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +31,7 @@ class ExecutiveFilesList extends Component
     use EasesSearching;
     use FiltersInColumns;
     use HasPlainListBar;
+    use OnOneFile;
     use WithPagination;
 
     public string $search = '';
@@ -107,7 +110,7 @@ class ExecutiveFilesList extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'cities', 'tab', 'impound', 'year', 'askNote');
+        $this->reset('search', 'file', 'cities', 'tab', 'impound', 'year', 'askNote');
         $this->resetPage();
     }
 
@@ -143,7 +146,7 @@ class ExecutiveFilesList extends Component
 
         return $this->filterMemo = [
             'impound' => ['label' => __('executive_list.impound'), 'options' => $service->impoundOptions($cities)],
-            'year' => ['label' => __('executive_list.expiry_year'), 'options' => $service->yearOptions($service->all($cities, $this->search))],
+            'year' => ['label' => __('executive_list.expiry_year'), 'options' => $service->yearOptions($service->all($cities, $this->search, $this->file))],
         ];
     }
 
@@ -173,7 +176,7 @@ class ExecutiveFilesList extends Component
         abort_unless($format === 'xlsx' && $account instanceof WebAccount && $this->canExportTable(), 403);
         $token = Str::random(40);
         Cache::put('executive-files-export:'.$token, ['account' => $account->id, 'state' => [
-            'search' => $this->search, 'cities' => $this->cities, 'tab' => $this->tab, 'impound' => $this->impound, 'year' => $this->year, 'sort' => $this->sort, 'dir' => $this->dir,
+            'search' => $this->search, 'file' => $this->file, 'cities' => $this->cities, 'tab' => $this->tab, 'impound' => $this->impound, 'year' => $this->year, 'sort' => $this->sort, 'dir' => $this->dir,
         ]], now()->addMinutes(5));
         $this->redirect(route('executive.export', ['locale' => app()->getLocale(), 'token' => $token]));
     }
@@ -182,7 +185,7 @@ class ExecutiveFilesList extends Component
     {
         $account = auth()->user();
         $ids = $files->cityIds($account, $this->cities);
-        $matching = $files->narrow($files->all($ids, $this->search), ['impound' => $this->impound, 'year' => $this->year]);
+        $matching = $files->narrow($files->all($ids, $this->search, $this->file), ['impound' => $this->impound, 'year' => $this->year]);
         $counts = $matching->countBy('status');
         $rows = $files->sorted($this->tab === '' ? $matching : $matching->where('status', $this->tab), $this->sort, $this->dir);
 
@@ -200,6 +203,7 @@ class ExecutiveFilesList extends Component
 
         return view('livewire.executive-files-list', [
             'rows' => $paged,
+            'fileOrder' => app(FileOrder::class)->ofIds($rows->pluck('project_id')),
             'listBar' => $bar,
             'picks' => ['impound' => $this->columnPick('impound'), 'expiry' => $this->columnPick('year')],
             'manages' => app(AccountAccess::class)->citiesWithAll($account, ['executive_files.manage', 'executive_files.view', 'applications.view'])->pluck('id')->map(fn ($id) => (int) $id)->all(),

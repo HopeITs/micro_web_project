@@ -2,9 +2,8 @@
  * (attachments, papers, story, state) look calm here and stay as they are elsewhere. Red is for the main button and for what is late. */
 .hc-pf, .hc-pf-stack, .hc-pf-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
 .hc-pf > *, .hc-pf-stack > * { min-width: 0; }
-.hc-pf > .hc-back { justify-self: start; margin-block-end: -12px; }
 .hc-pf .hc-btn { font-size: max(.92rem, 14.4px); }
-.hc-pf .hc-btn-sm, .hc-pf > .hc-back .hc-btn { font-size: 14.4px; }
+.hc-pf .hc-btn-sm { font-size: 14.4px; }
 .hc-pf-stack { align-content: start; }
 .hc-pf p { margin: 0; }
 .hc-pf ul:where([class^="hc-pf"], .hc-pf-attention ul), .hc-pf ol:where([class^="hc-pf"]) { list-style: none; margin: 0; padding: 0; }

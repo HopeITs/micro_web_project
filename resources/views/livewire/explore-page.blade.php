@@ -22,7 +22,7 @@
     $orderKind = fn ($field) => $field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type);
     $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
 @endphp
-<x-list.frame :total="$total">
+<x-list.frame :total="$total" :data-file-order="$fileOrder">
     <x-slot:head>
         @if(! $inSection)
             <div class="hc-l-want" data-want="top"><span>{{ __('lists.want') }}</span> @include('explore.partials.sources', ['pages' => $list['pages']])</div>

@@ -31,7 +31,7 @@ final class StrengthExportController
             abort(403);
         }
         $tab = in_array($state['tab'] ?? '', StrengthListQuery::STATUSES, true) ? (string) $state['tab'] : '';
-        $rows = $list->narrow($list->all($cities, (string) ($state['search'] ?? '')), ['trade' => (array) ($state['trade'] ?? []),
+        $rows = $list->narrow($list->all($cities, (string) ($state['search'] ?? ''), isset($state['file']) ? (int) $state['file'] : null), ['trade' => (array) ($state['trade'] ?? []),
             'neighbourhood' => (array) ($state['neighbourhood'] ?? []), 'currency' => (array) ($state['currency'] ?? [])]);
         $rows = $list->sorted($tab === '' ? $rows : $rows->where('status', $tab), (string) ($state['sort'] ?? 'number'), (string) ($state['dir'] ?? ''));
         $audit->record($account->id, 'strength.exported', 'succeeded', decision: 'export:strength/format:xlsx/rows:'.$rows->count());

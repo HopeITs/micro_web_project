@@ -4,18 +4,18 @@
     $dateLocale = $locale === 'ar' ? 'ar_SY' : 'en';
     $dayName = fn (string $d) => \Illuminate\Support\Carbon::parse($d)->locale($dateLocale)->translatedFormat('l j F');
     $weekdays = collect(range(0, 6))->map(fn ($i) => \Illuminate\Support\Carbon::parse('2026-12-12')->addDays($i)->locale($dateLocale)->translatedFormat($locale === 'ar' ? 'l' : 'D'));
-    // In the list of the whole month: the day's name and number.
-    $shortDay = fn (string $d) => \Illuminate\Support\Carbon::parse($d)->locale($dateLocale)->translatedFormat($locale === 'ar' ? 'l j' : 'D j');
+    // In the list of the whole month: the day's name and number; in the list of one project, which covers every month, the date.
+    $shortDay = fn (string $d) => $always ? $d : \Illuminate\Support\Carbon::parse($d)->locale($dateLocale)->translatedFormat($locale === 'ar' ? 'l j' : 'D j');
     $comma = $locale === 'ar' ? '، ' : ', ';
     // One sentence says whose activities and which month; the column names carry the same conditions as the panel.
-    $heading = __('agenda.heading.'.$tab, ['month' => $monthName]);
+    $heading = $always ? __('agenda.heading_all.'.$tab) : __('agenda.heading.'.$tab, ['month' => $monthName]);
     $filter = fn (string $key) => collect($this->plainFilterSections())->where('key', $key)->map(fn ($f) => ['kind' => 'multi', 'field' => $key, 'options' => array_column($f['options'], 'label', 'value'),
         'selected' => $selected = array_column(array_filter($f['options'], fn ($o) => $o['selected']), 'value'), 'value' => implode(',', $selected)])->first();
     $columns = ['when' => ['label' => $look === 'list' ? __('agenda.date') : __('agenda.time'), 'kind' => 'date'], 'kind' => ['label' => __('agenda.kind'), 'kind' => 'text', 'filter' => $filter('kind')],
         'project' => ['label' => __('agenda.project'), 'kind' => 'text'], 'assignee' => ['label' => __('agenda.team'), 'kind' => 'text', 'filter' => $filter('assignee')],
         'where' => ['label' => __('agenda.where'), 'kind' => 'text'], 'status' => ['label' => __('agenda.status_label'), 'kind' => 'text', 'filter' => $filter('status')]];
 @endphp
-<div data-agenda>
+<div data-agenda data-file-order="{{ $fileOrder }}">
     @include('partials.filters-style')
     @if($notice !== '')<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
     @if($errors->isNotEmpty() && $proofWin === null && $decision === null && $editing === null)<x-hc.alert type="danger">{{ $errors->has('picked') ? '' : __('agenda.failed') }} {{ $errors->first() }}</x-hc.alert>@endif

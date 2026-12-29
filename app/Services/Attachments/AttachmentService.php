@@ -209,6 +209,7 @@ final class AttachmentService
         if ($owners !== [] && count($owners) === 1) {
             in_array('project', $owners, true) ? $query->whereNotNull('a.project_id') : $query->whereNull('a.project_id');
         }
+        isset($filters['project']) && $query->where('a.project_id', (int) $filters['project']);
         $term = trim((string) ($filters['q'] ?? ''));
         if (preg_match('/\A[A-Za-z]{0,3}-?\s*(\d{1,10})\z/', $term, $m) === 1) {
             $query->where('p.project_number', (int) $m[1]);

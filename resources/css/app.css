@@ -524,6 +524,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/money-lists.css';
 @import './modules/search.css';
 @import './modules/monitoring.css';
+@import './modules/file-links.css';
 
 /* Finance page: header strip, summary, sectioned loan form; every block wraps by available width, no fixed columns. */
 .hc-fin-head { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }

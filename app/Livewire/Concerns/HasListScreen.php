@@ -94,7 +94,7 @@ trait HasListScreen
             'chips' => $chips,
             // On a calendar the rows are those of one day: an empty day does not mean an empty list.
             'without' => $rows->total() === 0 && ! (method_exists($this, 'onCalendar') && $this->onCalendar()) ? $this->withoutOne($chips, $bar['tabs']) : [],
-            'filters' => $this->columnMenus(),
+            'filters' => $this->columnMenusFor(),
             'card' => $this->card(),
             'currency' => in_array('currency', $this->visibleColumns(), true) ? null : 'row_currency', // the column says it already
             'figures' => [['label' => __('lists.count_label'), 'value' => number_format($rows->total()), 'hint' => null], ...array_slice($this->figures($sums ?? $this->sums($this->exportQuery())), 1)],
@@ -181,23 +181,6 @@ trait HasListScreen
     protected function figureLabel(string $key, object $line): string
     {
         return $this->dataset()->field($key)->label();
-    }
-
-    /** columnFilters() with what the menu of a column name fills its boxes with. "Not X" ticks every other value: what is ticked is what the list shows. */
-    private function columnMenus(): array
-    {
-        $active = [...$this->filters, ...$this->textFilters];
-
-        return array_map(function (array $menu) use ($active) {
-            $op = (string) ($active[$menu['field']]['op'] ?? '');
-            $values = array_map('strval', (array) ($active[$menu['field']]['values'] ?? []));
-            $two = $op === 'between' && count($values) === 2;
-            if ($op === 'not_in' && $menu['kind'] === 'multi') {
-                $menu['selected'] = array_values(array_diff(array_map('strval', array_keys($menu['options'])), $values));
-            }
-
-            return [...$menu, 'words' => in_array($op, ['contains', 'in'], true) ? implode(', ', $values) : '', 'from' => $two ? $values[0] : '', 'to' => $two ? $values[1] : ''];
-        }, $this->columnFilters());
     }
 
     /** @return array{title: string, sub: list<string>, state: ?string, all: bool, units: string} phoneCard() kept to the shown columns; all of them once the person chose the columns */

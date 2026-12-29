@@ -294,9 +294,11 @@ trait HasListBar
     /**
      * columnFilters() as <x-list.column-menu> draws them: also the words, numbers or range now in force, ready to be edited.
      *
-     * @param  array<string, string>  $keys  column key => filter field
+     * "Not X" ticks every other value: what is ticked is what the list shows.
+     *
+     * @param  ?array<string, string>  $keys  column key => filter field
      */
-    protected function columnMenusFor(array $keys): array
+    protected function columnMenusFor(?array $keys = null): array
     {
         $active = [...$this->sanitizeFilters($this->filters, false), ...$this->sanitizeFilters($this->textFilters, true)];
 

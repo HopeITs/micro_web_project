@@ -3,6 +3,7 @@
 // M1 «تحليل» — لوحة التحليل المحوري (App\Livewire\PivotWorkbench).
 return [
     'title' => 'تحليل',
+    'title_by' => ':list حسب :group',
     'source' => 'القسم',
     'fields' => 'الحقول',
     'drag_hint' => 'اسحب الحقل بين المربعات، أو استعمل أزراره.',

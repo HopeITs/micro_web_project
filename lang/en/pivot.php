@@ -3,6 +3,7 @@
 // M1 «تحليل» — the pivot workbench (App\Livewire\PivotWorkbench).
 return [
     'title' => 'Analyze',
+    'title_by' => ':list by :group',
     'source' => 'Section',
     'fields' => 'Fields',
     'drag_hint' => 'Drag a field between the boxes, or use its buttons.',

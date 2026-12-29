@@ -9,6 +9,8 @@ use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
 use App\Support\CityContext;
 use App\Support\Datasets\DatasetRegistry;
+use App\Support\Datasets\ListTitle;
+use App\Support\Datasets\ProjectsDataset;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SyntheticSearchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -264,7 +266,7 @@ class StatisticsScreenScenarioTest extends TestCase
 
         $component->set('search', '')->call('toRecords');
         $list = $this->open($component->effects['redirect']);
-        $this->assertSame($component->viewData('head')['total'], $list->viewData('rowsPage')->total());
+        $this->assertSame($component->viewData('total'), $list->viewData('rowsPage')->total());
         $this->assertSame([$state], $list->get('conditions')['groups'][0]['items'][0]['values']);
 
         // A number's link whose words are gone from the session says so instead of opening a wider list.
@@ -305,5 +307,37 @@ class StatisticsScreenScenarioTest extends TestCase
         $this->assertSame([(string) $this->city('ALP')], array_column($component->viewData('slices')[0]['rows'], 'key'));
         $this->assertGreaterThan(0, $this->assertLinksHoldTheirNumbers($component, 'one city'));
         $this->assertNull(Livewire::withQueryParams(['ds' => 'installments', 'go' => 'm1'])->test(PivotWorkbench::class)->get('columnField'));
+    }
+
+    public function test_the_page_wears_the_frame_of_the_list_and_everything_of_the_old_head_is_in_reach(): void
+    {
+        $city = (int) DB::table('cities')->where('code', 'ALP')->value('id');
+        $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['projects', 'search_loans']])->call('setGroup', 'state')
+            ->set('filters', ['funded' => ['op' => 'in', 'values' => ['funded']]])->call('toggleCity', $city)->set('search', 'ا');
+        $html = $component->html();
+        $words = fn (string $path) => $this->words($this->all($html, $path)[0]);
+
+        // The list's own sentence, then what it is grouped by; the count is the rows counted.
+        $name = DB::table('cities')->where('id', $city)->value(app()->isLocale('en') ? 'name_en' : 'name_ar');
+        $this->assertStringStartsWith(__('lists.funded.projects').' '.__('lists.in_city', ['city' => $name]), $component->viewData('title'));
+        $this->assertStringEndsWith(__('pivot.title_by', ['list' => '', 'group' => $component->viewData('levels')[0]]), $component->viewData('title'));
+        $this->assertSame(ListTitle::count(new ProjectsDataset, $component->viewData('total')), $words('//*[@data-list-count]'));
+        $this->assertEquals($component->viewData('total'), $component->viewData('slices')[0]['grand']['m1']['value']);
+
+        // The source, the cities, the filters, the AND / OR conditions; saved analyses, the downloads, the report, the kinds of chart.
+        foreach (['data-want="panel"', 'data-sources', 'data-cities', 'data-conditions', 'data-open="filters"', 'data-open="filters-phone"', 'data-open="saved"', 'data-open="save"',
+            'data-export="pivot"', 'data-export="pivot-csv"', 'data-add-report', 'data-ask="search"', 'data-mode="table"', 'data-mode="chart"', 'data-chart-type="pie"', 'data-funded-toggle'] as $part) {
+            $component->assertSeeHtml($part);
+        }
+
+        // Every condition is a chip that can be taken off, the cities too, and "clear all" leaves none.
+        $this->assertSame(['city', 'search', 'funded'], array_column($component->viewData('chips'), 'key'));
+        $component->call('clearSearch')->call('fundedStateOnly', true);
+        $this->assertSame(['city', 'funded', 'state'], array_column($component->viewData('chips'), 'key'));
+        $component->call('addConditionGroup', 'state')->call('setConditionOp', 0, 0, 'not_empty');
+        $this->assertContains('c0-0', array_column($component->viewData('chips'), 'key'));
+        $component->call('clearFilters');
+        $this->assertSame([], $component->viewData('chips'));
+        $this->assertSame(DB::table('projects')->whereNull('deleted_at')->count(), $component->viewData('total'));
     }
 }

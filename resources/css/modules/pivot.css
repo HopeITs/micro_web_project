@@ -1,12 +1,7 @@
 /* M1 «تحليل» (App\Livewire\PivotWorkbench): the field panel beside the pivot table. Tokens only, logical properties (RTL and LTR);
    on a phone the panel stacks above the table and only the table scrolls sideways (inside .hc-table-wrap), never the page. */
 .hc-pivot { min-width: 0; }
-.hc-pivot-title { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; min-width: 0; }
-.hc-pivot-h { margin: 0; font-size: 1.3rem; font-weight: 700; }
-.hc-pivot-source { min-width: 0; max-width: 100%; }
-.hc-pivot-source .hc-select { max-width: 100%; }
 
-.hc-pivot-layout { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; margin-block-start: 12px; }
 .hc-pivot-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; position: sticky; inset-block-start: 12px; }
 .hc-pivot-main { min-width: 0; }
 
@@ -42,10 +37,8 @@
 .hc-pivot-pct { display: block; color: var(--muted); font-size: .75rem; }
 
 @media (max-width: 900px) {
-    .hc-pivot-layout { grid-template-columns: minmax(0, 1fr); }
     .hc-pivot-panel { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
     .hc-pivot-panel > .hc-hint, .hc-pivot-panel > .hc-btn { grid-column: 1 / -1; }
-    .hc-pivot-main { order: -1; }
 }
 @media (max-width: 560px) {
     .hc-pivot-tools button { min-width: 40px; min-height: 40px; }
@@ -76,22 +69,8 @@
     .hc-pivot-x { min-width: 40px; min-height: 40px; }
 }
 
-/* W4 «البحث الذكي»: the one head shared by the table / chart (PivotWorkbench) and the records (ExplorePage). */
-.hc-ss { display: grid; gap: 12px; margin-block-end: 12px; min-width: 0; }
-.hc-ss-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; }
-.hc-ss-title { margin: 0; font-size: 1.5rem; line-height: 1.3; }
-.hc-ss-top-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.hc-ss-active-name { display: inline-block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: 500; }
-.hc-ss-card { overflow: visible; }
-.hc-ss-source { padding: 12px 14px 0; min-width: 0; }
-.hc-ss-ask { display: flex; align-items: center; gap: 8px; padding: 10px 14px; min-width: 0; }
-.hc-ss-ask .hc-search-input { flex: 1; min-width: 0; }
-.hc-ss-ask .hc-search-input .hc-input { width: 100%; }
-.hc-ss-chips { padding-block-start: 0; border-block-end: 0; }
-.hc-ss-add { border-style: dashed; }
-.hc-ss-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* The view switch, and the windows «المحفوظة» and «حفظ» of the list and the statistics (smart-search). */
 .hc-ss-modes .hc-chip { min-height: 40px; }
-.hc-ss-columns { justify-content: flex-end; }
 .hc-ss-saved { display: grid; gap: 10px; align-content: start; }
 .hc-ss-group { border-block-end: 1px solid var(--line); padding-block-end: 6px; }
 .hc-ss-group > summary { display: flex; justify-content: space-between; gap: 8px; padding: 8px 2px; font-weight: 700; cursor: pointer; }
@@ -105,9 +84,6 @@
 .hc-ss-current p { margin: 0; }
 .hc-ss-current-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 @media (max-width: 640px) {
-    .hc-ss-title { font-size: 1.25rem; }
-    .hc-ss-ask { flex-wrap: wrap; }
-    .hc-ss-ask .hc-btn { flex: 1 1 100%; justify-content: center; }
     .hc-ss-modes { width: 100%; }
     .hc-ss-modes .hc-chip { flex: 1; justify-content: center; }
 }

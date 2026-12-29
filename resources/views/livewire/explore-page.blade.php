@@ -71,13 +71,7 @@
             </div>
         </x-list.title>
 
-        @if($list['funded'] !== null)
-            <p class="hc-l-explain" x-data="{ seen: false, init() { try { this.seen = localStorage.getItem('hc.funded-explained') === '1' } catch (_) {} } }" x-show="! seen" data-funded-explain>
-                <span>{{ __('smart.funded_explain') }}</span>
-                <button type="button" class="hc-l-link" wire:click="fundedStateOnly({{ $list['funded'] === 'all' ? 'true' : 'false' }})" data-funded-toggle>{{ $list['funded'] === 'all' ? __('smart.funded_state_only') : __('smart.funded_all') }}</button>
-                <button type="button" class="hc-l-link" x-on:click="seen = true; try { localStorage.setItem('hc.funded-explained', '1') } catch (_) {}">{{ __('smart.got_it') }}</button>
-            </p>
-        @endif
+        @include('smart-search.funded-line', ['funded' => $list['funded']])
 
         <x-list.conditions :chips="$chips">
             <x-slot:lead>@include('smart-search.switch', ['current' => 'records'])</x-slot:lead>
@@ -173,45 +167,7 @@
 
     <x-slot:windows>
         {{-- The conditions, closed until asked for: what to see, the cities, the filters and the AND / OR builder. The focus returns to what opened it. --}}
-        <div class="hc-drawer-root" x-show="panelOpen" x-cloak x-on:keydown.escape.window="panelOpen = false" data-conditions-panel>
-            <div class="hc-overlay" x-on:click="panelOpen = false" aria-hidden="true"></div>
-            <section class="hc-drawer" role="dialog" aria-modal="true" aria-label="{{ __('lists.conditions') }}" x-trap.noscroll="panelOpen">
-                <header>
-                    <h2>{{ __('lists.conditions') }}</h2>
-                    <button type="button" class="hc-icon-btn" x-on:click="panelOpen = false" aria-label="{{ __('data.close') }}" title="{{ __('data.close') }}"><x-hc.icon name="x"/></button>
-                </header>
-                <div class="hc-drawer-body">
-                    <div class="hc-l-panel">
-                        @if($inSection)
-                            <div class="hc-l-want" data-want="panel"><span>{{ __('lists.want') }}</span> @include('explore.partials.sources', ['pages' => $list['pages']])</div>
-                        @endif
-                        <form class="hc-l-search hc-l-phone" role="search" x-on:submit.prevent="$wire.askSearch(); panelOpen = false">
-                            <x-hc.icon name="search" :size="18"/>
-                            <label class="sr-only" for="q-panel">{{ __('lists.search_here') }}</label>
-                            <input id="q-panel" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('lists.search_here') }}" maxlength="1000" autocomplete="off">
-                        </form>
-                        @if(count($cityChips) > 1)
-                            <fieldset class="hc-l-cities" data-cities>
-                                <legend>{{ __('hc.cities') }}</legend>
-                                @foreach($cityChips as $id => $label)
-                                    <label class="hc-city-check" wire:key="city-{{ $source }}-{{ $id }}">
-                                        <input type="checkbox" @checked(in_array((string) $id, $chosenCities, true)) wire:click="toggleCity({{ (int) $id }})"> <span>{{ $label }}</span>
-                                    </label>
-                                @endforeach
-                            </fieldset>
-                        @endif
-                    </div>
-                    <x-hc.filter-bar :bar="[...$filterBar, 'ask' => null, 'views' => null]"/>
-                    @include('livewire.partials.pivot-conditions')
-                </div>
-                <footer>
-                    <x-hc.button x-on:click="panelOpen = false">{{ __('data.show_results', ['count' => number_format($total)]) }}</x-hc.button>
-                    @if($chips !== [])
-                        <x-hc.button variant="ghost" wire:click="clearFilters">{{ __('lists.clear_all') }}</x-hc.button>
-                    @endif
-                </footer>
-            </section>
-        </div>
+        @include('smart-search.conditions-panel', ['want' => $inSection, 'pages' => $list['pages'], 'cities' => $cityChips, 'chosen' => $chosenCities, 'clearable' => $chips !== []])
 
         @include('smart-search.windows')
         {{-- X5.5: every download of the source on screen, in one dialog. --}}

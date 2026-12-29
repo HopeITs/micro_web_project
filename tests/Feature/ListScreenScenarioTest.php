@@ -223,13 +223,13 @@ class ListScreenScenarioTest extends TestCase
         $page->set('picked', array_slice($this->ids($page), 0, 2))->call('toSummary');
         $this->assertStringNotContainsString(urlencode('f[row]'), (string) $page->effects['redirect'], 'the ids stay in the session');
         $pivot = $this->follow($page, PivotWorkbench::class);
-        $this->assertSame(2, $pivot->viewData('head')['total']);
+        $this->assertSame(2, $pivot->viewData('total'));
         // Sent to a report from here, the analysis stays of the picked rows.
         $kept = clone $pivot;
         $kept->call('addToReport')->assertSet('error', null);
         $this->assertStringContainsString('"field":"row"', (string) json_encode(session()->all()));
         $pivot->assertSee(__('lists.rows_picked'))->call('removeFilter', Dataset::ROW);
-        $this->assertSame($all, $pivot->viewData('head')['total']);
+        $this->assertSame($all, $pivot->viewData('total'));
     }
 
     public function test_a_report_of_picked_rows_is_saved_and_opens_again(): void

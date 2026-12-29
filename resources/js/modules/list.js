@@ -2,7 +2,7 @@
 // The ticks are the Livewire properties `picked` and `pickedAll` (App\Livewire\Concerns\PicksRows): changed here without a request, sent with the next
 // one. With pickedAll the list `picked` holds the rows taken OUT of the whole list.
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('hcList', ({ max }) => ({
+    window.Alpine.data('hcList', ({ max, picks = true }) => ({
         panelOpen: false, moreOpen: false, downloadOpen: false, saveOpen: false, savedOpen: false,
         selecting: false, // the phone shows the tick boxes only after "select rows"
         full: false, figures: null, tick: 0, timer: null, off: null, watcher: null,
@@ -24,7 +24,7 @@ document.addEventListener('alpine:init', () => {
         },
         total() { this.tick; return Number(this.$root.dataset.total || 0); },
         shown() { this.tick; return [...this.$root.querySelectorAll('tr[data-row]')].map((row) => row.dataset.row); },
-        n() { return this.$wire.pickedAll ? Math.max(0, this.total() - this.$wire.picked.length) : this.$wire.picked.length; },
+        n() { if (!picks) return 0; return this.$wire.pickedAll ? Math.max(0, this.total() - this.$wire.picked.length) : this.$wire.picked.length; },
         isOn(id) { return this.$wire.picked.includes(id) !== this.$wire.pickedAll; },
         put(ids, on) {
             const add = on !== this.$wire.pickedAll;

@@ -178,7 +178,7 @@ class ListConditionsScenarioTest extends TestCase
         // «تلخيص», the same condition and number; back to «سجلات» the same row.
         $pivot = $this->follow($page->call('toSummary'));
         $pivot->assertSet('conditions', $page->get('conditions'));
-        $this->assertSame(1, $pivot->viewData('head')['total']);
+        $this->assertSame(1, $pivot->viewData('total'));
         $this->assertSame(1.0, (float) $pivot->viewData('slices')[0]['grand']['m1']['value']);
         $back = $this->follow($pivot->call('setMode', 'records'));
         $this->assertSame(1, $this->total($back));
@@ -192,7 +192,7 @@ class ListConditionsScenarioTest extends TestCase
         $people = Livewire::test(ExplorePage::class)->set('source', 'people')->call('addConditionGroup', '@loss');
         $this->assertSame(2, $this->total($people));
         $pivot = $this->follow($people->call('toSummary'));
-        $this->assertSame(2, $pivot->viewData('head')['total']);
+        $this->assertSame(2, $pivot->viewData('total'));
     }
 
     public function test_every_relation_runs_on_requests_and_people_with_a_value_and_for_the_family(): void

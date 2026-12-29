@@ -11,13 +11,14 @@
             <x-slot:windows>    the conditions panel and the dialogs </x-slot:windows>
         </x-list.frame>
 
+    :picks="false" for a frame whose card holds no rows to tick (the statistics); then nothing below is needed.
     The component needs: PicksRows (picked, pickedAll, pickedFigures()), sortTo(), setColumnFilter(), columnFilters(), dataTable().
     Shared browser state (resources/js/modules/list.js, `hcList`): panelOpen, moreOpen, downloadOpen, saveOpen, savedOpen, selecting;
     n(), total(), isOn(id), flip(id), flipShown(), shownState(), pickAll(), unpick(), figures. The page's own buttons hide while n() > 0.
     Look: resources/css/modules/lists.css (never wider than 1240px, 44px rows, tokens only). No other screen uses these classes.
 --}}
-@props(['total' => 0])
-<div {{ $attributes->class('hc-l') }} x-data="hcList({ max: {{ \App\Support\Datasets\QuerySpec::MAX_VALUES }} })" data-total="{{ $total }}" :class="{ 'is-selecting': selecting || n() > 0 }">
+@props(['total' => 0, 'picks' => true])
+<div {{ $attributes->class('hc-l') }} x-data="hcList({ max: {{ \App\Support\Datasets\QuerySpec::MAX_VALUES }}@if(! $picks), picks: false @endif })" data-total="{{ $total }}" :class="{ 'is-selecting': selecting || n() > 0 }">
     {{ $head ?? '' }}
     <section class="hc-l-card">
         @isset($tabs)<div class="hc-l-tabs" role="group" aria-label="{{ __('lists.tabs') }}">{{ $tabs }}</div>@endisset

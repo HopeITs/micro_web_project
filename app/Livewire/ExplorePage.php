@@ -7,6 +7,7 @@ use App\Livewire\Concerns\HasConditions;
 use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Livewire\Concerns\PicksRows;
+use App\Livewire\Concerns\SaysConditions;
 use App\Models\Report;
 use App\Models\SavedView;
 use App\Models\WebAccount;
@@ -102,6 +103,7 @@ class ExplorePage extends Component
         applyView as traitApplyView;
     }
     use PicksRows;
+    use SaysConditions;
     use WithPagination;
 
     public const CHARTS = ['bar', 'stacked', 'line', 'pie', 'doughnut'];
@@ -282,34 +284,6 @@ class ExplorePage extends Component
             return;
         }
         $this->activeStage() === $group ? $this->removeFilter('state') : $this->put($this->dataset()->field('state'), 'in', $ids);
-    }
-
-    /** @return array<string, list<string>> stage group => ids of its states */
-    private function stageStates(): array
-    {
-        $ids = DB::table('project_states')->pluck('id', 'name_en');
-
-        return array_map(fn (array $names) => array_values(array_map('strval', array_filter(array_map(fn ($name) => $ids[$name] ?? null, $names)))),
-            ProjectStatus::groups());
-    }
-
-    /** The stage the `state` filter stands for exactly, if any. */
-    private function activeStage(): ?string
-    {
-        $filter = $this->filters['state'] ?? null;
-        if (! is_array($filter) || ($filter['op'] ?? null) !== 'in') {
-            return null;
-        }
-        $chosen = array_map('strval', (array) ($filter['values'] ?? []));
-        sort($chosen);
-        foreach ($this->stageStates() as $group => $ids) {
-            sort($ids);
-            if ($ids !== [] && $ids === $chosen) {
-                return $group;
-            }
-        }
-
-        return null;
     }
 
     /** @return list<array{key: string, count: int, active: bool}> projects per stage under the search and every condition but the state */
@@ -948,22 +922,6 @@ class ExplorePage extends Component
         return [$filters, ['join' => $this->conditions['join'], 'groups' => $groups], array_values(array_unique(array_filter($dropped)))];
     }
 
-    // ---------------------------------------------------------------- X17.2: "funded" said plainly, and the states it holds
-
-    /** Whether the list is narrowed to the funded projects (financed, finished, cancelled, closed): the page then says what that means. */
-    private function saysFunded(): bool
-    {
-        return $this->source === 'projects' && ($this->filters['funded'] ?? null) === ['op' => 'in', 'values' => ['funded']];
-    }
-
-    /** One press of the "funded" line: only the projects whose state is Financed now, or all the funded ones again. */
-    public function fundedStateOnly(bool $only = true): void
-    {
-        if ($this->saysFunded()) {
-            $only ? $this->put($this->dataset()->field('state'), 'in', $this->stageStates()['financed'] ?? []) : $this->removeFilter('state');
-        }
-    }
-
     /**
      * The one box: the words read by the ask parser (every source). What it understands is added as chips (filters, project numbers as
      * the search); a grouping it names opens the workbench with it. When it understands nothing, the words are a plain search (a chip).
@@ -1441,66 +1399,6 @@ class ExplorePage extends Component
     }
 
     /**
-     * Every condition in force as a chip (<x-list.conditions>): the search words, the filters, then the AND conditions one by one. Conditions
-     * joined by "or" are one chip, because taking one out changes what the others mean.
-     *
-     * @return array{chips: list<array{key: string, label: string, summary: string, remove: string, edit: ?string}>, conditions: list<array{label: string, summary: string}>|null, count: int}
-     */
-    private function conditionChips(array $filterChips, array $builder): array
-    {
-        $chips = [];
-        if (trim($this->search) !== '') {
-            $chips[] = ['key' => 'search', 'label' => __('lists.search_chip'), 'summary' => $this->search, 'remove' => 'clearSearch', 'edit' => null];
-        }
-        foreach ($filterChips as $chip) {
-            $chips[] = [...$chip, 'remove' => "removeFilter('{$chip['key']}')", 'edit' => $chip['key'] === Dataset::ROW ? null : "\$wire.openFilter('{$chip['key']}')"];
-        }
-        $groups = $builder['draft']['groups'];
-        $items = array_merge(...array_column($groups, 'items'), ...[[]]);
-        $or = (count($groups) > 1 && $builder['draft']['join'] === 'or') || array_filter($groups, fn (array $g) => $g['join'] === 'or' && count($g['items']) > 1) !== [];
-        if ($or) {
-            $names = array_values(array_unique(array_map(fn (array $i) => $builder['subjects'][$i['subject']]['label'] ?? '', $items)));
-            $chips[] = ['key' => 'conditions', 'label' => __('lists.joined_or'), 'summary' => implode(app()->isLocale('en') ? ', ' : '، ', $names), 'remove' => 'clearConditions', 'edit' => ''];
-
-            return ['chips' => $chips, 'conditions' => $this->whereTree() === null ? [] : null, 'count' => count($items)];
-        }
-        $said = [];
-        foreach ($groups as $g => $group) {
-            foreach ($group['items'] as $i => $item) {
-                $subject = $builder['subjects'][$item['subject']] ?? ['label' => '', 'ops' => [], 'options' => [], 'type' => null];
-                $complete = $this->conditionApplies($item);
-                $words = $this->conditionSummary($item, $subject);
-                $chips[] = ['key' => "c{$g}-{$i}", 'label' => $subject['label'], 'summary' => $complete ? $words : __('lists.incomplete'), 'remove' => "removeCondition({$g}, {$i})", 'edit' => ''];
-                $complete && $said[] = ['label' => $subject['label'], 'summary' => $words];
-            }
-        }
-
-        return ['chips' => $chips, 'conditions' => $said, 'count' => count($said)];
-    }
-
-    /** Whether one condition of the panel is complete, so it narrows the list. */
-    private function conditionApplies(array $item): bool
-    {
-        $all = $this->conditions;
-        $this->conditions = ['join' => 'and', 'groups' => [['join' => 'and', 'items' => [$item]]]];
-        $applies = $this->whereTree() !== null;
-        $this->conditions = $all;
-
-        return $applies;
-    }
-
-    private function conditionSummary(array $item, array $subject): string
-    {
-        $names = array_map(fn ($v) => $subject['options'][$v] ?? $v, $item['values']);
-        $what = count($names) > 2 ? implode('، ', array_slice($names, 0, 2)).' +'.(count($names) - 2) : implode('، ', $names);
-        if ($item['from'] !== '' || $item['to'] !== '') {
-            $what = trim($item['from'].($item['to'] !== '' ? ' – '.$item['to'] : ''));
-        }
-
-        return $item['op'] === 'in' ? $what : trim(($subject['ops'][$item['op']] ?? '').' '.$what);
-    }
-
-    /**
      * How a row reads as a phone card: the name, "project • number" under it and the state; the other columns show only when the person
      * chose the columns.
      *
@@ -1831,7 +1729,7 @@ class ExplorePage extends Component
             'chips' => $chips,
             'builder' => $builder,
             'figures' => $this->figures($totals),
-            'funded' => $this->saysFunded() ? ($this->activeStage() === 'financed' ? 'state' : 'all') : null,
+            'funded' => $this->fundedLine(),
             'card' => $this->card(),
             'currency' => $dataset->currencyField() === null ? null : 'row_currency', // selected on every row (render())
             'read' => $this->askRead,

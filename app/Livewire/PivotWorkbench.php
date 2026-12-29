@@ -6,6 +6,7 @@ use App\Livewire\Concerns\AddsToBasket;
 use App\Livewire\Concerns\HasConditions;
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\SaysConditions;
 use App\Models\Report;
 use App\Models\SavedView;
 use App\Models\WebAccount;
@@ -25,6 +26,7 @@ use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ExplorePresets;
 use App\Support\Datasets\InvalidQuerySpec;
+use App\Support\Datasets\ListTitle;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use App\Support\Datasets\SearchTerms;
@@ -66,6 +68,7 @@ class PivotWorkbench extends Component
     use HasConditions;
     use HasListBar;
     use HasSmartFilters;
+    use SaysConditions;
 
     public const MAX_ROW_FIELDS = 1 + ReportSpec::MAX_SUBROWS;
 
@@ -516,10 +519,7 @@ class PivotWorkbench extends Component
             return;
         }
         $result = app(AskService::class)->parse($this->account(), $this->source, $text);
-        if ($result === null) {
-            return;
-        }
-        if ($result->isEmpty()) {
+        if ($result === null || $result->isEmpty()) {
             $this->search = $text;
 
             return;
@@ -549,6 +549,14 @@ class PivotWorkbench extends Component
         }
         $this->activeViewId = null;
         $this->settle(true);
+    }
+
+    /** Enter in the small search box: its words are read as a question, as on the list; what is not understood stays a search. */
+    public function askSearch(): void
+    {
+        $words = $this->search;
+        $this->search = '';
+        $this->askWords($words);
     }
 
     public function clearSearch(): void
@@ -1281,6 +1289,7 @@ class PivotWorkbench extends Component
     {
         $this->reset(['cities', 'search', 'askNote', 'error']);
         $this->clearSmartFilters();
+        $this->clearConditions();
     }
 
     public function updated(string $property): void
@@ -1408,7 +1417,7 @@ class PivotWorkbench extends Component
             // How much is set under «خيارات أخرى», shown beside it while it is folded.
             'more' => count($this->rowFields) - 1 + count($this->values) - 1 + count(array_filter(array_column($this->values, 'percent')))
                 + ($this->sortBy !== '' ? 1 : 0) + ($this->top > 0 ? 1 : 0) + ($this->showChart && ! in_array($this->chartType, ['bar', 'hbar'], true) ? 1 : 0)
-                + count($this->conditions['groups']) + array_sum(array_map($options, [...$this->rowFields, ...($this->columnField === null ? [] : [$this->columnField])]))];
+                + array_sum(array_map($options, [...$this->rowFields, ...($this->columnField === null ? [] : [$this->columnField])]))];
     }
 
     // ---------------------------------------------------------------- the numbers
@@ -1668,6 +1677,15 @@ class PivotWorkbench extends Component
         $chartMeasure = isset($this->measureKeys()[$this->sortBy]) ? $this->sortBy : 'm1';
         $dims = $this->dimensions();
         $filterBar = $this->filterBar();
+        $builder = $this->conditionBuilder();
+        $cities = $this->listBarCities();
+        $total = (int) $this->filteredQuery()->toBase()->reorder()->count();
+        $sentence = $this->sentence($dims);
+        ['chips' => $chips, 'conditions' => $said, 'count' => $saidCount] = $this->conditionChips($filterBar['chips'], $builder);
+        if ($this->cities !== []) {
+            $names = implode(app()->isLocale('en') ? ', ' : '، ', array_intersect_key($cities, array_flip(array_map('intval', $this->cities))));
+            array_unshift($chips, ['key' => 'city', 'label' => $dataset->field('city')?->label() ?? __('hc.cities'), 'summary' => $names, 'remove' => "\$set('cities', [])", 'edit' => '']);
+        }
         $this->address = $this->address(! ($filterBar['views']['active']['changed'] ?? true));
         $extraChart = $this->showChart && ! in_array($this->chartType, ['bar', 'hbar'], true);
         $base = $this->cellBase();
@@ -1695,26 +1713,28 @@ class PivotWorkbench extends Component
             'levels' => array_map(fn (array $r) => $dims[$r['field']]['label'] ?? $r['field'], $this->rowFields),
             'extraChart' => $extraChart,
             'chartMeasure' => $chartMeasure,
-            'sentence' => $this->sentence($dims),
+            'sentence' => $sentence,
+            // The heading of the list with these conditions, and what it is grouped by.
+            'title' => __('pivot.title_by', ['list' => ListTitle::make($dataset, $this->allFilters(), $filterBar['chips'], $this->search, $said, $saidCount),
+                'group' => $sentence['groups'][$sentence['group']] ?? '']),
+            'count' => ListTitle::count($dataset, $total),
+            'total' => $total,
+            'chips' => $chips,
+            'funded' => $this->fundedLine(),
+            'cityNames' => $cities,
             'countLabel' => $this->countLabel(),
             'link' => $link,
             'charts' => $extraChart ? array_map(fn (array $pivot) => $this->chart($pivot, $chartMeasure, $link), $slices) : [],
             'hint' => Lang::has('pivot.hint.'.$this->source) ? __('pivot.hint.'.$this->source) : __('pivot.drill_hint'),
             'maxCols' => $maxCols,
-            'head' => [
-                'mode' => $this->showChart ? 'chart' : 'table', 'source' => $this->source, 'summary' => true,
-                'sources' => SmartSearch::sourceOptions($this->sources(), $this->source, true),
-                'chips' => $filterBar['chips'], 'search' => $this->search, 'askNote' => $this->askNote, 'placeholder' => __('smart.ask_placeholder'),
-                'cities' => $this->listBarCities(), 'chosen' => array_map('strval', $this->cities),
-                'total' => (int) $this->filteredQuery()->toBase()->reorder()->count(),
-                'filterBar' => $filterBar, 'views' => $filterBar['views'], 'saved' => SmartSearch::saved($this->account()),
-                'export' => $this->canExport() ? 'pivot' : null,
-            ],
+            'sourceChoice' => ['source' => $this->source, 'summary' => true, 'coveredBy' => null, ...SmartSearch::sourceOptions($this->sources(), $this->source, true)],
+            'head' => ['source' => $this->source, 'views' => $filterBar['views'], 'saved' => SmartSearch::saved($this->account())],
+            'canExport' => $this->canExport(),
             'filterBar' => $filterBar,
             'reportMenu' => ExplorePage::reportMenuFor($this->account()),
             'percentable' => array_map(fn ($t) => self::percentable($t), array_combine($types, $types)),
             'fieldOptions' => $fieldOptions,
-            'builder' => $this->conditionBuilder(),
+            'builder' => $builder,
         ]);
     }
 }

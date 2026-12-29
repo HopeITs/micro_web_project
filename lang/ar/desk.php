@@ -21,7 +21,7 @@ return [
         'steps' => 'بانتظار خطوتي', 'decisions' => 'بانتظار القرار', 'stuck' => 'ملفات عالقة', 'overdue' => 'أقساط متأخرة', 'week' => 'أقساط خلال 7 أيام',
         'visits' => 'زيارات خلال 7 أيام', 'missed' => 'زيارات فات موعدها', 'study' => 'قيد الدراسة', 'no_loan' => 'مقبولة بلا قرض',
         'executive_expired' => 'ملفات تنفيذية منتهية', 'executive_soon' => 'ملفات تنفيذية تنتهي خلال 30 يوماً', 'story_returns' => 'قصص أُرجعت للتعديل',
-        'agenda' => 'أنشطتي اليوم والمتأخرة', 'notices' => 'إشعارات غير مقروءة',
+        'agenda' => 'أنشطتي المتأخرة', 'notices' => 'إشعارات غير مقروءة',
     ],
     'when' => [
         'months' => 'منذ شهر|منذ شهر|منذ شهرين|منذ :count أشهر|منذ :count شهراً|منذ :count شهر',
@@ -29,8 +29,19 @@ return [
         'installments' => 'لا أقساط|قسط واحد|قسطان|:count أقساط|:count قسطاً|:count قسط',
     ],
     'what' => ['overdue' => ':amount متأخرة', 'installment' => 'قسط: :amount', 'visit' => 'زيارة :visit', 'with' => 'عند :role', 'executive' => 'ينتهي الملف التنفيذي', 'syp' => ':amount ل.س'],
-    'do' => ['decide' => 'سجّل القرار', 'step' => 'افتح الخطوة', 'payment' => 'سجّل دفعة', 'visit' => 'سجّل الزيارة', 'study' => 'أكمل الملف', 'loan' => 'سجّل القرض',
+    'do' => ['decide' => 'سجّل القرار', 'open' => 'افتح الملف', 'payment' => 'سجّل دفعة', 'visit' => 'سجّل الزيارة', 'study' => 'أكمل الملف', 'loan' => 'سجّل القرض',
         'executive' => 'افتح الملف', 'story' => 'عدّل القصة', 'activity' => 'افتح الأجندة', 'notice' => 'اقرأ الإشعار'],
+    // الزر يسمّي العمل: خطوة لم يُسجَّل لها شيء بعد (الباقي في follow.board.act).
+    'work' => [
+        'church_opinion' => 'سجّل رأي الطائفة', 'key_people' => 'سجّل رأي المفتاحيين', 'checklist_shop_visit' => 'سجّل زيارة المحل', 'checklist_home_visit' => 'سجّل زيارة المنزل',
+        'skills_test' => 'سجّل فحص الخبرة', 'team_meeting' => 'سجّل اللجنة الأولى', 'checklist_committee' => 'سجّل اللجنة الثانية', 'notified' => 'سجّل التخبير', 'checklist_print' => 'اطبع الـChecklist',
+        'checklist_management_training' => 'سجّل الدورة', 'price_quote' => 'سجّل عرض السعر', 'contract' => 'سجّل العقد', 'disbursement' => 'سجّل أمر الصرف', 'attachment_legal' => 'أرفق الأوراق القانونية',
+        'attachment_financial' => 'أرفق الأوراق المالية', 'equipment_receipt' => 'سجّل التسليم', 'attachment_hold' => 'أرفق ورقة الحجز', 'visit_opening' => 'سجّل الزيارة الافتتاحية',
+        'me_visit_1' => 'سجّل زيارة M1', 'me_visit_2' => 'سجّل زيارة M2', 'me_visit_3' => 'سجّل زيارة M3', 'me_visit_4' => 'سجّل زيارة MFinal', 'me_visit_5' => 'سجّل زيارة M5', 'website_story' => 'اكتب القصة',
+    ],
+    'late' => 'متأخرة', 'in_time' => 'ضمن الوقت',
+    'agenda' => ['title' => 'أنشطتك اليوم', 'open' => 'افتح الأجندة', 'none' => 'لا أنشطة لك اليوم.'],
+    'chart' => ['title' => 'المشاريع الممولة حسب السنة', 'so_far' => ':year حتى اليوم', 'bar' => ':year: :n'],
     // ما ثبّته الحساب
     'loading' => 'جارٍ تحميل عروضك…', 'views_more' => 'هناك :count عنصر محفوظ آخر غير معروض.', 'views_all' => 'كل العروض (المشاريع)', 'reports_all' => 'كل التقارير',
     'default' => 'الافتراضي', 'kind_view' => 'عرض محفوظ', 'kind_report' => 'تقرير محفوظ', 'kind_analysis' => 'تحليل محفوظ', 'total' => 'المجموع', 'rows' => 'سجل', 'report_empty' => 'لا بيانات في مدنك لهذا التقرير.',

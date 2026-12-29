@@ -453,7 +453,7 @@ class FollowBoardPage extends Component
         $rows = $this->step !== '' ? $view : array_values(array_filter($view, fn ($r) => ($r['at']['phase'] === $this->phase) !== $this->others));
         $pages = max(1, (int) ceil(count($rows) / FollowBoard::PER_PAGE));
         $page = min(max(1, (int) $this->getPage()), $pages);
-        $shown = array_map(fn ($r) => $r + ['cells' => $board->cells($account, $r, $this->phase), 'mine' => $my->isMine($account, $r)],
+        $shown = array_map(fn ($r) => $r + ['cells' => $board->cells($account, $r, $this->phase)],
             array_slice($rows, ($page - 1) * FollowBoard::PER_PAGE, FollowBoard::PER_PAGE));
 
         $roles = $board->cities($account)->flatMap(fn ($c) => app(AccessRoles::class)->roles($account, (int) $c->id))->unique()->all();

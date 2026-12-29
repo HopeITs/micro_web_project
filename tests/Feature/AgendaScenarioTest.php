@@ -85,8 +85,16 @@ class AgendaScenarioTest extends TestCase
         $this->assertSame('open', $this->stepStatus($project, 'زيارة المحل'));
 
         // It shows on the desk; "done" first asks for the visit itself (the checklist record), then ticks the step of the path.
-        $this->assertSame([$activity], array_column(collect(app(Today::class)->build($volunteer)['segments'])->firstWhere('key', 'agenda')['rows'], 'id'));
-        $this->get('/ar')->assertSee('data-segment="agenda"', false);
+        // Today's activity is in its own card, by hour; one whose day has passed is asked of the volunteer instead.
+        $home = fn () => app(Today::class)->build($volunteer);
+        $late = fn () => array_column(collect($home()['segments'])->firstWhere('key', 'agenda')['rows'] ?? [], 'id');
+        $this->assertSame([[$activity, '10:00']], array_map(fn ($r) => [$r['id'], $r['time']], $home()['agenda']['rows']));
+        $this->assertSame([], $late());
+        $this->get('/ar')->assertSee('data-agenda="1"', false)->assertSee('data-activity="'.$activity.'"', false)->assertDontSee('data-segment="agenda"', false);
+        DB::table('activities')->update(['on_date' => now()->subDays(2)->toDateString()]);
+        $this->assertSame([[], [$activity]], [$home()['agenda']['rows'], $late()]);
+        $this->get('/ar')->assertSee('data-segment="agenda"', false)->assertSee(__('desk.agenda.none'));
+        DB::table('activities')->update(['on_date' => $today]);
         $page->call('markDone', $activity)->assertSeeHtml('data-proof="checklist_shop_visit"');
         $this->assertSame('scheduled', DB::table('activities')->value('status'));
         $page->set('proofWin.data.visitor_1', (string) $this->teamMember())->call('saveProof')->assertHasNoErrors()

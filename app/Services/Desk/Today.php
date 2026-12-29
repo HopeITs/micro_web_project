@@ -52,6 +52,9 @@ final class Today
 
     private const LATE_STUDY_DAYS = 120;
 
+    /** Years of the chart of funded projects, this one included. */
+    private const CHART_YEARS = 6;
+
     /** Steps of a phase shown in "where the files stand". */
     private const TOP_STEPS = 3;
 
@@ -77,7 +80,8 @@ final class Today
 
     /**
      * @return array{manager: bool, cities: list<string>, figures: list<array<string, mixed>>, flow: ?array<string, array<string, mixed>>,
-     *               segments: list<array<string, mixed>>, attention: ?array<string, mixed>, changes: ?array{count: int, href: string}}
+     *               segments: list<array<string, mixed>>, attention: ?array<string, mixed>, changes: ?array{count: int, href: string},
+     *               agenda: ?array{rows: list<array<string, mixed>>, href: string}, chart: ?list<array{year: int, count: int, share: int, href: string}>}
      */
     public function build(WebAccount $account): array
     {
@@ -102,7 +106,8 @@ final class Today
         $visits = $this->visitCities() === [] ? [] : rescue(fn () => $this->visitsByCity());
         $decisions = $this->held('lifecycle.manage', 'projects.view') === [] ? [] : rescue(fn () => $this->decisionsByCity());
 
-        $segments = $this->segments($manager, $worker, $roles, $files, $mine, $late, $visits, $decisions);
+        $activities = app(Agenda::class)->cities($account)->isEmpty() ? null : rescue(fn () => app(Agenda::class)->mine($account, 0));
+        $segments = $this->segments($manager, $worker, $roles, $files, $mine, $late, $visits, $decisions, $activities);
         $work = array_filter($segments, fn (array $s) => $s['key'] !== 'notices' && ($s['count'] > 0 || count($segments) > 1));
         $home = $this->held('projects.view');
 
@@ -115,6 +120,8 @@ final class Today
             'segments' => $work === [] ? array_values(array_filter($segments, fn (array $s) => $s['count'] > 0)) : $segments,
             'attention' => $manager ? $this->attention($decisions, $late, $visits) : null,
             'changes' => $home === [] ? null : rescue(fn () => $this->stateChanges($home)),
+            'agenda' => $activities === null ? null : $this->agendaToday($activities, $mine !== null),
+            'chart' => $home === [] ? null : rescue(fn () => $this->fundedChart($home)),
         ];
     }
 
@@ -223,6 +230,24 @@ final class Today
             'usd' => (float) ($totals[$y]['usd'] ?? 0), 'uncounted' => (int) ($totals[$y]['uncounted'] ?? 0)]])->all();
     }
 
+    /**
+     * The projects funded in each of the last years; the list of a year shows the same ones. Null when there is none.
+     *
+     * @param  list<int>  $cities
+     * @return ?list<array{year: int, count: int, share: int, href: string}>
+     */
+    private function fundedChart(array $cities): ?array
+    {
+        $to = (int) now()->year;
+        $from = $to - self::CHART_YEARS + 1;
+        $rows = $this->projectRows($this->fundedIn($from, $to), $cities)->toBase()->selectRaw('SUBSTR('.(new ProjectsDataset)->field('fund_date')->sql.', 1, 4) as fund_year');
+        $counts = CountCache::remember('today-chart', $rows, fn () => DB::query()->fromSub($rows, 'f')->groupBy('fund_year')->selectRaw('fund_year, COUNT(*) as n')->pluck('n', 'fund_year')->all());
+        $most = max([0, ...array_map('intval', $counts)]);
+
+        return $most === 0 ? null : array_map(fn (int $year) => ['year' => $year, 'count' => $n = (int) ($counts[$year] ?? 0), 'share' => (int) round($n / $most * 100),
+            'href' => $this->projects($this->fundedIn($year), $cities)], range($from, $to));
+    }
+
     /** @param list<int> $cities the statistics page: what the projects funded in the year were lent, in dollars, by city */
     private function lentHref(int $year, array $cities): string
     {
@@ -308,9 +333,9 @@ final class Today
     /**
      * The kinds of work, in the order of the chips. The first ones always show; the others only while something waits in them.
      *
-     * @return list<array{key: string, count: int, href: ?string, rows: list<array<string, mixed>>}>
+     * @return list<array{key: string, count: int, href: ?string, rows: list<array<string, mixed>>, late: ?int}>
      */
-    private function segments(bool $manager, bool $worker, array $roles, ?array $files, ?array $mine, ?array $late, ?array $visits, ?array $decisions): array
+    private function segments(bool $manager, bool $worker, array $roles, ?array $files, ?array $mine, ?array $late, ?array $visits, ?array $decisions, ?array $activities): array
     {
         $finance = $this->held('finance.manage', 'finance.view', 'projects.view') !== [];
         $monitoring = in_array('monitoring', $roles, true);
@@ -328,7 +353,7 @@ final class Today
         }
         $more += [
             'no_loan' => fn () => $this->noLoan(), 'executive_expired' => fn () => $this->executive('expired'), 'executive_soon' => fn () => $this->executive('soon'),
-            'story_returns' => fn () => $this->storyReturns(), 'agenda' => fn () => $this->agenda(), 'notices' => fn () => $this->notices(),
+            'story_returns' => fn () => $this->storyReturns(), 'agenda' => fn () => $activities === null ? null : $this->lateActivities($activities), 'notices' => fn () => $this->notices(),
         ];
 
         $out = [];
@@ -342,10 +367,13 @@ final class Today
         return $this->named($out);
     }
 
-    /** @param list<array<string, mixed>> $rows */
-    private function segment(int $count, ?string $href, array $rows): array
+    /**
+     * @param  list<array<string, mixed>>  $rows  the late ones first
+     * @param  ?int  $late  how many of `$count` are late, which then stand in a group of their own; null for a kind that is all late or never is
+     */
+    private function segment(int $count, ?string $href, array $rows, ?int $late = null): array
     {
-        return ['count' => $count, 'href' => $href, 'rows' => $rows];
+        return ['count' => $count, 'href' => $href, 'rows' => $rows, 'late' => $late];
     }
 
     /**
@@ -386,7 +414,7 @@ final class Today
         $cities = $this->held('lifecycle.manage', 'projects.view');
 
         return $this->segment((int) array_sum($byCity), $this->projects($this->stateFilter($states), $cities),
-            $this->requests($states, $cities, self::LATE_DECISION_DAYS, __('desk.do.decide'), fn (int $id) => $this->project($id, '#lifecycle')));
+            $this->requests($states, $cities, self::LATE_DECISION_DAYS, __('desk.do.decide'), fn (int $id) => $this->project($id, '#lifecycle')), $this->lateRequests($states, $cities, self::LATE_DECISION_DAYS));
     }
 
     private function study(): array
@@ -395,7 +423,7 @@ final class Today
         $cities = $this->held('applications.manage', 'projects.view');
 
         return $this->segment($this->inState($cities, $states)->count(), $this->projects($this->stateFilter($states), $cities),
-            $this->requests($states, $cities, self::LATE_STUDY_DAYS, __('desk.do.study'), fn (int $id) => $this->project($id)));
+            $this->requests($states, $cities, self::LATE_STUDY_DAYS, __('desk.do.study'), fn (int $id) => $this->project($id)), $this->lateRequests($states, $cities, self::LATE_STUDY_DAYS));
     }
 
     /** Accepted projects without a loan, for whoever records the loan. */
@@ -410,7 +438,17 @@ final class Today
         $count = $without($this->inState($cities, $states))->count();
 
         return $this->segment($count, $this->projects($this->stateFilter($states) + ['loan_amount' => ['op' => 'empty', 'values' => []]], $cities),
-            $count === 0 ? [] : $this->requests($states, $cities, self::LATE_DECISION_DAYS, __('desk.do.loan'), fn (int $id) => route('finance.show', $this->locale() + ['project' => $id]), $without));
+            $count === 0 ? [] : $this->requests($states, $cities, self::LATE_DECISION_DAYS, __('desk.do.loan'), fn (int $id) => route('finance.show', $this->locale() + ['project' => $id]), $without),
+            $count === 0 ? 0 : $this->lateRequests($states, $cities, self::LATE_DECISION_DAYS, $without));
+    }
+
+    /** How many of requests() have waited longer than `$lateAfter` days. */
+    private function lateRequests(array $states, array $cities, int $lateAfter, ?\Closure $also = null): int
+    {
+        $query = $this->inState($cities, $states)->where('p.request_date', '<', today()->subDays($lateAfter)->toDateString());
+        $also === null || $also($query);
+
+        return $query->count();
     }
 
     /** The projects in the states, the longest waiting request first. @return list<array<string, mixed>> */
@@ -434,23 +472,26 @@ final class Today
     {
         $rows = $this->board->inTab($files, 'stuck');
 
-        return $this->segment(count($rows), $this->follow(['tab' => 'stuck']), array_map(fn (array $r) => $this->file($r, true, __('desk.do.step'), $this->project($r['id'], '#progress'),
+        return $this->segment(count($rows), $this->follow(['tab' => 'stuck']), array_map(fn (array $r) => $this->file($r, true,
             $r['at']['role'] === null ? null : __('desk.what.with', ['role' => __('admin.bundles.'.$r['at']['role'])])), array_slice($rows, 0, $this->limit)));
     }
 
     /** @param list<array<string, mixed>> $rows */
     private function mySteps(array $rows): array
     {
-        // The volunteer and the decision are set in their own places of the project page.
-        $places = ['responsible' => '#follow-path', 'decision' => '#lifecycle'];
+        $late = array_filter($rows, fn (array $r) => $r['stuck'] || $r['urgent']);
+        $rows = [...$late, ...array_diff_key($rows, $late)];
 
-        return $this->segment(count($rows), $this->follow(['tab' => 'mine']), array_map(fn (array $r) => $this->file($r, $r['stuck'] || $r['urgent'], $this->steps->action($this->account, $r)['label'],
-            $this->project($r['id'], $places[$r['at']['proof']] ?? '#progress'), $r['urgent'] ? __('follow.board.told_tag') : null), array_slice($rows, 0, $this->limit)));
+        return $this->segment(count($rows), $this->follow(['tab' => 'mine']), array_map(fn (array $r) => $this->file($r, $r['stuck'] || $r['urgent'],
+            $r['urgent'] ? __('follow.board.told_tag') : null), array_slice($rows, 0, $this->limit)), count($late));
     }
 
-    private function file(array $r, bool $late, string $action, string $href, ?string $what): array
+    private function file(array $r, bool $late, ?string $what): array
     {
-        return $this->row(['project_id' => $r['id'], 'city_id' => $r['city_id'], 'project_number' => $r['number']], $this->since($r['days']), $late, $what, $action, $href, $r['name'], $r['at']['name']);
+        // The volunteer and the decision are set in their own places of the project page.
+        $href = $this->project($r['id'], ['responsible' => '#follow-path', 'decision' => '#lifecycle'][$r['at']['proof']] ?? '#progress');
+
+        return $this->row(['project_id' => $r['id'], 'city_id' => $r['city_id'], 'project_number' => $r['number']], $this->since($r['days']), $late, $what, $this->steps->work($this->account, $r), $href, $r['name'], $r['at']['name']);
     }
 
     /** Projects with overdue instalments, those with the most of them first. @param array<int, object> $byCity */
@@ -524,18 +565,32 @@ final class Today
         return $this->segment($rows->count(), null, $rows->map(fn (object $r) => $this->row($r, $this->on($r->updated_at), false, $r->return_note ?: $r->project_name, __('desk.do.story'), $this->project((int) $r->project_id)))->all());
     }
 
-    /** The account's own open activities of today and the late ones; the agenda opens by month, so every one is here. */
-    private function agenda(): ?array
+    /** The account's own open activities whose day has passed; today's are in agendaToday(). The agenda opens by month, so every one is here. @param list<array<string, mixed>> $activities */
+    private function lateActivities(array $activities): array
     {
-        $agenda = app(Agenda::class);
-        if ($agenda->cities($this->account)->isEmpty()) {
-            return null;
-        }
-        $rows = $agenda->mine($this->account, 0);
+        $rows = array_values(array_filter($activities, fn (array $a) => $a['on_date'] < today()->toDateString()));
 
         return $this->segment(count($rows), null, array_map(fn (array $a) => $this->row(['project_id' => $a['project_id'], 'city_id' => $a['city_id'], 'project_number' => null], trim($this->on($a['on_date']).' '.$a['starts_at']),
-            $a['on_date'] < today()->toDateString(), $a['beneficiary'] === null ? $a['project'] : implode(' · ', array_filter([$a['kind'], $a['project']])), __('desk.do.activity'),
-            route('agenda.index', $this->locale() + ['month' => substr($a['on_date'], 0, 7), 'day' => $a['on_date']]), $a['beneficiary'] ?? $a['kind'], id: $a['id']), $rows));
+            true, $a['beneficiary'] === null ? $a['project'] : implode(' · ', array_filter([$a['kind'], $a['project']])), __('desk.do.activity'), $this->agendaDay($a['on_date']), $a['beneficiary'] ?? $a['kind'], id: $a['id']), $rows));
+    }
+
+    /**
+     * The account's own open activities of today, by hour. Without any, the card shows only to whoever has work to do.
+     *
+     * @param  list<array<string, mixed>>  $activities
+     * @return ?array{rows: list<array{id: int, time: ?string, kind: string, who: ?string, city: string}>, href: string}
+     */
+    private function agendaToday(array $activities, bool $worker): ?array
+    {
+        $rows = array_values(array_filter($activities, fn (array $a) => $a['on_date'] === today()->toDateString()));
+
+        return $rows === [] && ! $worker ? null : ['href' => $this->agendaDay(today()->toDateString()), 'rows' => array_map(fn (array $a) => ['id' => $a['id'],
+            'time' => $a['starts_at'] === null ? null : substr((string) $a['starts_at'], 0, 5), 'kind' => $a['kind'], 'who' => $a['beneficiary'] ?? $a['project'], 'city' => $this->cityName($a['city_id'])], $rows)];
+    }
+
+    private function agendaDay(string $date): string
+    {
+        return route('agenda.index', $this->locale() + ['month' => substr($date, 0, 7), 'day' => $date]);
     }
 
     private function notices(): ?array

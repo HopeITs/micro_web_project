@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountAccess;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Lang;
 
 /**
  * "My steps" (X17.1.5, owner 28 Dec 2026): which followed files wait for this account, for the project follow-up page, "Today" and the
@@ -111,6 +112,23 @@ final class MySteps
         };
 
         return ['key' => $key, 'label' => __('follow.board.act.'.$key)];
+    }
+
+    /**
+     * The same act named by its work, for a button that stands without its step ("Record the handover"). A step this account cannot
+     * carry out, or that is read from the website, only opens the file.
+     */
+    public function work(WebAccount $account, array $row): string
+    {
+        $step = $row['at'];
+        $can = in_array($step['proof'], FollowPath::SET_ELSEWHERE, true) ? $this->path->canAssign($account, $row['city_id'])
+            : ! in_array($step['proof'], self::WEBSITE, true) && $this->path->canTick($account, $row['project'], (object) $step);
+        if (! $can) {
+            return __('desk.do.open');
+        }
+        $action = $this->action($account, $row);
+
+        return $action['key'] === 'fill' && Lang::has('desk.work.'.$step['proof']) ? __('desk.work.'.$step['proof']) : $action['label'];
     }
 
     /**

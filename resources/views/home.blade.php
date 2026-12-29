@@ -1,5 +1,6 @@
 {{-- "Today" (X17.1.4): one arrangement by role. A manager: figures, where the files stand, what is asked, the cities. The others: what is
-     asked beside their two figures. Whoever has nothing to do: the figures and where the files stand. The pins come last. --}}
+     asked, beside it today's activities and the chart with their two figures. Whoever has nothing to do: the figures and where the files
+     stand. The pins come last. --}}
 @php
     $ar = app()->isLocale('ar');
     $work = $today['segments'] !== [];
@@ -11,6 +12,7 @@
         @if($today['changes'])
             <p class="hc-td-changes"><a class="hc-td-link" href="{{ $today['changes']['href'] }}" data-changes="{{ $today['changes']['count'] }}">{{ trans_choice('desk.changes', $today['changes']['count'], ['count' => number_format($today['changes']['count'])]) }}</a></p>
         @endif
+        @includeWhen(! $work && ($today['agenda']['rows'] ?? []) !== [], 'desk.agenda')
         @if($today['manager'] || ! $work)
             @include('desk.figures', ['wide' => true])
             @include('desk.flow')
@@ -20,11 +22,9 @@
                 <div class="hc-td-stack">@include('desk.todo')</div>
             @endif
             <div class="hc-td-stack">
-                @if($today['attention'])
-                    @include('desk.attention')
-                @elseif($work && ! $today['manager'])
-                    @include('desk.figures', ['wide' => false])
-                @endif
+                @includeWhen($work, 'desk.agenda')
+                @includeWhen($today['attention'], 'desk.attention')
+                @include('desk.chart', ['figures' => $work && ! $today['manager']])
                 <livewire:my-desk/>
             </div>
         </div>

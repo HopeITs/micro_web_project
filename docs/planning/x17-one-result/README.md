@@ -94,7 +94,7 @@ The owner found the follow-up screen crowded, asked that whoever is not the proj
 - "My steps" is the first view for every role except the manager: a list grouped by step, longest wait first, rejected files waiting to be told on top, one button per file. "All files" is one press away; the manager starts there.
 - City and volunteer are inside one "Filter" button and show as removable chips. "Stuck" and "waiting to be told" are links in one sentence instead of tabs. Excel and the meaning of the signs moved below the table.
 - The role is a band above the steps it carries out, once for neighbouring steps; the reader's own role is dark and its columns are tinted.
-- The waiting step carries the number of days, red after 14; the "since" column is gone. Done steps are a plain tick. The old board's origin shows only inside the step's window.
+- The waiting step carries the number of days, red after 14; the "since" column is gone. (Changed by the owner on 29 December 2026: the columns "waiting now" and "since" stand beside the name, and all signs have one size.) Done steps are a plain tick. The old board's origin shows only inside the step's window.
 
 Reports could only be started from a ready question, and "New report" opened an empty page. "Start from scratch" (about what, list or numbers, divided by what) is now in Reports and in the empty report; ready questions stay as the second choice.
 

@@ -14,6 +14,7 @@ use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\Desk\DeskArrangement;
 use App\Services\Desk\Today;
+use App\Services\FollowUp\FollowBoard;
 use App\Services\FollowUp\MySteps;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -247,6 +248,56 @@ class TodayScenarioTest extends TestCase
             $this->assertSame($after['count'], $this->listed($after['href']), $role);
             $this->actingAs($account)->get(route('home', ['locale' => 'ar']))->assertOk()->assertSee('data-changes="'.$after['count'].'"', false);
         }
+    }
+
+    /** Each year of the chart opens the list with the same projects; it holds no money, so every reader of projects has it. */
+    public function test_the_chart_of_funded_projects_opens_the_list_of_each_year(): void
+    {
+        foreach (['administrator', 'data-entry', 'guest'] as $role) {
+            $today = $this->today($this->account($role));
+            $year = (int) now()->year;
+            $this->assertSame(range($year - 5, $year), array_column($today['chart'], 'year'), $role);
+            $this->assertGreaterThan(0, end($today['chart'])['count']);
+            foreach ($today['chart'] as $bar) {
+                $this->assertSame($bar['count'], $this->listed($bar['href']), "$role: {$bar['year']}");
+            }
+            $this->get('/ar')->assertOk()->assertSee('data-year="'.$year.'"', false);
+        }
+        DB::table('loans')->update(['deleted_at' => now()]);
+        $this->assertNull($this->today($this->account('data-entry'))['chart']);
+    }
+
+    public function test_late_work_stands_on_top_and_the_button_names_the_work(): void
+    {
+        $account = $this->account('data-entry');
+        DB::table('projects')->whereIn('city_id', $this->cities)->update(['responsible_account_id' => $account->id]);
+        $segments = $this->keyed($this->today($account)['segments']);
+        foreach ($segments as $key => $s) {
+            if ($s['late'] !== null) {
+                $late = array_column($s['rows'], 'late');
+                $this->assertSame(min($s['late'], count($late)), count(array_filter($late)), $key);
+                $this->assertSame(array_values(array_filter($late)), array_slice($late, 0, count(array_filter($late))), "$key: late first");
+            }
+        }
+        // Requests of 121 days are late for the study, those of 120 days are not.
+        $study = fn () => $this->keyed($this->today($account)['segments'])['study'];
+        DB::table('projects')->update(['request_date' => now()->subDays(120)->toDateString()]);
+        $this->assertSame(0, $study()['late']);
+        $first = $study()['rows'][3]['project'];
+        DB::table('projects')->where('id', $first)->update(['request_date' => now()->subDays(121)->toDateString()]);
+        $this->assertSame([1, $first], [$study()['late'], $study()['rows'][0]['project']]);
+        $this->get('/ar')->assertOk()->assertSeeInOrder(['data-list="study"', 'data-group="late"', 'data-row="'.$first.'"', 'data-group="in_time"'], false);
+
+        $my = app(MySteps::class);
+        $files = app(FollowBoard::class)->files($account, []);
+        $fill = collect($files)->first(fn ($f) => $f['at']['proof'] === 'church_opinion' && $f['at']['record'] !== 'partial' && ! $f['at']['ask']);
+        $this->assertNotNull($fill);
+        $this->assertSame(__('desk.work.church_opinion'), $my->work($account, $fill));
+        // Who may not carry the step out is not told to.
+        $this->assertSame(__('desk.do.open'), $my->work($this->account('guest'), $fill));
+        $this->assertSame(array_keys(trans('desk.work', [], 'ar')), array_keys(trans('desk.work', [], 'en')));
+        $named = array_diff(DB::table('follow_steps')->distinct()->pluck('proof')->all(), ['responsible', 'decision', 'manual', 'website_english', 'website_published']);
+        $this->assertSame([], array_values(array_diff($named, array_keys(trans('desk.work')))));
     }
 
     public function test_a_followed_project_hidden_before_still_shows_and_can_be_removed(): void

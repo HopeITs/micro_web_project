@@ -627,6 +627,7 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.1.4 Today, by role; pins and saved arrangements kept | built on branch `claude/x17-stage1-frame-c2ab45`, checked locally with ten roles on synthetic data (29 Dec); not deployed, waits for the owner's go-ahead |
 | X17.1.5 Project follow-up: my steps first, files per step, calmer table | built on branch `claude/x17-stage1-frame-c2ab45`, checked locally with ten roles on synthetic data (29 Dec); not deployed, waits for the owner's go-ahead |
 | X17.1.6 Checks (sizes, colours, roles, AR/EN), deploy, online check | local checks done 29 Dec; deploy and online check wait for the owner's go-ahead |
+| X17.1.7 Five changes of the Stitch proposal approved by the owner on 29 December (1, 2, 3, 10 and the stage 1 part of 11): button names the work, late work on top, today's activities, chart of funded projects in greys with the figures under it, "waiting now" and "for how long" columns, signs of one size, wide buttons on the phone | built on the same branch, checked locally on synthetic data (29 Dec): ten roles, Arabic and English, 375 to 1440 px, light and dark; not deployed, waits for the owner's go-ahead. The chart was in the approved mockup but had not been built in X17.1.4 |
 | **Stage 2, lists and statistics: projects and money** | |
 | X17.2.1 One meaning of "funded" everywhere, with its explanation; message to the team | to do |
 | X17.2.2 The list screen: "I want to see", few conditions, title as a sentence, filters from the column name | to do |

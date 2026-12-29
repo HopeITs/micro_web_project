@@ -92,13 +92,18 @@
 .hc-fw-table tbody td { height: 44px; }
 .hc-fw-table .is-edge { border-inline-start: 1px solid var(--line); }
 .hc-fw-table td.is-own { background: var(--surface-2); }
-.hc-fw-table .hc-fw-first { position: sticky; inset-inline-start: 0; z-index: 2; width: 210px; min-width: 190px; padding: 6px 16px; background: var(--surface); text-align: start; }
+.hc-fw-table .hc-fw-first { position: sticky; inset-inline-start: 0; z-index: 2; width: 200px; min-width: 180px; padding: 6px 14px; background: var(--surface); text-align: start; }
 .hc-fw-table tbody .hc-fw-first > * { display: block; width: fit-content; line-height: 1.5; }
 .hc-fw-table thead .hc-fw-first { vertical-align: bottom; color: var(--ink-2); }
-.hc-fw-table .hc-fw-bands > :not(.hc-fw-first) { padding: 8px 2px 0; border-block-end: 0; border-inline-start: 0; vertical-align: bottom; }
+.hc-fw-table :is(.hc-fw-now, .hc-fw-since) { padding-inline: 8px; text-align: start; }
+.hc-fw-table thead :is(.hc-fw-now, .hc-fw-since) { vertical-align: bottom; color: var(--ink-2); }
+.hc-fw-table tbody .hc-fw-now { min-width: 140px; line-height: 1.5; }
+.hc-fw-now :is(b, span) { display: block; }
+.hc-fw-since span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hc-fw-table .hc-fw-bands > :not([rowspan]) { padding: 8px 2px 0; border-block-end: 0; border-inline-start: 0; vertical-align: bottom; }
 .hc-fw-bands span { display: block; padding: 3px 6px; border-radius: 7px; background: var(--surface-3); color: var(--ink-2); font-size: .92rem; font-weight: 600; }
 .hc-fw-bands .is-own span { background: var(--ink); color: var(--surface); }
-.hc-fw-table thead tr + tr th { min-width: 72px; padding: 6px 4px; vertical-align: top; font-size: .92rem; line-height: 1.35; border-inline-start: 0; }
+.hc-fw-table thead tr + tr th { min-width: 58px; padding: 6px 2px; vertical-align: top; font-size: .86rem; line-height: 1.35; border-inline-start: 0; }
 .hc-fw-table thead b { font-weight: 600; }
 .hc-fw-table thead button { width: 100%; min-height: 44px; padding: 0 2px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .hc-fw-table thead button:hover { background: var(--surface-3); }
@@ -108,19 +113,16 @@
 button.hc-fw-mark, a.hc-fw-mark { cursor: pointer; }
 button.hc-fw-mark:hover, a.hc-fw-mark:hover { border-color: currentColor; background: var(--surface-2); }
 .hc-fw-mark:focus-visible { box-shadow: var(--focus); border-radius: 999px; }
+/* Every sign has one size: a tick, or a 14px circle that is full where the file waits, half full with an incomplete record. */
+.hc-fw-mark i { display: grid; place-items: center; width: 14px; height: 14px; font-style: normal; font-size: 1.05rem; line-height: 1; }
+.hc-fw-mark:is(.is-next, .is-open, .is-partial) i { box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; font-size: 0; print-color-adjust: exact; }
+.hc-fw-mark.is-next i { background: currentColor; }
+.hc-fw-mark.is-partial i { background: linear-gradient(currentColor 0 0) 0 / 50% 100% no-repeat; }
 .hc-fw-mark.is-done { color: var(--ok); }
 .is-own .hc-fw-mark.is-done, .hc-fw-mark.is-done:hover { color: color-mix(in srgb, var(--ok) 85%, var(--ink)); }
-.is-own > span.hc-fw-mark:is(.is-open, .is-later, .is-skip) { color: var(--ink-2); }
-.hc-fw-mark.is-ask, .hc-fw-mark.is-partial { color: var(--ink); }
-/* A ring that can be pressed is drawn as the button itself. */
-:is(button, a).hc-fw-mark:is(.is-open, .is-ask, .is-partial) { border-color: var(--muted); }
-:is(button, a).hc-fw-mark.is-open:not(.is-pill) { color: transparent; }
-:is(button, a).hc-fw-mark.is-open:not(.is-pill):hover { border-color: var(--ink); }
-.hc-fw-mark.is-pill { width: auto; min-width: 58px; padding-inline: 10px; border-color: var(--muted); color: var(--ink); font-size: .92rem; font-weight: 600; white-space: nowrap; }
-.hc-fw-mark.is-pill.is-late { border-color: var(--danger); color: var(--danger); }
-.hc-fw-mark.is-pill.is-mine, .hc-fw-mark.is-pill.is-mine:hover { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-.hc-fw-mark.is-pill.is-mine.is-late, .hc-fw-mark.is-pill.is-mine.is-late:hover { border-color: var(--danger); background: var(--danger); color: var(--surface); }
-.hc-fw-mark.is-pill.is-mine:hover { text-decoration: underline; }
+.is-own > .hc-fw-mark:is(.is-open, .is-later, .is-skip) { color: var(--ink-2); }
+.hc-fw-mark:is(.is-next, .is-ask, .is-partial) { color: var(--ink); }
+.hc-fw-mark.is-ask i { font-weight: 700; }
 .hc-fw-elsewhere { margin: 0; padding: 6px 16px; border-block-start: 1px solid var(--line); }
 .hc-fw-pages { display: flex; gap: 8px; }
 .hc-fw-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-block-start: 8px; }

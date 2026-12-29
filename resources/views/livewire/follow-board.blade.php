@@ -134,6 +134,8 @@
                     <thead>
                         <tr class="hc-fw-bands">
                             <th scope="col" rowspan="2" class="hc-fw-first">{{ __('follow.board.file') }}</th>
+                            <th scope="col" rowspan="2" class="hc-fw-now">{{ __('follow.board.now') }}</th>
+                            <th scope="col" rowspan="2" class="hc-fw-since">{{ __('follow.board.since_col') }}</th>
                             @foreach($bands as $b)
                                 @if($b['role'] === null)<td colspan="{{ $b['span'] }}" class="is-edge"></td>
                                 @else<th scope="colgroup" colspan="{{ $b['span'] }}" @class(['is-edge', 'is-own' => $b['own']])><span>{{ __('admin.bundles.'.$b['role']) }}</span></th>@endif
@@ -156,26 +158,24 @@
                                 <a class="hc-fw-file" href="{{ $file($row) }}" @if($row['state']) title="{{ $row['state'] }}" @endif>@if($row['name'])<b>{{ $row['name'] }}</b> @endif<x-hc.project-number :code="$row['code']" :number="$row['number']"/></a>
                                 <span class="hc-fw-meta">{{ $row['city'] }} · @if($row['responsible']){{ $row['responsible'] }}@else<span class="hc-fw-late">{{ __('follow.board.nobody') }}</span>@endif</span>
                                 @if($row['urgent'])<span class="hc-fw-meta hc-fw-late">{{ __('follow.board.told_tag') }}</span>@endif
-                                @if($others)<span class="hc-fw-meta">{{ __('follow.board.now_at', ['step' => $row['at']['name']]) }}</span>@endif
                             </th>
+                            <td class="hc-fw-now" data-now="{{ $row['at']['id'] }}"><b>{{ $row['at']['name'] }}</b>@if($row['at']['role'])<span class="hc-fw-meta">{{ __('follow.board.with', ['role' => __('admin.bundles.'.$row['at']['role'])]) }}</span>@endif</td>
+                            <td @class(['hc-fw-since', 'hc-fw-late' => $row['stuck']]) title="{{ $row['since'] }}" data-since="{{ $row['days'] }}"><span>@if($row['stuck'])<x-hc.icon name="warning" :size="16"/>@endif{{ $row['days'] === null ? '—' : $say('waiting', $row['days']) }}</span></td>
                             @foreach($row['cells'] as $i => $cell)
                                 @php
                                     $pressed = $cell['mark'] === 'done';
-                                    $days = $row['days'] === null ? '' : $say('waiting', $row['days']);
-                                    // The step where the file stands carries the days, so the eye lands on it.
-                                    $text = $cell['next'] ? trim(($cell['mark'] === 'next' ? '' : $markText[$cell['mark']]).' '.$days) : $markText[$cell['mark']];
-                                    $text = $text === '' ? $markText['next'] : $text;
-                                    $words = ($columns[$i]->label ?? '').': '.($cell['hint'] ?? __('follow.board.marks.'.$cell['mark'])).($cell['next'] && $row['days'] !== null ? $comma.$say('since_days', $row['days']) : '');
-                                    $class = \Illuminate\Support\Arr::toCssClasses(['hc-fw-mark', 'is-'.$cell['mark'], 'is-pill' => $cell['next'], 'is-mine' => $cell['next'] && $row['mine'], 'is-late' => $cell['next'] && $row['stuck']]);
+                                    $text = $markText[$cell['mark']];
+                                    $words = ($columns[$i]->label ?? '').': '.($cell['hint'] ?? __('follow.board.marks.'.$cell['mark'])).($cell['next'] && $cell['mark'] !== 'next' ? $comma.__('follow.board.now') : '');
+                                    $class = \Illuminate\Support\Arr::toCssClasses(['hc-fw-mark', 'is-'.$cell['mark']]);
                                 @endphp
                                 <td @class(['is-edge' => $columns[$i]->first ?? false, 'is-own' => $columns[$i]->own ?? false]) data-step="{{ $cell['id'] }}" data-mark="{{ $cell['mark'] }}">
                                     @if($cell['can'])
                                         <button type="button" class="{{ $class }}" wire:click="toggle({{ $row['id'] }}, {{ $cell['id'] }}, {{ $pressed ? 'true' : 'false' }})" @if($pressed && $cell['no_record']) wire:confirm="{{ __('follow.board.untick_no_record') }}" @endif wire:loading.attr="disabled" wire:target="toggle"
-                                            title="{{ $words }}. {{ __('follow.board.'.($pressed ? 'untick' : ($cell['mark'] === 'ask' ? 'confirm' : ($cell['no_record'] ? 'record' : 'tick')))) }}"><span aria-hidden="true">{{ $text }}</span><span class="sr-only">{{ $words }}. {{ __('follow.board.'.($pressed ? 'untick' : ($cell['mark'] === 'ask' ? 'confirm' : ($cell['no_record'] ? 'record' : 'tick')))) }}</span></button>
+                                            title="{{ $words }}. {{ __('follow.board.'.($pressed ? 'untick' : ($cell['mark'] === 'ask' ? 'confirm' : ($cell['no_record'] ? 'record' : 'tick')))) }}"><i aria-hidden="true">{{ $text }}</i><span class="sr-only">{{ $words }}. {{ __('follow.board.'.($pressed ? 'untick' : ($cell['mark'] === 'ask' ? 'confirm' : ($cell['no_record'] ? 'record' : 'tick')))) }}</span></button>
                                     @elseif($cell['set'])
-                                        <a class="{{ $class }}" href="{{ $file($row, $setOn[$cell['set']]) }}" title="{{ $words }}. {{ __('follow.board.act.'.($cell['set'] === 'decision' ? 'decide' : 'choose')) }}"><span aria-hidden="true">{{ $text }}</span><span class="sr-only">{{ $words }}. {{ __('follow.board.act.'.($cell['set'] === 'decision' ? 'decide' : 'choose')) }}</span></a>
+                                        <a class="{{ $class }}" href="{{ $file($row, $setOn[$cell['set']]) }}" title="{{ $words }}. {{ __('follow.board.act.'.($cell['set'] === 'decision' ? 'decide' : 'choose')) }}"><i aria-hidden="true">{{ $text }}</i><span class="sr-only">{{ $words }}. {{ __('follow.board.act.'.($cell['set'] === 'decision' ? 'decide' : 'choose')) }}</span></a>
                                     @else
-                                        <span class="{{ $class }}" title="{{ $words }}"><span aria-hidden="true">{{ $text }}</span><span class="sr-only">{{ $words }}</span></span>
+                                        <span class="{{ $class }}" title="{{ $words }}"><i aria-hidden="true">{{ $text }}</i><span class="sr-only">{{ $words }}</span></span>
                                     @endif
                                 </td>
                             @endforeach
@@ -226,13 +226,13 @@
                 <details wire:ignore.self><summary>{{ __('follow.board.legend.title') }}</summary>
                     <p>{{ __('follow.board.intro') }}</p>
                     <ul>
-                        <li><span class="hc-fw-mark is-next is-pill" aria-hidden="true">{{ $say('waiting', 6) }}</span> {{ __('follow.board.legend.next') }}</li>
-                        <li><span class="hc-fw-mark is-done" aria-hidden="true">{{ $markText['done'] }}</span> {{ __('follow.status.done') }}</li>
-                        <li><span class="hc-fw-mark is-open" aria-hidden="true">{{ $markText['open'] }}</span> {{ __('follow.status.open') }}</li>
-                        <li><span class="hc-fw-mark is-partial" aria-hidden="true">{{ $markText['partial'] }}</span> {{ __('follow.board.legend.partial') }}</li>
-                        <li><span class="hc-fw-mark is-ask" aria-hidden="true">{{ $markText['ask'] }}</span> {{ __('follow.board.legend.ask') }}</li>
-                        <li><span class="hc-fw-mark is-later" aria-hidden="true">{{ $markText['later'] }}</span> {{ __('follow.board.legend.later') }}</li>
-                        <li><span class="hc-fw-mark is-skip" aria-hidden="true">{{ $markText['skip'] }}</span> {{ __('follow.board.legend.skip') }}</li>
+                        <li><span class="hc-fw-mark is-next" aria-hidden="true"><i>{{ $markText['next'] }}</i></span> {{ __('follow.board.legend.next') }}</li>
+                        <li><span class="hc-fw-mark is-done" aria-hidden="true"><i>{{ $markText['done'] }}</i></span> {{ __('follow.status.done') }}</li>
+                        <li><span class="hc-fw-mark is-open" aria-hidden="true"><i>{{ $markText['open'] }}</i></span> {{ __('follow.status.open') }}</li>
+                        <li><span class="hc-fw-mark is-partial" aria-hidden="true"><i>{{ $markText['partial'] }}</i></span> {{ __('follow.board.legend.partial') }}</li>
+                        <li><span class="hc-fw-mark is-ask" aria-hidden="true"><i>{{ $markText['ask'] }}</i></span> {{ __('follow.board.legend.ask') }}</li>
+                        <li><span class="hc-fw-mark is-later" aria-hidden="true"><i>{{ $markText['later'] }}</i></span> {{ __('follow.board.legend.later') }}</li>
+                        <li><span class="hc-fw-mark is-skip" aria-hidden="true"><i>{{ $markText['skip'] }}</i></span> {{ __('follow.board.legend.skip') }}</li>
                     </ul>
                 </details>
             @endif

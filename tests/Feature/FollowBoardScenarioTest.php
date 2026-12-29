@@ -66,6 +66,11 @@ class FollowBoardScenarioTest extends TestCase
         $church = $this->step('رأي الطائفة');
         $page = Livewire::test(FollowBoardPage::class)->assertSet('tab', 'mine')->assertSeeHtml('data-group="'.$church.'"')->assertSeeHtml('data-file="'.$mine.'"')->assertSee(__('follow.board.act.fill'))
             ->call('selectTab', 'team')->assertSeeHtml('data-step="'.$church.'" data-mark="next"');
+        // Beside the name: the step it waits at, with whom, and for how long; red only over 14 days.
+        $page->assertSeeHtml('data-now="'.$church.'"')->assertSee(__('follow.board.with', ['role' => __('admin.bundles.data-entry')]))->assertSeeHtmlInOrder(['data-file="'.$mine.'"', '<td class="hc-fw-since"', 'data-since="3"']);
+        DB::table('project_state_history')->where('project_id', $mine)->where('is_current', true)->update(['changed_on' => now()->subDays(20)->toDateString()]);
+        Livewire::test(FollowBoardPage::class)->call('selectTab', 'team')->assertSeeHtmlInOrder(['data-file="'.$mine.'"', '<td class="hc-fw-since hc-fw-late"', 'data-since="20"']);
+        DB::table('project_state_history')->where('project_id', $mine)->where('is_current', true)->update(['changed_on' => now()->subDays(3)->toDateString()]);
 
         // Pressing the step opens the small form of its record and stores nothing; an empty form is refused; over the saved record the same window asks whether the step is done.
         $this->church($mine);

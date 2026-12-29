@@ -51,8 +51,11 @@ final class ReportTable
      * themselves, every outer value still after its inner rows), and optionally only the first $top outer values. Nothing is added up
      * here: every cell and total stays the database's own, so the grand total still covers every row (hiddenRows says how many outer
      * values are left out). A null or unknown $measure keeps the engine's order (with $top: the first measure, largest first).
+     *
+     * @param  list<int>  $natural  X17: row levels (from 1) that keep the engine's order whatever the measure (years, months, ranges); $top
+     *                              still picks the largest ones
      */
-    public function sorted(?string $measure, string $direction = 'desc', int $top = 0): self
+    public function sorted(?string $measure, string $direction = 'desc', int $top = 0, array $natural = []): self
     {
         $keys = array_column($this->measures, 'key');
         if (! in_array($measure, $keys, true)) {
@@ -72,7 +75,8 @@ final class ReportTable
                 $children[count($parts) === 1 ? $root : implode(self::SEPARATOR, array_slice($parts, 0, -1))][] = (string) $r;
             }
             $value = fn (string $r): ?float => $data['rowTotals'][$r][$measure] ?? null;
-            foreach ($children as $parent => $list) {
+            foreach ($children as $parent => $listed) {
+                $list = $listed;
                 usort($list, function (string $a, string $b) use ($value, $direction): int {
                     [$va, $vb] = [$value($a), $value($b)];
                     if ($va === null || $vb === null) {
@@ -81,11 +85,12 @@ final class ReportTable
 
                     return $direction === 'asc' ? $va <=> $vb : $vb <=> $va;
                 });
-                $children[$parent] = $list;
-            }
-            if ($top > 0 && count($children[$root] ?? []) > $top) {
-                $hidden = max($hidden, count($children[$root]) - $top);
-                $children[$root] = array_slice($children[$root], 0, $top);
+                if ($top > 0 && $parent === $root && count($list) > $top) {
+                    $hidden = max($hidden, count($list) - $top);
+                    $list = array_slice($list, 0, $top);
+                }
+                $level = $parent === $root ? 1 : substr_count((string) $parent, self::SEPARATOR) + 2;
+                $children[$parent] = in_array($level, $natural, true) ? array_values(array_intersect($listed, $list)) : $list;
             }
             $walk = function (string $parent) use (&$walk, $children): array {
                 $out = [];

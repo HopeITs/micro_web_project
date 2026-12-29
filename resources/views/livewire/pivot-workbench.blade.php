@@ -1,35 +1,82 @@
 {{--
-    M1 «تحليل» (App\Livewire\PivotWorkbench): the field panel (Rows, Columns, Values, Filters) beside the pivot table. Every chip moves by
-    drag (pivotBox in resources/js/app.js, SortableJS) and by its own buttons, so the keyboard and a phone do everything without dragging.
+    X17.2.5 (App\Livewire\PivotWorkbench): one sentence, «احسب ... حسب ... وقارن بين ...», over one table whose rows hold their bars and numbers
+    (partials/stat-table). Everything else (more rows and values, ranges, percent, order, chart kinds, AND / OR conditions) is folded behind
+    «خيارات أخرى»: every chip there moves by drag (pivotBox in resources/js/app.js, SortableJS) and by its own buttons, so the keyboard and a
+    phone do everything without dragging.
     W4: the head (source, the one box and its chips, cities, view switch, saved, save, download) is «البحث الذكي»'s own, shared with the
-    records (smart-search/head); the Filters box holds the AND / OR conditions, the simple filters being the head's chips.
+    records (smart-search/head).
 --}}
 @php
     $usedFields = [...array_column($rowFields, 'field'), ...($columnField !== null ? [$columnField['field']] : [])];
-    $heads = $table->measureHeads();
+    // The count is named after what is counted («عدد المشاريع»), as in the sentence.
+    $typeLabel = fn (string $type) => $type === 'count' ? $countLabel : __('report_builder.measure_'.$type);
+    $heads = array_map(fn (array $m) => $m['type'] === 'count' ? ['label' => $countLabel] + $m : $m, $table->measureHeads());
     $levelCount = count($rowFields);
-    $format = function (?float $v, array $m) {
-        if ($v === null) {
-            return '—';
-        }
-
-        return number_format($v, $m['money'] || fmod($v, 1.0) !== 0.0 ? 2 : 0);
-    };
-    $pct = fn (?float $v) => $v === null ? '' : number_format($v, 1).'%';
-    $valueLabel = fn (array $v) => __('report_builder.measure_'.$v['type']).($v['field'] !== null ? ': '.($fieldLabels[$v['field']] ?? $v['field']) : '');
+    $valueLabel = fn (array $v) => $typeLabel($v['type']).($v['field'] !== null ? ': '.($fieldLabels[$v['field']] ?? $v['field']) : '');
     // Number and money fields are offered as ranges ("Age (ranges)").
     $fieldMenu = function (string $box) use ($dims, $usedFields) {
         return array_map(fn ($f) => $f['bands'] ? __('pivot.as_ranges', ['field' => $f['label']]) : $f['label'],
             array_filter($dims, fn ($f, $key) => ! in_array($key, $usedFields, true), ARRAY_FILTER_USE_BOTH));
-    };@endphp
-<div class="hc-data hc-pivot" data-pivot="{{ $this->getId() }}">
+    };
+    $drawnAs = $showChart && $chartType !== 'hbar' ? $chartType : 'bar';
+    $id = $this->getId();
+@endphp
+<div class="hc-data hc-pivot" data-pivot="{{ $this->getId() }}" x-data="{ more: false }"
+     {{-- The browser's bar always holds what is shown, so Back from a list comes back to it and the address can be sent. --}}
+     x-effect="const u = new URL($wire.address || location.href, location.href); history.replaceState(history.state, '', u.pathname + u.search)">
     @include('smart-search.head')
     @if($error)
         <x-hc.alert type="warning" class="hc-data-error">{{ $error }}</x-hc.alert>
     @endif
 
-    <div class="hc-pivot-layout">
-        {{-- The field panel: on a phone it comes first, above the table. --}}
+    <div class="hc-sb-ask" role="group" aria-label="{{ __('pivot.sentence') }}" data-sentence>
+        {{-- x-effect: a menu follows the state also when something else changed it (a saved analysis, a question, «خيارات أخرى»). --}}
+        <span><label for="pv-m-{{ $id }}">{{ __('pivot.say_measure') }}</label>
+            <select id="pv-m-{{ $id }}" class="hc-select" x-on:change="$wire.setMeasure($el.value)" data-say="measure"
+                    x-effect="const v = $wire.values[0]; const c = v ? v.type + (v.field ? ':' + v.field : '') : ''; $nextTick(() => { $el.value = c })">
+                @foreach($sentence['measures'] as $key => $label)<option value="{{ $key }}" @selected($sentence['measure'] === (string) $key)>{{ $label }}</option>@endforeach
+            </select></span>
+        <span><label for="pv-g-{{ $id }}">{{ __('pivot.say_group') }}</label>
+            <select id="pv-g-{{ $id }}" class="hc-select" x-on:change="$wire.setGroup($el.value)" data-say="group"
+                    x-effect="const v = $wire.rowFields[0]; const c = v ? v.field + (v.grain ? ':' + v.grain : '') : ''; $nextTick(() => { $el.value = c })">
+                @foreach($sentence['groups'] as $key => $label)<option value="{{ $key }}" @selected($sentence['group'] === (string) $key)>{{ $label }}</option>@endforeach
+            </select></span>
+        <span><label for="pv-c-{{ $id }}">{{ __('pivot.say_compare') }}</label>
+            <select id="pv-c-{{ $id }}" class="hc-select" x-on:change="$wire.setCompare($el.value)" data-say="compare"
+                    x-effect="const v = $wire.columnField; const c = v ? v.field + (v.grain ? ':' + v.grain : '') : ''; $nextTick(() => { $el.value = c })">
+                <option value="">{{ __('pivot.compare_none') }}</option>
+                @foreach($sentence['compares'] as $key => $label)<option value="{{ $key }}" @selected($sentence['compare'] === (string) $key)>{{ $label }}</option>@endforeach
+            </select></span>
+        <button type="button" class="hc-btn hc-btn-ghost hc-sb-more-btn" x-on:click="more = ! more" x-bind:aria-expanded="more ? 'true' : 'false'" aria-expanded="false" aria-controls="pv-more-{{ $id }}" data-more>
+            {{ __('pivot.more') }}@if($sentence['more'] > 0) <span class="hc-sb-count" title="{{ __('pivot.more_set', ['count' => $sentence['more']]) }}">{{ $sentence['more'] }}</span>@endif <span aria-hidden="true" x-text="more ? '▴' : '▾'">▾</span>
+        </button>
+    </div>
+
+    <div class="hc-sb-more" id="pv-more-{{ $id }}" x-show="more" x-cloak>
+        <div class="hc-toolbar hc-pivot-toolbar" role="group" aria-label="{{ __('pivot.view') }}">
+            <x-hc.field :label="__('pivot.sort')" for="pv-sort-{{ $this->getId() }}">
+                <select id="pv-sort-{{ $this->getId() }}" class="hc-select" x-data x-on:change="const [by, dir] = $el.value.split(':'); $wire.setSort(by, dir || 'desc')">
+                    <option value="">{{ __('pivot.sort_default') }}</option>
+                    <option value="listed" @selected($sortBy === 'listed')>{{ __('pivot.sort_listed') }}</option>
+                    @foreach($heads as $m)
+                        @foreach(\App\Services\Reports\ReportTable::DIRECTIONS as $d)
+                            <option value="{{ $m['key'] }}:{{ $d }}" @selected($sortBy === $m['key'] && $sortDir === $d)>{{ $m['label'] }} · {{ __('pivot.dir_'.$d) }}</option>
+                        @endforeach
+                    @endforeach
+                </select>
+            </x-hc.field>
+            <x-hc.field :label="__('pivot.top')" for="pv-top-{{ $this->getId() }}">
+                <select id="pv-top-{{ $this->getId() }}" class="hc-select" x-data x-on:change="$wire.setTop(parseInt($el.value, 10))">
+                    @foreach(\App\Services\Reports\ReportResult::TOPS as $n)<option value="{{ $n }}" @selected($top === $n)>{{ $n === 0 ? __('pivot.top_all') : __('pivot.top_n', ['count' => $n]) }}</option>@endforeach
+                </select>
+            </x-hc.field>
+            <div class="hc-chips" role="group" aria-label="{{ __('pivot.chart') }}">
+                @foreach(\App\Livewire\PivotWorkbench::CHART_TYPES as $kind)
+                    @continue($kind === 'hbar')
+                    <button type="button" class="hc-chip" wire:click="setChartType('{{ $kind }}')" aria-pressed="{{ $drawnAs === $kind ? 'true' : 'false' }}" data-chart-type="{{ $kind }}"><x-hc.icon name="chart" :size="15"/>{{ __('pivot.chart_'.$kind) }}</button>
+                @endforeach
+            </div>
+        </div>
         <aside class="hc-pivot-panel" aria-label="{{ __('pivot.fields') }}">
             <p class="hc-hint">{{ __('pivot.drag_hint') }}</p>
 
@@ -108,7 +155,7 @@
                         @php
                             // The counts first, then the number and money fields (sum, average, median ...), then every other field (recorded / not recorded).
                             $valueItems = [];
-                            foreach ($countTypes as $t) { $valueItems['type:'.$t] = __('report_builder.measure_'.$t); }
+                            foreach ($countTypes as $t) { $valueItems['type:'.$t] = $typeLabel($t); }
                             foreach ($valueFields as $key => $label) { $valueItems['field:'.$key] = __('pivot.value_number', ['field' => $label]); }
                             foreach ($otherFields as $key => $label) { $valueItems['field:'.$key] = __('pivot.value_recorded', ['field' => $label]); }
                         @endphp
@@ -120,10 +167,10 @@
                         @php $name = $valueLabel($v); $choices = $typesOf($v['field']); @endphp
                         <li class="hc-pivot-item is-value" wire:key="pv-val-{{ $i }}-{{ $v['type'] }}-{{ $v['field'] }}" data-key="m{{ $i + 1 }}">
                             <span class="hc-pivot-handle" aria-hidden="true">⋮⋮</span>
-                            <span class="hc-pivot-name">{{ $v['field'] !== null ? ($fieldLabels[$v['field']] ?? $v['field']) : __('report_builder.measure_'.$v['type']) }}</span>
+                            <span class="hc-pivot-name">{{ $v['field'] !== null ? ($fieldLabels[$v['field']] ?? $v['field']) : $typeLabel($v['type']) }}</span>
                             @if(count($choices) > 1)
                                 <select class="hc-select hc-pivot-mini" aria-label="{{ __('pivot.value_type') }}: {{ $name }}" x-data x-on:change="$wire.setValueType({{ $i }}, $el.value)">
-                                    @foreach($choices as $t)<option value="{{ $t }}" @selected($v['type'] === $t)>{{ __('report_builder.measure_'.$t) }}</option>@endforeach
+                                    @foreach($choices as $t)<option value="{{ $t }}" @selected($v['type'] === $t)>{{ $typeLabel($t) }}</option>@endforeach
                                 </select>
                             @endif
                             @if($percentable[$v['type']] ?? false)
@@ -153,135 +200,22 @@
 
             <x-hc.button variant="ghost" size="sm" icon="x" wire:click="resetAnalysis" wire:confirm="{{ __('pivot.reset_confirm') }}">{{ __('pivot.reset') }}</x-hc.button>
         </aside>
-
-        <section class="hc-pivot-main" aria-label="{{ __('pivot.result') }}" wire:loading.class="opacity-60">
-            <div class="hc-toolbar hc-pivot-toolbar" role="group" aria-label="{{ __('pivot.view') }}">
-                <x-hc.field :label="__('pivot.sort')" for="pv-sort-{{ $this->getId() }}">
-                    <select id="pv-sort-{{ $this->getId() }}" class="hc-select" x-data x-on:change="const [by, dir] = $el.value.split(':'); $wire.setSort(by, dir || 'desc')">
-                        <option value="">{{ __('pivot.sort_default') }}</option>
-                        @foreach($heads as $m)
-                            @foreach(\App\Services\Reports\ReportTable::DIRECTIONS as $d)
-                                <option value="{{ $m['key'] }}:{{ $d }}" @selected($sortBy === $m['key'] && $sortDir === $d)>{{ $m['label'] }} · {{ __('pivot.dir_'.$d) }}</option>
-                            @endforeach
-                        @endforeach
-                    </select>
-                </x-hc.field>
-                <x-hc.field :label="__('pivot.top')" for="pv-top-{{ $this->getId() }}">
-                    <select id="pv-top-{{ $this->getId() }}" class="hc-select" x-data x-on:change="$wire.setTop(parseInt($el.value, 10))">
-                        @foreach(\App\Services\Reports\ReportResult::TOPS as $n)<option value="{{ $n }}" @selected($top === $n)>{{ $n === 0 ? __('pivot.top_all') : __('pivot.top_n', ['count' => $n]) }}</option>@endforeach
-                    </select>
-                </x-hc.field>
-                @if($showChart)
-                <div class="hc-chips" role="group" aria-label="{{ __('pivot.chart') }}">
-                    @foreach(\App\Livewire\PivotWorkbench::CHART_TYPES as $kind)
-                        <button type="button" class="hc-chip" wire:click="setChartType('{{ $kind }}')" aria-pressed="{{ $showChart && $chartType === $kind ? 'true' : 'false' }}" data-chart-type="{{ $kind }}"><x-hc.icon name="chart" :size="15"/>{{ __('pivot.chart_'.$kind) }}</button>
-                    @endforeach
-                </div>
-                @endif
-            </div>
-
-            @if($table->isEmpty())
-                <x-hc.empty :title="__('report_builder.no_data')" icon="chart">{{ __('report_builder.no_data_hint') }}</x-hc.empty>
-            @else
-                @if($table->byCurrency())
-                    <x-hc.alert type="info" style="margin-block-end:12px">{{ __('report_builder.currency_note') }}</x-hc.alert>
-                @endif
-                @if($table->hiddenRows > 0)
-                    <p class="hc-hint" role="status">{{ __('pivot.hidden', ['shown' => $top, 'hidden' => $table->hiddenRows]) }}</p>
-                @endif
-                <p class="hc-hint">{{ $drillable ? __('pivot.drill_hint') : __('pivot.drill_off') }}</p>
-
-                @foreach($slices as $i => $pivot)
-                    @php $cur = $pivot['currency']; $groups = $table->hasColumns ? [...$pivot['cols'], ['key' => null, 'label' => __('report_builder.total')]] : [['key' => null, 'label' => '']]; @endphp
-                    <x-hc.card :title="$cur !== null ? __('report_builder.in_currency', ['currency' => $cur]) : null" wire:key="pv-slice-{{ $i }}-{{ $cur }}" class="hc-pivot-slice">
-                        @if($showChart && isset($charts[$i]))
-                            @php $chartHead = collect($heads)->firstWhere('key', $chartMeasure); @endphp
-                            <x-hc.chart :type="$chartType === 'hbar' ? 'bar' : $chartType" data-horizontal="{{ $chartType === 'hbar' ? '1' : '0' }}" :labels="$charts[$i]['labels']" :datasets="$charts[$i]['datasets']" :title="($chartHead['label'] ?? '').($cur !== null ? ' - '.$cur : '')"/>
-                        @endif
-                        <div class="hc-table-wrap">
-                            <table class="hc-table hc-pivot-table" data-smart="off">
-                                <caption class="sr-only">{{ __('pivot.title') }} · {{ $dataset->label() }}{{ $cur !== null ? ' · '.$cur : '' }}</caption>
-                                <thead>
-                                    @if($table->hasColumns)
-                                        <tr>
-                                            @foreach($levels as $level)<th scope="col" rowspan="2">{{ $level }}</th>@endforeach
-                                            @foreach($groups as $g)<th scope="colgroup" colspan="{{ count($heads) }}" class="hc-pivot-group">{{ $g['label'] }}</th>@endforeach
-                                        </tr>
-                                        <tr>
-                                            @foreach($groups as $g)@foreach($heads as $m)<th scope="col" class="num">{{ $m['label'] }}</th>@endforeach @endforeach
-                                        </tr>
-                                    @else
-                                        <tr>
-                                            @foreach($levels as $level)<th scope="col">{{ $level }}</th>@endforeach
-                                            @foreach($heads as $m)<th scope="col" class="num">{{ $m['label'] }}</th>@endforeach
-                                        </tr>
-                                    @endif
-                                </thead>
-                                <tbody>
-                                    @php $previous = []; @endphp
-                                    @foreach($pivot['rows'] as $row)
-                                        <tr wire:key="pv-r-{{ $i }}-{{ md5($row['key']) }}" @class(['hc-pivot-sub' => $row['subtotal']])>
-                                            @if($row['subtotal'])
-                                                @for($l = 0; $l < $row['level'] - 1; $l++)<td aria-hidden="true"></td>@endfor
-                                                <th scope="row" colspan="{{ $levelCount - $row['level'] + 1 }}">{{ __('pivot.subtotal', ['value' => $row['label']]) }}</th>
-                                                @php $previous = []; @endphp
-                                            @else
-                                                @foreach($row['labels'] as $l => $text)
-                                                    @php $same = ($previous[$l] ?? null) === $text && array_slice($previous, 0, $l) === array_slice($row['labels'], 0, $l); @endphp
-                                                    <th scope="row" @class(['hc-pivot-repeat' => $same])>@if($same)<span class="sr-only">{{ $text }}</span>@else{{ $text }}@endif</th>
-                                                @endforeach
-                                                @php $previous = $row['labels']; @endphp
-                                            @endif
-                                            @foreach($groups as $g)
-                                                @php $pairs = $g['key'] === null ? $row['total'] : ($row['cells'][$g['key']] ?? []); @endphp
-                                                @foreach($heads as $m)
-                                                    @php $pair = $pairs[$m['key']] ?? ['value' => null, 'pct' => null]; @endphp
-                                                    <td class="num">
-                                                        @if($pair['value'] !== null && ! $drillable)
-                                                            {{ $format($pair['value'], $m) }}
-                                                            @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
-                                                        @elseif($pair['value'] !== null)
-                                                            <button type="button" class="row-link" wire:click="drill({{ \Illuminate\Support\Js::from((string) $row['key']) }}, {{ $g['key'] === null ? 'null' : \Illuminate\Support\Js::from((string) $g['key']) }}, {{ $cur === null ? 'null' : \Illuminate\Support\Js::from($cur) }})">{{ $format($pair['value'], $m) }}</button>
-                                                            @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
-                                                        @else
-                                                            —
-                                                        @endif
-                                                    </td>
-                                                @endforeach
-                                            @endforeach
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <th scope="row" colspan="{{ $levelCount }}">{{ __('report_builder.total') }}</th>
-                                        @foreach($groups as $g)
-                                            @php $pairs = $g['key'] === null ? $pivot['grand'] : ($pivot['colTotals'][$g['key']] ?? []); @endphp
-                                            @foreach($heads as $m)
-                                                @php $pair = $pairs[$m['key']] ?? ['value' => null, 'pct' => null]; @endphp
-                                                <td class="num"><strong>
-                                                    @if($pair['value'] !== null && ! $drillable)
-                                                        {{ $format($pair['value'], $m) }}
-                                                        @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
-                                                    @elseif($pair['value'] !== null)
-                                                        <button type="button" class="row-link" wire:click="drill(null, {{ $g['key'] === null ? 'null' : \Illuminate\Support\Js::from((string) $g['key']) }}, {{ $cur === null ? 'null' : \Illuminate\Support\Js::from($cur) }})">{{ $format($pair['value'], $m) }}</button>
-                                                        @if($m['percent'] !== null)<small class="hc-pivot-pct">{{ $pct($pair['pct']) }}</small>@endif
-                                                    @else
-                                                        —
-                                                    @endif
-                                                </strong></td>
-                                            @endforeach
-                                        @endforeach
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                        @if($pivot['truncated'])
-                            <p class="hc-hint" role="status" style="margin-block-start:8px">{{ __('pivot.truncated', ['rows' => \App\Services\Reports\ReportQuery::MAX_ROWS, 'cols' => $maxCols]) }}</p>
-                        @endif
-                    </x-hc.card>
-                @endforeach
-            @endif
-        </section>
     </div>
+
+    <section class="hc-pivot-main" aria-label="{{ __('pivot.result') }}" wire:loading.class="opacity-60">
+        @if($table->isEmpty())
+            <x-hc.empty :title="__('report_builder.no_data')" icon="chart">{{ __('report_builder.no_data_hint') }}</x-hc.empty>
+        @else
+            @if($table->byCurrency())
+                <x-hc.alert type="info" style="margin-block-end:12px">{{ __('report_builder.currency_note') }}</x-hc.alert>
+            @endif
+            @if($table->hiddenRows > 0)
+                <p class="hc-hint" role="status">{{ __('pivot.hidden', ['shown' => $top, 'hidden' => $table->hiddenRows]) }}</p>
+            @endif
+            @foreach($slices as $index => $pivot)
+                @include('livewire.partials.stat-table')
+            @endforeach
+            <p class="hc-sb-hint">{{ $hint }}</p>
+        @endif
+    </section>
 </div>

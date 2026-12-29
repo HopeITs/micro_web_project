@@ -49,7 +49,8 @@ document.addEventListener('alpine:init', () => {
 // releases the instance, observers and listeners when the figure leaves the page, so nothing leaks across updates or navigation.
 // Optional attributes on the figure (statistics page): data-height (pixels, as the drawing area is outside Livewire's updates),
 // data-horizontal="1" (bars lie down, for long labels), data-other="series"|"slice" (the last series or slice is "others": grey),
-// data-keys (JSON, one per label; a press on a mark then sends "hc-chart-pick" with the key, "" = nothing to pick).
+// data-keys (JSON, one per label; a press on a mark then sends "hc-chart-pick" with the key, "" = nothing to pick);
+// data-pick="mark": only the mark itself answers, and the event also names its series (compared charts, PivotWorkbench).
 document.addEventListener('alpine:init', () => {
     let loading = null;
     const loadChart = () => (loading ??= import('chart.js/auto').then((module) => module.default ?? module.Chart));
@@ -299,14 +300,15 @@ document.addEventListener('alpine:init', () => {
             };
             if (pickable) {
                 // The whole column or row answers the pointer, not only the painted bar.
-                if (!pie) options.interaction = { mode: 'index', axis: horizontal ? 'y' : 'x', intersect: false };
+                if (figure.dataset.pick === 'mark') { if (!pie) options.interaction = { mode: 'nearest', intersect: true }; }
+                else if (!pie) options.interaction = { mode: 'index', axis: horizontal ? 'y' : 'x', intersect: false };
                 options.onHover = (event, elements) => { if (event.native?.target) event.native.target.style.cursor = elements.length ? 'pointer' : 'default'; };
                 options.onClick = (_, elements) => {
                     if (!elements.length) return;
                     let keys = [];
                     try { keys = JSON.parse(figure.dataset.keys || '[]'); } catch (_error) { return; }
                     const key = String(keys[elements[0].index] ?? '');
-                    if (key !== '') figure.dispatchEvent(new CustomEvent('hc-chart-pick', { bubbles: true, detail: { key } }));
+                    if (key !== '') figure.dispatchEvent(new CustomEvent('hc-chart-pick', { bubbles: true, detail: { key, series: elements[0].datasetIndex } }));
                 };
             }
 

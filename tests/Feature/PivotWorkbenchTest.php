@@ -90,22 +90,23 @@ class PivotWorkbenchTest extends TestCase
     public function test_a_table_without_a_column_field_still_shows_its_numbers(): void
     {
         $this->role('role.administrator');
-        // the first look has rows and values only: every value and the total are drawn as clickable numbers
-        Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])
+        // X17: rows and values only: every value and the total are links (this page's address with the cell; go = the value, k = the currency)
+        Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])->call('addValue', 'sum', 'amount')
             ->assertSet('columnField', null)
-            ->assertSeeHtml('wire:click="drill(null, null,');
+            ->assertSeeHtml('data-stat-table')->assertSeeHtml('&amp;go=m1&amp;k=%3DSYP');
     }
 
     public function test_a_number_opens_the_loans_or_instalments_list_of_its_own_section(): void
     {
         $this->role('role.administrator');
         $city = (string) DB::table('cities')->where('code', 'ALP')->value('id');
-        foreach (['search_loans' => 'finance.loans', 'installments' => 'finance.payments'] as $source => $route) {
+        foreach (['search_loans', 'installments'] as $source) {
             $component = Livewire::test(PivotWorkbench::class, ['datasets' => [$source]]);
             $component->call('drill', $city, null, 'SYP');
             $url = urldecode((string) ($component->effects['redirect'] ?? ''));
-            $this->assertStringContainsString(route($route, ['locale' => app()->getLocale()]), $url);
-            $this->assertStringContainsString('cities[0]='.$city, $url);
+            // X17: the records list of the source, in the finance section (it can hold every condition, so the count is the number's)
+            $this->assertStringContainsString(route('explore.index', ['locale' => app()->getLocale(), 'ds' => $source, 's' => 'finance']), $url);
+            $this->assertStringContainsString('f[city][values][0]='.$city, $url);
             $this->assertStringContainsString('f[currency][values][0]=SYP', $url);
             $this->get($url)->assertOk();
         }
@@ -117,9 +118,10 @@ class PivotWorkbenchTest extends TestCase
         $admin = $this->role('role.administrator');
         $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans', 'installments']])
             ->assertSet('source', 'search_loans')
+            ->call('addValue', 'sum', 'amount')
             ->call('addField', 'columns', 'state')
             ->call('addField', 'rows', 'loan_date');
-        // The first look: by city, the count and the first amount; then the state as columns and the loan year under the city.
+        // By city, the count and the amount; then the state as columns and the loan year under the city.
         $this->assertSame(['city', 'loan_date'], array_column($component->get('rowFields'), 'field'));
         $this->assertSame([['type' => 'count', 'field' => null, 'percent' => null], ['type' => 'sum', 'field' => 'amount', 'percent' => null]], $component->get('values'));
 
@@ -129,6 +131,7 @@ class PivotWorkbenchTest extends TestCase
         ]));
         $shown = $component->viewData('slices');
         $this->assertCount(count($engine->slices), $shown);
+        $engine = $engine->sorted('m1', 'desc', 0, [2]); // X17: largest first, the years in their order
         foreach (array_keys($engine->slices) as $i) {
             $expected = $engine->pivot($i);
             $this->assertSame($expected['grand'], $shown[$i]['grand']);
@@ -155,13 +158,13 @@ class PivotWorkbenchTest extends TestCase
         $this->assertEqualsWithDelta($sums['SYP'], $syp['grand']['m2']['value'], 0.001);
 
         $this->get('/ar/analyze')->assertOk()->assertSee(__('pivot.title'))->assertSee(__('pivot.rows'));
-        $this->get('/en/analyze')->assertOk()->assertSee('Analyze');
+        $this->get('/en/analyze')->assertOk()->assertSee('More options');
     }
 
     public function test_a_city_without_permission_is_never_included_even_when_asked_for(): void
     {
         $this->accountWith('pivot.dam', 'DAM', ['projects.view', 'applications.view', 'finance.view']);
-        $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])
+        $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])->call('addValue', 'sum', 'amount')
             ->set('cities', [$this->city('ALP'), $this->city('DAM')]);
         $this->assertSame([$this->city('DAM')], $component->get('cities'));
         $this->assertSame([$this->city('DAM')], $component->viewData('table')->cities);
@@ -199,7 +202,7 @@ class PivotWorkbenchTest extends TestCase
             $component->call('addField', 'rows', $key)->assertSet('error', __('pivot.field_refused'))->assertSet('rowFields', $before);
         }
         $component->call('addValue', 'sum', 'beneficiary')->assertSet('error', __('pivot.field_refused'));
-        $this->assertCount(2, $component->get('values'));
+        $this->assertCount(1, $component->get('values'));
 
         // State sent straight from the browser is checked again before any query.
         $component->set('rowFields', [['field' => 'mobile', 'grain' => null], ['field' => 'city', 'grain' => 'month']])
@@ -216,7 +219,7 @@ class PivotWorkbenchTest extends TestCase
     {
         $this->usdLoan('DAM', 777);
         $admin = $this->role('role.administrator');
-        $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])->call('exportPivot', 'csv');
+        $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])->call('addValue', 'sum', 'amount')->call('exportPivot', 'csv');
         $url = $component->effects['redirect'] ?? null;
         $this->assertIsString($url);
         $this->assertMatchesRegularExpression('#/reports/export/[A-Za-z0-9]{40}$#', $url);

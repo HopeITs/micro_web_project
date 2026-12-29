@@ -510,6 +510,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/plan.css';
 @import './modules/reports.css';
 @import './modules/pivot.css';
+@import './modules/stat-table.css';
 @import './modules/strength.css';
 @import './modules/motion.css';
 @import './modules/restored-items.css';

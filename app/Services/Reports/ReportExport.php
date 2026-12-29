@@ -58,7 +58,8 @@ final class ReportExport
             $cities = is_array($payload['cities'] ?? null) && $payload['cities'] !== [] ? array_values(array_filter($payload['cities'], 'is_int')) : null;
             $sort = is_array($payload['sort'] ?? null) ? $payload['sort'] : [];
             $table = $this->query->table($account, $dataset, $spec, [$dataset->exportCapability()], (string) ($payload['search'] ?? ''), $cities)
-                ->sorted(is_string($sort['by'] ?? null) ? $sort['by'] : null, (string) ($sort['dir'] ?? 'desc'), in_array($sort['top'] ?? 0, ReportResult::TOPS, true) ? $sort['top'] : 0);
+                ->sorted(is_string($sort['by'] ?? null) ? $sort['by'] : null, (string) ($sort['dir'] ?? 'desc'), in_array($sort['top'] ?? 0, ReportResult::TOPS, true) ? $sort['top'] : 0,
+                    is_array($sort['natural'] ?? null) ? $sort['natural'] : []);
             [$headings, $rows, $numeric] = $this->tableSheet($table);
         } else {
             $result = $this->query->run($account, $dataset, $spec, [$dataset->exportCapability()], (string) ($payload['search'] ?? ''));

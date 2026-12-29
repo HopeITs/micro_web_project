@@ -12,7 +12,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAuditTrail;
 use App\Services\Ask\AskService;
 use App\Services\Reports\Builder\ReportItemEditor;
-use App\Services\Reports\ReportDrill;
+use App\Services\Reports\CellConditions;
 use App\Services\Reports\ReportExport;
 use App\Services\Reports\ReportQuery;
 use App\Services\Reports\ReportResult;
@@ -34,6 +34,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -53,7 +54,11 @@ use Throwable;
  * contact number) and the whole spec through ReportSpec::validate() before any query; the cities are always the account's own where it
  * holds every view capability of the source (ReportQuery::cityIds), a chosen city only narrows them; the export needs the source's export
  * capability per city (ReportExport); the search words and name / national number filters stay in the component, never in an address.
- * Its filters are not in the address either, so the host page keeps its own.
+ *
+ * X17.2.5: the page is one sentence («احسب ... حسب ... وقارن بين ...»: the first value, the first row field and the column) over one table
+ * whose rows hold the bars and the numbers, largest first; the four boxes and everything else sit behind «خيارات أخرى». Every number and
+ * bar is a link to its own list (cellUrl(), the conditions of App\Services\Reports\CellConditions). The page's address always holds what it
+ * shows (address()): keys, ids, numbers and dates; the words a person typed stay in the session under a token.
  */
 class PivotWorkbench extends Component
 {
@@ -89,7 +94,7 @@ class PivotWorkbench extends Component
     /** @var list<array{type: string, field: ?string, percent: ?string}> */
     public array $values = [];
 
-    /** The measure key ("m1"...) the rows are ordered by; '' = the list's own order. */
+    /** The measure key ("m1"...) the rows are ordered by; '' = the first value, largest first (years, months and ranges in their own order); 'listed' = the list's own order. */
     public string $sortBy = '';
 
     public string $sortDir = 'desc';
@@ -98,10 +103,22 @@ class PivotWorkbench extends Component
 
     public bool $showChart = false;
 
-    /** W1: how the chart draws: bars, lying bars, a pie or a line. */
+    /** W1, X17: how the chart draws: the bars inside the table's rows ('bar'; 'hbar' in older analyses), or besides them columns, a pie or a line. */
     public string $chartType = 'bar';
 
-    public const CHART_TYPES = ['bar', 'hbar', 'pie', 'line'];
+    public const CHART_TYPES = ['bar', 'column', 'pie', 'line', 'hbar'];
+
+    /** Rows and compared series the bars show at most (the table under them holds the rest). */
+    public const CHART_ROWS = 30;
+
+    public const CHART_SERIES = 8;
+
+    /** Longer addresses keep their state in the session. */
+    public const MAX_ADDRESS = 2000;
+
+    /** The address that opens exactly this (the page writes it in the browser's bar). */
+    #[Locked]
+    public string $address = '';
 
     /** Search box words (can hold a name): component state only. */
     public string $search = '';
@@ -277,11 +294,13 @@ class PivotWorkbench extends Component
     {
         $query = request()->query();
         $viewId = is_numeric($query['view'] ?? null) ? (int) $query['view'] : 0;
-        if ($viewId > 0 && $this->openSavedView($viewId)) {
-            return;
-        }
-        if (! $this->takeIncoming($query)) {
+        if (! ($viewId > 0 && $this->openSavedView($viewId)) && ! $this->takeIncoming($query)) {
             $this->applyDefaultView();
+        }
+        // X17: a number's link is this page's own address with the cell added; a lost session state would open another list, so it stays here.
+        if (is_string($query['go'] ?? null) && $this->error !== __('pivot.expired')) {
+            $key = fn (string $name) => is_string($query[$name] ?? null) && str_starts_with($query[$name], '=') ? substr($query[$name], 1) : null;
+            $this->drill($key('r'), $key('c'), $key('k'), $query['go']);
         }
     }
 
@@ -313,8 +332,10 @@ class PivotWorkbench extends Component
         $asked = false;
         $incoming = null;
         $token = $query['h'] ?? '';
+        $lost = false;
         if (is_string($token) && preg_match('/\A[A-Za-z0-9]{16}\z/', $token) === 1) {
             $state = session(ExplorePage::HANDOFF_KEY, [])[$token] ?? null;
+            $lost = ! is_array($state);
             if (is_array($state) && ($state['source'] ?? null) === $this->source) {
                 if (is_array($state['pivot'] ?? null)) {
                     $this->restoreViewExtra($state['pivot']);
@@ -323,6 +344,7 @@ class PivotWorkbench extends Component
                 $this->search = mb_substr((string) ($state['search'] ?? ''), 0, 1000);
                 $this->textFilters = $this->sanitizeFilters(is_array($state['textFilters'] ?? null) ? $state['textFilters'] : [], true);
                 $incoming = $state['conditions'] ?? null;
+                $this->filters = $this->sanitizeFilters(is_array($state['filters'] ?? null) ? $state['filters'] : [], false);
                 $asked = true;
             }
         }
@@ -330,6 +352,9 @@ class PivotWorkbench extends Component
         if ($preset !== null) {
             $this->useLayout($preset['rows'], $preset['rowGrain'], $preset['columns'], $preset['columnGrain'], $preset['measure'], $preset['measureField'], $preset['view'] === 'chart', $preset['chart']);
             $this->putChecked($preset['filters']);
+            $asked = true;
+        } elseif (is_array($layout = $this->fromAddress($query['layout'] ?? null))) {
+            $this->restoreViewExtra($layout);
             $asked = true;
         } elseif (is_string($query['rows'] ?? null) && $query['rows'] !== '') {
             // An old address of the quick summary (or a pivot of the records): its one row, column and measure.
@@ -350,12 +375,78 @@ class PivotWorkbench extends Component
             $asked = $asked || $this->cities !== [];
         }
         $this->cityFilterToCities();
+        if (is_array($where = $this->fromAddress($query['where'] ?? null))) {
+            $incoming = ReportItemEditor::treeDraft($where);
+        }
         if ($incoming !== null) {
             $this->conditions = $this->cleanConditions($incoming); // the records' own, over the ones the analysis held before
         }
         $this->settle();
+        if ($lost) {
+            $this->error = __('pivot.expired');
+        }
 
         return $asked;
+    }
+
+    /** JSON of the address (layout, where); anything that is not a small object is nothing. */
+    private function fromAddress(mixed $json): ?array
+    {
+        $data = is_string($json) && strlen($json) <= ReportSpec::MAX_JSON ? json_decode($json, true, 12) : null;
+
+        return is_array($data) && $data !== [] ? $data : null;
+    }
+
+    /**
+     * X17: the address that opens what is shown: the open saved view, or the source, the row field, the comparison and the measure (as the old
+     * summary addresses), the filters, the cities, and as JSON the parts those cannot say ("layout": more fields and values, ranges,
+     * order, chart; "where": the AND / OR conditions). The typed words (search, name filters, names of groups) and what would make the
+     * address too long go through the session token.
+     */
+    private function address(bool $unchangedView): string
+    {
+        $base = ['locale' => app()->getLocale(), 'ds' => $this->source];
+        if ($this->activeViewId !== null && $unchangedView && $this->search === '' && $this->cities === []) {
+            return route('analyze', $base + ['view' => $this->activeViewId]);
+        }
+        $row = $this->rowFields[0];
+        $value = $this->values[0];
+        $plain = fn (?array $dim) => $dim === null || array_diff(array_keys($dim), ['field', 'grain']) === [];
+        $simple = count($this->rowFields) === 1 && $plain($row) && $plain($this->columnField) && count($this->values) === 1 && $value['percent'] === null
+            && $this->sortBy === '' && $this->top === 0;
+        $layout = array_diff_key($this->savedViewExtra(), ['where' => 1]);
+        $named = array_filter([...$this->rowFields, $this->columnField], fn (?array $dim) => isset($dim['groups'])) !== [];
+        $filters = array_map(fn (array $f) => [...$f, 'values' => array_map('strval', $f['values'])], $this->sanitizeFilters($this->filters, false));
+        $where = $this->whereTree();
+        $query = array_filter([
+            ...($simple ? ['rows' => $row['field'], 'rg' => $row['grain'], 'pc' => $this->columnField['field'] ?? null, 'cg' => $this->columnField['grain'] ?? null,
+                'm' => $value['type'], 'mf' => $value['field'], 'v' => $this->showChart ? 'chart' : null, 'chart' => $this->showChart ? $this->chartType : null]
+                : ($named ? [] : ['layout' => json_encode($layout, JSON_UNESCAPED_UNICODE)])),
+            'f' => $filters, 'cities' => array_map('strval', $this->cities),
+            'where' => $where === null ? null : json_encode($where, JSON_UNESCAPED_UNICODE),
+        ], fn ($v) => $v !== null && $v !== [] && $v !== '');
+        $text = $this->sanitizeFilters($this->textFilters, true);
+        $kept = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $text, ...($named ? ['pivot' => $layout] : [])];
+        $address = route('analyze', $base + $query);
+        if (strlen($address) > self::MAX_ADDRESS) {
+            return route('analyze', $base + ['h' => $this->keep([...$kept, 'pivot' => $layout, 'filters' => $filters, 'conditions' => ReportItemEditor::treeDraft($where)]),
+                ...array_intersect_key($query, ['cities' => 1])]);
+        }
+
+        return $kept['search'] === '' && $text === [] && ! $named ? $address : route('analyze', $base + $query + ['h' => $this->keep($kept)]);
+    }
+
+    /** Keeps a state in the session for an address; the same state keeps its token, so drawing the page again adds nothing. */
+    private function keep(array $state): string
+    {
+        $token = substr(hash('sha256', (string) json_encode($state)), 0, 16);
+        $kept = session(ExplorePage::HANDOFF_KEY, []);
+        $kept = is_array($kept) ? $kept : [];
+        unset($kept[$token]);
+        $kept[$token] = $state;
+        session([ExplorePage::HANDOFF_KEY => array_slice($kept, -ExplorePage::HANDOFF_KEEP, null, true)]);
+
+        return $token;
     }
 
     /** One row, column and measure (a ready view, an old summary address or a question) as the panel's rows, column and values. */
@@ -370,7 +461,7 @@ class PivotWorkbench extends Component
             'columns' => $columns === '' ? null : array_filter(['field' => $columns, 'grain' => $columnGrain === '' ? null : $columnGrain]),
             'measures' => [['key' => 'm1', ...$value]],
             'analyze' => ['chart' => $chart, 'chart_type' => match ($chartKind) {
-                'pie', 'doughnut' => 'pie', 'line' => 'line', default => 'bar'
+                'pie', 'doughnut' => 'pie', 'line' => 'line', 'column' => 'column', default => 'bar'
             }],
         ], fn ($v) => $v !== null));
         if ($this->error === __('pivot.invalid')) {
@@ -480,29 +571,56 @@ class PivotWorkbench extends Component
     public function toRecords(): void
     {
         $this->settle();
-        $this->redirect($this->recordsUrl($this->sanitizeFilters($this->filters, false)));
+        $this->redirect($this->recordsUrl($this->allFilters(), $this->whereTree(), $this->conditions));
+    }
+
+    /** @return array<string, array{op: string, values: list<mixed>}> every filter in force by field: the bar's, the name filters and the chosen cities as `city` */
+    private function allFilters(): array
+    {
+        $filters = [...$this->sanitizeFilters($this->filters, false), ...$this->sanitizeFilters($this->textFilters, true)];
+        if ($this->cities !== [] && isset($this->dataset()->filterable()['city'])) {
+            $filters['city'] = ['op' => 'in', 'values' => array_map('strval', $this->cities)];
+        }
+
+        return $filters;
     }
 
     /**
-     * The records list with these filters (plus the chosen cities as its `city` filter); the search words, the name filters and this
-     * analysis (rows, columns, values: keys only) travel through the session token, so «جدول» brings the same analysis back.
+     * The records list with these filters and conditions; the search words, the name filters, the conditions and this analysis (rows,
+     * columns, values: keys only) travel through the session token, so the switch brings the same analysis back.
+     *
+     * @param  array|null  $draft  the conditions as the panel edits them (null: made from $where)
      */
-    private function recordsUrl(array $filters): string
+    private function recordsUrl(array $filters, ?array $where, ?array $draft = null): string
     {
         $dataset = $this->dataset();
-        if ($this->cities !== [] && isset($dataset->filterable()['city'])) {
-            $filters['city'] = ['op' => 'in', 'values' => array_map('strval', $this->cities)];
-        }
+        $private = fn (string $key) => $dataset->field($key)?->type === 'text' || $dataset->field($key)?->sensitive;
+        $text = array_filter($filters, $private, ARRAY_FILTER_USE_KEY);
         // An open range ("from 2026") holds a null end, which an address would drop (and the filter with it).
-        $filters = array_map(fn (array $f) => [...$f, 'values' => array_map('strval', $f['values'])], $filters);
-        $token = Str::random(16);
-        $kept = session(ExplorePage::HANDOFF_KEY, []);
-        $kept = is_array($kept) ? $kept : [];
-        $kept[$token] = ['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $this->sanitizeFilters($this->textFilters, true),
-            'pivot' => $this->savedViewExtra(), 'conditions' => $this->conditions];
-        session([ExplorePage::HANDOFF_KEY => array_slice($kept, -ExplorePage::HANDOFF_KEEP, null, true)]);
+        $filters = array_map(fn (array $f) => [...$f, 'values' => array_map('strval', $f['values'])], array_diff_key($filters, $text));
+        // A grouping in the address says "something was asked", so the list's default view does not replace these conditions.
+        $groupable = $dataset->groupable();
+        $asked = isset($groupable[$this->rowFields[0]['field'] ?? '']) ? $this->rowFields[0]['field'] : (string) array_key_first($groupable);
+        $url = fn (array $filters, ?array $draft) => route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => $this->source,
+            's' => Sections::sectionForSource($this->source), 'rows' => $asked, 'f' => $filters,
+            'h' => $this->keep(['source' => $this->source, 'search' => trim($this->search), 'textFilters' => $text, 'pivot' => $this->savedViewExtra(), 'conditions' => $draft])], fn ($v) => $v !== [] && $v !== ''));
+        $draft ??= ReportItemEditor::treeDraft($where);
+        $address = $url($filters, $draft);
+        if (strlen($address) > self::MAX_ADDRESS) {
+            // Too long: the filters go to the conditions, which travel through the session.
+            $long = array_intersect_key($filters, array_flip($this->treeFields()));
+            $cell = array_map(fn (string $key) => ['any' => [CellConditions::item($key, $long[$key]['op'], $long[$key]['values'])]], array_keys($long));
+            $merged = CellConditions::merge($dataset, array_diff_key($filters, $long), $where, $cell, $this->treeFields());
+            $address = $merged === null ? $address : $url($merged['filters'], ReportItemEditor::treeDraft($merged['where']));
+        }
 
-        return route('explore.index', array_filter(['locale' => app()->getLocale(), 'ds' => $this->source, 's' => Sections::sectionForSource($this->source), 'f' => $filters, 'h' => $token], fn ($v) => $v !== []));
+        return $address;
+    }
+
+    /** @return list<string> the fields the AND / OR conditions may test */
+    private function treeFields(): array
+    {
+        return array_keys($this->conditionFields());
     }
 
     /**
@@ -688,7 +806,7 @@ class PivotWorkbench extends Component
         return $out;
     }
 
-    /** A first look that is not empty: by city (several cities) or by status, the count, and the first amount when there is money. */
+    /** A first look that is not empty: the count by city (several cities) or by status. */
     private function defaults(): void
     {
         $dims = $this->dimensions();
@@ -704,12 +822,6 @@ class PivotWorkbench extends Component
         $this->rowFields = $row === null ? [] : [$this->newDimension($row, $dims[$row])];
         $this->columnField = null;
         $this->values = [['type' => 'count', 'field' => null, 'percent' => null]];
-        foreach ($this->valueFields() as $key => $label) {
-            if ($this->dataset()->field($key)?->type === 'money') {
-                $this->values[] = ['type' => 'sum', 'field' => $key, 'percent' => null];
-                break;
-            }
-        }
         $this->sortBy = '';
         $this->sortDir = 'desc';
         $this->top = 0;
@@ -778,7 +890,7 @@ class PivotWorkbench extends Component
                 $this->columnField = $column;
             }
         }
-        if (! in_array($this->sortBy, array_keys($this->measureKeys()), true)) {
+        if (! in_array($this->sortBy, ['listed', ...array_keys($this->measureKeys())], true)) {
             $this->sortBy = '';
         }
         $this->sortDir = in_array($this->sortDir, ReportTable::DIRECTIONS, true) ? $this->sortDir : 'desc';
@@ -1187,7 +1299,138 @@ class PivotWorkbench extends Component
         }
     }
 
+    // ---------------------------------------------------------------- X17: the sentence
+
+    /** «احسب»: the first value ("count", "sum:amount"); further values chosen under «خيارات أخرى» stay. */
+    public function setMeasure(string $choice): void
+    {
+        $this->settle();
+        $this->error = null;
+        [$type, $field] = [...explode(':', $choice, 2), null];
+        if (! in_array($type, $this->typesFor($field), true)) {
+            $this->error = __('pivot.field_refused');
+
+            return;
+        }
+        $this->values[0] = ['type' => $type, 'field' => $field, 'percent' => null];
+        $this->settle();
+    }
+
+    /** «حسب»: the first row field ("city", "request_date:month"); the compared field chosen here changes places with it. */
+    public function setGroup(string $choice): void
+    {
+        $this->settle();
+        [$key, $dim] = $this->chosenDimension($choice);
+        if ($dim === null) {
+            return;
+        }
+        $old = $this->rowFields[0];
+        if (($this->columnField['field'] ?? null) === $key) {
+            $this->columnField = $old;
+        }
+        $this->rowFields = [$dim, ...array_values(array_filter(array_slice($this->rowFields, 1), fn (array $r) => $r['field'] !== $key))];
+        $this->settle();
+    }
+
+    /** «وقارن بين»: the column field ('' = nothing). */
+    public function setCompare(string $choice = ''): void
+    {
+        $this->settle();
+        [$key, $dim] = $choice === '' ? ['', null] : $this->chosenDimension($choice);
+        if ($choice !== '' && ($dim === null || $key === $this->rowFields[0]['field'])) {
+            return;
+        }
+        $this->rowFields = array_values(array_filter($this->rowFields, fn (array $r) => $r['field'] !== $key));
+        $this->columnField = $dim;
+        $this->settle();
+    }
+
+    /** @return array{0: string, 1: ?array} a field of the sentence's menus: as it is used now (its groups and ranges stay), else new */
+    private function chosenDimension(string $choice): array
+    {
+        $this->error = null;
+        [$key, $grain] = [...explode(':', $choice, 2), null];
+        $dims = $this->dimensions();
+        if (! isset($dims[$key])) {
+            $this->error = __('pivot.field_refused');
+
+            return [$key, null];
+        }
+        $dim = array_column([...$this->rowFields, ...($this->columnField === null ? [] : [$this->columnField])], null, 'field')[$key] ?? $this->newDimension($key, $dims[$key]);
+        if ($grain !== null) {
+            $dim['grain'] = $grain;
+        }
+
+        return [$key, $dim];
+    }
+
+    /** What one row of the source is called in a count («عدد المشاريع»). */
+    private function countLabel(): string
+    {
+        $key = 'pivot.count.'.$this->source;
+
+        return Lang::has($key) ? __($key) : __('pivot.count_any');
+    }
+
+    /**
+     * The three menus of the sentence: value => label, each with what is chosen now (which is always in its menu).
+     *
+     * @return array{measure: string, measures: array<string, string>, group: string, groups: array<string, string>, compare: string, compares: array<string, string>, more: int}
+     */
+    private function sentence(array $dims): array
+    {
+        $id = fn (?array $d) => $d === null ? '' : $d['field'].($d['grain'] !== null ? ':'.$d['grain'] : '');
+        $fields = [];
+        foreach ($dims as $key => $d) {
+            foreach ($d['date'] ? Dataset::GRAINS : [null] as $grain) {
+                $fields[$key.($grain === null ? '' : ':'.$grain)] = $d['label'].($grain === null ? '' : ' ('.__('report_builder.grain_'.$grain).')');
+            }
+        }
+        $name = fn (string $type, ?string $field) => $type === 'count' ? $this->countLabel()
+            : __('report_builder.measure_'.$type).($field === null ? '' : ': '.($this->countableFields()[$field] ?? $field));
+        $first = $this->values[0];
+        $chosen = $first['type'].($first['field'] === null ? '' : ':'.$first['field']);
+        $measures = [];
+        foreach (array_diff($this->countTypes(), ['distinct']) as $type) {
+            $measures[$type] = $name($type, null);
+        }
+        foreach (array_keys($this->valueFields()) as $field) {
+            foreach (['sum', 'avg'] as $type) {
+                $measures[$type.':'.$field] = $name($type, $field);
+            }
+        }
+        $measures[$chosen] ??= $name($first['type'], $first['field']);
+        $group = $this->rowFields[0];
+        $options = fn (array $d) => (isset($d['groups']) ? 1 : 0) + (($d['empty'] ?? null) === 'exclude' ? 1 : 0);
+
+        return ['measure' => $chosen, 'measures' => $measures, 'group' => $id($group), 'groups' => $fields, 'compare' => $id($this->columnField),
+            'compares' => array_filter($fields, fn (string $key) => explode(':', $key)[0] !== $group['field'], ARRAY_FILTER_USE_KEY),
+            // How much is set under «خيارات أخرى», shown beside it while it is folded.
+            'more' => count($this->rowFields) - 1 + count($this->values) - 1 + count(array_filter(array_column($this->values, 'percent')))
+                + ($this->sortBy !== '' ? 1 : 0) + ($this->top > 0 ? 1 : 0) + ($this->showChart && ! in_array($this->chartType, ['bar', 'hbar'], true) ? 1 : 0)
+                + count($this->conditions['groups']) + array_sum(array_map($options, [...$this->rowFields, ...($this->columnField === null ? [] : [$this->columnField])]))];
+    }
+
     // ---------------------------------------------------------------- the numbers
+
+    /** @return array{0: ?string, 1: string, 2: list<int>} the measure the rows are ordered by, its direction and the row levels that keep their own order */
+    private function order(): array
+    {
+        if ($this->sortBy !== '') {
+            return [$this->sortBy === 'listed' ? null : $this->sortBy, $this->sortDir, []];
+        }
+        $natural = array_keys(array_filter($this->rowFields, fn (array $d) => $d['grain'] !== null || isset($d['bands'])));
+
+        return ['m1', 'desc', array_map(fn (int $i) => $i + 1, $natural)];
+    }
+
+    /** @return array{0: ?string, 1: string, 2: int, 3: list<int>} the arguments of ReportTable::sorted() */
+    private function sortArguments(): array
+    {
+        [$by, $dir, $natural] = $this->order();
+
+        return [$by, $dir, $this->top, $natural];
+    }
 
     private function table(?ReportSpec $spec = null, array $extraCapabilities = []): ReportTable
     {
@@ -1195,94 +1438,85 @@ class PivotWorkbench extends Component
         $chosen = array_values(array_intersect(app(ReportQuery::class)->cityIds($this->account(), $this->dataset()), $this->cities));
 
         return app(ReportQuery::class)->table($this->account(), $this->dataset(), $spec, $extraCapabilities, $this->search, $chosen === [] ? null : $chosen)
-            ->sorted($this->sortBy === '' ? null : $this->sortBy, $this->sortDir, $this->top);
+            ->sorted(...$this->sortArguments());
     }
 
-    /**
-     * A number of the table: the data page lists its records, with this analysis's filters and the number's row values, column value and
-     * currency (keys and ids in the address; the search words and name filters through the session, as the data page's own handoff).
-     */
-    public function drill(?string $row = null, ?string $col = null, ?string $currency = null): void
+    /** A number of the table: its own list. $row / $col are group keys ('' = not recorded, null = every row / column), $measure the value's key. */
+    public function drill(?string $row = null, ?string $col = null, ?string $currency = null, string $measure = 'm1'): void
     {
         $this->settle();
-        if (! $this->drillable()) {
-            return;
+        $cell = $this->cell($row, $col, $currency, $measure, $this->cellBase());
+        if ($cell !== null) {
+            $this->redirect($this->recordsUrl($cell['filters'], $cell['where']));
         }
-        $dataset = $this->dataset();
-        $add = [];
-        $constraint = function (array $dim, string $key) use ($dataset): array {
-            if (preg_match('/\A#g:(\d+)\z/', $key, $m) === 1) {
-                $group = $dim['groups'][(int) $m[1]] ?? throw new \InvalidArgumentException('unknown group');
+    }
 
-                return ['op' => 'in', 'values' => array_map('strval', $group['values'])];
-            }
-
-            return ReportDrill::constraint($dataset, $dim['field'], $dim['grain'], $key);
-        };
-        try {
-            if ($row !== null) {
-                $parts = explode(ReportTable::SEPARATOR, $row);
-                if (count($parts) > count($this->rowFields)) {
-                    return;
-                }
-                foreach ($parts as $i => $part) {
-                    $add[$this->rowFields[$i]['field']] = $constraint($this->rowFields[$i], $part);
-                }
-            }
-            if ($col !== null && $this->columnField !== null) {
-                $add[$this->columnField['field']] = $constraint($this->columnField, $col);
-            }
-        } catch (Throwable) {
-            return; // a malformed date key from a tampered request
-        }
-        if ($currency !== null && $dataset->currencyField() !== null) {
-            $add[$dataset->currencyField()] = ['op' => 'in', 'values' => [$currency]];
-        }
-        $filters = $this->sanitizeFilters($this->filters, false);
-        if ($this->cities !== [] && isset($dataset->filterable()['city'])) {
-            $filters['city'] = ['op' => 'in', 'values' => array_map('strval', $this->cities)];
-        }
-        foreach ($add as $key => $filter) {
-            $field = $dataset->field($key);
-            if ($field === null || $field->type === 'text' || $field->sensitive
-                || QuerySpec::filterErrors($dataset, ['field' => $key, 'op' => $filter['op'], 'values' => $filter['values']]) !== []) {
-                return;
-            }
-            $filters[$key] = ['op' => $filter['op'], 'values' => array_map('strval', $filter['values'])];
-        }
-        // Loans and instalments stay in their own section: the cell's rows open in its list (the city menu is that list's own setting).
-        // Typed search words travel only through the data page's session handoff, so with words the data page lists the rows.
-        $list = ['search_loans' => ['finance.loans', []], 'installments' => ['finance.payments', ['view' => 'all']]][$this->source] ?? null;
-        if ($list !== null && trim($this->search) === '' && $this->sanitizeFilters($this->textFilters, true) === []
-            && ($filters['city']['op'] ?? 'in') === 'in') {
-            $cities = array_map('intval', $filters['city']['values'] ?? []);
-            unset($filters['city']);
-            $this->redirect(route($list[0], array_filter(['locale' => app()->getLocale()] + $list[1] + ['cities' => $cities, 'f' => $filters], fn ($v) => $v !== [])));
-
-            return;
-        }
-        $cities = $this->cities;
-        if (isset($filters['city'])) {
-            $this->cities = []; // the cell's own cities (or the chosen ones) are in the filters already
-        }
-        $url = $this->recordsUrl($filters);
-        $this->cities = $cities;
-        $this->redirect($url);
+    /** The link of a number: this page's address with the cell, which opens the list (drill()); null when no list can hold its conditions. */
+    private function cellUrl(array $base, ?string $row, ?string $col, ?string $currency, string $measure): ?string
+    {
+        return $this->cell($row, $col, $currency, $measure, $base) === null ? null
+            : $this->address.'&'.http_build_query(['go' => $measure] + array_map(fn (string $key) => '='.$key, array_filter(['r' => $row, 'c' => $col, 'k' => $currency], fn ($key) => $key !== null)));
     }
 
     /**
-     * Whether a number can open its records: not with ranges (a range is not a list filter), not with AND / OR conditions and not when
-     * "not set" rows are left out (the list would show other rows than the number counts).
+     * The conditions of the rows a number counts: the analysis's own, the number's row values, column value and currency, what its measure
+     * counts (recorded / not recorded), and the fields whose "not recorded" rows are left out. null when the list could not show exactly
+     * those rows: persons, families and distinct records are fewer than the list's rows, so those numbers open nothing.
+     *
+     * @param  array{0: array, 1: ?array, 2: list<string>}  $base  cellBase()
+     * @return array{filters: array<string, array{op: string, values: list<mixed>}>, where: ?array}|null
      */
-    private function drillable(): bool
+    private function cell(?string $row, ?string $col, ?string $currency, string $measure, array $base): ?array
     {
-        foreach ([...$this->rowFields, ...($this->columnField === null ? [] : [$this->columnField])] as $dim) {
-            if (isset($dim['bands']) || ($dim['empty'] ?? null) === 'exclude') {
-                return false;
+        $dataset = $this->dataset();
+        $value = $this->values[$this->measureKeys()[$measure] ?? -1] ?? null;
+        $keys = $row === null ? [] : explode(ReportTable::SEPARATOR, $row);
+        if ($value === null || in_array($value['type'], ['distinct', ...ReportSpec::KEY_MEASURES], true) || count($keys) > count($this->rowFields) || ($col !== null && $this->columnField === null)) {
+            return null;
+        }
+        $cell = [];
+        try {
+            foreach ([...array_map(null, $this->rowFields, array_pad($keys, count($this->rowFields), null)), ...($this->columnField === null ? [] : [[$this->columnField, $col]])] as [$dim, $key]) {
+                if ($key !== null) {
+                    array_push($cell, ...CellConditions::forKey($dataset, $dim, $key));
+                } elseif (($dim['empty'] ?? null) === 'exclude') {
+                    $cell[] = CellConditions::item($dim['field'], 'not_empty');
+                }
             }
+        } catch (Throwable) {
+            return null; // a malformed date, group or range of a tampered request
+        }
+        if ($currency !== null && $dataset->currencyField() !== null) {
+            $cell[] = $currency === '' ? CellConditions::item($dataset->currencyField(), 'empty') : CellConditions::item($dataset->currencyField(), 'in', [$currency]);
+        }
+        if (in_array($value['type'], ReportSpec::VALUE_COUNTS, true)) {
+            $cell[] = CellConditions::item((string) $value['field'], $value['type'] === 'empty' ? 'empty' : 'not_empty');
         }
 
-        return $this->whereTree() === null;
+        foreach ($cell as $condition) {
+            // The numbers read '' in a coded field as "not recorded"; the list's own condition reads only NULL.
+            if (in_array($condition['op'] ?? null, ['empty', 'not_empty'], true) && $dataset->field($condition['field'])?->type === 'enum' && $this->holdsBlank($condition['field'])) {
+                return null;
+            }
+        }
+        [$filters, $where, $treeFields] = $base;
+
+        return CellConditions::merge($dataset, $filters, $where, $cell, $treeFields);
+    }
+
+    /** @return array{0: array, 1: ?array, 2: list<string>} what every cell starts from: the filters, the AND / OR conditions and the fields these may test */
+    private function cellBase(): array
+    {
+        return [$this->allFilters(), $this->whereTree(), $this->treeFields()];
+    }
+
+    /** @var array<string, bool> "source.field" => whether some row holds '' in it */
+    private array $blanks = [];
+
+    private function holdsBlank(string $key): bool
+    {
+        return $this->blanks[$this->source.'.'.$key] ??= $this->filteredQuery()->toBase()->reorder()
+            ->whereRaw("LENGTH({$this->dataset()->field($key)->sql}) = 0")->exists();
     }
 
     public function canExport(): bool
@@ -1305,7 +1539,7 @@ class PivotWorkbench extends Component
         $token = Str::random(40);
         Cache::put(ReportExport::TOKEN_PREFIX.$token, [
             'account' => $account->id, 'format' => $format, 'dataset' => $this->source, 'spec' => $spec->toArray(), 'search' => $this->search,
-            'kind' => 'table', 'cities' => array_map('intval', $this->cities), 'sort' => ['by' => $this->sortBy, 'dir' => $this->sortDir, 'top' => $this->top],
+            'kind' => 'table', 'cities' => array_map('intval', $this->cities), 'sort' => array_combine(['by', 'dir', 'top', 'natural'], $this->sortArguments()),
         ], now()->addMinutes(5));
         $this->redirect(route('reports.export', ['locale' => app()->getLocale(), 'token' => $token]));
     }
@@ -1371,6 +1605,27 @@ class PivotWorkbench extends Component
         $this->redirect(route('reports.documents', ['locale' => app()->getLocale(), 'add' => $token, ...($target === null ? [] : ['r' => $target->id])]));
     }
 
+    /**
+     * The columns, pie or line drawn over the table: the outer rows, one series per compared value (a pie shows the rows' totals), and the
+     * list each mark opens, by series and row.
+     *
+     * @return array{labels: list<string>, datasets: list<array{label: string, data: list<?float>}>, links: list<list<?string>>}
+     */
+    private function chart(array $pivot, string $measure, \Closure $link): array
+    {
+        $rows = array_slice(array_values(array_filter($pivot['rows'], fn (array $row) => $row['level'] === 1)), 0, self::CHART_ROWS);
+        $series = $pivot['cols'] === [] || $this->chartType === 'pie'
+            ? [['key' => null, 'label' => collect($pivot['measures'])->firstWhere('key', $measure)['label'] ?? '']] : array_slice($pivot['cols'], 0, self::CHART_SERIES);
+        $value = fn (array $row, ?string $col) => ($col === null ? $row['total'] : ($row['cells'][$col] ?? []))[$measure]['value'] ?? null;
+
+        return [
+            'labels' => array_column($rows, 'label'),
+            'datasets' => array_map(fn (array $s) => ['label' => $s['label'], 'data' => array_map(fn (array $row) => $value($row, $s['key'] === null ? null : (string) $s['key']), $rows)], $series),
+            'links' => array_map(fn (array $s) => array_map(fn (array $row) => $value($row, $s['key'] === null ? null : (string) $s['key']) === null ? null
+                : $link((string) $row['key'], $s['key'] === null ? null : (string) $s['key'], $pivot['currency'], $measure), $rows), $series),
+        ];
+    }
+
     /** Audited once per distinct source, fields and values (never values typed by the person), as the summary audits its views. */
     private function audit(ReportSpec $spec): void
     {
@@ -1410,9 +1665,13 @@ class PivotWorkbench extends Component
             }
             $slices[] = $pivot;
         }
-        $chartMeasure = $this->sortBy !== '' ? $this->sortBy : 'm1';
+        $chartMeasure = isset($this->measureKeys()[$this->sortBy]) ? $this->sortBy : 'm1';
         $dims = $this->dimensions();
         $filterBar = $this->filterBar();
+        $this->address = $this->address(! ($filterBar['views']['active']['changed'] ?? true));
+        $extraChart = $this->showChart && ! in_array($this->chartType, ['bar', 'hbar'], true);
+        $base = $this->cellBase();
+        $link = fn (?string $row, ?string $col, ?string $currency, string $measure): ?string => $this->cellUrl($base, $row, $col, $currency, $measure);
         $types = $this->valueTypes();
         $countable = $this->countableFields();
         $fieldOptions = [];
@@ -1434,8 +1693,13 @@ class PivotWorkbench extends Component
             'table' => $table,
             'slices' => $slices,
             'levels' => array_map(fn (array $r) => $dims[$r['field']]['label'] ?? $r['field'], $this->rowFields),
-            'charts' => $this->showChart ? array_map(fn ($i) => $table->chart($i, $chartMeasure), array_keys($table->slices)) : [],
+            'extraChart' => $extraChart,
             'chartMeasure' => $chartMeasure,
+            'sentence' => $this->sentence($dims),
+            'countLabel' => $this->countLabel(),
+            'link' => $link,
+            'charts' => $extraChart ? array_map(fn (array $pivot) => $this->chart($pivot, $chartMeasure, $link), $slices) : [],
+            'hint' => Lang::has('pivot.hint.'.$this->source) ? __('pivot.hint.'.$this->source) : __('pivot.drill_hint'),
             'maxCols' => $maxCols,
             'head' => [
                 'mode' => $this->showChart ? 'chart' : 'table', 'source' => $this->source, 'summary' => true,
@@ -1451,8 +1715,6 @@ class PivotWorkbench extends Component
             'percentable' => array_map(fn ($t) => self::percentable($t), array_combine($types, $types)),
             'fieldOptions' => $fieldOptions,
             'builder' => $this->conditionBuilder(),
-
-            'drillable' => $this->drillable(),
         ]);
     }
 }

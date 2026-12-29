@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\Finance\Fields;
 use App\Services\Kobo\KoboReadService;
 use App\Services\Kobo\KoboResultsService;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
@@ -240,7 +241,14 @@ class KoboIndex extends Component
             default => $data['visitors']['mappings']->count(),
         };
 
-        return view('livewire.kobo-index', $data + ['listBar' => $this->plainBar([
+        $order = app(FileOrder::class);
+        $fileOrder = match (true) {
+            $this->tab === 'submissions' => $order->ofQuery($kobo->submissionQuery($account, $this->filters())->select('p.id as file_id')),
+            $this->tab === 'results' && $this->mode === 'answers' => $order->ofIds(array_column($data['results']['rows'], 'project_id')),
+            default => null,
+        };
+
+        return view('livewire.kobo-index', $data + ['fileOrder' => $fileOrder, 'listBar' => $this->plainBar([
             'total' => $total, 'search' => $this->search, 'tabs' => $tabs, 'cities' => $this->plainCityMenu($cityOptions), 'with_search' => $this->data(), 'with_filters' => $this->data(),
             'placeholder' => $this->tab === 'results' ? __($this->mode === 'answers' ? 'tables.kobo_answers_placeholder' : 'tables.kobo_counts_placeholder') : __('kobo.search_placeholder'),
             'can_export' => $data['canExport'] && $this->tab === 'results' && $this->mode === 'answers',

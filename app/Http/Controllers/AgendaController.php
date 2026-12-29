@@ -9,7 +9,6 @@ use App\Services\Agenda\Agenda;
 use App\Services\Reports\TableExport;
 use App\Support\TableTools\ExportSnapshot;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -35,7 +34,7 @@ final class AgendaController
         $filters['cities'] = $chosen === [] ? $allowed : $chosen;
         $month = preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', (string) ($filters['month'] ?? '')) === 1 ? $filters['month'] : now()->format('Y-m');
         $filters['mine'] = ($filters['tab'] ?? '') === 'mine';
-        $rows = $agenda->between($account, $month.'-01', Carbon::createFromFormat('Y-m-d', $month.'-01')->endOfMonth()->toDateString(), $filters);
+        $rows = $agenda->between($account, ...[...Agenda::days($month, $filters), $filters]);
 
         $headings = array_map(fn ($k) => __('agenda.'.$k), ['date', 'from', 'to', 'kind', 'inside_outside', 'project', 'beneficiary', 'team', 'where', 'status_label', 'result', 'note']);
         $lines = (function () use ($rows) {

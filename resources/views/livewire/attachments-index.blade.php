@@ -8,7 +8,7 @@
         $columns[$key]['filter'] = $filter;
     }
 @endphp
-<x-list.plain :bar="$listBar" :all="__('attachments.all_title')" :noun="__('attachments.title')" :count="trans_choice('attachments.count', $rows->total(), ['count' => number_format($rows->total())])"
+<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('attachments.all_title')" :noun="__('attachments.title')" :count="trans_choice('attachments.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sortKey" :dir="$sortDir" toggle="toggleColumnValue" :tabs-label="__('attachments.category')" table="att-table" empty-icon="file" :empty-text="__('attachments.no_results_hint')">
     <x-slot:last><th scope="col"><span class="sr-only">{{ __('attachments.download') }}</span></th></x-slot:last>
 

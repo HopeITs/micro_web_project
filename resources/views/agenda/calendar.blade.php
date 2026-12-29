@@ -1,11 +1,11 @@
 {{-- X17.3.4: the top of the agenda's card: the month and its two looks (calendar or list), then the calendar and the name of the chosen day. --}}
 <div class="ag-head">
-    <div class="ag-nav">
+    @unless($always)<div class="ag-nav">
         <button type="button" class="hc-icon-btn" wire:click="shiftMonth(-1)" aria-label="{{ __('agenda.prev') }}" title="{{ __('agenda.prev') }}" data-month-prev><x-hc.icon name="chevron" class="ag-prev"/></button>
         <h2 data-month="{{ $month }}">{{ $monthName }}</h2>
         <button type="button" class="hc-icon-btn" wire:click="shiftMonth(1)" aria-label="{{ __('agenda.next') }}" title="{{ __('agenda.next') }}" data-month-next><x-hc.icon name="chevron" class="ag-next"/></button>
         <button type="button" class="hc-l-btn" wire:click="today">{{ __('agenda.today') }}</button>
-    </div>
+    </div>@endunless
     <span class="ag-counts">@foreach(\App\Services\Agenda\Agenda::STATUSES as $s)@if($counts[$s] ?? 0)<span>{{ __('agenda.status.'.$s) }}: <b class="num">{{ $counts[$s] }}</b></span>@endif @endforeach</span>
     <div class="ag-looks" role="group" aria-label="{{ __('agenda.looks.label') }}">
         @foreach(['cal' => 'calendar', 'list' => 'menu'] as $l => $icon)

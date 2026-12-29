@@ -26,7 +26,9 @@
             @if(! $awake)<p class="hc-box-note" role="status">{{ __('hc.cmdk_loading') }}</p>@endif
             {{-- On a project's page its own actions come first. --}}
             @php($onProject = ($groups[0]['key'] ?? null) === 'context')
-            @if(! $onProject)@include('livewire.partials.palette-start')@endif
+            {{-- The project files opened lately stand above the pages opened lately. --}}
+            @php($files = ! $onProject && ($groups[0]['key'] ?? null) === 'files')
+            @if(! $onProject && ! $files)@include('livewire.partials.palette-start')@endif
             @foreach($groups as $group)
                 <div class="hc-cmdk-group" role="group" aria-label="{{ $group['label'] }}" wire:key="group-{{ $group['key'] }}" data-cmdk-group="{{ $group['key'] }}" @if($group['key'] === 'context') data-cmdk-context @endif>
                     <p class="hc-cmdk-label">{{ $group['label'] }}</p>
@@ -49,6 +51,7 @@
                         </{{ $tag }}>
                     @endforeach
                 </div>
+                @if($files && $loop->first)@include('livewire.partials.palette-start')@endif
             @endforeach
             @if($onProject)@include('livewire.partials.palette-start')@endif
             @if($awake && $typed && $groups === [] && mb_strlen(trim($term)) >= 2)

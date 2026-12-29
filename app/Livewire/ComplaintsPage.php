@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\OnOneFile;
 use App\Livewire\Concerns\PicksProject;
 use App\Services\AccountAccess;
 use App\Services\Complaints\Complaints;
@@ -23,6 +24,7 @@ class ComplaintsPage extends Component
 {
     use ExportsPrivately;
     use HasPlainListBar;
+    use OnOneFile;
     use PicksProject;
 
     public string $q = '';
@@ -77,7 +79,7 @@ class ComplaintsPage extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('q', 'cities', 'askNote');
+        $this->reset('q', 'file', 'cities', 'askNote');
         $this->tab = 'open';
     }
 
@@ -147,7 +149,7 @@ class ComplaintsPage extends Component
 
     private function filters(): array
     {
-        return ['tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities];
+        return ['tab' => $this->tab, 'q' => $this->q, 'project' => $this->file, 'cities' => $this->cities];
     }
 
     protected function exportTarget(): array
@@ -189,7 +191,7 @@ class ComplaintsPage extends Component
     public function render(): View
     {
         $account = auth()->user();
-        $all = $this->service()->rows($account, array_map('intval', $this->cities), ['tab' => 'all', 'q' => $this->q]);
+        $all = $this->service()->rows($account, array_map('intval', $this->cities), ['tab' => 'all'] + $this->filters());
         $match = fn (array $r, string $t) => match ($t) {
             'open' => $r['status'] !== 'closed', 'all' => true, default => $r['status'] === $t,
         };

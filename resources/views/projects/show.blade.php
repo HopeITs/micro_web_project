@@ -10,7 +10,7 @@
 @endphp
 <x-layouts.hc :title="$number">
     <div class="hc-pf" x-data="projectTabs(@js($page['tabs']))" @open-step.window="tab = 'overview'" x-on:show-phase.window="go('#progress')">
-        <x-hc.back :to="route('projects.index', ['locale' => app()->getLocale()])" :label="__('hc.back')"/>
+        <x-project.step :project="$project->id"><x-hc.back :to="route('projects.index', ['locale' => app()->getLocale()])" :label="__('hc.back')"/></x-project.step>
 
         @include('projects.partials.header')
 
@@ -51,6 +51,7 @@
                         @include('projects.partials.attention')
                         @include('projects.partials.overview')
                         @include('projects.partials.modules')
+                        <livewire:project-elsewhere :project-id="$project->id"/>
                     </div>
                 </div>
             </div>

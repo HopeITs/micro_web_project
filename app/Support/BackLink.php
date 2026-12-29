@@ -27,7 +27,17 @@ class BackLink
         if ($request->isMethod('GET') && $request->hasSession()) {
             $store = (array) $request->session()->get('hc.back', []);
             $ref = self::referer($request);
-            if ($ref && $ref['path'] !== $cur && ($store[$ref['path']]['goes'] ?? null) !== $cur) {
+            $from = $ref === null ? null : self::stepped($request, $cur, $ref);
+            if ($from !== null) {
+                // «التالي» inside a file opened from a list: back still goes where it went from the file before, never to that file.
+                $to = $store[$ref['path']]['to'] ?? null;
+                $page = '#^/(projects|applications)/'.$from[0].'(?=[/?]|$)#';
+                if ($to !== null && preg_match($page, $to) === 1) {
+                    $own = strtok($to, '?');
+                    $to = preg_replace($page, '/$1/'.$from[1], $to);
+                    $store[strtok($to, '?')] ??= $store[$own] ?? ['to' => null, 'goes' => null];
+                }
+            } elseif ($ref && $ref['path'] !== $cur && ($store[$ref['path']]['goes'] ?? null) !== $cur) {
                 $to = $ref['rest'];
             } elseif ($ref) {
                 $to = $store[$cur]['to'] ?? null; // the page itself or a child coming back: keep the earlier place
@@ -45,6 +55,19 @@ class BackLink
         }
 
         return ['url' => $url, 'label' => $label];
+    }
+
+    /** @return array{0: string, 1: string}|null the file left and the file opened, when this page was reached by a step (App\Support\FileOrder) from the same page of another file */
+    private static function stepped(Request $request, string $cur, array $ref): ?array
+    {
+        $list = $request->query('list');
+        parse_str((string) parse_url($ref['rest'], PHP_URL_QUERY), $query);
+        $page = '#^(/(?:projects|applications)/)(\d+)(/[a-z-]+)?$#';
+        if (! is_string($list) || $list === '' || ($query['list'] ?? null) !== $list || preg_match($page, $cur, $to) !== 1 || preg_match($page, $ref['path'], $was) !== 1) {
+            return null;
+        }
+
+        return $to[2] !== $was[2] && $to[1] === $was[1] && ($to[3] ?? '') === ($was[3] ?? '') ? [$was[2], $to[2]] : null;
     }
 
     private static function strip(string $path): string

@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\HasVisitListBar;
 use App\Services\Field\VisitScheduleService;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -278,7 +279,7 @@ class VisitSchedule extends Component
     {
         $data = $schedule->schedule(auth()->user(), $this->filters());
 
-        return view('livewire.visit-schedule', $data + ['listBar' => $this->plainBar([
+        return view('livewire.visit-schedule', $data + ['fileOrder' => app(FileOrder::class)->ofQuery($data['order']), 'listBar' => $this->plainBar([
             'total' => $data['rows']->total(), 'search' => $this->q, 'placeholder' => __('visits.schedule.q_hint'), 'tabs' => $this->groupTabs($data['groupCounts']),
             'cities' => $this->plainCityMenu($data['cityOptions']), 'can_export' => $data['canExport'],
         ])]);

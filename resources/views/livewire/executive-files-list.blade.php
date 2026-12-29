@@ -9,7 +9,7 @@
     $icons = ['expired' => 'clock', 'soon' => 'clock', 'valid' => 'check', 'incomplete' => 'warning'];
     $none = '<span class="hc-l-none">—</span>';
 @endphp
-<x-list.plain :bar="$listBar" :all="__('executive_list.all_title')" :noun="__('executive_list.title')" :count="trans_choice('executive_list.count', $rows->total(), ['count' => number_format($rows->total())])"
+<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('executive_list.all_title')" :noun="__('executive_list.title')" :count="trans_choice('executive_list.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sort" :dir="$direction" :per-page="$perPageChoices" table="mo-table is-exec" empty-icon="clipboard" :empty-title="__('executive_list.none')" :empty-text="__('executive_list.none_hint')">
     <x-slot:actions>
         {{-- X7 T12c: add an executive file from the list: choose the project by number or beneficiary name (only cities where executive files can be written). --}}

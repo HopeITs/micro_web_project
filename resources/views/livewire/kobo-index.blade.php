@@ -1,4 +1,4 @@
-<div>
+<div data-file-order="{{ $fileOrder }}">
     @php
         $en = app()->getLocale() === 'en';
         $locale = app()->getLocale();

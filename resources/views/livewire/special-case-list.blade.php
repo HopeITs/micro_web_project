@@ -3,7 +3,7 @@
     $locale = app()->getLocale();
     $invalid = $filters['invalid'] ?? false;
 @endphp
-<div>
+<div data-file-order="{{ $fileOrder }}">
     <x-hc.card :flush="true" class="hc-data-card">
         {{-- X7 T8b: the shared one-row list bar (tabs by case type, search and ask, cities, filters). --}}
         <x-hc.list-bar :bar="$listBar"/>

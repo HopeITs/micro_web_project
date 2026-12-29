@@ -9,6 +9,7 @@ use App\Support\Datasets\Dataset;
 use App\Support\Datasets\InstallmentsDataset;
 use App\Support\Datasets\ListTitle;
 use App\Support\Datasets\QuerySpec;
+use App\Support\FileOrder;
 use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -304,6 +305,7 @@ class PaymentSchedule extends Component
 
         return view('livewire.payment-schedule', [
             'rows' => $rows,
+            'fileOrder' => app(FileOrder::class)->ofDataset($this->dataset(), $query), // ordered by tableQuery() above
             'listBar' => $bar,
             'screen' => $this->listScreen($rows, $bar, $sums, $said),
             'add' => $add,

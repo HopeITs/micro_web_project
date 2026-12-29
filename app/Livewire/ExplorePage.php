@@ -41,6 +41,7 @@ use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
 use App\Support\Datasets\SearchTerms;
 use App\Support\Datasets\SearchTypeDataset;
+use App\Support\FileOrder;
 use App\Support\ProjectStatus;
 use App\Support\Sections;
 use App\Support\SmartSearch;
@@ -1771,7 +1772,7 @@ class ExplorePage extends Component
         if ($errors === []) {
             $this->audit($spec);
         }
-        $rows = null;
+        $rows = $fileOrder = null;
         $this->counted = [];
         $totals = $this->isSummary() ? ['reach' => null, 'kpis' => $this->kpis()] : $this->totals();
         if ($this->show === 'list') {
@@ -1780,6 +1781,7 @@ class ExplorePage extends Component
                 $query->addSelect(DB::raw($dataset->field($dataset->currencyField())->sql.' as row_currency')); // whatever the columns: it heads the amounts
             }
             $rows = $dataset->page($query, $this->perPage(), $totals['kpis']['count']);
+            $fileOrder = app(FileOrder::class)->ofDataset($dataset, $query);
         }
         $filterBar = $this->filterBar();
         $list = $this->isSummary() ? null : $this->listParts($filterBar['chips'], (int) $rows?->total(), $totals);
@@ -1791,6 +1793,7 @@ class ExplorePage extends Component
         return view($this->isSummary() ? 'livewire.report-summary' : 'livewire.explore-page', [
             'downloads' => $downloads,
             'list' => $list,
+            'fileOrder' => $fileOrder,
             // W4: the head of «البحث الذكي» (the same partial as the workbench's).
             'head' => $this->isSummary() ? null : [
                 'mode' => 'records', 'source' => $this->source, 'summary' => false,

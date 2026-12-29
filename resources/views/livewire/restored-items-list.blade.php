@@ -2,7 +2,7 @@
     $locale = app()->getLocale();
     $preview = route('restored.preview', ['locale' => $locale]);
 @endphp
-<div class="ri-list">
+<div class="ri-list" data-file-order="{{ $fileOrder }}">
     @if(session('restored_saved'))<x-hc.alert type="success" style="margin-block-end:12px">{{ session('restored_saved') }}</x-hc.alert>@endif
     {{-- X17.3.2: the shared list screen; the tabs say where the quantity of an item is. --}}
     <x-list.screen :rows="$rows" :table="$table" :bar="$listBar" :picker="$columnPicker" :screen="$screen" :error="$error" :notes="$project !== null ? [__('restored.project_scope')] : []"

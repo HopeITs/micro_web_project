@@ -3,7 +3,7 @@
     $name = fn ($ar, $enName) => $en && $enName ? $enName : $ar;
     $locale = app()->getLocale();
 @endphp
-<div>
+<div data-file-order="{{ $fileOrder }}">
     @if($notice !== '')<x-hc.alert type="success" style="margin-block-end:12px">{{ $notice }}</x-hc.alert>@endif
     <x-hc.list-bar :bar="$listBar" search-model="q"/>
     <x-hc.card :flush="true">

@@ -7,6 +7,7 @@ use App\Services\Assessments\ChecklistListService;
 use App\Support\Datasets\ChecklistsSearchDataset;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\ListTitle;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -173,6 +174,7 @@ class ChecklistList extends Component
 
         return view('livewire.checklist-list', [
             'rows' => $rows,
+            'fileOrder' => app(FileOrder::class)->ofDataset($this->dataset(), $this->tableQuery()),
             'listBar' => $bar,
             'screen' => [...$this->listScreen($rows, $bar, $sums),
                 'title' => ListTitle::plain(__('checklists.list.all_title'), __('checklists.list.noun'), $cities, array_map(fn ($c) => $c['label'].': '.$c['summary'], $bar['chips']), $this->search),

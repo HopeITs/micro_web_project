@@ -95,12 +95,13 @@ final class VisitScheduleService
         $filters = self::clean($filters);
         $permitted = $this->permitted($account, false);
         $query = $this->query($permitted, $filters);
-        $rows = $this->ordered($query, $filters)->paginate(self::PER_PAGE);
+        $this->ordered($query, $filters);
+        $rows = (clone $query)->paginate(self::PER_PAGE);
         $rows->setCollection($this->decorate($rows->getCollection()));
         $ids = $this->ids($permitted, $filters);
 
         return [
-            'rows' => $rows, 'cityOptions' => $permitted,
+            'rows' => $rows, 'order' => $query->select('n.project_id as file_id'), 'cityOptions' => $permitted,
             'manageCities' => $permitted->filter(fn ($city) => $this->access->check($account, (int) $city->id, 'visits.manage'))->pluck('id')->map(fn ($id) => (int) $id)->all(),
             'canExport' => $permitted->contains(fn ($city) => $this->access->check($account, (int) $city->id, 'reports.export')),
             ...$this->options($account, $filters),

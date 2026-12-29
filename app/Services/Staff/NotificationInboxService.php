@@ -68,7 +68,8 @@ final class NotificationInboxService
     public function inbox(WebAccount $account, array $filters): array
     {
         [$permitted, $ids] = $this->scope($account, $filters, 'notifications.list');
-        $rows = $this->listed($account, $ids, $filters)->paginate(self::PER_PAGE)->withQueryString();
+        $query = $this->listed($account, $ids, $filters);
+        $rows = (clone $query)->paginate(self::PER_PAGE)->withQueryString();
         $senders = DB::table('web_accounts')->whereIn('id', $rows->getCollection()->pluck('sender_account_id')->filter()->unique()->all())->pluck('username', 'id');
         $capabilities = [];
         foreach ($ids as $city) {
@@ -83,7 +84,7 @@ final class NotificationInboxService
             return $row;
         }));
 
-        return ['rows' => $rows, 'cities' => $permitted];
+        return ['rows' => $rows, 'order' => $query->select('n.project_id as file_id'), 'cities' => $permitted];
     }
 
     /** @return list<int> ids of the notices the box lists under these filters, in its order, up to SELECT_LIMIT */

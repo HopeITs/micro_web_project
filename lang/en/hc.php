@@ -59,6 +59,7 @@ return [
     'cmdk_all' => 'Show all that match “:term”', 'cmdk_table' => 'Statistics: :title', 'cmdk_by' => 'by :field', 'cmdk_question' => 'Understood from your words',
     'cmdk_unknown' => 'Not understood: :words. The result does not take them into account.', 'cmdk_nothing' => 'Nothing found for “:term”', 'cmdk_in_projects' => 'Search for it in the list of requests', 'cmdk_in_people' => 'Search for it in the list of people',
     'cmdk_examples' => 'Try for example', 'cmdk_loading' => 'One moment…', 'cmdk_new_words' => 'new add record register',
+    'cmdk_files' => 'Files opened lately', 'one_file' => 'Project',
     'cmdk_recent' => 'Recently opened', 'cmdk_commands' => 'Actions', 'cmdk_projects' => 'Projects', 'cmdk_people' => 'People', 'cmdk_pages' => 'Pages',
     'picker_placeholder' => 'Project number (e.g. DAM-1041) or beneficiary name', 'picker_choose' => 'Choose the project', 'picker_hint' => 'Type the project number or part of the beneficiary or project name.', 'picker_none' => 'No matching project in the cities where you may add.',
     'cmdk_none_title' => 'No results', 'cmdk_none' => 'Try part of the name, the national number or the project number.', 'cmdk_move' => 'to move', 'cmdk_open' => 'to open', 'cmdk_close' => 'to close',

@@ -123,6 +123,7 @@ final class LogisticsQueue
             ->leftJoin('funding_tranches as ft', 'ft.id', '=', 'i.funding_tranche_id')->leftJoin('donors as fd', 'fd.id', '=', 'ft.donor_id')
             ->leftJoin('web_accounts as lb', 'lb.id', '=', 'i.logistics_done_by_account_id')->leftJoin('web_accounts as tb', 'tb.id', '=', 'i.team_done_by_account_id')
             ->whereNull('i.deleted_at')->whereIn('i.city_id', $cities)
+            ->when(isset($filters['project']), fn ($w) => $w->where('i.project_id', (int) $filters['project']))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $number = ProjectNumberAllocator::parse($q);

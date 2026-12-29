@@ -3,8 +3,10 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\OnOneFile;
 use App\Models\WebAccount;
 use App\Services\Strength\StrengthListQuery;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
@@ -24,6 +26,7 @@ use Livewire\WithPagination;
 class StrengthList extends Component
 {
     use HasPlainListBar;
+    use OnOneFile;
     use WithPagination;
 
     public string $search = '';
@@ -113,7 +116,7 @@ class StrengthList extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'cities', 'tab', 'trade', 'neighbourhood', 'currency', 'askNote');
+        $this->reset('search', 'file', 'cities', 'tab', 'trade', 'neighbourhood', 'currency', 'askNote');
         $this->resetPage();
     }
 
@@ -127,7 +130,7 @@ class StrengthList extends Component
             return $this->filterMemo;
         }
         $service = app(StrengthListQuery::class);
-        $rows = $service->all($service->cityIds(auth()->user(), $this->cities), $this->search);
+        $rows = $service->all($service->cityIds(auth()->user(), $this->cities), $this->search, $this->file);
 
         return $this->filterMemo = [
             'trade' => ['label' => __('strength.list.trade'), 'options' => $service->options($rows, 'trade')],
@@ -274,7 +277,7 @@ class StrengthList extends Component
         abort_unless($format === 'xlsx' && $account instanceof WebAccount && $this->canExportTable(), 403);
         $token = Str::random(40);
         Cache::put('strength-export:'.$token, ['account' => $account->id, 'state' => [
-            'search' => $this->search, 'cities' => $this->cities, 'tab' => $this->tab, 'trade' => $this->trade, 'neighbourhood' => $this->neighbourhood,
+            'search' => $this->search, 'file' => $this->file, 'cities' => $this->cities, 'tab' => $this->tab, 'trade' => $this->trade, 'neighbourhood' => $this->neighbourhood,
             'currency' => $this->currency, 'sort' => $this->sort, 'dir' => $this->dir, 'columns' => $this->visibleColumns(),
         ]], now()->addMinutes(5));
         $this->redirect(route('strength.export', ['locale' => app()->getLocale(), 'token' => $token]));
@@ -284,7 +287,7 @@ class StrengthList extends Component
     {
         $account = auth()->user();
         $ids = $list->cityIds($account, $this->cities);
-        $matching = $list->narrow($list->all($ids, $this->search), ['trade' => $this->trade, 'neighbourhood' => $this->neighbourhood, 'currency' => $this->currency]);
+        $matching = $list->narrow($list->all($ids, $this->search, $this->file), ['trade' => $this->trade, 'neighbourhood' => $this->neighbourhood, 'currency' => $this->currency]);
         $counts = $matching->countBy('status');
         $rows = $list->sorted($this->tab === '' ? $matching : $matching->where('status', $this->tab), $this->sort, $this->dir);
 
@@ -300,6 +303,7 @@ class StrengthList extends Component
 
         return view('livewire.strength-list', [
             'rows' => $paged,
+            'fileOrder' => app(FileOrder::class)->ofIds($rows->pluck('project_id')),
             'listBar' => $bar,
             'shown' => $this->visibleColumns(),
             'labels' => StrengthListQuery::columnLabels(),

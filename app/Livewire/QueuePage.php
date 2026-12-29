@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\OnOneFile;
 use App\Livewire\Concerns\OrdersRows;
 use App\Livewire\Concerns\PicksProject;
 use App\Services\AccountAccess;
@@ -14,6 +15,7 @@ use App\Services\Papers\PaperSettings;
 use App\Services\Queues\FundingTranches;
 use App\Services\Queues\LegalQueue;
 use App\Services\Queues\LogisticsQueue;
+use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -30,6 +32,7 @@ class QueuePage extends Component
     use ExportsPrivately;
     use FiltersInColumns;
     use HasPlainListBar;
+    use OnOneFile;
     use OrdersRows;
     use PicksProject;
 
@@ -103,7 +106,7 @@ class QueuePage extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('q', 'cities', 'kind', 'askNote');
+        $this->reset('q', 'file', 'cities', 'kind', 'askNote');
         $this->tab = 'open';
     }
 
@@ -218,7 +221,7 @@ class QueuePage extends Component
 
     private function filters(): array
     {
-        return ['queue' => $this->queue, 'tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'kind' => $this->kind, 'sort' => $this->sort];
+        return ['queue' => $this->queue, 'project' => $this->file, 'tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'kind' => $this->kind, 'sort' => $this->sort];
     }
 
     protected function exportTarget(): array
@@ -300,7 +303,7 @@ class QueuePage extends Component
             }
         }
 
-        return view('livewire.queue-page', ['rows' => $rows, 'kindPick' => $this->columnPick('kind'), 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
+        return view('livewire.queue-page', ['rows' => $rows, 'fileOrder' => app(FileOrder::class)->ofIds(array_column($rows, 'project_id')), 'kindPick' => $this->columnPick('kind'), 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
             'ticked' => $ticked = $this->ticking === null ? null : collect($all)->firstWhere('id', $this->ticking),
             'trancheOptions' => $ticked === null ? [] : app(FundingTranches::class)->options((int) $ticked['city_id'], $this->team['currency']),
             'noLawyer' => $this->queue === 'legal' ? $cityList->filter(fn ($c) => PaperSettings::signatory((int) $c->id, 'legal_representative') === null)

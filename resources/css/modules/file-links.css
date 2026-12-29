@@ -1,0 +1,18 @@
+/* X17.3.6 inside a project's file: the previous and next file of the list it was opened from, and its rows in the other lists. */
+.hc-step-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-width: 0; }
+.hc-pf > .hc-step-row { margin-block-end: -12px; }
+.hc-step-row .hc-btn { font-size: 14.4px; }
+.hc-step { display: flex; align-items: center; gap: 4px; }
+.hc-step .is-off { color: var(--muted); cursor: default; }
+.hc-step-n { color: var(--ink-2); font-size: 14.4px; white-space: nowrap; }
+.hc-pf-elsewhere:empty { min-height: 1px; }
+.hc-pf-elsewhere ul { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.hc-pf-elsewhere a { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--ink); font-size: max(.95rem, 14.4px); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+.hc-pf-elsewhere a:hover { text-decoration-color: currentColor; }
+.hc-pf-elsewhere a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--radius-xs); }
+.hc-pf-elsewhere svg { flex: none; color: var(--ink-2); }
+@media (max-width: 760px) {
+    .hc-step { flex: 1 1 auto; justify-content: space-between; }
+    .hc-step .hc-btn, .hc-pf-elsewhere a { min-height: 44px; }
+}
+@media print { .hc-step, .hc-pf-elsewhere { display: none; } }

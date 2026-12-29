@@ -7,6 +7,7 @@ use App\Services\People\Households;
 use App\Support\ContactAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
@@ -18,8 +19,13 @@ use Illuminate\Support\Facades\Lang;
  */
 abstract class Dataset
 {
+    /** X17.2: the hidden filter field that names rows of this source by their own id (rows picked in a list); see rowField(). */
+    public const ROW = 'row';
+
     /** @var array<string, Field>|null */
     private ?array $fields = null;
+
+    private ?Field $rowField = null;
 
     abstract public function key(): string;
 
@@ -92,7 +98,24 @@ abstract class Dataset
 
     public function field(string $key): ?Field
     {
-        return $this->fields()[$key] ?? null;
+        return $key === self::ROW ? $this->rowField() : ($this->fields()[$key] ?? null);
+    }
+
+    /**
+     * X17.2: the row itself, by the id selected on every row (rowSelect()). It is not one of fields(), so no list of columns, filters,
+     * measures, groupings, conditions or questions offers it; it only narrows a query that already has its city scope and permission.
+     * Sensitive on purpose: a sensitive filter never goes into an address or a saved view.
+     */
+    private function rowField(): Field
+    {
+        if ($this->rowField === null) {
+            $id = $this->rowSelect()[0];
+            $sql = (string) preg_replace('/ as id\z/i', '', $id instanceof Expression ? (string) $id->getValue(DB::connection()->getQueryGrammar()) : $id);
+            $plain = preg_match('/\A[a-z0-9_]+\.[a-z0-9_]+\z/i', $sql) === 1; // some search types join several ids into one text
+            $this->rowField = new Field(self::ROW, 'lists.rows_picked', $plain ? 'number' : 'text', $sql, sortable: false, exportable: false, sensitive: true);
+        }
+
+        return $this->rowField;
     }
 
     /** A national or mobile number column as the signed-in account may read it (see ContactAccess); for the free-text search too. */

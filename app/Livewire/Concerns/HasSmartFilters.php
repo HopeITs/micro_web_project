@@ -254,6 +254,13 @@ trait HasSmartFilters
             }
         }
 
+        // X17.2: rows picked in a list (never offered as a filter): a chip that can only be removed.
+        if (isset($active[Dataset::ROW])) {
+            $n = count($active[Dataset::ROW]['values']);
+            $chips[] = ['key' => Dataset::ROW, 'label' => __('lists.rows_picked'),
+                'summary' => $active[Dataset::ROW]['op'] === 'not_in' ? __('lists.rows_except_n', ['count' => $n]) : trans_choice('lists.rows_picked_n', $n, ['count' => $n])];
+        }
+
         $editor = null;
         if ($this->editingFilter !== null && isset($offered[$this->editingFilter])) {
             $f = $offered[$this->editingFilter];

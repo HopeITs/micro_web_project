@@ -1,10 +1,7 @@
 <x-layouts.hc :title="\App\Support\Sections::has(request()->query('s')) ? __(\App\Support\Sections::ALL[request()->query('s')]['title']) : __('data.tab.explore')">
-    {{-- X6.1: the source picker is the visible title of the page, so the heading is for screen readers. --}}
+    {{-- X17.2: the heading is the list's own (the sentence of its conditions); a section shows its tabs above it. --}}
     @php($section = \App\Support\Sections::has(request()->query('s')) ? request()->query('s') : '')
-    @if($section === '')
-        <h1 class="sr-only">{{ __('data.title') }}</h1>
-    @else
-        <div class="hc-page-head"><div><h1>{{ __(\App\Support\Sections::ALL[$section]['title']) }}</h1></div></div>
+    @if($section !== '')
         @include('partials.section-tabs', ['section' => $section, 'current' => request()->query('ds', 'projects')])
     @endif
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif

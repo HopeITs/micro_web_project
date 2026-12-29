@@ -173,7 +173,7 @@ class ListConditionsScenarioTest extends TestCase
         $page->call('addConditionGroup', '@loss')->assertSee(__('pivot.who_family'))->call('toggleConditionValue', 0, 0, (string) $this->loss);
         $this->assertSame(1, $this->total($page));
         $this->assertGreaterThan(1, $all);
-        $page->assertSee('data-conditions-chip', false);
+        $page->assertSee('data-chip="c0-0"', false);
 
         // «تلخيص», the same condition and number; back to «سجلات» the same row.
         $pivot = $this->follow($page->call('toSummary'));

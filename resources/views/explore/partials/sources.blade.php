@@ -25,6 +25,12 @@
             <option value="all" title="{{ __('data.source_desc.all') }}" @selected($source === 'all') data-source="all" data-href="{{ $address }}?ds=all">{{ __('data.all.title') }}</option>
             @endunless
         </optgroup>
+        @if(($pages ?? []) !== [])
+            {{-- X17.2: the lists that are pages of their own (families, purchases). --}}
+            <optgroup label="{{ __('lists.want_more') }}">
+                @foreach($pages as $page)<option value="" data-href="{{ $page['href'] }}">{{ $page['label'] }}</option>@endforeach
+            </optgroup>
+        @endif
         @if($searchSources !== [])
             {{-- X4 W2b part 2: the desktop's search types as further sources, grouped as on the Search page. --}}
             <option value="" disabled>{{ __('data.more_sources') }}</option>

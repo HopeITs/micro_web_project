@@ -58,6 +58,40 @@ trait HasVisitListBar
         $this->editingFilter = null;
     }
 
+    /** The filters of the conditions panel, all at once (<x-list.panel-filters>); `openFilter` and its one editor stay for the old bar. */
+    public function panelFilters(): array
+    {
+        $out = [];
+        foreach ($this->plainFields() as $key => $f) {
+            $values = array_map('strval', $this->plainValues($key));
+            $out[] = ['key' => $key, 'label' => $f['label'], 'type' => $f['type'], 'exclusive' => (bool) ($f['exclusive'] ?? false),
+                'from' => $f['type'] === 'date' ? ($values[0] ?? '') : '', 'to' => $f['type'] === 'date' ? ($values[1] ?? '') : '',
+                'options' => array_map(fn ($value, $label) => ['value' => (string) $value, 'label' => (string) $label, 'selected' => in_array((string) $value, $values, true)], array_keys($f['options'] ?? []), array_values($f['options'] ?? []))];
+        }
+
+        return $out;
+    }
+
+    /** One of the filters as the menu of a column name (<x-list.column-menu>); null when the list does not offer it now. */
+    protected function columnFilter(string $key): ?array
+    {
+        $f = $this->plainField($key);
+        if ($f === null || ! empty($f['exclusive'])) {
+            return null;
+        }
+        $values = array_map('strval', $this->plainValues($key));
+        $on = $values !== [] && $values !== array_map('strval', $this->plainDefault($key));
+
+        return ['field' => $key, 'kind' => $f['type'] === 'date' ? 'date' : 'multi', 'value' => $on ? implode(',', $values) : '', 'options' => $f['options'] ?? [], 'selected' => $values, 'words' => '',
+            'from' => $values[0] ?? '', 'to' => $values[1] ?? ''];
+    }
+
+    /** The column menu's "remove". */
+    public function setColumnFilter(string $field, string $value = ''): void
+    {
+        $value === '' && $this->removeFilter($field);
+    }
+
     public function removeFilter(string $field): void
     {
         if ($this->plainField($field) === null) {

@@ -60,7 +60,7 @@ return [
     ],
     'schedule' => [
         'due' => 'When', 'dues' => ['missed' => 'Missed', 'week' => 'Within 7 days'],
-        'title' => 'Visit schedule', 'intro' => 'The shared visit and clearance notices of your cities. Those who manage visits hide or restore a notice, note it and reschedule it.',
+        'title' => 'Visit schedule', 'all_title' => 'All scheduled visits', 'noun' => 'Scheduled visits', 'count' => '{0} no visits|{1} 1 visit|[2,*] :count visits', 'change' => 'Change the date or the note', 'intro' => 'The shared visit and clearance notices of your cities. Those who manage visits hide or restore a notice, note it and reschedule it.',
         'groups' => ['opening' => 'Opening', 'monitoring' => 'Monitoring (M1–MFinal)', 'closing' => 'Closing', 'clearance' => 'Clearance'], 'hidden_filter' => 'Hidden',
         'year' => 'Year', 'months' => 'Months', 'kind' => 'Project kind', 'vehicles' => 'Vehicles', 'others' => 'Other projects', 'visit' => 'Visit', 'street' => 'Project area', 'type' => 'Project type',
         'cities' => 'Cities', 'hidden' => 'Show hidden', 'q' => 'Search', 'q_hint' => 'Project number, name, note', 'all' => 'All', 'clear' => 'Clear', 'export_xlsx' => 'Excel', 'export_csv' => 'CSV',
@@ -74,7 +74,7 @@ return [
         'errors' => ['kind' => 'Only visits can be rescheduled.', 'seen' => 'A read or hidden visit cannot be moved.', 'date' => 'Enter a valid new date.', 'same' => 'Choose a different date.', 'reason' => 'Write the reason for the change.'],
     ],
     'results' => [
-        'title' => 'Visit results', 'intro' => 'How often each answer was given to each question, and the beneficiaries\' answers, over every visit including those written from Kobo.',
+        'title' => 'Visit results', 'nouns' => ['M' => 'Results of the monitoring visits', 'opening' => 'Results of the opening visits', 'closing' => 'Results of the closing visits'], 'intro' => 'How often each answer was given to each question, and the beneficiaries\' answers, over every visit including those written from Kobo.',
         'view' => 'View', 'views' => ['counts' => 'Answers per question', 'answers' => 'Beneficiaries\' answers'], 'visit' => 'Visit', 'visits' => ['M' => 'All M&E visits', 'M1' => 'M1', 'M2' => 'M2', 'M3' => 'M3', 'M4' => 'M4', 'M5' => 'M5', 'opening' => 'Openings', 'closing' => 'Closings'],
         'kind' => 'Kind', 'kinds' => ['o' => 'Other projects', 'v' => 'Vehicles'], 'from' => 'From', 'to' => 'To', 'type' => 'Project type', 'category' => 'Category', 'subcategory' => 'Sub-category', 'career' => 'Career',
         'families' => ['M' => 'M&E monitoring', 'opening' => 'Opening', 'closing' => 'Closing'], 'numbers' => 'Monitoring visit number', 'date' => 'Visit date', 'last_filter' => 'Latest visits',
@@ -83,7 +83,7 @@ return [
             'question' => 'Question', 'answer' => 'Answer', 'count' => 'Count'],
     ],
     'statistics' => [
-        'title' => 'Visitor statistics', 'intro' => 'How many visits each visitor took part in, by stage, Kobo visits included. Administrators only.',
+        'title' => 'Visitor statistics', 'all_title' => 'Visits of all visitors', 'noun' => 'Visits of the visitors', 'count' => '{0} no visitors|{1} 1 visitor|[2,*] :count visitors', 'intro' => 'How many visits each visitor took part in, by stage, Kobo visits included. Administrators only.',
         'groups' => ['opening' => 'Opening', 'monitoring' => 'Monitoring (M1–M5)', 'closing' => 'Closing'], 'period' => 'Period', 'stage' => 'Stage',
         'from' => 'From', 'to' => 'To', 'type' => 'Project type', 'all' => 'All', 'visitor' => 'Visitor', 'total' => 'Total visits', 'totals' => 'Total', 'none' => 'No visits in this period.',
         'errors' => ['range' => 'The start date cannot be after the end date.'],

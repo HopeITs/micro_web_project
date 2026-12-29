@@ -7,6 +7,7 @@ use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
 use App\Services\Kobo\KoboCatalog;
+use App\Services\Kobo\KoboReadService;
 use App\Services\ProjectNumberAllocator;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,7 +96,7 @@ class KoboScenarioTest extends TestCase
     public function test_kobo_is_on_the_shared_list_bar_with_tabs_counts_multi_choice_filters_and_one_export(): void
     {
         $this->as('role.monitoring');
-        $this->get('/ar/kobo')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('id="k-q"', false);
+        $this->get('/ar/kobo')->assertOk()->assertSee('data-list-plain', false)->assertDontSee('id="k-q"', false);
         $page = Livewire::test(KoboIndex::class);
         $counts = $page->viewData('counts');
         $tabs = collect($page->viewData('listBar')['tabs'])->keyBy('key');
@@ -268,5 +269,26 @@ class KoboScenarioTest extends TestCase
         $page->call('clearFilters')->set('search', __('kobo.tabs.results'))->call('askSearch')->assertSet('tab', 'results');
         $page->call('selectTab', 'reviews')->assertDontSeeHtml('data-ask="search"');
         Livewire::test(KoboIndex::class)->set('search', 'qqzzx')->call('askSearch')->assertSet('statuses', [])->assertSet('from', '')->assertSet('search', 'qqzzx')->assertSee(__('hc.list_bar.ask_nothing'));
+    }
+
+    /** X17.3.3: the visit forms in the new list look: title and count, order from the column name, the edit button only where the account may write. */
+    public function test_the_forms_in_the_new_look_have_a_title_and_an_edit_button_only_for_who_may_write(): void
+    {
+        $this->as('role.administrator');
+        $html = $this->get('/ar/kobo')->assertOk()->assertSee(__('kobo.all_titles.submissions', [], 'ar'))->assertSee(__('kobo.new_visit', [], 'ar'))->assertSee(route('offline.visits', ['locale' => 'ar']), false)->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        // Only a form that became a visit of a project opens for editing.
+        Livewire::test(KoboIndex::class)->assertDontSeeHtml('data-row-action="edit"');
+        $this->assertGreaterThan(0, DB::table('kobo_submissions')->whereIn('sync_status', KoboReadService::STATUSES['imported'])->whereNotNull('project_id')->update(['local_table' => 'kobo_monitoring_records']));
+        $page = Livewire::test(KoboIndex::class)->call('sortTo', 'number')->assertSet('sortKey', 'number')->assertSeeHtml('aria-sort="ascending"');
+        $total = $page->viewData('submissions')->total();
+        $page->assertSee(trans_choice('kobo.counts.submissions', $total, ['count' => number_format($total)]))
+            ->call('toggleFilterValue', 'statuses', 'imported')->assertSeeHtml(e("removeFilter('statuses')"))->assertSeeHtml('data-row-action="edit"')->assertSee(__('kobo.edit'));
+        $page->call('removeFilter', 'statuses')->assertDontSeeHtml(e("removeFilter('statuses')"));
+        // The other parts keep their own title; the reviews and the visitor names have no search.
+        $page->call('selectTab', 'results')->assertSee(__('kobo.all_titles.results'))->call('selectTab', 'visitors')->assertSee(__('kobo.all_titles.visitors'))->assertDontSeeHtml('data-ask="search"');
+
+        $this->as('role.legal');
+        $this->get('/ar/kobo')->assertForbidden();
     }
 }

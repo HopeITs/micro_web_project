@@ -12,6 +12,7 @@ use Livewire\Component;
 /**
  * The profession meetings statistics and interests page (X7 T9b) with live multi-choice filters: years, careers and cities,
  * on the shared list bar (cities menu, filters drawer, chips). Columns, row height and «اسأل» are left out: nothing to list (owner, 21 Dec 2026).
+ * X17.3.3: drawn in the new list look (<x-list.plain> with its own body); the numbers, the exports and the rights are unchanged.
  * The numbers come from ProfessionMeetingService::report, which rechecks the capability per city on every round trip.
  */
 class ProfessionMeetingReport extends Component

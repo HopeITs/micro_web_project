@@ -373,7 +373,7 @@ class ListExportsScenarioTest extends TestCase
             }
         }
         $list = Livewire::test(ProfessionMeetingList::class);
-        $list->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="state"')->assertSeeHtml("\$wire.setColumnFilter('record_state'")->assertSeeHtml('data-col-filter="invited"')->assertSeeHtml('data-col-filter="city"');
+        $list->assertSeeHtml('data-column="state"')->assertSeeHtml("toggleColumnValue('record_state'")->assertSeeHtml("\$wire.setColumnFilter('invited'")->assertSeeHtml('data-column="invited"')->assertSeeHtml("toggleColumnValue('city'");
         $list->call('toggleColumnValue', 'record_state', 'draft');
         $this->assertSame(['record_state'], array_column($list->viewData('listBar')['chips'], 'key'));
         $list->call('toggleColumnValue', 'city', (string) $cities[0]);
@@ -389,7 +389,7 @@ class ListExportsScenarioTest extends TestCase
         $list->call('toggleColumnValue', 'city', '999999')->assertSet('cities', []);
 
         $cases = Livewire::test(SpecialCaseList::class);
-        $cases->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="type"')->assertSeeHtml('data-col-filter="reason"');
+        $cases->assertSeeHtml('data-column="type"')->assertSeeHtml("toggleColumnValue('case_type'")->assertSeeHtml("\$wire.setColumnFilter('reason'");
         $type = (string) DB::table('special_case_types')->orderBy('id')->value('id');
         $cases->call('toggleColumnValue', 'case_type', $type)->call('setColumnFilter', 'case_date', 'this_year')->call('setColumnFilter', 'case_date', '');
         $this->assertSame(['case_type'], array_column($cases->viewData('listBar')['chips'], 'key'));

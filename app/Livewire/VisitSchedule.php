@@ -18,6 +18,7 @@ use Livewire\WithPagination;
  * The visit schedule page (M4.12): the shared visit notices, hide / restore, note and reschedule, on the shared list bar (X7 T10c): tabs by visit
  * group with counts, search, cities, a drawer with multi-choice filters (years, months, vehicle / other, visits, streets, types, hidden) and one
  * Excel button for every row the filters match. The old addresses (?year=, ?kind=, ?visit=, ?street=, ?type=) become the equivalent lists once.
+ * X17.3.3: drawn in the new list look (<x-list.plain>); the query, the numbers and the rights are unchanged.
  */
 class VisitSchedule extends Component
 {
@@ -278,9 +279,12 @@ class VisitSchedule extends Component
     {
         $data = $schedule->schedule(auth()->user(), $this->filters());
 
-        return view('livewire.visit-schedule', $data + ['listBar' => $this->plainBar([
-            'total' => $data['rows']->total(), 'search' => $this->q, 'placeholder' => __('visits.schedule.q_hint'), 'tabs' => $this->groupTabs($data['groupCounts']),
-            'cities' => $this->plainCityMenu($data['cityOptions']), 'can_export' => $data['canExport'],
-        ])]);
+        return view('livewire.visit-schedule', $data + [
+            // The filters a column name offers; the others (year, months, kind, hidden) stay in the conditions panel.
+            'menus' => ['visit' => $this->columnFilter('visits'), 'date' => $this->columnFilter('due'), 'type' => $this->columnFilter('types'), 'project_area' => $this->columnFilter('streets')],
+            'listBar' => $this->plainBar([
+                'total' => $data['rows']->total(), 'search' => $this->q, 'placeholder' => __('visits.schedule.q_hint'), 'tabs' => $this->groupTabs($data['groupCounts']),
+                'cities' => $this->plainCityMenu($data['cityOptions']), 'can_export' => $data['canExport'],
+            ])]);
     }
 }

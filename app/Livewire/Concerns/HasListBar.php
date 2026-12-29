@@ -289,6 +289,27 @@ trait HasListBar
         return $out;
     }
 
+    /**
+     * columnFilters() as <x-list.column-menu> draws them: also the words, numbers or range now in force, ready to be edited.
+     *
+     * @param  array<string, string>  $keys  column key => filter field
+     */
+    protected function columnMenusFor(array $keys): array
+    {
+        $active = [...$this->sanitizeFilters($this->filters, false), ...$this->sanitizeFilters($this->textFilters, true)];
+
+        return array_map(function (array $menu) use ($active) {
+            $op = (string) ($active[$menu['field']]['op'] ?? '');
+            $values = array_map('strval', (array) ($active[$menu['field']]['values'] ?? []));
+            $two = $op === 'between' && count($values) === 2;
+            if ($op === 'not_in' && $menu['kind'] === 'multi') {
+                $menu['selected'] = array_values(array_diff(array_map('strval', array_keys($menu['options'])), $values));
+            }
+
+            return [...$menu, 'words' => in_array($op, ['contains', 'in'], true) ? implode(', ', $values) : '', 'from' => $two ? $values[0] : '', 'to' => $two ? $values[1] : ''];
+        }, $this->columnFilters($keys));
+    }
+
     /** The `city` column of a list whose cities have their own menu (the field is hidden from the drawer). */
     private function isListCityColumn(string $key): bool
     {

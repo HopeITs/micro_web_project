@@ -1,0 +1,155 @@
+/* X17.3.3 the monitoring lists (visits, Kobo forms, complaints, special cases, profession meetings and their statistics) on <x-list.plain>.
+ * Only what these screens add to lists.css; `mon-*` classes, colours from the tokens. */
+.mon-line { display: block; line-height: 1.3; white-space: nowrap; }
+.mon-sub { display: block; color: var(--muted); font-size: max(.9rem, 14.4px); line-height: 1.3; white-space: nowrap; }
+.mon-name { font-weight: 600; }
+.hc-l-sub.hc-l-all { width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: max(.92rem, 14.4px); text-align: start; cursor: pointer; }
+.mon-window, .mon-form { display: grid; gap: 12px; }
+.mon-window { gap: 18px; padding: 16px 20px; }
+.mon-window h3 { margin: 0; font-size: 1.05rem; }
+.mon-form + .mon-form { padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+
+.mon-table .mon-question { background: none; color: var(--ink); font-size: 1rem; font-weight: 600; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.mon-stats > tfoot > tr > * { background: none; color: var(--ink); font-size: 1rem; font-weight: 700; }
+
+/* the conditions panel: the filters of a visits list */
+.hc-l-group { margin: 0 0 14px; padding: 0; border: 0; }
+.hc-l-group .hc-l-range { padding: 4px 0; }
+.hc-l-group .hc-l-range label span { font-size: max(.95rem, 14.4px); }
+.hc-l-group .hc-l-btn { grid-column: 1 / -1; }
+
+@media (min-width: 641px) {
+    .mon-table td.is-title { min-width: 11rem; }
+    .mon-table td.mon-words { min-width: 9rem; }
+    .mon-table td.mon-long { min-width: 15rem; }
+    .mon-table td.mon-wide { min-width: 10rem; }
+    .mon-table .mon-nowrap, .mon-table td.is-state { white-space: nowrap; }
+    /* the next action stays in reach while a wide table scrolls under it */
+    .mon-table .mon-end { width: 1%; white-space: nowrap; }
+    .is-wide .mon-table > tbody > tr > .mon-end, .is-wide .mon-table > thead > tr > .mon-end { position: sticky; inset-inline-end: 0; z-index: 2; background: var(--surface); box-shadow: 0 0 0 1px var(--line); clip-path: inset(0 -1px 0 -1px); }
+    .mon-table .mon-end .hc-l-btn { min-height: 34px; padding-block: 3px; }
+    .mon-counts .mon-question { width: 46%; padding: 11px 10px; border-block-end: 1px solid var(--line); vertical-align: top; }
+    .mon-stats > tfoot > tr > * { height: 46px; padding: 4px 10px; border-block-start: 1px solid var(--line-strong); text-align: start; }
+    .mon-stats > tfoot > tr > td.num { text-align: right; }
+}
+@media (max-width: 640px) {
+    /* one press on a card opens the rest of its columns; what can be pressed inside stays above that press */
+    .hc-l-all::after { content: ''; position: absolute; inset: 0; }
+    .hc-l-sub.hc-l-all { min-height: 0; }
+    .mon-table > tbody > tr.is-late > td:first-child { box-shadow: none !important; } /* the card itself carries the red edge */
+    .mon-table .row-link { position: relative; z-index: 1; }
+    .mon-table > tbody > tr.is-all > td.is-rest { position: relative; z-index: 1; display: flex; grid-column: 1 / -1; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 5px; text-align: end; white-space: normal; pointer-events: none; }
+    .mon-table > tbody > tr.is-all > td.is-rest :is(a, button) { pointer-events: auto; }
+    .mon-table > tbody > tr.is-all > td.is-rest::before { content: attr(data-label); flex: 0 0 42%; color: var(--ink-2); text-align: start; }
+    .mon-table > tbody > tr.is-all > td.is-rest .hc-l-text { display: block; }
+    .mon-table > tbody > tr.is-all .hc-l-sub { white-space: normal; }
+    .mon-table > tbody > tr.is-all > td.mon-end { position: relative; z-index: 1; display: block; grid-column: 1 / -1; padding-block: 8px 4px; }
+    .mon-table > tbody > tr.is-all > td.mon-end .hc-l-btn { width: 100%; }
+    .mon-counts > tbody > tr { min-height: 44px; }
+    .mon-stats > tfoot > tr > * { padding: 0; border: 0; }
+    .mon-counts .mon-question { grid-column: 1 / -1; padding: 10px 0 4px; border: 0; font-weight: 700; }
+    .mon-counts > tbody > tr.is-first > td { grid-row: 2 !important; }
+    .mon-stats > tfoot { display: block; border-block-start: 1px solid var(--line-strong); }
+    .mon-stats > tfoot > tr { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 14px; }
+    .mon-stats > tfoot th { flex-basis: 100%; text-align: start; }
+    .mon-stats > tfoot td::before { content: attr(data-label) ' '; color: var(--ink-2); font-weight: 500; }
+}
+
+/* the parts of a page that are not a table (results by question, reviews, visitor names) */
+.mon-body { padding: 2px 18px 18px; }
+.mon-part { padding-block: 16px; }
+.mon-part + .mon-part { border-block-start: 1px solid var(--line); }
+.mon-part > h2 { margin: 0 0 2px; font-size: 1.1rem; }
+.mon-bars { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.mon-bars li { display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr) 52px; align-items: center; gap: 12px; }
+.mon-bars b { font-weight: 600; text-align: end; }
+.mon-bar { height: 10px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.mon-bar i { display: block; height: 100%; border-radius: 5px; background: var(--muted); }
+.mon-bars .is-most i { background: var(--ink); }
+.mon-case { padding-block: 12px; border-block-start: 1px solid var(--line); }
+.mon-case > :is(p, ul) { margin: 6px 0; }
+.mon-case ul { padding-inline-start: 18px; }
+.mon-case > summary, .mon-case-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 44px; }
+.mon-case > summary { cursor: pointer; }
+.mon-body a:not(.hc-guided-step, .hc-btn), .mon-facts a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.mon-scroll { overflow-x: auto; }
+.mon-plain, .hc-table.mon-plain :is(th, td) { font-size: max(.95rem, 14.4px); }
+.mon-plain tr.is-off td { color: var(--muted); }
+
+/* the forms: the answers open under their row */
+.mon-toggle { width: 44px; }
+.mon-forms > tbody > tr > td.mon-toggle { padding: 0; text-align: center; }
+.mon-toggle .hc-icon-btn { width: 40px; height: 40px; min-height: 40px; }
+.mon-chev { transition: transform .15s; }
+.is-open .mon-chev { transform: rotate(180deg); }
+.mon-forms > tbody.mon-group > tr > td { border-block-end: 1px solid var(--line); }
+.mon-forms > tbody.mon-group:last-child > tr:last-child > td { border-block-end: 0; }
+.mon-forms > tbody > tr.mon-detail > td { padding: 14px 18px 18px; background: var(--surface-2); }
+.mon-detail > td > * + * { margin-block-start: 10px; }
+.mon-facts { margin: 0; }
+.mon-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px 32px; }
+.mon-sections h3 { margin: 0 0 4px; font-size: 1rem; }
+.mon-sections dl { margin: 0; }
+.mon-sections dl > div { padding-block: 6px; border-block-end: 1px solid var(--line); }
+.mon-sections dt { color: var(--ink-2); font-size: max(.95rem, 14.4px); }
+.mon-sections dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+/* the complaints: the text opens the window */
+.mon-open { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+@media (min-width: 641px) { .mon-table td.mon-body-cell { width: 40%; min-width: 16rem; } }
+@media (max-width: 640px) {
+    .mon-open::after { content: ''; position: absolute; inset: 0; }
+    .mon-table .row-link.mon-open { position: static; }
+    .mon-body { padding-inline: 14px; }
+    .mon-bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+    .mon-bar { grid-area: 2 / 1 / 3 / 3; }
+    .mon-forms > tbody.mon-group > tr > td { border: 0; }
+    .mon-forms > tbody.mon-group > tr.mon-row { border-block-end: 1px solid var(--line); }
+    .mon-forms > tbody.mon-group:last-child > tr.mon-row { border-block-end: 0; }
+    .mon-forms > tbody > tr.mon-detail { display: block; padding: 0; }
+    .mon-forms > tbody > tr.mon-detail > td { display: block; padding: 12px 14px; background: var(--surface-2) !important; }
+}
+
+/* a long text of a special case: two lines, the whole of it after a press */
+.mon-text { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.mon-text > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+.mon-text.is-open > span { -webkit-line-clamp: none; }
+.mon-text:hover > span { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+
+/* the new meeting: its cities in a small menu */
+.mon-new > .hc-btn { min-height: 40px; }
+@media (max-width: 640px) {
+    .mon-table > tbody > tr.is-all > td.is-rest .mon-text { text-align: end; }
+    .mon-new > .hc-btn { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+    .mon-new > .hc-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* the statistics of the meetings */
+:root { --c-ink: var(--ink); }
+.mon-report .hc-guided-form > .mon-part:first-child { padding-block-start: 0; }
+.mon-report .mon-body { padding-block-start: 18px; }
+.mon-figures { display: flex; flex-wrap: wrap; gap: 6px 32px; }
+.mon-figures > p { margin: 0; color: var(--ink-2); }
+.mon-figures b { margin-inline-start: 4px; color: var(--ink); font-size: 1.25rem; font-weight: 700; }
+.mon-report .hc-guided-step[aria-current="step"] { background: var(--surface-3); }
+.mon-report :is(.hc-guided-head, .hc-guided-step .c, .hc-guided-step .n, .hc-guided-step .t, .hc-label, .hc-ts-count, .hc-hint, .hc-table :is(th, td)) { font-size: max(.95rem, 14.4px); }
+@media (min-width: 1100px) { .mon-report .hc-guided-step .t { white-space: normal; } }
+.mon-report :is(.hc-sort-ind, .hc-meeting-interest-number, .hc-back .hc-btn) { font-size: max(.9rem, 14.4px); }
+.mon-figures + * { margin-block-start: 12px; }
+.mon-report .hc-guided-step { min-height: 44px; }
+.mon-report details > summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+.mon-report .hc-hint { margin: 0; }
+@media (max-width: 1099px) { .mon-report .hc-guided-steps { background: var(--surface); } .mon-report .hc-guided-step .t { max-inline-size: none; } }
+@media (max-width: 640px) { .mon-report :is(.hc-ts-sort, .hc-back .hc-btn) { min-height: 44px; } }
+.mon-report :is(.hc-guided-step .c, .hc-meeting-interest-count) { color: var(--ink-2); }
+
+/* Arabic text on an English page keeps its own direction, at the side of the page. */
+.mon-text > span, .mon-table .hc-l-text, .mon-open > span { unicode-bidi: plaintext; text-align: left; }
+[dir="rtl"] :is(.mon-text > span, .mon-table .hc-l-text, .mon-open > span) { text-align: right; }
+@media (max-width: 640px) {
+    .mon-table > tbody > tr.is-all > td.is-rest :is(.mon-text > span, .hc-l-text) { text-align: right; }
+    [dir="rtl"] .mon-table > tbody > tr.is-all > td.is-rest :is(.mon-text > span, .hc-l-text) { text-align: left; }
+    /* The switch of the results: two halves of one line, however long the words are. */
+    .hc-l[data-list-plain] .hc-ss-modes { display: grid; grid-template-columns: 1fr 1fr; }
+    .hc-l[data-list-plain] .hc-ss-modes .hc-chip { height: auto; min-height: 44px; white-space: normal; justify-content: center; text-align: center; }
+}

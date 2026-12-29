@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'all_title' => 'كل لقاءات المهن', 'report_all_title' => 'إحصاءات كل اللقاءات', 'report_noun' => 'إحصاءات اللقاءات', 'count_meetings' => 'لا لقاءات|لقاء واحد|لقاءان|:count لقاءات|:count لقاءً|:count لقاء',
         'no_changes_to_save' => 'لا توجد تعديلات لحفظها.',
         'note_formatting' => [
             'toolbar' => 'تنسيق الملاحظات', 'preview' => 'معاينة التنسيق',

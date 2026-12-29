@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\HasVisitListBar;
 use App\Services\Field\VisitorStatisticsService;
 use App\Services\Finance\Fields;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
@@ -15,9 +17,11 @@ use Livewire\Component;
  * Visitor statistics (M4.12, owner decision 7: administrator only) on the shared list bar (X7 T10c): tabs by stage group (openings, M1-M5,
  * closings) with the visit counts, cities, a drawer with multi-choice filters (period, project types, stages) and one Excel button. There is no
  * search box: the rows are the visitors' accounts. The old address (?type=) becomes the equivalent list once.
+ * X17.3.3: drawn in the new list look (<x-list.plain>); the order of the visitors is chosen from a column name (it was the browser's own sorting).
  */
 class VisitorStatistics extends Component
 {
+    use HasTableSort;
     use HasVisitListBar;
 
     #[Url]
@@ -104,6 +108,23 @@ class VisitorStatistics extends Component
         }
     }
 
+    protected function sortableKeys(): array
+    {
+        return ['visitor', ...VisitorStatisticsService::STAGES, 'total'];
+    }
+
+    /** The visitors in the chosen order; the report's own order (most visits first) when none is chosen. */
+    private function ordered(Collection $rows): Collection
+    {
+        ['sort' => $key, 'dir' => $dir] = $this->sortFilters();
+        if ($key === null) {
+            return $rows;
+        }
+        $value = fn ($r) => $key === 'visitor' ? mb_strtolower($r->name) : ($key === 'total' ? $r->total : $r->stages[$key]);
+
+        return $rows->sortBy($value, SORT_REGULAR, $dir === 'desc')->values();
+    }
+
     /** "all" clears the stages; a group sets them to the group's stages, a second click on the same group clears them. */
     public function selectTab(string $key): void
     {
@@ -138,6 +159,8 @@ class VisitorStatistics extends Component
         if ($filters['invalid'] ?? false) {
             $report['rows'] = collect();
         }
+
+        $report['rows'] = $this->ordered($report['rows']);
 
         $chosen = array_map('strval', $this->stages);
         sort($chosen);

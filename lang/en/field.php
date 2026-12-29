@@ -94,6 +94,7 @@ return [
         ],
     ],
     'meeting' => [
+        'all_title' => 'All profession meetings', 'report_all_title' => 'Statistics of all meetings', 'report_noun' => 'Statistics of the meetings', 'count_meetings' => '{0} no meetings|{1} 1 meeting|[2,*] :count meetings',
         'no_changes_to_save' => 'No changes to save.',
         'note_formatting' => [
             'toolbar' => 'Note formatting', 'preview' => 'Formatted preview',

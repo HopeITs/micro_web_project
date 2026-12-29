@@ -20,6 +20,7 @@ return [
     'columns' => ['city' => 'City', 'number' => 'Project number', 'beneficiary' => 'Beneficiary', 'father' => "Father's name", 'career' => 'Career', 'category' => 'Category', 'subcategory' => 'Sub-category',
         'date' => 'Date', 'recorder' => 'Recorded by', 'type' => 'Type', 'reason' => 'Reason', 'description' => 'Details', 'action' => 'Action taken'],
     'list' => [
+        'all_title' => 'All special cases', 'count' => '{0} no reviews|{1} 1 review|[2,*] :count reviews',
         'add' => 'New special case',
         'title' => 'Special cases', 'intro' => 'Every special case in the cities you may read, newest first.',
         'from' => 'From', 'to' => 'To', 'state' => 'Project state', 'all' => 'All', 'q' => 'Search', 'q_placeholder' => 'Reason, details, action, beneficiary or project number',

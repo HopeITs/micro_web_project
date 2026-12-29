@@ -22,6 +22,7 @@ use Livewire\WithPagination;
  * The list of all special cases across the permitted cities (M4.13, owner decision 5), on the standard search and filter layout (X7 T7a):
  * the search box, the shared filter bar over SpecialCasesSearchDataset (date, type, state, recorder, ...), the city chips, header sorting
  * and the Excel/CSV export. The search may hold a name, so it stays out of the address.
+ * X17.3.3: drawn in the new list look (<x-list.plain>); the query, the filters, the saved views and the rights are unchanged.
  */
 class SpecialCaseList extends Component
 {
@@ -275,6 +276,7 @@ class SpecialCaseList extends Component
 
         return view('livewire.special-case-list', $report + ['filters' => $filters, 'private' => $private,
             'query' => array_filter(array_diff_key($filters, ['spec' => 1]), fn ($v) => $v !== null && $v !== [] && $v !== ''),
+            'menus' => $this->columnMenusFor(['date' => 'case_date', 'type' => 'case_type'] + array_combine(SpecialCaseListService::SORT_KEYS, SpecialCaseListService::SORT_KEYS)),
             'listBar' => $this->listBar($report['rows']->total())]);
     }
 }

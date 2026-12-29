@@ -36,4 +36,8 @@ return [
     'field_residence' => 'مكان الإقامة',
     'not_educated' => 'غير متعلم',
     'relation_current_work' => 'سجل عمل حالي',
+    'relation_previous_work' => 'عمل سابق', 'relation_course' => 'دورة تدريبية', 'relation_goal' => 'هدف', 'relation_asset' => 'ممتلكات', 'relation_education' => 'سجل تعليم',
+    'relation_aid_received' => 'مساعدة إغاثية', 'relation_aid_source' => 'مساعدة من جهة',
+    'relation_person_sex' => 'الجنس', 'relation_person_age' => 'العمر اليوم (سنوات)', 'relation_person_marital' => 'الحالة الاجتماعية', 'relation_person_parish' => 'الرعية',
+    'relation_person_home' => 'طبيعة السكن',
 ];

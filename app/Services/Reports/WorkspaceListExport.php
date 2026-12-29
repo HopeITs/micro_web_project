@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Support\CityContext;
+use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\InvalidQuerySpec;
@@ -29,10 +30,13 @@ final class WorkspaceListExport
 
     public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private TableExport $export) {}
 
-    /** @return list<int> */
-    public function cities(WebAccount $account, Dataset $dataset): array
+    /**
+     * @param  list<string>  $more  further capabilities (the relations of the conditions)
+     * @return list<int>
+     */
+    public function cities(WebAccount $account, Dataset $dataset, array $more = []): array
     {
-        $ids = $this->access->citiesWithAll($account, [...$dataset->viewCapabilities(), ...$dataset->exportCapabilities()])
+        $ids = $this->access->citiesWithAll($account, [...$dataset->viewCapabilities(), ...$dataset->exportCapabilities(), ...$more])
             ->pluck('id')->map(fn ($id) => (int) $id)->all();
         $context = app(CityContext::class);
 
@@ -52,7 +56,7 @@ final class WorkspaceListExport
         return $cities === [] ? 0 : (int) $dataset->query()->whereIn($dataset->cityColumn(), $cities)->toBase()->count();
     }
 
-    /** @param  array{dataset: string, format: string, spec: array<string, mixed>, columns: list<string>, search?: string}  $payload */
+    /** @param  array{dataset: string, format: string, spec: array<string, mixed>, columns: list<string>, search?: string, where?: ?array}  $payload */
     public function issue(WebAccount $account, array $payload): string
     {
         $token = Str::random(40);
@@ -67,7 +71,9 @@ final class WorkspaceListExport
         abort_unless(is_array($payload) && (int) ($payload['account'] ?? 0) === $account->id, 404);
         $dataset = DatasetRegistry::find((string) ($payload['dataset'] ?? ''));
         abort_if($dataset === null, 404);
-        $cities = $this->cities($account, $dataset);
+        $where = $payload['where'] ?? null;
+        abort_if($where !== null && Conditions::errors($dataset, $where) !== [], 422);
+        $cities = $this->cities($account, $dataset, Conditions::capabilities($dataset, $where));
         if ($cities === []) {
             $this->audit->record($account->id, 'access.denied', 'denied');
             abort(403);
@@ -83,6 +89,9 @@ final class WorkspaceListExport
         $fields = array_map(fn ($c) => $dataset->field($c), $columns);
         $query = $dataset->search($dataset->query()->whereIn($dataset->cityColumn(), $cities), (string) ($payload['search'] ?? ''));
         $query = $spec->apply($query, $dataset, [], false);
+        if ($where !== null) {
+            Conditions::apply($query, $dataset, $where);
+        }
         $count = (int) (clone $query)->toBase()->count();
         $sensitive = array_values(array_map(fn ($f) => $f->key, array_filter($fields, fn ($f) => $f->sensitive)));
         $event = $dataset->group() === '' ? $dataset->key().'.exported' : 'reports.exported';

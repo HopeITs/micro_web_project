@@ -71,6 +71,7 @@
 .hc-pivot-cgroup { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 6px 8px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); min-width: 0; }
 .hc-pivot-cgroup > legend { padding-inline: 4px; font-weight: 700; }
 .hc-pivot-cond { display: flex; flex-direction: column; gap: 4px; padding-block-end: 6px; border-block-end: 1px dashed var(--line); }
+.hc-drawer .hc-pivot-conds { margin: 0 18px; padding-block: 14px 18px; }
 @media (max-width: 560px) {
     .hc-pivot-x { min-width: 40px; min-height: 40px; }
 }

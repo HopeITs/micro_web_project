@@ -133,7 +133,13 @@ final class QuerySpec
         if (! in_array($op, $field->ops(), true)) {
             return ["operator [{$op}] does not apply to {$field->type} field [{$field->key}]"];
         }
-        $values = $filter['values'] ?? [];
+
+        return self::valueErrors($field, $op, $filter['values'] ?? []);
+    }
+
+    /** @return list<string> the problems of an operator's values for a field (also the values of a relation, see Conditions) */
+    public static function valueErrors(Field $field, string $op, mixed $values): array
+    {
         if (! is_array($values) || ! array_is_list($values)) {
             return ['values must be a list'];
         }

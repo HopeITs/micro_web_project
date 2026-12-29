@@ -36,4 +36,8 @@ return [
     'field_residence' => 'Place of living',
     'not_educated' => 'Not educated',
     'relation_current_work' => 'a current work record',
+    'relation_previous_work' => 'a previous job', 'relation_course' => 'a training course', 'relation_goal' => 'a goal', 'relation_asset' => 'an asset', 'relation_education' => 'an education record',
+    'relation_aid_received' => 'relief aid', 'relation_aid_source' => 'aid from an organisation',
+    'relation_person_sex' => 'Sex', 'relation_person_age' => 'Age today (years)', 'relation_person_marital' => 'Marital status', 'relation_person_parish' => 'Parish',
+    'relation_person_home' => 'Home type',
 ];

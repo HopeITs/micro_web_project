@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\HasCalendar;
 use App\Livewire\Concerns\HasListScreen;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\PaymentScheduleService;
@@ -12,14 +13,16 @@ use App\Support\Datasets\QuerySpec;
 use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** The payment schedule page (M4.9, owner decision 4). X17.2.4: drawn as a list screen (<x-list.screen>), the views as tabs with counts, totals per currency. */
+/** The payment schedule page (M4.9, owner decision 4). X17.2.4: drawn as a list screen (<x-list.screen>), the views as tabs with counts, totals per currency. X17.3.6: the same list on a calendar by due date (HasCalendar). */
 class PaymentSchedule extends Component
 {
+    use HasCalendar;
     use HasListScreen {
         savableViewFilters as smartSavableViewFilters;
         loadViewFilters as smartLoadViewFilters;
@@ -283,6 +286,20 @@ class PaymentSchedule extends Component
         return $this->dataset()->field($key)->label().' · '.ListTitle::count($this->dataset(), (int) $line->figure_rows);
     }
 
+    /** @param  Collection<int, object>  $days  dueByDay() */
+    private function dueDays(Collection $days): array
+    {
+        $today = now()->toDateString();
+        $words = ['overdue' => ['finance.installments.overdue', 'is-late'], 'open' => ['finance.installments.not_paid', ''], 'paid' => ['finance.installments.paid', 'is-done']];
+
+        return $days->mapWithKeys(function (object $day) use ($today, $words) {
+            $unpaid = $day->installments - $day->paid;
+            $parts = array_filter(['overdue' => $day->date < $today ? $unpaid : 0, 'open' => $day->date < $today ? 0 : $unpaid, 'paid' => $day->paid]);
+
+            return [$day->date => ['count' => $day->installments, 'chips' => array_values(array_map(fn (string $k, int $n) => ['text' => __($words[$k][0]).': '.number_format($n), 'class' => $words[$k][1]], array_keys($parts), $parts))]];
+        })->all();
+    }
+
     public function render(PaymentScheduleService $schedule): View
     {
         $filters = $this->filters();
@@ -293,19 +310,26 @@ class PaymentSchedule extends Component
             $query->orderBy($overview['dateColumn']);
         }
 
-        $rows = $this->dataset()->page($this->withCurrency($this->tableQuery($query)), $this->perPage(), (int) $overview['totals']->sum('installments'));
+        $this->rowsTotal = (int) $overview['totals']->sum('installments');
+        $calendar = $this->onCalendar() ? $this->calendar($this->dueDays($schedule->dueByDay($query, $this->calendarMonth()))) : null;
+        // On the calendar the table holds the instalments due on the chosen day.
+        $listed = $calendar === null ? $query : $schedule->dueOn($query, $calendar['day']);
+        $rows = $this->dataset()->page($this->withCurrency($this->tableQuery($listed)), $this->perPage(), $calendar === null ? $this->rowsTotal : ($calendar['days'][$calendar['day']]['count'] ?? 0));
 
-        $bar = $this->listBar($this->rowsTotal = $rows->total());
+        $bar = $this->listBar($this->rowsTotal);
         $relaxed = $filters['view'] === 'due' && PaymentScheduleService::narrowed($smart);
-        $sums = $overview['totals']->map(fn (object $t) => (object) ['figure_currency' => $t->currency, 'figure_rows' => $t->installments, 'sum_amount' => $t->total]);
+        $sums = $calendar !== null ? $this->sums(clone $listed) : $overview['totals']->map(fn (object $t) => (object) ['figure_currency' => $t->currency, 'figure_rows' => $t->installments, 'sum_amount' => $t->total]);
         $said = $relaxed || $filters['view'] === 'all' ? [] : [['label' => Str::lcfirst(__('finance.payments.views.'.$filters['view'])), 'summary' => '']];
         $add = $this->addButton('finance.show', 'finance.manage', ['finance.view', 'applications.view'], __('hc.nav_add_loan'));
         $analyze = $add === null ? null : SmartSearch::analyzeUrl(auth()->user(), 'installments');
 
+        // The title and its number are the list's, whatever day is open.
+        $screen = ['count' => ListTitle::count($this->dataset(), $this->rowsTotal)] + $this->listScreen($rows, $bar, $sums, $said);
+
         return view('livewire.payment-schedule', [
-            'rows' => $rows,
+            'rows' => $rows, 'calendar' => $calendar, 'found' => $this->rowsTotal,
             'listBar' => $bar,
-            'screen' => $this->listScreen($rows, $bar, $sums, $said),
+            'screen' => $screen,
             'add' => $add,
             'analyze' => $analyze === null ? null : ['url' => $analyze, 'source' => 'installments'],
             'totals' => $overview['totals'], 'cityOptions' => $overview['cityOptions'], 'groups' => $overview['groups'],

@@ -17,7 +17,7 @@
 @endphp
 <div class="mo-page" data-queue="{{ $queue }}">
     @if($notice !== '')<x-hc.alert type="success" role="status" data-queue-notice>{{ $notice }}</x-hc.alert>@endif
-    @if($errors->isNotEmpty() && $ticking === null && ! $adding && $window === null)<x-hc.alert type="danger" data-queue-error>{{ __('queues.failed') }} {{ $errors->first() }}</x-hc.alert>@endif
+    @if($errors->isNotEmpty() && $ticking === null && ! $adding && $window === null)<x-hc.alert type="danger" data-queue-error>{{ $errors->has('picked') ? '' : __('queues.failed') }} {{ $errors->first() }}</x-hc.alert>@endif
     @if($synced !== [])
         {{-- Safety notice: rows added by themselves are said, with which projects and why. --}}
         <div class="hc-alert hc-alert-warning" role="alert" data-queue-synced>
@@ -28,7 +28,21 @@
     @endif
 
     <x-list.plain :bar="$listBar" search-model="q" :all="__('queues.'.$queue.'.all_title')" :noun="__('queues.'.$queue.'.noun')" :count="trans_choice('queues.count', count($rows), ['count' => number_format(count($rows))])" :total="count($rows)"
-        :columns="$columns" :sort="ltrim($sort, '-')" :dir="str_starts_with($sort, '-') ? 'desc' : 'asc'" table="mo-table" empty-icon="clipboard" :empty-title="__('queues.none')" :empty-text="__('queues.'.$queue.'.none_hint')">
+        :columns="$columns" :sort="ltrim($sort, '-')" :dir="str_starts_with($sort, '-') ? 'desc' : 'asc'" table="mo-table" empty-icon="clipboard" :empty-title="__('queues.none')" :empty-text="__('queues.'.$queue.'.none_hint')"
+        :row-actions="$pickActions" :pick-total="count($shown)">
+        @if($pickActions !== [])<x-slot:lead><x-list.tick/></x-slot:lead> @endif
+        @if($legal)
+            <x-slot:above>
+                <x-list.calendar :look="$calendar === null ? 'list' : 'cal'" :month="$calendar['month'] ?? ''" :weeks="$calendar['weeks'] ?? []" :days="$calendar['days'] ?? []" :day="$calendar['day'] ?? ''">
+                    <x-slot:counts>
+                        @if($calendar !== null)
+                            <span data-month-count="{{ $calendar['total'] }}">{{ trans_choice('queues.calendar.count', $calendar['total'], ['count' => number_format($calendar['total'])]) }}</span>
+                            @if($undated)<span data-undated>{{ __('queues.calendar.no_date', ['n' => $undated]) }}</span>@endif
+                        @endif
+                    </x-slot:counts>
+                </x-list.calendar>
+            </x-slot:above>
+        @endif
         <x-slot:actions><x-hc.button size="sm" icon="plus" wire:click="openAdd" data-queue-add><span>{{ __('queues.add') }}</span></x-hc.button></x-slot:actions>
         <x-slot:notes>
             @if($noLawyer !== [])<x-hc.alert type="warning" data-no-lawyer>{{ __('queues.legal.no_lawyer', ['cities' => implode($sep, $noLawyer)]) }}</x-hc.alert>@endif
@@ -36,13 +50,15 @@
         <x-slot:last><th scope="col"><span class="sr-only">{{ __('queues.actions') }}</span></th></x-slot:last>
 
         <tbody>
-        @foreach($rows as $r)
+        @if($shown === [])<tr class="hc-l-empty"><td colspan="{{ count($columns) + 1 + ($pickActions === [] ? 0 : 1) }}"><p class="hc-l-none ag-none">{{ __('queues.calendar.none_day') }}</p></td></tr>@endif
+        @foreach($shown as $r)
             @php
                 $kind = $legal ? __('queues.legal.kinds.'.$r['kind']) : '';
                 $about = $legal ? implode(' · ', array_filter([$r['auto'] ? __('queues.from_agenda') : null, $r['note']])) : '';
                 $when = ! $legal ? '' : ($r['done_on'] ? $r['done_on'].' · '.$r['done_by'] : ($r['printed_at'] ? __('queues.legal.printed_by', ['at' => $r['printed_at'], 'by' => $r['printed_by']]) : ''));
             @endphp
-            <tr wire:key="q-{{ $r['id'] }}" data-queue-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}">
+            <tr wire:key="q-{{ $r['id'] }}" data-queue-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}" @if($pickActions !== []) data-row="{{ $r['id'] }}" :class="isOn('{{ $r['id'] }}') && 'is-picked'" @endif>
+                @if($pickActions !== [])<x-list.tick :id="$r['id']" :name="$r['project']"/>@endif
                 <td data-label="{{ $columns['project']['label'] }}"><a class="row-link hc-pnum" href="{{ route('projects.show', ['locale' => $locale, 'project' => $r['project_id']]) }}">{{ $r['project'] }}</a></td>
                 <td class="is-title" data-label="{{ $columns['beneficiary']['label'] }}">
                     <button type="button" class="row-link" wire:click="openPrint({{ $r['id'] }})" title="{{ __('queues.open') }}" aria-haspopup="dialog" data-queue-open><span>{{ $r['beneficiary'] ?? $r['project'] }}</span></button>

@@ -39,7 +39,9 @@
 .ag-c-where { display: none; }
 /* a narrower page keeps "done" in sight: the place moves under the row */
 @media (min-width: 641px) and (max-width: 1279px) {
-    .ag-table > thead > tr > th:nth-child(5), .ag-table > tbody > tr.ag-row > td:nth-child(5) { display: none; }
+    .ag-table:not(.has-ticks) > thead > tr > th:nth-child(5), .ag-table:not(.has-ticks) > tbody > tr.ag-row > td:nth-child(5),
+    .ag-table.has-ticks > thead > tr > th:nth-child(6), .ag-table.has-ticks > tbody > tr.ag-row > td:nth-child(6) { display: none; }
+    .ag-table.has-ticks > tbody > tr.ag-row > td { padding-inline: 5px; }
     .ag-table .is-title { min-width: 9rem; }
     .ag-c-where { display: inline; }
 }
@@ -69,6 +71,9 @@
     .ag-table > tbody > tr.ag-more { display: block; min-height: 0; padding-block-start: 0; }
     .ag-table > tbody > tr.ag-more > td { display: block; }
     .ag-facts { padding: 0 0 8px; }
+    /* picking rows: the whole card is the tick, "done" waits in the bar */
+    .is-selecting .ag-table > tbody > tr.ag-row > td.ag-c-next:not(:empty) { display: none; }
+    .is-selecting .ag-table > tbody > tr.ag-row > td.is-state { grid-row: 1; }
 }
 .hc-agenda-month { padding: 8px 12px 12px; }
 .hc-agenda-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-block-end: 4px; }
@@ -139,6 +144,15 @@
     .hc-agenda-chip, .hc-agenda-more { display: none; }
     .hc-agenda-dot { display: block; }
 }
+/* X17.3.6: what an action on several rows did, with its undo; the calendar of a list that is not one month long */
+.ag-table > tbody > tr.ag-row.is-late.is-picked .hc-l-state { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); }
+.hc-l-acted { max-width: 1240px; }
+.hc-l-acted > div { min-width: 0; }
+.hc-l-acted :is(p, ul) { margin: 2px 0 0; }
+.hc-l-acted ul { max-height: 11rem; overflow-y: auto; padding-inline-start: 18px; }
+.hc-l-acted small { margin-inline: 8px; font-size: max(.9rem, 14.4px); }
+.hc-l-acted-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-block-start: 8px; }
+.ag-head:not(:has(.ag-nav)) { padding-block: 6px 0; }
 /* The volunteers' strip of the follow-up page uses the same person cards. */
 .hc-follow-people { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
 .hc-person.is-nobody { border-color: var(--danger); }

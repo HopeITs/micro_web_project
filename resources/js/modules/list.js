@@ -2,7 +2,8 @@
 // The ticks are the Livewire properties `picked` and `pickedAll` (App\Livewire\Concerns\PicksRows): changed here without a request, sent with the next
 // one. With pickedAll the list `picked` holds the rows taken OUT of the whole list.
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('hcList', ({ max, picks = true }) => ({
+    window.Alpine.data('hcList', ({ max, picks = true, rows = false }) => ({
+        max, // rows: an action on several rows (ActsOnRows): every tick is a row of its own, so "select all" asks for the rows
         panelOpen: false, moreOpen: false, downloadOpen: false, saveOpen: false, savedOpen: false,
         selecting: false, // the phone shows the tick boxes only after "select rows"
         full: false, figures: null, tick: 0, timer: null, off: null, watcher: null,
@@ -43,14 +44,19 @@ document.addEventListener('alpine:init', () => {
             return on === 0 ? 0 : on === rows.length ? 2 : 1;
         },
         flipShown() { this.put(this.shown(), this.shownState() !== 2); },
-        pickAll() { this.full = false; this.$wire.pickedAll = true; this.$wire.picked = []; this.count(); },
+        pickAll() {
+            this.full = false;
+            if (rows) { this.$wire.pickAllRows().then(() => this.count()); return; }
+            this.$wire.pickedAll = true; this.$wire.picked = []; this.count();
+        },
         unpick() { this.full = false; this.selecting = false; this.figures = null; this.$wire.pickedAll = false; this.$wire.picked = []; },
         words(text) { return text.replace(':total', this.total().toLocaleString('en-US')).replace(':n', this.n().toLocaleString('en-US')); },
         // The totals of the picked rows come from the list's own query, a moment after the last tick.
         count() {
             clearTimeout(this.timer);
             if (this.n() === 0) { this.figures = null; return; }
-            this.timer = setTimeout(async () => { const got = await this.$wire.pickedFigures(); if (this.n() > 0) this.figures = got; }, 250);
+            if (rows) this.figures = null; // an action must not keep the number of the rows ticked before
+            const timer = this.timer = setTimeout(async () => { const got = await this.$wire.pickedFigures(); if (this.n() > 0 && timer === this.timer) this.figures = got; }, 250);
         },
     }));
 

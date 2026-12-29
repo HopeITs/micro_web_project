@@ -60,7 +60,7 @@ final class Agenda
     /**
      * Activities between two dates in the account's cities, with their kind, project, volunteers and the status shown.
      *
-     * @param  array{cities?: list<int>, kind?: list<string>, status?: list<string>, place?: list<string>, assignee?: list<string>, mine?: bool, q?: string}  $filters
+     * @param  array{cities?: list<int>, kind?: list<string>, status?: list<string>, place?: list<string>, assignee?: list<string>, mine?: bool, q?: string, ids?: list<int>}  $filters
      * @return list<array<string, mixed>>
      */
     public function between(WebAccount $account, string $from, string $to, array $filters = []): array
@@ -82,6 +82,7 @@ final class Agenda
         $rows = DB::table('activities as a')->join('activity_kinds as k', 'k.id', '=', 'a.activity_kind_id')
             ->leftJoin('projects as p', 'p.id', '=', 'a.project_id')->leftJoin('cities as c', 'c.id', '=', 'p.city_id')
             ->whereNull('a.deleted_at')->whereIn('a.city_id', $cities)->whereBetween('a.on_date', [$from, $to])
+            ->when(isset($filters['ids']), fn ($w) => $w->whereIn('a.id', array_map('intval', $filters['ids'])))
             ->when(isset($filters['project']), fn ($w) => $w->where('a.project_id', (int) $filters['project']))
             ->when($kinds !== [], fn ($w) => $w->whereIn('a.activity_kind_id', $kinds))
             ->when($places !== [], fn ($w) => $w->whereIn('k.place', $places))
@@ -109,6 +110,12 @@ final class Agenda
 
         return ['open' => $rows->whereIn('stored_status', self::OPEN)->values()->all(),
             'done' => $rows->where('stored_status', 'done')->sortByDesc('on_date')->take($done)->values()->all()];
+    }
+
+    /** @param  list<int>  $ids  @return list<array<string, mixed>> those of the activities that the account may see, whatever their day */
+    public function many(WebAccount $account, array $ids): array
+    {
+        return $this->between($account, '2000-01-01', '2100-12-31', ['ids' => $ids]);
     }
 
     /** One activity (for the form), or null when the account may not see it. */

@@ -18,7 +18,7 @@
 <div data-agenda>
     @include('partials.filters-style')
     @if($notice !== '')<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
-    @if($errors->isNotEmpty() && $proofWin === null && $decision === null && $editing === null)<x-hc.alert type="danger">{{ __('agenda.failed') }} {{ $errors->first() }}</x-hc.alert>@endif
+    @if($errors->isNotEmpty() && $proofWin === null && $decision === null && $editing === null)<x-hc.alert type="danger">{{ $errors->has('picked') ? '' : __('agenda.failed') }} {{ $errors->first() }}</x-hc.alert>@endif
     @if($auto['done'] !== [] || $auto['created'] !== [])
         {{-- Safety notice (owner, 15 Dec 2026): every automatic change is said, with what, which project and why. --}}
         <div class="hc-alert hc-alert-warning" role="alert" data-auto-notice>
@@ -40,7 +40,9 @@
     @endif
 
     <x-list.plain :bar="$listBar" :all="$heading" :noun="$heading" :tab-in-title="false" :count="trans_choice('agenda.count_words', $total, ['count' => number_format($total)])" search-model="q"
-        :rows="$look === 'list' ? $dayRows : null" :total="$total" :columns="$columns" :sort="$sort" :dir="$dir" table="ag-table" :tabs-label="__('agenda.whose')" class="ag" empty-icon="calendar" :empty-title="__('agenda.none_month')">
+        :rows="$look === 'list' ? $dayRows : null" :total="$total" :columns="$columns" :sort="$sort" :dir="$dir" :table="'ag-table'.($pickActions !== [] ? ' has-ticks' : '')" :tabs-label="__('agenda.whose')" class="ag" empty-icon="calendar" :empty-title="__('agenda.none_month')"
+        :row-actions="$pickActions" :pick-total="$look === 'cal' ? count($dayRows) : null">
+        @if($pickActions !== [])<x-slot:lead><x-list.tick/></x-slot:lead> @endif
         <x-slot:actions>
             @if($canAdd && $editing === null)<x-hc.button size="sm" icon="plus" wire:click="add" data-agenda-add><span>{{ __('agenda.add') }}</span></x-hc.button>@endif
         </x-slot:actions>

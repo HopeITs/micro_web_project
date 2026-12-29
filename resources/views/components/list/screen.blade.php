@@ -7,11 +7,12 @@
     bar: listBar(); screen: listScreen(); add: addButton() or null; analyze: the address of the statistics of the same source, or null;
     notes: lines under the conditions; tabs-label: what the tabs are; link, link-title and late: see <x-list.table>.
     :picks="false": no tick boxes (and no totals line when the number of rows is all it would say).
-    pick-actions: more actions on the picked rows (see <x-list.selection-bar>), only those the account may use. Slots: actions (the page's main
+    pick-actions: more actions on the picked rows (see <x-list.selection-bar>), only those the account may use. above: a slot inside the card, before the table (a calendar); found: the rows of the list when the table
+    shows a part of them (one day); empty: the words of an empty table then. Slots: actions (the page's main
     button when it is not `add`), own and menu (more buttons of a wide screen; the same on a phone, role="menuitem"), foot (lines under the pager).
     Excel shows only for who may export, the tick boxes for who may do something with picked rows; «احفظ» and «المحفوظة» open the saved views of the list.
 --}}
-@props(['rows', 'table', 'bar', 'picker', 'screen', 'add' => null, 'analyze' => null, 'notes' => [], 'tabsLabel' => null, 'link' => null, 'linkTitle' => null, 'late' => null, 'error' => null, 'pickActions' => [], 'picks' => true])
+@props(['rows', 'table', 'bar', 'picker', 'screen', 'add' => null, 'analyze' => null, 'notes' => [], 'tabsLabel' => null, 'link' => null, 'linkTitle' => null, 'late' => null, 'error' => null, 'pickActions' => [], 'picks' => true, 'found' => null, 'empty' => null])
 @php
     $chips = $screen['chips'];
     $total = $rows->total();
@@ -96,11 +97,12 @@
         </x-slot:tabs>
     @endif
 
+    {{ $above ?? '' }}
     @if($ticks)
         <x-list.selection-bar :actions="[...($excel ? [['key' => 'excel', 'icon' => 'download', 'label' => __('lists.excel_picked'), 'short' => __('lists.excel'), 'click' => 'exportTable(\'xlsx\')']] : []), ...$pickActions]"/>
     @endif
     {{-- The table stays when nothing matches, so the menus of its columns stay in reach. --}}
-    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$ticks" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late"/>
+    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$ticks" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late" :empty="$empty"/>
 
     <x-slot:foot>
         @if($ticks || count($screen['figures']) > 1)
@@ -129,7 +131,7 @@
     </x-slot:foot>
 
     <x-slot:windows>
-        @include('smart-search.conditions-panel', ['want' => false, 'cities' => $bar['cities'], 'chosen' => $bar['chosen_cities'], 'source' => $bar['id'], 'filterBar' => $bar['filter_bar'], 'clearable' => $chips !== []])
+        @include('smart-search.conditions-panel', ['want' => false, 'cities' => $bar['cities'], 'chosen' => $bar['chosen_cities'], 'source' => $bar['id'], 'filterBar' => $bar['filter_bar'], 'clearable' => $chips !== [], 'total' => $found ?? $total])
 
         {{-- The saved views of this list: open, save, rename, share, make the default, delete. --}}
         <div class="hc-modal-root" x-show="savedOpen" x-cloak x-on:keydown.escape.window="savedOpen = false">

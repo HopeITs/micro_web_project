@@ -12,6 +12,17 @@
 /* a long state takes two lines, so the button of the row stays in sight */
 .mo-table .hc-l-state { width: max-content; max-width: 9.5rem; white-space: normal; line-height: 1.25; }
 .mo-table .mo-by { max-width: 7.5rem; }
+/* the queues have tick boxes: their column is won back from the profession, which the window of the row says too */
+.mo-table:has(.hc-l-tick) .hc-l-text { max-width: 8rem; }
+@media (min-width: 641px) {
+    .hc-l .hc-l-table.mo-table.mo-table[data-smart]:has(.hc-l-tick) > tbody > tr:not(.hc-l-empty) > td { padding-inline: 4px; }
+    .mo-table:has(.hc-l-tick) .hc-l-col-btn { max-width: 8rem; }
+    .mo-table:has(.hc-l-tick) .mo-act .hc-btn { max-width: 8rem; padding-inline: 8px; }
+}
+@media (min-width: 641px) and (max-width: 1279px) {
+    .mo-table:has(.hc-l-tick) .mo-act .hc-btn { max-width: 6.2rem; }
+    .mo-table:has(.hc-l-tick) > thead > tr > th:nth-child(5), .mo-table:has(.hc-l-tick) > tbody > tr:not(.hc-l-empty) > td:nth-child(5) { display: none; }
+}
 .mo-date { white-space: nowrap; }
 .mo-table > tbody > tr > td.mo-act { width: 1%; text-align: end; white-space: nowrap; }
 .mo-act .hc-btn { width: max-content; max-width: 9.5rem; min-height: 36px; padding: 2px 12px; line-height: 1.2; white-space: normal; }

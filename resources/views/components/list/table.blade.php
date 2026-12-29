@@ -5,9 +5,9 @@
     rows: a paginator of dataset rows (each has `id`); table: HasDatasetColumns::dataTable(); filters: columnFilters() (kind multi | text |
     date | range); currency: the alias of the row's currency, selected on every row; narrowed: whether any condition is on (the words of an empty list); toggle: the method that ticks a value of a multi filter.
     Optional: link (fn (row) => address) with link-title puts a link on the project number, or on the first filled column when it is hidden,
-    for a source whose cells have none; late (fn (row) => bool) draws a red edge on a late row; card.units (the alias of the row's currency) writes it beside an amount on a phone card.
+    for a source whose cells have none; empty: the words of an empty table that is one day of the list; late (fn (row) => bool) draws a red edge on a late row; card.units (the alias of the row's currency) writes it beside an amount on a phone card.
 --}}
-@props(['rows', 'table', 'filters' => [], 'selectable' => true, 'currency' => null, 'card', 'toggle' => 'toggleFilterValue', 'narrowed' => true, 'link' => null, 'linkTitle' => null, 'late' => null])
+@props(['rows', 'table', 'filters' => [], 'selectable' => true, 'currency' => null, 'card', 'toggle' => 'toggleFilterValue', 'narrowed' => true, 'link' => null, 'linkTitle' => null, 'late' => null, 'empty' => null])
 @php
     $units = $currency === null ? [] : collect($rows->items())->pluck($currency)->filter()->unique()->values()->all();
     $unitOf = fn (?string $code) => match ($code) { 'SYP', 'SP' => __('lists.syp'), null => '', default => $code };
@@ -28,7 +28,7 @@
     </tr></thead>
     <tbody>
     @if(count($rows) === 0)
-        <tr class="hc-l-empty"><td class="full" colspan="{{ $span }}"><x-hc.empty :title="$narrowed ? __('lists.none') : __('lists.nothing_yet')">{{ $narrowed ? __('lists.none_hint') : '' }}</x-hc.empty></td></tr>
+        <tr class="hc-l-empty"><td class="full" colspan="{{ $span }}"><x-hc.empty :title="$empty ?? ($narrowed ? __('lists.none') : __('lists.nothing_yet'))">{{ $narrowed && $empty === null ? __('lists.none_hint') : '' }}</x-hc.empty></td></tr>
     @endif
     @foreach($rows as $row)
         @php

@@ -14,10 +14,12 @@
     Slots: actions, own (more buttons of a wide screen), menu (the same on a phone, role="menuitem"), lead (a <th> before the columns), last (a <th> after them, for the next action),
     views (a switch before the chips, as `hc-ss-modes`), above (inside the card, before the table: a calendar), tools (beside the search: columns), notes (lines under the conditions), empty, filters (the panel's sections; left out: <x-hc.plain-filters>), totals, foot, windows.
     tab-in-title: false when the page's own title already says which tab is open.
+    row-actions: rowActions() of App\Livewire\Concerns\ActsOnRows: the rows get tick boxes (<x-list.tick> first in `lead` and in every row) and the bar
+    of the picked rows; pick-total: how many rows "select all" means, when it is not the whole list; what the action did is said above the list.
     Leave the default slot out of a list that is not a table and give `body` instead (cards, a board): the card then holds only that.
 --}}
 @props(['bar', 'all', 'noun', 'count', 'rows' => null, 'total' => null, 'columns' => [], 'sort' => '', 'dir' => 'asc', 'toggle' => 'togglePick', 'searchModel' => 'search',
-    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search', 'conditions' => true, 'tabInTitle' => true])
+    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search', 'conditions' => true, 'tabInTitle' => true, 'rowActions' => [], 'pickTotal' => null])
 @php
     $total ??= $rows?->total() ?? 0;
     $comma = app()->isLocale('en') ? ', ' : '، ';
@@ -39,21 +41,23 @@
     $adds = isset($filters) || $sections !== [] || count($bar['cities']) > 1;
     $ask = method_exists($this, 'askSearch') ? '$wire.askSearch()' : '';
 @endphp
-<x-list.frame :total="$total" :picks="false" :tabs-label="$tabsLabel" {{ $attributes->merge(['data-list-plain' => true]) }}>
+<x-list.frame :total="$rowActions !== [] && $pickTotal !== null ? $pickTotal : $total" :picks="$rowActions !== []" :pick-rows="$rowActions !== []" :pick-max="$rowActions !== [] ? 100 : \App\Support\Datasets\QuerySpec::MAX_VALUES" :tabs-label="$tabsLabel" {{ $attributes->merge(['data-list-plain' => true]) }}>
     <x-slot:head>
+        @if($this->acted ?? null)<x-list.acted :acted="$this->acted"/>@endif
         <x-list.title :title="$title" :count="$count">
             <div class="hc-l-acts" role="group" aria-label="{{ __('lists.actions') }}">
                 {{ $actions ?? '' }}
-                <div class="hc-l-own hc-l-desk">
+                <div class="hc-l-own hc-l-desk" x-show="n() === 0">
                     @if($bar['can_export'])
                         <button type="button" class="hc-l-btn" wire:click="exportTable('xlsx')" wire:loading.attr="disabled" wire:target="exportTable" data-export="xlsx"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
                     @endif
                     {{ $own ?? '' }}
                 </div>
-                @if($bar['can_export'] || (isset($menu) && $menu->hasActualContent()))
+                @if($bar['can_export'] || $rowActions !== [] || (isset($menu) && $menu->hasActualContent()))
                     <div class="hc-l-more hc-l-phone" x-on:click.outside="moreOpen = false" x-on:keydown.escape.stop="moreOpen = false; $refs.more.focus()">
                         <button type="button" class="hc-l-btn is-icon" x-ref="more" x-on:click="moreOpen = ! moreOpen" aria-haspopup="menu" :aria-expanded="moreOpen ? 'true' : 'false'" aria-label="{{ __('lists.more_actions') }}" title="{{ __('lists.more_actions') }}" data-open="more"><span aria-hidden="true">⋮</span></button>
                         <div class="hc-l-menu is-more" x-show="moreOpen" x-cloak role="menu" x-on:click="moreOpen = false">
+                            @if($rowActions !== [])<button type="button" role="menuitem" x-on:click="selecting = true" data-select-rows><x-hc.icon name="check" :size="18"/>{{ __('lists.select') }}</button>@endif
                             @if($bar['can_export'])<button type="button" role="menuitem" wire:click="exportTable('xlsx')"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>@endif
                             {{ $menu ?? '' }}
                         </div>
@@ -106,6 +110,7 @@
     @endif
 
     {{ $above ?? '' }}
+    @if($rowActions !== [])<x-list.selection-bar :row-actions="$rowActions" :max="100"/>@endif
     @isset($body)
         {{ $body }}
     @else

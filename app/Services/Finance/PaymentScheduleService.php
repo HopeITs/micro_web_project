@@ -216,6 +216,29 @@ final class PaymentScheduleService
         return $this->countViews($this->base($cityIds, $filters), ['all', 'due', 'overdue', 'month', 'paid_month'], $filters);
     }
 
+    /**
+     * The calendar of the list (X17.3.6): how many of its instalments are due on each day of a month, and how many of them are paid. One query over
+     * that month only; $list is the query of the list with its view, conditions and cities.
+     *
+     * @return Collection<int, object{date: string, installments: int, paid: int}> only the days with instalments
+     */
+    public function dueByDay(EloquentBuilder $list, string $month): Collection
+    {
+        $first = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01');
+        $query = (clone $list)->where('loan_installments.due_on', '>=', $first->toDateString())->where('loan_installments.due_on', '<', $first->addMonth()->toDateString())
+            ->toBase()->reorder()->select(DB::raw('loan_installments.due_on as due_on, COUNT(*) as installments, SUM(CASE WHEN loan_installments.is_paid = 1 THEN 1 ELSE 0 END) as paid'))
+            ->groupBy('loan_installments.due_on')->orderBy('loan_installments.due_on');
+
+        return (new InstallmentsDataset)->lean($query)->get()
+            ->map(fn ($row) => (object) ['date' => substr((string) $row->due_on, 0, 10), 'installments' => (int) $row->installments, 'paid' => (int) $row->paid]);
+    }
+
+    /** The instalments of the list due on one day. */
+    public function dueOn(EloquentBuilder $list, string $day): EloquentBuilder
+    {
+        return (clone $list)->where('loan_installments.due_on', '>=', $day)->where('loan_installments.due_on', '<', CarbonImmutable::parse($day)->addDay()->toDateString());
+    }
+
     /** @return array{0: Builder, 1: string} */
     private function filtered(array $cityIds, array $filters): array
     {

@@ -41,6 +41,9 @@ final class LegalQueue
         'clearance' => ['clearance' => 'finance'],
     ];
 
+    /** The record a kind needs before it is done (App\Services\Agenda\ActivityProof). */
+    public const RECORDS = ['contract' => 'contract', 'hold' => 'attachment_hold'];
+
     public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private FollowPath $path, private ActivityProof $proofs) {}
 
     /** @return Collection<int, object> cities where the account works the queue */
@@ -51,7 +54,7 @@ final class LegalQueue
 
     /**
      * @param  list<int>  $cities
-     * @param  array{tab?: string, kind?: list<string>, q?: string}  $filters
+     * @param  array{tab?: string, kind?: list<string>, q?: string, ids?: list<int>}  $filters
      * @return list<array<string, mixed>>
      */
     public function rows(WebAccount $account, array $cities, array $filters = []): array
@@ -69,6 +72,7 @@ final class LegalQueue
             ->leftJoin('people as pe', 'pe.id', '=', 'pa.person_id')
             ->leftJoin('web_accounts as pb', 'pb.id', '=', 'i.printed_by_account_id')->leftJoin('web_accounts as db', 'db.id', '=', 'i.done_by_account_id')
             ->whereNull('i.deleted_at')->whereIn('i.city_id', $cities)
+            ->when(isset($filters['ids']), fn ($w) => $w->whereIn('i.id', array_map('intval', $filters['ids'])))
             ->when($kinds !== [], fn ($w) => $w->whereIn('i.kind', $kinds))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
@@ -196,7 +200,7 @@ final class LegalQueue
     {
         $row = $this->row($account, $id);
         abort_if($row->done_on !== null, 422);
-        $proof = ['contract' => 'contract', 'hold' => 'attachment_hold'][$row->kind] ?? null;
+        $proof = self::RECORDS[$row->kind] ?? null;
         if ($proof !== null && ! $this->proofs->has((int) $row->project_id, $proof)) {
             throw ValidationException::withMessages(['done' => __('queues.legal.needs_record', ['record' => __('agenda.proof.labels.'.$proof)])]);
         }
@@ -220,7 +224,7 @@ final class LegalQueue
             }
             // The lawyer's check has no record of its own; for a contract and a hold, done here is the answer "yes, the step is done" over
             // the record checked above.
-            $step = $proof === null ? ($row->kind === 'inspection' ? $this->path->steps()->firstWhere('name_ar', 'كشف المحامي') : null) : $this->path->steps()->firstWhere('proof', $proof);
+            $step = $this->stepOf($row->kind);
             $project = DB::table('projects')->where('id', $row->project_id)->first();
             if ($step !== null && $this->path->canTick($account, $project, $step)
                 && ($proof === null || collect($this->path->paths(collect([$project]))[(int) $project->id]['steps'])->firstWhere('id', (int) $step->id)['ask'])) {
@@ -230,6 +234,72 @@ final class LegalQueue
         });
 
         return $changed;
+    }
+
+    /**
+     * done(), and what it changed beside the row (its activity, its step), as reopen() needs it.
+     *
+     * @return array{activity: ?array{id: int, status: string, result: ?string, mark: string}, step: ?array{id: int, was: ?array<string, mixed>, mark: string}}
+     */
+    public function doneToUndo(WebAccount $account, int $id): array
+    {
+        $row = $this->row($account, $id);
+        $activityId = (int) ((json_decode((string) ($row->details ?? ''), true) ?: [])['activity_id'] ?? 0);
+        $stepId = (int) ($this->stepOf($row->kind)?->id ?? 0);
+        $activity = fn () => DB::table('activities')->where('id', $activityId)->first();
+        $step = fn () => DB::table('project_follow_steps')->where('project_id', $row->project_id)->where('follow_step_id', $stepId)->first();
+        [$activityWas, $stepWas] = [$activity(), $step()];
+        $this->done($account, $id);
+        [$activityMark, $stepMark] = [self::mark($activity()), self::mark($step())];
+
+        return [
+            'activity' => $activityMark === self::mark($activityWas) ? null : ['id' => $activityId, 'status' => $activityWas->status, 'result' => $activityWas->result, 'mark' => $activityMark],
+            'step' => $stepMark === self::mark($stepWas) ? null : ['id' => $stepId, 'was' => $stepWas === null ? null : (array) $stepWas, 'mark' => $stepMark],
+        ];
+    }
+
+    /**
+     * Takes "done" back (X17.3.6, undo of the action on several rows): the row is open again, and its activity and its step are as they were.
+     * Refused when the activity or the step was changed since.
+     *
+     * @param  array<string, mixed>  $was  what doneToUndo() gave
+     */
+    public function reopen(WebAccount $account, int $id, array $was): void
+    {
+        $row = $this->row($account, $id);
+        abort_if($row->done_on === null, 422);
+        DB::transaction(function () use ($account, $row, $was) {
+            $same = fn (?object $now, string $mark) => self::mark($now) === $mark || throw ValidationException::withMessages(['done' => __('queues.legal.undo_changed')]);
+            if ($was['activity'] !== null) {
+                $activity = DB::table('activities')->where('id', $was['activity']['id'])->lockForUpdate()->first();
+                $same($activity, $was['activity']['mark']);
+                DB::table('activities')->where('id', $activity->id)->update(['status' => $was['activity']['status'], 'result' => $was['activity']['result'], 'updated_by_account_id' => $account->id, 'updated_at' => now()]);
+                $this->audit->record($account->id, 'agenda.synced', 'succeeded', (int) $row->city_id, details: [['field' => 'activity',
+                    'before' => __('agenda.status.done', [], 'ar'), 'after' => __('agenda.status.'.$was['activity']['status'], [], 'ar').' — '.substr((string) $activity->on_date, 0, 10)]]);
+            }
+            if ($was['step'] !== null) {
+                $same(DB::table('project_follow_steps')->where('project_id', $row->project_id)->where('follow_step_id', $was['step']['id'])->lockForUpdate()->first(), $was['step']['mark']);
+                $this->path->putBack($account, (int) $row->project_id, (int) $was['step']['id'], $was['step']['was']);
+            }
+            DB::table('legal_queue_items')->where('id', $row->id)->update(['done_on' => null, 'done_by_account_id' => null, 'updated_at' => now()]);
+            $this->audit->record($account->id, 'legal_queue.undone', 'succeeded', (int) $row->city_id, subjectType: 'application_entity', subjectId: (int) $row->project_id,
+                details: [['field' => 'kind', 'before' => $row->kind, 'after' => null]]);
+        });
+    }
+
+    /** The step of the path a kind of row carries out. */
+    private function stepOf(string $kind): ?object
+    {
+        return match (true) {
+            isset(self::RECORDS[$kind]) => $this->path->steps()->firstWhere('proof', self::RECORDS[$kind]),
+            $kind === 'inspection' => $this->path->steps()->firstWhere('name_ar', 'كشف المحامي'),
+            default => null,
+        };
+    }
+
+    private static function mark(?object $row): string
+    {
+        return md5((string) json_encode($row));
     }
 
     /** Deletes a row added by mistake (the papers and records stay). */

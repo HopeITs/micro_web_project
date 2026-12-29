@@ -17,7 +17,8 @@
         $open = "ag-more-{$r['id']}";
     @endphp
     <tbody class="ag-group" wire:key="a-{{ $r['id'] }}" data-activity="{{ $r['id'] }}" data-status="{{ $r['status'] }}" x-data="{ open: false }" :class="{ 'is-open': open }">
-        <tr @class(['ag-row', 'is-late' => $late])>
+        <tr @class(['ag-row', 'is-late' => $late]) @if($pickActions !== []) data-row="{{ $r['id'] }}" :class="isOn('{{ $r['id'] }}') && 'is-picked'" @endif>
+            @if($pickActions !== [])<x-list.tick :id="$r['id']" :name="$r['kind'].' '.$r['project']"/>@endif
             <td class="ag-c-when" data-label="{{ __('agenda.date') }}">@if($date !== '')<span class="ag-line">{{ $date }}</span>@endif<bdi class="num">{{ $time !== '' ? $time : ($date === '' ? '—' : '') }}</bdi></td>
             <td class="is-title">
                 <button type="button" class="ag-name" x-on:click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-controls="{{ $open }}" data-more="{{ $r['id'] }}"><span class="hc-l-text">{{ $r['kind'] }}</span><x-hc.icon name="chevron" :size="16"/></button>
@@ -33,7 +34,7 @@
             <td class="ag-c-next">@if($doable)<button type="button" class="hc-l-btn" wire:click="markDone({{ $r['id'] }})" wire:loading.attr="disabled" wire:target="markDone({{ $r['id'] }})" data-done="{{ $r['id'] }}" aria-label="{{ __('agenda.mark_done') }}: {{ $r['kind'] }} {{ $r['project'] }}">{{ __('agenda.mark_done') }}</button>@endif</td>
         </tr>
         <tr class="ag-more" id="{{ $open }}" x-show="open" x-cloak>
-            <td colspan="7">
+            <td colspan="{{ $pickActions === [] ? 7 : 8 }}">
                 <div class="ag-facts">
                     <span>{{ __('agenda.places.'.$r['kind_place']) }}</span>
                     <span class="hc-l-phone">{{ __('agenda.team') }}: {{ $team }}</span>
@@ -55,5 +56,5 @@
         </tr>
     </tbody>
 @empty
-    <tbody><tr class="hc-l-empty"><td colspan="7"><p class="hc-l-none ag-none">{{ __('agenda.none_day') }}</p></td></tr></tbody>
+    <tbody><tr class="hc-l-empty"><td colspan="{{ $pickActions === [] ? 7 : 8 }}"><p class="hc-l-none ag-none">{{ __('agenda.none_day') }}</p></td></tr></tbody>
 @endforelse

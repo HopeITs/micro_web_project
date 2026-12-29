@@ -65,6 +65,7 @@ return [
     ],
     'loans' => ['title' => 'Loans and funding', 'intro' => 'Every loan and funding of the cities where you can read finance. To record a new loan use the add (+) button, then find the project by its number or the beneficiary name.', 'none' => 'No loans match', 'none_hint' => 'Change the search or the filters.'],
     'payments' => [
+        'calendar' => ['count' => '{0} no instalments due this month|{1} 1 instalment due this month|[2,*] :count instalments due this month', 'none_day' => 'No instalments are due on this day'],
         'title' => 'Payment schedule', 'intro' => 'Instalments of every city you can read. It opens on the unpaid instalments due by the end of this month, overdue ones included.',
         'tiles' => ['overdue' => 'Overdue', 'month' => 'Due this month', 'paid_month' => 'Paid this month'],
         'views' => ['due' => 'Due by the end of this month', 'overdue' => 'Overdue', 'month' => 'Due this month', 'paid_month' => 'Paid this month', 'unpaid' => 'All unpaid', 'paid' => 'All paid'],

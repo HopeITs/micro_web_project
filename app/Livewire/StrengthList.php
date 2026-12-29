@@ -18,7 +18,8 @@ use Livewire\WithPagination;
  * the executive files list (its rows are worked out in PHP, see StrengthListQuery): the shared one-row list bar with tabs by status (excellent,
  * good, fair, weak, risk) and counts, search by project number or owner name, cities, multi-choice filters, sortable columns and one Excel export
  * of everything the search, tab, cities and filters match. The search may hold a name, so it stays out of the URL. National number and mobile
- * are never read. Each project number opens that project's assessment page.
+ * are never read. Each project number opens that project's assessment page. X17.3: drawn with <x-list.plain>; every column has its order and its
+ * filter in its name.
  */
 class StrengthList extends Component
 {
@@ -95,6 +96,18 @@ class StrengthList extends Component
         $current = $this->dir ?: StrengthListQuery::SORTS[$this->sort];
         $this->dir = $this->sort === $key ? ($current === 'asc' ? 'desc' : 'asc') : '';
         $this->sort = $key;
+        $this->resetPage();
+    }
+
+    /** The menus of the column names and the phone's order list: `score` ascending, `-score` descending, '' the usual order. */
+    public function sortTo(string $value): void
+    {
+        $key = ltrim($value, '-');
+        if ($value !== '' && ! isset(StrengthListQuery::SORTS[$key])) {
+            return;
+        }
+        $this->sort = $value === '' ? 'number' : $key;
+        $this->dir = $value === '' ? '' : (str_starts_with($value, '-') ? 'desc' : 'asc');
         $this->resetPage();
     }
 
@@ -184,8 +197,8 @@ class StrengthList extends Component
     }
 
     /**
-     * The row of filters under the headers (x-hc.col-filters): several values for the trade, the neighbourhood, the currency and the city
-     * (the same choices as the drawer and the city menu), one status (the tab). Number and owner are what the search box searches.
+     * The filters in the column names (x-list.column-menu): several values for the trade, the neighbourhood, the currency and the city
+     * (the same choices as the conditions panel), one status (the tab). Number and owner are what the search box searches.
      *
      * @return array<string, array<string, mixed>>
      */
@@ -203,7 +216,7 @@ class StrengthList extends Component
             $out['city'] = ['field' => 'city', 'kind' => 'multi', 'label' => __('hc.city'), 'options' => array_map('strval', $cities), 'selected' => $chosen,
                 'value' => $chosen === [] ? '' : (count($chosen) === 1 ? $chosen[0] : '__multi'), 'summary' => count($chosen) > 1 ? __('hc.list_bar.cities_count', ['count' => count($chosen)]) : ''];
         }
-        $out['status'] = ['field' => 'status', 'kind' => 'select', 'label' => __('strength.list.status'), 'value' => $this->tab,
+        $out['status'] = ['field' => 'status', 'kind' => 'date', 'label' => __('strength.list.status'), 'value' => $this->tab, // drawn as one choice of a list: the tab
             'options' => array_combine(StrengthListQuery::STATUSES, array_map(fn ($s) => __('strength.status.'.$s), StrengthListQuery::STATUSES))];
 
         return $out;
@@ -226,6 +239,12 @@ class StrengthList extends Component
             }
         }
         $this->resetPage();
+    }
+
+    /** One choice in the menu of a column name: the status, as its tab. */
+    public function setFilterPreset(string $field, string $value): void
+    {
+        $field === 'status' && $this->setColumnFilter('status', $value);
     }
 
     public function toggleColumnValue(string $field, string $value): void
@@ -278,14 +297,13 @@ class StrengthList extends Component
         $tabs = [$tab('all', $matching->count(), null), $tab('excellent', (int) $counts->get('excellent', 0), 'ok'), $tab('good', (int) $counts->get('good', 0), 'info'),
             $tab('fair', (int) $counts->get('fair', 0), 'warn'), $tab('weak', (int) $counts->get('weak', 0), 'warn'), $tab('rejected', (int) $counts->get('rejected', 0), 'danger')];
         $bar = $this->plainBar($tabs, $rows->count(), $this->search, __('strength.list.search'), $this->cityMenu(), $this->cities, $this->canExportTable());
-        $filtered = $this->search !== '' || $this->tab !== '' || $this->cities !== [] || $this->trade !== [] || $this->neighbourhood !== [] || $this->currency !== [];
 
         return view('livewire.strength-list', [
             'rows' => $paged,
             'listBar' => $bar,
             'shown' => $this->visibleColumns(),
             'labels' => StrengthListQuery::columnLabels(),
-            'filtered' => $filtered,
+            'numeric' => StrengthListQuery::NUMERIC,
             'direction' => $this->dir ?: StrengthListQuery::SORTS[$this->sort],
             'perPageChoices' => StrengthListQuery::PER_PAGE,
         ]);

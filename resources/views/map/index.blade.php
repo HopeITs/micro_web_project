@@ -1,25 +1,26 @@
 <x-layouts.hc :title="__('map.title')">
+    <div class="hc-l pmap">
     <x-hc.back :to="route('home', ['locale' => app()->getLocale()])" :label="__('hc.back_to.home')"/>
-    <div class="hc-page-head"><div><h1>{{ __('map.title') }}</h1></div></div>
+    {{-- X17.3: the frame of the lists around the map; the map itself is unchanged. --}}
+    <div class="hc-l-head"><h1 class="hc-l-title">{{ __('map.title') }}@if($points !== null) <small class="hc-l-count" aria-live="polite" data-map-count data-text="{{ __('map.count') }}">{{ str_replace(':count', number_format(count($points)), __('map.count')) }}</small>@endif</h1></div>
     @if($points === null)
         <x-hc.alert type="warning">{{ __('map.unavailable') }}</x-hc.alert>
     @else
         <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
-        <form id="map-search" role="search" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-block-end:8px">
-            <input class="hc-input" id="map-text" type="search" dir="auto" style="flex:1 1 240px" placeholder="{{ __('map.search_hint') }}" aria-label="{{ __('map.search') }}" autocomplete="off">
+        <form id="map-search" class="hc-l-bar" role="search">
+            <input class="hc-input" id="map-text" type="search" dir="auto" placeholder="{{ __('map.search_hint') }}" aria-label="{{ __('map.search') }}" autocomplete="off">
             @foreach(['city', 'state', 'donor', 'category'] as $key)
-                <select class="hc-input" data-map-filter="{{ $key }}" style="flex:1 1 150px" aria-label="{{ __('map.'.$key) }}">
+                <select class="hc-input" data-map-filter="{{ $key }}" aria-label="{{ __('map.'.$key) }}">
                     <option value="">{{ __('map.'.$key) }}</option>
                     @foreach(collect($points)->pluck($key)->filter()->unique()->sort()->values() as $value)<option>{{ $value }}</option>@endforeach
                 </select>
             @endforeach
-            <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="map-video"> {{ __('map.video') }}</label>
+            <label class="pmap-video"><input type="checkbox" id="map-video"> {{ __('map.video') }}</label>
             <x-hc.button type="submit" size="sm" icon="search">{{ __('map.show') }}</x-hc.button>
             <x-hc.button type="reset" size="sm" variant="ghost">{{ __('map.clear') }}</x-hc.button>
         </form>
-        <p class="muted" style="margin-block:0 8px"><span data-map-count data-text="{{ __('map.count') }}">{{ str_replace(':count', number_format(count($points)), __('map.count')) }}</span>
-            <span id="map-none" class="hc-error" hidden>{{ __('map.none') }}</span></p>
-        <div id="map" dir="ltr" style="block-size:70vh;border:1px solid var(--line);border-radius:var(--radius);z-index:0"></div>
+        <p id="map-none" class="hc-l-note" role="status" hidden>{{ __('map.none') }}</p>
+        <div id="map" dir="ltr"></div>
         <script>
         (() => {
             const points = @js($points);
@@ -70,4 +71,5 @@
         })();
         </script>
     @endif
+    </div>
 </x-layouts.hc>

@@ -387,6 +387,33 @@ class AttachmentScenarioTest extends TestCase
         $financial->assertDontSee('شهادة حلب.pdf')->assertDontSee('آجار اللاذقية.pdf');
     }
 
+    /** X17.3: a title sentence with the count, chips, order and conditions from the column names, one download button at the end of a row. */
+    public function test_attachments_title_chips_order_and_the_row_button(): void
+    {
+        $this->as('role.administrator');
+        $this->upload('project', $this->project('ALP')->id, $this->type('Certificates'), [$this->pdf('أ.pdf')]);
+        $this->upload('project', $this->project('LAT')->id, $this->type('Rent'), [$this->pdf('ي.pdf')]);
+        $this->assertSame(1, substr_count($this->get('/ar/attachments')->assertOk()->getContent(), '<h1'));
+
+        $list = Livewire::test(AttachmentsIndex::class)->assertSee(__('attachments.all_title'))->assertSeeHtml('data-column="type"')->assertDontSeeHtml('hc-col-filters');
+        $this->assertSame(2, substr_count($list->html(), 'data-row-action'));
+        $first = fn (): bool => strpos($list->html(), 'أ.pdf') < strpos($list->html(), 'ي.pdf');
+        $list->call('sortTo', 'name');
+        $this->assertTrue($first());
+        $list->call('sortTo', '-name');
+        $this->assertFalse($first());
+
+        $rent = (string) $this->type('Rent');
+        $list->call('toggleColumnValue', 'types', $rent)->assertSet('types', [$rent])->assertSeeHtml('data-chip="types"')->assertDontSee('أ.pdf')->assertDontSee(__('attachments.all_title'));
+        $list->call('toggleColumnValue', 'types', '999999')->assertSet('types', [$rent]);
+        $list->call('setColumnFilter', 'type')->assertSet('types', [])->assertDontSeeHtml('data-chip=')->assertSee('أ.pdf')->assertSee(__('attachments.all_title'));
+        $list->call('toggleColumnValue', 'city', (string) $this->city('LAT'))->assertDontSee('أ.pdf')->call('clearFilters')->assertSee('أ.pdf');
+
+        // A role without these categories has no row and so no button.
+        $this->as('role.financial');
+        Livewire::test(AttachmentsIndex::class)->assertDontSeeHtml('data-row-action');
+    }
+
     /** X7 T11b: «اسأل» on the attachments list (owner filter, category tab, city by name or code). */
     public function test_ask_in_words_sets_filters_tab_and_city(): void
     {

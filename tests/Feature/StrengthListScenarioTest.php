@@ -240,6 +240,33 @@ class StrengthListScenarioTest extends TestCase
         $list->call('exportTable', 'xlsx')->assertForbidden();
     }
 
+    /** X17.3: a title sentence with the count, chips, order and conditions from the column names, no button at the end of a row. */
+    public function test_the_title_the_chips_and_the_order_from_the_column_names(): void
+    {
+        $p = $this->sample();
+        $this->actingAs(WebAccount::where('username', 'role.financial')->firstOrFail());
+        $this->assertSame(1, substr_count($this->get('/ar/strength')->assertOk()->getContent(), '<h1'));
+        $list = Livewire::test(StrengthList::class)->assertSee(__('strength.list.all_title'))->assertSee(trans_choice('strength.list.count', 3, ['count' => 3]))
+            ->assertSeeHtml('data-column="status"')->assertDontSeeHtml('hc-col-filters')->assertDontSeeHtml('data-row-action');
+
+        $list->call('sortTo', '-score');
+        $down = $this->ids($list);
+        $list->call('sortTo', 'score');
+        $this->assertSame((int) $p['risk']->id, $this->ids($list)[0]);
+        $this->assertNotSame($down[0], $this->ids($list)[0]);
+        $list->call('sortTo', 'no-such-column')->assertOk();
+
+        $list->call('toggleColumnValue', 'city', (string) $p['other']->city_id)->assertSeeHtml('data-chip="city"')->assertDontSee(__('strength.list.all_title'));
+        $this->assertSame([(int) $p['other']->id], $this->ids($list));
+        $list->call('clearFilters')->assertDontSeeHtml('data-chip=')->assertSee(__('strength.list.all_title'));
+        $this->assertCount(3, $this->ids($list));
+
+        // The status is one choice, the same as its tab.
+        $risk = StrengthScoring::compute($this->answers(['monthly_revenue' => '100', 'monthly_operating' => '900', 'dedication' => 'none', 'experience' => 'none']))['status'];
+        $list->call('setFilterPreset', 'status', $risk)->assertSet('tab', $risk);
+        $this->assertSame([(int) $p['risk']->id], $this->ids($list));
+    }
+
     public function test_the_english_page_renders_and_an_account_without_projects_view_is_refused(): void
     {
         $this->sample();

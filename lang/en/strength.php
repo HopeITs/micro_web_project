@@ -194,7 +194,8 @@ return [
         'dedication' => 'Dedication', 'employment' => 'Staffing', 'marketing' => 'Marketing', 'license' => 'Licences', 'competition' => 'Competition', 'debt' => 'Borrowing',
     ],
     'list' => [
-        'title' => 'Strength scores', 'intro' => 'The strength assessments of the projects in the cities where you can see projects; open a project number to read or edit its assessment.',
+        'title' => 'Strength scores', 'noun' => 'Strength scores', 'all_title' => 'All strength scores', 'count' => ':count assessment|:count assessments',
+        'intro' => 'The strength assessments of the projects in the cities where you can see projects; open a project number to read or edit its assessment.',
         'search' => 'Project number, owner or question', 'none' => 'No strength assessment matches.', 'none_hint' => 'Change the search or the filters, or enter an assessment from a project page.',
         'number' => 'Project number', 'owner' => 'Owner', 'trade' => 'Trade', 'neighbourhood' => 'Neighbourhood', 'score' => 'Total score', 'status' => 'Status',
         'profit' => 'Net monthly profit', 'currency' => 'Currency', 'version' => 'Rules version', 'updated' => 'Updated at', 'by' => 'Updated by', 'export_name' => 'strength-scores',

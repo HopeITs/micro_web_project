@@ -6,19 +6,21 @@
 
     bar: listBar(); screen: listScreen(); add: addButton() or null; analyze: the address of the statistics of the same source, or null;
     notes: lines under the conditions; tabs-label: what the tabs are; link, link-title and late: see <x-list.table>.
+    :picks="false": no tick boxes (and no totals line when the number of rows is all it would say).
     Excel, and with it the tick boxes, show only for who may export; «احفظ» and «المحفوظة» open the saved views of the list.
 --}}
-@props(['rows', 'table', 'bar', 'picker', 'screen', 'add' => null, 'analyze' => null, 'notes' => [], 'tabsLabel' => null, 'link' => null, 'linkTitle' => null, 'late' => null, 'error' => null])
+@props(['rows', 'table', 'bar', 'picker', 'screen', 'add' => null, 'analyze' => null, 'notes' => [], 'tabsLabel' => null, 'link' => null, 'linkTitle' => null, 'late' => null, 'error' => null, 'picks' => true])
 @php
     $chips = $screen['chips'];
     $total = $rows->total();
     $excel = $bar['can_export'];
+    $picks = $picks && $excel;
     $orders = array_filter($table['columns'], fn ($c) => $c['sortable']);
     $orderKind = fn ($field) => $field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type);
     $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
     $views = $bar['filter_bar']['views'];
 @endphp
-<x-list.frame :total="$total" :picks="$excel" :tabs-label="$tabsLabel" data-list-screen>
+<x-list.frame :total="$total" :picks="$picks" :tabs-label="$tabsLabel" data-list-screen>
     <x-slot:head>
         <x-list.title :title="$screen['title']" :count="$screen['count']">
             <div class="hc-l-acts" role="group" aria-label="{{ __('lists.actions') }}">
@@ -38,7 +40,7 @@
                     <button type="button" class="hc-l-btn is-icon" x-ref="more" x-on:click="moreOpen = ! moreOpen" aria-haspopup="menu" :aria-expanded="moreOpen ? 'true' : 'false'" aria-label="{{ __('lists.more_actions') }}" title="{{ __('lists.more_actions') }}" data-open="more"><span aria-hidden="true">⋮</span></button>
                     <div class="hc-l-menu is-more" x-show="moreOpen" x-cloak role="menu" x-on:click="moreOpen = false">
                         @if($excel)
-                            <button type="button" role="menuitem" class="hc-l-phone" x-on:click="selecting = true" data-select-rows><x-hc.icon name="check" :size="18"/>{{ __('lists.select') }}</button>
+                            @if($picks)<button type="button" role="menuitem" class="hc-l-phone" x-on:click="selecting = true" data-select-rows><x-hc.icon name="check" :size="18"/>{{ __('lists.select') }}</button>@endif
                             <button type="button" role="menuitem" class="hc-l-phone" wire:click="exportTable('xlsx')"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
                         @endif
                         @if($analyze)
@@ -87,19 +89,21 @@
         </x-slot:tabs>
     @endif
 
-    @if($excel)
+    @if($picks)
         <x-list.selection-bar :actions="[['key' => 'excel', 'icon' => 'download', 'label' => __('lists.excel_picked'), 'short' => __('lists.excel'), 'click' => 'exportTable(\'xlsx\')']]"/>
     @endif
     {{-- The table stays when nothing matches, so the menus of its columns stay in reach. --}}
-    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$excel" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late"/>
+    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$picks" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late"/>
 
     <x-slot:foot>
+        @if($picks || count($screen['figures']) > 1)
         <div class="hc-l-totals" role="group" aria-label="{{ __('lists.totals') }}">
             <p x-show="n() > 0" x-cloak role="status" data-picked><strong>{{ __('lists.picked_totals') }}</strong>
                 <template x-for="f in figures ?? []" :key="f.label + f.value"><span><b class="num" x-text="f.value"></b> <span x-text="f.label"></span></span></template></p>
             <p :class="n() > 0 && 'is-small'" data-figures><strong x-show="n() > 0" x-cloak>{{ __('lists.whole_list') }}</strong>
                 @foreach($screen['figures'] as $f)<span><b class="num">{{ $f['value'] }}</b> {{ $f['label'] }}</span>@endforeach</p>
         </div>
+        @endif
         <div class="hc-pagination">
             <span aria-live="polite">{{ __('hc.results', ['count' => number_format($total)]) }}@if($rows->lastPage() > 1) · {{ __('hc.page', ['page' => $rows->currentPage(), 'pages' => $rows->lastPage()]) }}@endif</span>
             <label class="hc-per-page"><span>{{ __('hc.per_page') }}</span>

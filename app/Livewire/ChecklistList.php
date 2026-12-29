@@ -2,28 +2,26 @@
 
 namespace App\Livewire;
 
-use App\Livewire\Concerns\HasDatasetColumns;
-use App\Livewire\Concerns\HasListBar;
-use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\HasListScreen;
 use App\Services\Assessments\ChecklistListService;
 use App\Support\Datasets\ChecklistsSearchDataset;
 use App\Support\Datasets\Dataset;
+use App\Support\Datasets\ListTitle;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * X7 T8c: the general checklist page as a live list on the shared one-row list bar (tabs by the application path, search and ask, city menu,
- * filters drawer, columns). It shows the checklists of the cities where the account holds assessments.view (ChecklistListService, which the
+ * X7 T8c: the general checklist page as a live list (tabs by the application path, search and ask, cities, filters, columns). It shows the checklists of the cities where the account holds assessments.view (ChecklistListService, which the
  * controller already checked); each project number opens the checklist. The old address (q, state, cities, sort + dir) is mapped on opening.
+ * X17.3: drawn as a list screen (<x-list.screen>), without tick boxes. A checklist has no amounts, so no currency either.
  */
 class ChecklistList extends Component
 {
-    use HasDatasetColumns;
-    use HasListBar;
-    use HasSmartFilters;
+    use HasListScreen;
     use WithPagination;
 
     /** The old sort names of the page and the dataset column each one sorts on now. */
@@ -146,13 +144,40 @@ class ChecklistList extends Component
         $this->resetPage();
     }
 
+    protected function phoneCard(): array
+    {
+        return ['title' => 'beneficiary', 'sub' => ['number', 'career', 'city'], 'state' => 'state'];
+    }
+
+    protected function figureFields(): array
+    {
+        return [];
+    }
+
+    protected function withCurrency(Builder $query): Builder
+    {
+        return $query->selectRaw("'' as row_currency");
+    }
+
+    protected function sums(Builder $query): Collection
+    {
+        return collect([(object) ['figure_currency' => '', 'figure_rows' => $query->toBase()->getCountForPagination()]]);
+    }
+
     public function render(): View
     {
-        $rows = $this->tableQuery()->toBase()->paginate($this->perPage());
+        $sums = $this->sums($this->exportQuery());
+        $rows = $this->dataset()->page($this->withCurrency($this->tableQuery()), $this->perPage(), (int) $sums->sum('figure_rows'));
+        $bar = $this->listBar($rows->total());
+        $cities = array_map(fn ($name) => explode(' · ', $name)[0], array_values(array_intersect_key($bar['cities'], array_flip($bar['chosen_cities']))));
 
         return view('livewire.checklist-list', [
             'rows' => $rows,
-            'listBar' => $this->listBar($rows->total()),
+            'listBar' => $bar,
+            'screen' => [...$this->listScreen($rows, $bar, $sums),
+                'title' => ListTitle::plain(__('checklists.list.all_title'), __('checklists.list.noun'), $cities, array_map(fn ($c) => $c['label'].': '.$c['summary'], $bar['chips']), $this->search),
+                'count' => trans_choice('checklists.list.count', $rows->total(), ['count' => number_format($rows->total())])],
+            'add' => $this->addButton('checklists.show', 'assessments.manage', [], __('checklists.list.add')),
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),
         ]);

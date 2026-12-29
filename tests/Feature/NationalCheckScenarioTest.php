@@ -150,6 +150,8 @@ class NationalCheckScenarioTest extends TestCase
     {
         $this->actingAs(WebAccount::where('username', 'role.communication')->firstOrFail());
         $this->get('/ar/national-check')->assertForbidden();
+        $this->actingAs(WebAccount::where('username', 'role.data-entry')->firstOrFail());
+        $this->assertSame(1, substr_count($this->get('/ar/national-check')->assertOk()->assertSee('class="hc-l nid"', false)->getContent(), '<h1'));
 
         $this->damascusClerk();
         $component = Livewire::test(NationalCheck::class)->set('number', '99999999991');

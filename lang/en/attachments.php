@@ -2,6 +2,7 @@
 
 return [
     'title' => 'Attachments',
+    'all_title' => 'All attachments',
     'intro' => 'Project and person files in your cities, in the categories you are allowed.',
     'panel' => 'Attachments',
     'count' => '{0} No attachments|{1} One attachment|[2,*] :count attachments',

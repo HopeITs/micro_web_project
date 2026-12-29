@@ -13,7 +13,7 @@ use Livewire\Component;
  * X7 T10d (owner, 4 Dec 2026): the official papers library on the shared list bar: tabs by paper kind with counts, search, cities, multi-choice
  * versions and kinds. The upload form and the hidden originals stay on the page; downloads, removals and restores are the library's own routes.
  * No Excel export: the list is a catalogue of blank forms (no records), and nothing in it needs to leave the page. PaperLibrary rechecks the
- * cities of the account on every round trip.
+ * cities of the account on every round trip. X17.3: drawn with <x-list.plain>; the kind and the version are also filters in the column names.
  */
 class PaperLibraryList extends Component
 {
@@ -92,6 +92,15 @@ class PaperLibraryList extends Component
         $this->{self::PROPS[$key]} = $values;
     }
 
+    /** The columns of the table and the filter in the name of each. */
+    private const COLUMN_FILTERS = ['paper' => 'group', 'files' => 'variant'];
+
+    /** "Remove this column's condition" in the menu of a column name. */
+    public function setColumnFilter(string $column, string $value = ''): void
+    {
+        $value === '' && isset(self::COLUMN_FILTERS[$column]) && $this->removeFilter(self::COLUMN_FILTERS[$column]);
+    }
+
     public function render(PaperLibrary $library): View
     {
         $account = auth()->user();
@@ -108,7 +117,14 @@ class PaperLibraryList extends Component
             }
         }
 
+        $columns = ['paper' => ['label' => __('papers.m_paper')], 'files' => ['label' => __('papers.files_col')]];
+        foreach (self::COLUMN_FILTERS as $column => $key) {
+            $chosen = $this->plainGet($key);
+            $columns[$column]['filter'] = ['field' => $key, 'kind' => 'multi', 'options' => $this->plainFilters()[$key]['options'], 'selected' => $chosen, 'value' => implode(',', $chosen)];
+        }
+
         return view('livewire.paper-library-list', [
+            'columns' => $columns,
             'papers' => $data['papers'], 'manage' => $data['manage'], 'grouped' => collect($data['papers'])->groupBy('group'),
             'listBar' => $this->plainBar($tabs, count($data['papers']), $this->search, __('papers.search'), $cityOptions, $chosenCities, false),
         ]);

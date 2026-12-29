@@ -3,33 +3,17 @@
     $en = $locale === 'en';
 @endphp
 <x-layouts.hc :title="__('papers.title')">
-    <style>
-        .paper-files { display: flex; flex-wrap: wrap; gap: 6px; }
-        .paper-file { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: .875rem; text-decoration: none; color: inherit; background: var(--surface); }
-        .paper-file:hover { border-color: var(--brand); }
-        .paper-file .fmt { font-size: .75rem; font-weight: 600; color: var(--muted); }
-        .paper-file[aria-disabled="true"] { opacity: .55; pointer-events: none; }
-        .paper-file-wrap { display: inline-flex; align-items: center; gap: 2px; }
-        .paper-x { display: inline; margin: 0; }
-        .paper-x-btn { min-width: 32px; min-height: 36px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--danger, #b42318); cursor: pointer; font-size: 1.125rem; line-height: 1; }
-        .paper-x-btn:hover { border-color: var(--danger, #b42318); }
-        .paper-manage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 12px; padding: 16px; }
-        .paper-id { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8125rem; }
-    </style>
-    <div class="hc-page-head">
-        <div><p class="hc-eyebrow">{{ __('hc.group_tools') }}</p><h1>{{ __('papers.title') }}</h1><p>{{ __('papers.intro') }}</p></div>
-        @if(! empty($manage))<x-hc.button variant="secondary" icon="settings" :href="route('papers.settings', ['locale' => $locale])">{{ __('papers.settings.open') }}</x-hc.button>@endif
-    </div>
+    {{-- X17.3: the heading and the buttons are the list's own (the sentence of its conditions). --}}
     @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
     @if($errors->any())<x-hc.alert type="danger" style="margin-block-end:16px">{{ $errors->first() }}</x-hc.alert>@endif
     @if(! $installed)<x-hc.alert type="warning" style="margin-block-end:16px">{{ __('papers.not_installed') }}</x-hc.alert>@endif
 
-    {{-- X7 T10d: the catalogue is live (shared list bar); the upload form and hidden originals below stay on the page. --}}
+    {{-- X7 T10d: the catalogue is live; the upload form and hidden originals below stay on the page. --}}
     <livewire:paper-library-list/>
     @if($manage !== [])
-    <x-hc.card style="margin-block-start:16px">
-        <h2 style="margin:0 0 4px">{{ __('papers.manage_title') }}</h2>
-        <p class="muted" style="margin:0">{{ __('papers.manage_intro') }}</p>
+    <x-hc.card class="pap-manage">
+        <h2>{{ __('papers.manage_title') }}</h2>
+        <p class="muted">{{ __('papers.manage_intro') }}</p>
         <form method="POST" action="{{ route('papers.upload', ['locale' => $locale]) }}" enctype="multipart/form-data">
             @csrf
             <div class="paper-manage-grid">
@@ -53,21 +37,21 @@
                 <div class="hc-field"><label class="hc-label" for="m-file">{{ __('papers.m_file') }}</label>
                     <input id="m-file" name="file" type="file" class="hc-input" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required></div>
             </div>
-            <div class="paper-manage-grid" style="padding-block-start:0">
+            <div class="paper-manage-grid is-next">
                 <div class="hc-field"><label class="hc-label" for="m-name-ar">{{ __('papers.m_name_ar') }}</label><input id="m-name-ar" name="name_ar" class="hc-input" maxlength="150" value="{{ old('name_ar') }}"></div>
                 <div class="hc-field"><label class="hc-label" for="m-name-en">{{ __('papers.m_name_en') }}</label><input id="m-name-en" name="name_en" class="hc-input" maxlength="150" value="{{ old('name_en') }}" dir="ltr"></div>
                 <div class="hc-field"><label class="hc-label" for="m-group">{{ __('papers.m_group') }}</label>
                     <select id="m-group" name="group" class="hc-select">@foreach(\App\Services\Papers\PaperLibrary::GROUPS as $g)@if(\Illuminate\Support\Facades\Lang::has('papers.groups.'.$g))<option value="{{ $g }}" @selected(old('group', 'legal') === $g)>{{ __('papers.groups.'.$g) }}</option>@endif @endforeach</select></div>
             </div>
-            <p class="muted" style="padding-inline:16px;margin:0">{{ __('papers.m_new_hint') }}</p>
-            <div style="padding:16px"><x-hc.button type="submit" icon="plus">{{ __('papers.m_save') }}</x-hc.button></div>
+            <p class="muted pap-hint">{{ __('papers.m_new_hint') }}</p>
+            <div class="pap-save"><x-hc.button type="submit" icon="plus">{{ __('papers.m_save') }}</x-hc.button></div>
         </form>
 
         @if($hidden !== [])
-            <h3 style="margin:8px 16px 0">{{ __('papers.hidden_title') }}</h3>
-            <ul style="padding:8px 16px 16px;margin:0;list-style:none;display:grid;gap:6px">
+            <h3>{{ __('papers.hidden_title') }}</h3>
+            <ul class="pap-hidden">
                 @foreach($hidden as $file)
-                    <li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <li>
                         <span class="paper-id">{{ $file['form'] }}</span> {{ \App\Services\Papers\PaperLibrary::title($file['form']) }} · {{ __('papers.cities.'.($file['place'] ?? $file['city'])) }}{{ $file['variant'] !== 'syrian' ? ' · '.__('papers.variants.'.$file['variant']) : '' }} · {{ $file['format'] === 'pdf' ? 'PDF' : 'Word' }}
                         <form method="POST" action="{{ route('papers.restore', ['locale' => $locale]) }}" style="display:inline">
                             @csrf

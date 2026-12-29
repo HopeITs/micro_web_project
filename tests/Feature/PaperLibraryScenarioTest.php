@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\PaperLibraryList;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** M4.20 user scenarios: staff download the blank official papers of their cities. */
@@ -83,6 +85,24 @@ class PaperLibraryScenarioTest extends TestCase
         $this->assertStringContainsString('F10', (string) $response->headers->get('content-disposition'));
         $this->assertDatabaseHas('account_audit_events', ['actor_account_id' => WebAccount::where('username', 'super.admin')->value('id'), 'event_type' => 'papers.downloaded', 'city_id' => $this->city('DAM')]);
         $this->assertSame('paper:F10:DAM:syrian:docx', DB::table('account_audit_events')->where('event_type', 'papers.downloaded')->value('decision_locator'));
+    }
+
+    /** X17.3: a title sentence with the count, chips and conditions from the column names. */
+    public function test_the_title_the_chips_and_the_columns_of_the_library(): void
+    {
+        $this->signIn('super.admin');
+        $html = $this->get('/ar/papers')->assertOk()->assertSee(__('papers.all_title', [], 'ar'))->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+
+        $list = Livewire::test(PaperLibraryList::class)->assertSee(__('papers.all_title'))->assertSee(trans_choice('papers.count', 33, ['count' => 33]))->assertSeeHtml('data-column="files"');
+        $list->call('togglePick', 'variant', 'non_syrian')->assertSeeHtml('data-chip="variant"')->assertDontSee(__('papers.all_title'));
+        $list->call('setColumnFilter', 'files')->assertSet('variants', [])->assertDontSeeHtml('data-chip=')->assertSee(__('papers.all_title'));
+
+        // The form that adds a paper stays with who may manage them.
+        $this->assertStringContainsString('pap-manage', $html);
+        $this->oneCityAccount('HMS', 'financial');
+        $this->actingAs(WebAccount::where('username', 'only.hms')->firstOrFail());
+        $this->get('/ar/papers')->assertOk()->assertDontSee('pap-manage', false);
     }
 
     public function test_staff_download_only_the_papers_of_their_cities(): void

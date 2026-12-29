@@ -15,7 +15,7 @@ use Livewire\WithPagination;
 /**
  * The attachments page (M4.11): every file the account may see across its cities, newest first or by a column header. X7 T10b: the
  * shared list bar: tabs = the categories the account holds (with counts), search, cities, multi-choice filters, one Excel export of
- * names and metadata (never contents). Visibility is AttachmentService's: the category grants are unchanged.
+ * names and metadata (never contents). Visibility is AttachmentService's: the category grants are unchanged. X17.3: drawn with <x-list.plain>.
  */
 class AttachmentsIndex extends Component
 {
@@ -91,6 +91,49 @@ class AttachmentsIndex extends Component
         $key === 'types' ? $this->types = $values : $this->owners = $values;
     }
 
+    /** The column names that hold a filter of the list, and which one. */
+    private const COLUMN_FILTERS = ['type' => 'types', 'owner' => 'owners', 'city' => 'city'];
+
+    /**
+     * The filters in the column names (x-list.column-menu): the same choices as the conditions panel.
+     *
+     * @param  array<int, string>  $cities  the city menu
+     * @return array<string, array<string, mixed>>
+     */
+    private function columnFilters(array $cities): array
+    {
+        $lists = array_map(fn (array $f) => $f['options'], $this->plainFilters()) + (count($cities) > 1 ? ['city' => $cities] : []);
+        $out = [];
+        foreach (self::COLUMN_FILTERS as $column => $field) {
+            if (isset($lists[$field])) {
+                $chosen = $field === 'city' ? array_map('strval', $this->cities) : $this->plainGet($field);
+                $out[$column] = ['field' => $field, 'kind' => 'multi', 'options' => $lists[$field], 'selected' => $chosen, 'value' => implode(',', $chosen)];
+            }
+        }
+
+        return $out;
+    }
+
+    public function toggleColumnValue(string $field, string $value): void
+    {
+        $field === 'city' ? $this->toggleCity((int) $value) : $this->togglePick($field, $value);
+    }
+
+    /** "Remove this column's condition" in the menu of a column name. */
+    public function setColumnFilter(string $column, string $value = ''): void
+    {
+        $field = self::COLUMN_FILTERS[$column] ?? null;
+        if ($value !== '' || $field === null) {
+            return;
+        }
+        if ($field === 'city') {
+            $this->cities = [];
+            $this->resetPage();
+        } else {
+            $this->removeFilter($field);
+        }
+    }
+
     /** @return array<string, mixed> the page's filters, as the service reads them */
     private function filters(string $category = ''): array
     {
@@ -137,11 +180,12 @@ class AttachmentsIndex extends Component
         }
         $cityOptions = $service->cityOptions($account);
         $en = app()->isLocale('en');
+        $cities = $cityOptions->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
 
         return view('livewire.attachments-index', [
             'rows' => $rows,
-            'listBar' => $this->plainBar($tabs, $rows->total(), $this->search, __('attachments.search_placeholder'),
-                $cityOptions->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' '.$c->code])->all(), $this->cities, $this->canExportTable()),
+            'filters' => $this->columnFilters($cities),
+            'listBar' => $this->plainBar($tabs, $rows->total(), $this->search, __('attachments.search_placeholder'), $cities, $this->cities, $this->canExportTable()),
         ]);
     }
 }

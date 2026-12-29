@@ -411,7 +411,7 @@ class ListExportsScenarioTest extends TestCase
         $this->as('role.administrator');
         foreach ([ChecklistList::class, PeopleIndex::class] as $component) {
             $page = Livewire::test($component);
-            $page->viewData($component === ChecklistList::class ? 'rows' : 'people')->total() > 0 && $page->assertSeeHtml('class="hc-col-filters"');
+            $page->viewData($component === ChecklistList::class ? 'rows' : 'people')->total() > 0 && $page->assertSeeHtml($component === ChecklistList::class ? 'data-column="state"' : 'class="hc-col-filters"');
             $this->assertNotSame([], $page->instance()->columnFilters());
         }
         $people = Livewire::test(PeopleIndex::class);

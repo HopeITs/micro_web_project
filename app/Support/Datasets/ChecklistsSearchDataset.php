@@ -5,6 +5,7 @@ namespace App\Support\Datasets;
 use App\Models\Checklist;
 use App\Services\Assessments\NeedAssessment;
 use App\Services\ProjectNumberAllocator;
+use App\Support\ProjectStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,10 @@ final class ChecklistsSearchDataset extends SearchTypeDataset
             new Field('father', 'search.columns.father', 'text', 'b.father_name', sortable: false, sensitive: true),
             ...$this->projectFields('checklist', ['career', 'category', 'subcategory']),
             $this->lookupField('subtype', 'pr.project_subtype_id', 'project_subtypes'),
-            ...$this->projectFields('checklist', ['state']),
+            // Shown as the project's state everywhere: icon and word.
+            new Field('state', 'search.columns.state', 'lookup', 'cs.project_state_id', groupable: true, options: self::names('project_states'),
+                with: ['row_state_en' => '(SELECT sn.name_en FROM project_states sn WHERE sn.id = cs.project_state_id)'],
+                cell: fn (object $row) => $row->col_state === null ? [] : ['badge' => true, 'tone' => ProjectStatus::tone($row->row_state_en), 'icon' => ProjectStatus::icon($row->row_state_en), 'state_en' => $row->row_state_en]),
             new Field('work_years', 'search.columns.work_years', 'text', 'wa.work_years'),
             $flag('home_visit', 'has_home_visit', 'done'), $date('home_visit_date', 'home_visit_date'), $text('home_visit_time', 'home_visit_time'),
             $member('home_visitor1', 'home_visitor_1_id'), $member('home_visitor2', 'home_visitor_2_id'), $text('home_visit_note', 'home_visit_note'),

@@ -209,7 +209,8 @@ class ChecklistScenarioTest extends TestCase
         $group = collect(ProjectStatus::groups())->filter(fn ($states) => in_array($stateEn, $states, true))->keys()->first();
         $this->assertNotNull($group, 'the project state belongs to a stage of the application path');
 
-        $this->get('/ar/checklists')->assertOk()->assertSeeLivewire(ChecklistList::class)->assertSee(__('checklists.list.add', [], 'ar'))->assertSee('data-list-bar', false);
+        $this->get('/ar/checklists')->assertOk()->assertSeeLivewire(ChecklistList::class)->assertSee(__('checklists.list.add', [], 'ar'))->assertSee('data-list-screen', false)
+            ->assertSee(__('checklists.list.all_title', [], 'ar'))->assertDontSee('data-pick', false);
         $page = Livewire::test(ChecklistList::class);
         $total = $page->viewData('rows')->total();
         $tabs = collect($page->viewData('listBar')['tabs']);
@@ -223,6 +224,13 @@ class ChecklistScenarioTest extends TestCase
         $this->assertLessThanOrEqual($total, $page->viewData('rows')->total());
         $page->call('selectTab', 'all')->assertSet('filters', []);
         $this->assertSame($total, $page->viewData('rows')->total());
+
+        // X17.3: the title is a sentence with the count, a chip is removed, the order comes from the column name.
+        $this->assertSame(1, substr_count($this->get('/ar/checklists')->getContent(), '<h1'));
+        $page->assertSeeHtml('data-column="state"')->call('toggleColumnValue', 'state', (string) $stateId)->assertSeeHtml('data-chip="state"')->assertDontSeeHtml('>'.__('checklists.list.all_title').'<');
+        $page->call('removeFilter', 'state')->assertDontSeeHtml('data-chip="state"')->assertSeeHtml('>'.__('checklists.list.all_title').'<')
+            ->assertSee(trans_choice('checklists.list.count', $total, ['count' => $total]));
+        $page->call('sortTo', '-number')->assertSet('tableSort', '-number')->assertSeeHtml('aria-sort="descending"');
 
         // Old addresses: ?state= and ?q= and ?sort&dir= are mapped; the row link keeps its person only for an applicant.
         $old = Livewire::test(ChecklistList::class, ['initial' => ['q' => '', 'state' => $stateId, 'sort' => 'number', 'dir' => 'desc']]);

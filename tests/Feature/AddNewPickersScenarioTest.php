@@ -133,7 +133,7 @@ class AddNewPickersScenarioTest extends TestCase
         $this->get('/ar/checklists')->assertOk()->assertSee($this->number($project))->assertSee(route('checklists.show', ['locale' => 'ar', 'project' => $project->id]))
             ->assertSee(__('checklists.list.add', [], 'ar'));
         $this->get('/en/checklists?q='.urlencode($this->number($project)))->assertOk()->assertSee($this->number($project))->assertSee('New checklist');
-        $this->get('/ar/checklists?q=zzzz-no-such')->assertOk()->assertSee(__('checklists.list.none', [], 'ar'));
+        $this->get('/ar/checklists?q=zzzz-no-such')->assertOk()->assertSee(__('lists.none', [], 'ar'));
         $this->get('/ar/checklists?cities[]=abc')->assertSessionHasErrors('cities.0');
 
         // Another city's checklist is not listed for a one-city administrator.
@@ -142,7 +142,7 @@ class AddNewPickersScenarioTest extends TestCase
         // (The row's link is checked, not the number: the search placeholders carry example numbers.)
         $link = route('checklists.show', ['locale' => 'ar', 'project' => $project->id]);
         $this->assertNotSame($this->city('HMS'), (int) $project->city_id);
-        $this->get('/ar/checklists')->assertOk()->assertDontSee($link)->assertSee(__('checklists.list.none', [], 'ar'));
+        $this->get('/ar/checklists')->assertOk()->assertDontSee($link)->assertSee(__('lists.nothing_yet', [], 'ar'));
         // Asking for another city's checklists falls back to the permitted cities, never to that city.
         $this->get('/ar/checklists?cities[]='.$project->city_id)->assertOk()->assertDontSee($link);
         // Only the administrator and data entry hold assessments.view; the financial role is refused and the refusal is audited.

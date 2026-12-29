@@ -39,6 +39,7 @@ class ProjectMapTest extends TestCase
         ]);
 
         $this->get('/ar/map')->assertOk()->assertSee('DAM-'.$project->project_number)->assertSee(__('map.count', ['count' => '1'], 'ar'))->assertDontSee('999999')
-            ->assertSee('projectDetailsModal=77')->assertSee(__('map.state', [], 'ar'));
+            ->assertSee('projectDetailsModal=77')->assertSee(__('map.state', [], 'ar'))->assertSee('data-map-count', false);
+        $this->assertSame(1, substr_count($this->get('/ar/map')->getContent(), '<h1'));
     }
 }

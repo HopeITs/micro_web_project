@@ -1,78 +1,63 @@
-<div>
-    @php
-        $en = app()->getLocale() === 'en';
-        $locale = app()->getLocale();
-        $tones = ['excellent' => 'ok', 'good' => 'info', 'fair' => 'warn', 'weak' => 'warn', 'rejected' => 'danger'];
-        $numeric = \App\Services\Strength\StrengthListQuery::NUMERIC;
-        $blank = fn (string $text) => $text !== '' ? $text : __('hc.not_set');
-    @endphp
-    <x-hc.card :flush="true" class="hc-data-card">
-        {{-- X9.5 / X9.12: the shared one-row list bar (tabs by status with counts, search and ask, cities, multi-choice filters, columns and row height, one Excel button). --}}
-        <x-hc.list-bar :bar="$listBar" :picker="$this->columnPicker()" :export="true">
-            <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
-        </x-hc.list-bar>
+{{-- X17.3: the strength scores in the list look (<x-list.plain>): one row per assessment, the chosen columns in their order; on a phone each row is a card. --}}
+@php
+    $en = app()->getLocale() === 'en';
+    $kinds = ['number' => 'list', 'city' => 'list', 'score' => 'number', 'status' => 'list', 'profit' => 'number', 'currency' => 'list', 'version' => 'list', 'updated' => 'date'];
+    $filters = $this->columnFilters();
+    $columns = [];
+    foreach ($shown as $key) {
+        $columns[$key] = ['label' => $labels[$key], 'kind' => $kinds[$key] ?? 'text'] + (isset($filters[$key]) ? ['filter' => $filters[$key]] : []);
+    }
+    // What a phone card is made of, kept to the shown columns.
+    $title = in_array('owner', $shown, true) ? 'owner' : (array_values(array_diff($shown, ['status']))[0] ?? $shown[0]);
+    $custom = $shown !== \App\Services\Strength\StrengthListQuery::COLUMNS;
+@endphp
+<x-list.plain :bar="$listBar" :all="__('strength.list.all_title')" :noun="__('strength.list.noun')" :count="trans_choice('strength.list.count', $rows->total(), ['count' => number_format($rows->total())])"
+    :rows="$rows" :columns="$columns" :sort="$sort" :dir="$direction" toggle="toggleColumnValue" :per-page="$perPageChoices" table="str-table {{ $custom ? 'is-all' : '' }}"
+    :empty-title="__('strength.list.none')" :empty-text="__('strength.list.none_hint')" empty-icon="clipboard">
+    <x-slot:tools><x-hc.column-picker :picker="$this->columnPicker()" :export="false"/></x-slot:tools>
+    <x-slot:menu><button type="button" role="menuitem" x-on:click="setTimeout(() => $root.querySelector('.hc-column-picker > button').click())"><x-hc.icon name="table" :size="18"/>{{ __('lists.columns') }}</button></x-slot:menu>
 
-        <div class="hc-table-wrap" wire:loading.class="opacity-60">
-        @if($rows->isEmpty() && ! $filtered)
-            <x-hc.empty :title="__('strength.list.none')" icon="clipboard">{{ __('strength.list.none_hint') }}</x-hc.empty>
-        @else
-            {{-- Server-side search, sort and pages (the client-side table tools stay off); a filter under each column, the same state as the drawer. --}}
-            <table class="hc-table stack" data-smart="off">
-                <thead>
-                <tr>
-                    @foreach($shown as $key)
-                        <th scope="col" @class(['num' => in_array($key, $numeric, true)]) aria-sort="{{ $sort === $key ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' }}" wire:key="th-{{ $key }}">
-                            <button type="button" class="hc-sort @if($sort === $key) is-sorted @endif" wire:click="sortBy('{{ $key }}')">
-                                <span>{{ $labels[$key] }}</span><span class="hc-sort-ind" aria-hidden="true">{{ $sort === $key ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span>
-                                @if($sort === $key)<span class="sr-only">({{ __('hc.sort_'.$direction) }})</span>@endif
-                            </button>
-                        </th>
-                    @endforeach
-                </tr>
-                <x-hc.col-filters :columns="$shown" :filters="$this->columnFilters()"/>
-                </thead>
-                <tbody>
-                @if($rows->isEmpty())
-                    <tr><td class="full" colspan="{{ count($shown) }}"><x-hc.empty :title="__('strength.list.none')">{{ __('strength.list.none_hint') }}</x-hc.empty></td></tr>
-                @endif
-                @foreach($rows as $row)
-                    <tr wire:key="sl-{{ $row->id }}">
-                        @foreach($shown as $key)
-                            <td data-label="{{ $labels[$key] }}" @class(['num' => in_array($key, $numeric, true)])>
-                                @switch($key)
-                                    @case('number')<a class="row-link hc-pnum" href="{{ route('strength.show', ['locale' => $locale, 'project' => $row->project_id]) }}">{{ $row->number }}</a>@break
-                                    @case('owner'){{ $blank($row->owner) }}@break
-                                    @case('trade'){{ $blank($row->trade) }}@break
-                                    @case('neighbourhood'){{ $blank($row->neighbourhood) }}@break
-                                    @case('city'){{ $en ? $row->city_en : $row->city_ar }}@break
-                                    @case('score'){{ $row->score === null ? __('hc.not_set') : number_format($row->score, 1) }}@break
-                                    @case('status')@if($row->status !== null)<x-hc.badge :tone="$tones[$row->status] ?? null">{{ __('strength.status.'.$row->status) }}</x-hc.badge>@else{{ __('hc.not_set') }}@endif @break
-                                    @case('profit')<span class="ltr num">{{ $row->profit === null ? __('hc.not_set') : number_format($row->profit, 2) }}</span>@break
-                                    @case('currency')<span class="ltr">{{ $row->currency }}</span>@break
-                                    @case('version')<span class="ltr">{{ $row->rules_version }}</span>@break
-                                    @case('updated')<span class="ltr num">{{ $row->updated_on }}</span>@break
-                                    @default{{ $blank($row->updated_by) }}
-                                @endswitch
-                            </td>
-                        @endforeach
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        @endif
-        </div>
+    <tbody>
+    @foreach($rows as $row)
+        @php
+            $url = route('strength.show', ['locale' => app()->getLocale(), 'project' => $row->project_id]);
+            $cells = ['number' => $row->number, 'owner' => $row->owner, 'trade' => $row->trade, 'neighbourhood' => $row->neighbourhood, 'city' => $en ? $row->city_en : $row->city_ar,
+                'score' => $row->score === null ? '' : number_format($row->score, 1), 'status' => $row->status === null ? '' : __('strength.status.'.$row->status),
+                'profit' => $row->profit === null ? '' : number_format($row->profit, 2), 'currency' => (string) $row->currency, 'version' => (string) $row->rules_version,
+                'updated' => $row->updated_on, 'by' => $row->updated_by];
+            $words = [];
+            foreach (array_diff(['number', 'score', 'trade'], [$title]) as $key) {
+                if (in_array($key, $shown, true) && $cells[$key] !== '') {
+                    $words[] = "\u{2068}".($key === 'score' ? $labels['score'].' ' : '').$cells[$key]."\u{2069}";
+                }
+            }
+        @endphp
+        <tr wire:key="sl-{{ $row->id }}">
+            @foreach($shown as $key)
+                <td data-label="{{ $labels[$key] }}" @class(['num' => in_array($key, $numeric, true), 'is-title' => $key === $title, 'is-state' => $key === 'status' && $title !== 'status', 'is-long' => mb_strlen($cells[$key]) > 14,
+                    'is-rest' => ! in_array($key, [$title, 'status', 'number', 'score', 'trade'], true)])>
+                    @if($cells[$key] === '')
+                        <span class="hc-l-none">{{ __('hc.not_set') }}</span>
+                    @elseif($key === 'number')
+                        <a class="row-link" href="{{ $url }}"><span class="hc-pnum">{{ $cells[$key] }}</span></a>
+                    @elseif($key === 'status')
+                        <x-list.row-state :cell="['text' => $cells[$key], 'tone' => null, 'icon' => in_array($row->status, ['weak', 'rejected'], true) ? 'warning' : 'trend']"/>
+                    @elseif($key === 'updated')
+                        {{-- The day, and the hour under it. --}}
+                        <span class="num">{{ substr($cells[$key], 0, 10) }}</span> <span class="rq-more">{{ substr($cells[$key], 11) }}</span>
+                    @elseif(in_array($key, ['score', 'profit', 'currency', 'version'], true))
+                        <span class="hc-l-text ltr num" dir="ltr">{{ $cells[$key] }}</span>
+                    @elseif($key === 'by')
+                        <span class="str-by" title="{{ $cells[$key] }}">{{ $cells[$key] }}</span>
+                    @else
+                        <span class="hc-l-text">{{ $cells[$key] }}</span>
+                    @endif
+                    @if($key === $title)<x-list.phone-card :words="$words" :href="$url"/>@endif
+                </td>
+            @endforeach
+        </tr>
+    @endforeach
+    </tbody>
 
-        <div class="hc-pagination">
-            <span aria-live="polite">{{ __('hc.results', ['count' => number_format($rows->total())]) }}@if($rows->lastPage() > 1) · {{ __('hc.page', ['page' => $rows->currentPage(), 'pages' => $rows->lastPage()]) }}@endif</span>
-            <label class="hc-per-page"><span>{{ __('hc.per_page') }}</span>
-                <select class="hc-select" wire:model.live="perPage">@foreach($perPageChoices as $n)<option value="{{ $n }}">{{ $n }}</option>@endforeach</select>
-            </label>
-            @if($rows->lastPage() > 1)
-            <nav aria-label="pagination">
-                <x-hc.button variant="secondary" size="sm" wire:click="previousPage" :disabled="$rows->onFirstPage()">{{ __('hc.previous') }}</x-hc.button>
-                <x-hc.button variant="secondary" size="sm" wire:click="nextPage" :disabled="! $rows->hasMorePages()">{{ __('hc.next') }}</x-hc.button>
-            </nav>
-            @endif
-        </div>
-    </x-hc.card>
-</div>
+    <x-slot:foot><p class="hc-l-note">{{ __('strength.list.intro') }}</p></x-slot:foot>
+</x-list.plain>

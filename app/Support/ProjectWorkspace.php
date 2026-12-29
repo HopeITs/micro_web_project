@@ -77,10 +77,10 @@ final class ProjectWorkspace
         $views = $flags['tracks'];
 
         $applicant = $this->applicant($project);
-        // The loan amount belongs to the finance right, with or without the finance module's own page; what was paid and what is late only
-        // to who manages finance (loan()).
+        // The loan amount is for everyone who sees the project (owner, 28 and 29 December 2026); what was paid and what is late only for
+        // who manages finance (loan()).
         $money = $this->can('finance.view');
-        $loan = $money ? $this->loan($project) : null;
+        $loan = $this->loan($project);
         $files = $this->files($project);
         $papers = $this->papers((int) $project->id, $flags);
 
@@ -95,6 +95,8 @@ final class ProjectWorkspace
             'focus' => self::STAGE_MODULES[$status['path']['current'] ?? 'intake'] ?? [],
             'applicant' => $applicant,
             'money' => $money,
+            // The loan card: without the finance right only once there is an amount to tell.
+            'lent' => $money || $loan !== null,
             'loan' => $loan,
             // Who may write on the finance page, and whether a loan may be recorded there in this state.
             'pays' => $pays,
@@ -117,7 +119,7 @@ final class ProjectWorkspace
     {
         $this->begin($account, $project);
         $flags = $this->flags();
-        $loan = $this->can('finance.view') ? $this->loan($project) : null;
+        $loan = $this->loan($project);
 
         return $this->stage->for($account, $project, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en, $flags, $loan, $this->files($project));
     }
@@ -233,7 +235,7 @@ final class ProjectWorkspace
             return null;
         }
         $today = CarbonImmutable::today()->toDateString();
-        $sees = $this->can(MoneyAccess::CAPABILITY);
+        $sees = $this->can('finance.view') && $this->can(MoneyAccess::CAPABILITY);
         $rows = ($sees ? $loan->loanInstallments : collect())->values()->map(fn ($i) => [
             'amount' => (float) $i->amount,
             'due' => $i->due_on?->format('Y-m-d'),

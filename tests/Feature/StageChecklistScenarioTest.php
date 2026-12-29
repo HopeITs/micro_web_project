@@ -142,7 +142,7 @@ class StageChecklistScenarioTest extends TestCase
         $this->assertStringNotContainsString('data-need="strength"', $this->page());
     }
 
-    public function test_stopped_and_closed_projects_show_nothing_and_amounts_follow_finance_view(): void
+    public function test_stopped_and_closed_projects_show_nothing_and_the_loan_amount_is_for_all(): void
     {
         $this->signIn('super.admin');
         foreach (['Rejected', 'Withdrew', 'Canceled', 'Finished', 'Closed', 'Delayed'] as $state) {
@@ -157,7 +157,8 @@ class StageChecklistScenarioTest extends TestCase
             $html = $this->page();
             $this->assertSame($access->check($account, $this->city, 'applications.view'), str_contains($html, 'data-needs'), $role);
             if (str_contains($html, 'data-needs')) {
-                $this->assertSame($access->check($account, $this->city, 'finance.view'), str_contains($html, '1,234,567'), $role.' amount');
+                // Owner, 28 and 29 December 2026: the loan amount for everyone who sees the project, here and in the loan card.
+                $this->assertSame(2, substr_count($html, '1,234,567'), $role.' amount');
             }
         }
     }

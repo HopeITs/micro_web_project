@@ -301,7 +301,7 @@ class ProjectFileScenarioTest extends TestCase
         }
     }
 
-    public function test_the_amounts_stand_in_the_loan_card_and_only_with_the_finance_right(): void
+    public function test_the_loan_amount_is_for_all_and_paid_left_and_late_for_who_manages_finance(): void
     {
         $project = $this->project('Financed', 'visit_opening');
         $this->loan($project);
@@ -327,10 +327,13 @@ class ProjectFileScenarioTest extends TestCase
         foreach (['role.data-entry', 'role.monitoring', 'role.media', 'role.logistics', 'role.guest'] as $name) {
             $this->as($name);
             $html = $this->page($project);
-            foreach ([...$amounts, 'pf-loan-title', 'data-attention="overdue"', 'id="installments"', __('project_file.loan.overdue_amount')] as $absent) {
+            $this->assertSame(1, substr_count($html, $amounts[0]), $name.' · the loan amount alone');
+            foreach ([$amounts[1], $amounts[2], $amounts[3], '5,000,000', 'hc-pf-of', __('project_file.loan.left'), __('project_file.loan.all'), 'data-attention="overdue"', 'id="installments"', __('project_file.loan.overdue_amount')] as $absent) {
                 $this->assertStringNotContainsString($absent, $html, $name.' · '.$absent);
             }
         }
+
+        $this->assertStringNotContainsString('pf-loan-title', $this->page($this->project('Under Review')), 'nothing to tell, no card');
 
         // No loan yet: a quiet line, and the way to record it in the state that allows it.
         $this->as('role.financial');

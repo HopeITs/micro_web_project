@@ -221,7 +221,7 @@ class ProjectPageScenarioTest extends TestCase
         $this->assertStringNotContainsString('id="installments"', $html);
         $this->assertStringContainsString(__('project_page.tile.paid', ['percent' => 25], 'ar'), $html);
 
-        // A reader without those rights sees no loan and is told nothing about the numbers, and gets no link to change anything.
+        // A reader without those rights sees the loan amount alone and is told nothing about the numbers, and gets no link to change anything.
         $account = $this->signIn('role.guest');
         $html = $this->page();
         foreach (['overdue', 'national', 'mobile'] as $key) {

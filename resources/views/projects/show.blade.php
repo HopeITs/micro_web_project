@@ -6,7 +6,7 @@
 --}}
 @php
     $number = \App\Services\ProjectNumberAllocator::display($project->city->code, (int) $project->project_number);
-    $hasMain = $page['tracks'] || $page['money'];
+    $hasMain = $page['tracks'] || $page['lent'];
 @endphp
 <x-layouts.hc :title="$number">
     <div class="hc-pf" x-data="projectTabs(@js($page['tabs']))" @open-step.window="tab = 'overview'" x-on:show-phase.window="go('#progress')">
@@ -37,7 +37,7 @@
                 <div id="overview" @class(['hc-pf-cols', 'is-single' => ! $hasMain])>
                     @if($hasMain)
                     <div class="hc-pf-stack">
-                        @if($page['money'])@include('projects.partials.loan-amounts')@endif
+                        @if($page['lent'])@include('projects.partials.loan-amounts')@endif
                         @if($page['tracks'])
                         <div class="hc-pf-stack" id="progress">
                             <livewire:project-follow-path :project-id="$project->id" />

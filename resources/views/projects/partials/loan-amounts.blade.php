@@ -1,6 +1,6 @@
 {{--
-    The only place of the project file with amounts paid, left and overdue; shown with finance.view only. The amounts come from
-    ProjectWorkspace::loan(): without finance.manage in the city (MoneyAccess) it tells the loan amount alone.
+    The only place of the project file with amounts paid, left and overdue; the amounts come from
+    ProjectWorkspace::loan(): everyone who sees the project is told the loan amount, the rest needs finance.manage in the city (MoneyAccess).
 --}}
 @php
     $loan = $page['loan'];
@@ -8,7 +8,7 @@
     $financePage = $page['finance'] ? route('finance.show', ['locale' => app()->getLocale(), 'project' => $project->id]) : null;
     $day = fn (string $day) => "\u{2066}".$day."\u{2069}";
 @endphp
-<section class="hc-card hc-pf-card hc-pf-loan" aria-labelledby="pf-loan-title" @unless($financePage) id="installments" @endunless>
+<section class="hc-card hc-pf-card hc-pf-loan" aria-labelledby="pf-loan-title" @if(! $financePage && $page['money']) id="installments" @endif>
     <h2 id="pf-loan-title">{{ __('hc.loan') }}</h2>
     @if($loan)
         <dl class="hc-pf-amounts">

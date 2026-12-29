@@ -33,25 +33,25 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
-| [ ] | One search box (names, numbers, questions, screens) | header of all pages, `search` (redirect) | `command-palette`, `ask-box` | yes |
-| [ ] | Checklist list | `checklists.index` | `checklist-list` | yes |
-| [ ] | Project strength list | `strength.index` | `strength-list` | yes |
-| [ ] | Projects map | `map.index` | `map/index` | sketch |
-| [ ] | Attachments | `attachments.index` | `attachments-index` | yes |
-| [ ] | National number check | `people.national` | `national-check` | yes |
-| [ ] | Official papers, library | `papers.index` | `paper-library-list` | yes |
-| [ ] | Waivers | `waivers.index` | `waivers-page` | yes |
-| [ ] | Funding tranches | `funding.index` | `funding-page` | yes |
-| [ ] | Lawyer queue, logistics queue | `legal-queue.index`, `logistics-queue.index` | `queue-page` | yes |
-| [ ] | Executive files | `executive.index` | `executive-files-list` | yes |
-| [ ] | Restored items | `restored.index`, `restored.preview` | `restored-items-list`, `restored-items/preview` | yes |
-| [ ] | Visits: schedule, results, statistics | `visits.schedule`, `visits.results`, `visits.statistics` | `visit-schedule`, `visit-results`, `visitor-statistics`, `components/hc/visits-hub` | yes |
-| [ ] | Visit forms list | `kobo.index` | `kobo-index` | yes |
-| [ ] | Special cases | `special-cases.index` | `special-case-list` | yes |
-| [ ] | Profession meetings and their statistics | `meetings.index`, `meetings.report` | `profession-meeting-list`, `profession-meeting-report` | yes |
-| [ ] | Complaints | `complaints.index` | `complaints-page` | yes |
-| [ ] | Agenda | `agenda.index` | `agenda-page` | yes |
-| [ ] | Monthly plan and report | `plan.index` | `plan-page` | yes |
+| [~] | One search box (names, numbers, questions, screens) | header of all pages, `search` (redirect) | `command-palette`, `livewire/partials/palette-start`, `ask-box` | yes |
+| [~] | Checklist list | `checklists.index` | `checklist-list` | yes |
+| [~] | Project strength list | `strength.index` | `strength-list` | yes |
+| [~] | Projects map | `map.index` | `map/index` | sketch |
+| [~] | Attachments | `attachments.index` | `attachments-index` | yes |
+| [~] | National number check | `people.national` | `national-check` | yes |
+| [~] | Official papers, library | `papers.index` | `paper-library-list` | yes |
+| [~] | Waivers | `waivers.index` | `waivers-page` | yes |
+| [~] | Funding tranches | `funding.index` | `funding-page` | yes |
+| [~] | Lawyer queue, logistics queue | `legal-queue.index`, `logistics-queue.index` | `queue-page` | yes |
+| [~] | Executive files | `executive.index` | `executive-files-list` | yes |
+| [~] | Restored items | `restored.index`, `restored.preview` | `restored-items-list`, `restored-items/preview` | yes |
+| [~] | Visits: schedule, results, statistics | `visits.schedule`, `visits.results`, `visits.statistics` | `visit-schedule`, `visit-results`, `visitor-statistics`, `components/hc/visits-hub` | yes |
+| [~] | Visit forms list | `kobo.index` | `kobo-index` | yes |
+| [~] | Special cases | `special-cases.index` | `special-case-list` | yes |
+| [~] | Profession meetings and their statistics | `meetings.index`, `meetings.report` | `profession-meeting-list`, `profession-meeting-report` | yes |
+| [~] | Complaints | `complaints.index` | `complaints-page` | yes |
+| [~] | Agenda | `agenda.index` | `agenda-page` | yes |
+| [~] | Monthly plan and report | `plan.index` | `plan-page`, `agenda/calendar`, `agenda/rows` | yes |
 
 ## Stage 4: reports
 

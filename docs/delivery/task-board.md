@@ -637,12 +637,12 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.2.5 Statistics and chart on the same conditions; every number opens its list | built on branch `x17-go-all` (29 Dec), local checks on invented data; **online 29 Dec (`8447a10`)**, checked there as manager; other roles not checked online. Every grouping (642 runs) worked on the local MariaDB copy, read-only |
 | X17.2.6 Numbers equal to those before (except "funded"), speed on the real data, deploy, online check | online part of stage 2 checked 29 Dec: 49 statistics numbers equal the list they open. Speed open: the instalments list takes about 5 s online (53,863 rows), instalment statistics about 3 s; the rest 1 to 3 s. Branch `x17-b-all` (29 Dec): one query for count and sums, joins nothing reads left out (`Dataset::lean()`), the ids of a page first (`Dataset::page()`); on the local copy of the real data the instalments list 864 -> 505 ms, the payment schedule 1053 -> 480 ms, loans 559 -> 520 ms; full suite 1,536 pass, 1 skipped; **online 29 Dec (`289433e`)**: instalments list 1.6 s (was about 5 s), instalment statistics 2.2 s, requests 2.7 s |
 | **Stage 3, the other lists and the search box** | |
-| X17.3.1 Requests group: Checklist, strength, map, papers, attachments, national number | to do |
-| X17.3.2 Money, legal and logistics: waivers, tranches, two queues, executive files, restored items | to do |
-| X17.3.3 Monitoring: visits, visit forms, special cases, meetings and statistics, complaints | to do |
-| X17.3.4 Agenda, monthly plan and report | to do |
-| X17.3.5 One search box: names, numbers, questions, screens | to do |
-| X17.3.6 The ten search helpers; several rows at once with permission, record rules and log per row | to do |
+| X17.3.1 Requests group: Checklist, strength, map, papers, attachments, national number | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
+| X17.3.2 Money, legal and logistics: waivers, tranches, two queues, executive files, restored items | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
+| X17.3.3 Monitoring: visits, visit forms, special cases, meetings and statistics, complaints | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
+| X17.3.4 Agenda, monthly plan and report | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
+| X17.3.5 One search box: names, numbers, questions, screens | built on branch `x17-c-all` (29 Dec), scenario tests pass on SQLite and the screens were opened locally on invented data; not online yet, not checked by the owner |
+| X17.3.6 The ten search helpers; several rows at once with permission, record rules and log per row | in progress (29 Dec), three branches: in the lists, in the project file and the search box, several rows and calendar |
 | X17.3.7 Checks, deploy, online check | to do |
 | **Stage 4, reports** | |
 | X17.4.1 Reports page: ready questions, start from scratch, saved reports | to do |

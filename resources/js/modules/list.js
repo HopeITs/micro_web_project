@@ -66,7 +66,9 @@ document.addEventListener('alpine:init', () => {
         },
         destroy() { window.removeEventListener('scroll', this.move, { capture: true }); window.removeEventListener('resize', this.move); },
         place() {
-            const at = this.$refs.button.getBoundingClientRect(); const menu = this.$refs.menu; const rtl = getComputedStyle(menu).direction === 'rtl';
+            const menu = this.$refs.menu;
+            if (menu.offsetWidth === 0) { if (this.open) requestAnimationFrame(() => this.place()); return; } // not drawn yet: its width decides where it stands
+            const at = this.$refs.button.getBoundingClientRect(); const rtl = getComputedStyle(menu).direction === 'rtl';
             const left = rtl ? at.right - menu.offsetWidth : at.left;
             menu.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - menu.offsetWidth - 8)) + 'px';
             menu.style.top = Math.max(8, Math.min(at.bottom + 4, window.innerHeight - menu.offsetHeight - 8)) + 'px';

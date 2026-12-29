@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\WebsiteStoryPanel;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
-use App\Services\Desk\DeskSummary;
+use App\Services\Desk\Today;
 use App\Services\Website\StoryService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -163,8 +163,8 @@ class WebsiteStoryTest extends TestCase
         $this->assertSame(['returned', 'غيّروا الصورة'], [DB::table('website_stories')->where('project_id', $project)->value('status'), DB::table('website_stories')->where('project_id', $project)->value('return_note')]);
         $this->assertNotNull($sent);
 
-        $tile = collect(app(DeskSummary::class)->tiles($writer))->firstWhere('key', 'story_returns');
-        $this->assertSame(1, $tile['count']);
+        $waiting = collect(app(Today::class)->build($writer)['segments'])->firstWhere('key', 'story_returns');
+        $this->assertSame([1, $project], [$waiting['count'], $waiting['rows'][0]['project']]);
         $panel = Livewire::actingAs($writer)->test(WebsiteStoryPanel::class, ['projectId' => $project])->assertSee('غيّروا الصورة')->call('send')->assertHasNoErrors();
         $this->assertSame('sent', DB::table('website_stories')->where('project_id', $project)->value('status'));
     }

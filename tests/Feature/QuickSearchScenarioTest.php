@@ -8,7 +8,6 @@ use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountAccess;
 use App\Services\AccountProvisioner;
-use App\Services\Desk\DeskSummary;
 use App\Services\People\PeopleService;
 use App\Services\Search\GlobalSearch;
 use App\Support\ArabicSearch;
@@ -198,15 +197,14 @@ class QuickSearchScenarioTest extends TestCase
             return [
                 'bar' => in_array($label, array_column(app(GlobalSearch::class)->search($account->fresh(), '')['commands'], 'title'), true),
                 'menu' => collect(Navigation::for($account->fresh()))->flatten(1)->contains(fn ($item) => $item['key'] === 'new_application'),
-                'desk' => collect(app(DeskSummary::class)->quickActions($account->fresh()))->contains('key', 'new_application'),
                 'page' => $this->get('/ar/applications/create')->getStatusCode(),
             ];
         };
-        $this->assertSame(['bar' => true, 'menu' => true, 'desk' => true, 'page' => 200], $offers());
+        $this->assertSame(['bar' => true, 'menu' => true, 'page' => 200], $offers());
 
         // applications.manage without people.manage: the form answers 403, so no door to it is shown.
         DB::table('account_city_capabilities')->where('account_id', $account->id)->where('city_id', $damascus)->where('capability', 'people.manage')->update(['revoked_at' => now()]);
         $this->assertTrue(app(AccountAccess::class)->check($account->fresh(), $damascus, 'applications.manage'));
-        $this->assertSame(['bar' => false, 'menu' => false, 'desk' => false, 'page' => 403], $offers());
+        $this->assertSame(['bar' => false, 'menu' => false, 'page' => 403], $offers());
     }
 }

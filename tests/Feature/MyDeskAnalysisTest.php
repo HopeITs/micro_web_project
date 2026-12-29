@@ -78,7 +78,6 @@ class MyDeskAnalysisTest extends TestCase
         Livewire::test(DeskViewPin::class, ['viewId' => $first])->assertSee(__('desk.pinned'))->call('toggle')->assertSee(__('desk.pin'));
         $this->assertFalse($desk->hasView($me, $first));
         Livewire::test(DeskViewPin::class, ['viewId' => $last])->call('toggle')->assertSee(__('desk.pinned'));
-        $desk->preset($me, 'numbers');
         $this->assertTrue($desk->hasView($me, $last));
         $this->assertContains($last, array_column(app(DeskSummary::class)->savedCards($me), 'id'));
     }

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\MyDesk;
 use App\Livewire\ProjectFollowPath;
 use App\Models\WebAccount;
+use App\Services\Desk\Today;
 use App\Services\FollowUp\FollowPath;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -168,13 +168,15 @@ class FollowPathScenarioTest extends TestCase
         $files = app(FollowPath::class)->files($volunteer, false);
         $this->assertSame([$rejected, $study], array_column($files['rows'], 'id'));
         $this->assertTrue($files['rows'][0]['urgent']);
-        Livewire::test(MyDesk::class)->assertSee(__('follow.desk.title'))->assertSee(__('follow.desk.urgent'))->assertSeeHtml('data-file="'.$study.'"');
+        // The home page: the volunteer's own steps, the one to tell first.
+        $steps = collect(app(Today::class)->build($volunteer)['segments'])->firstWhere('key', 'steps');
+        $this->assertSame([$rejected, $study], array_slice(array_column($steps['rows'], 'project'), 0, 2));
+        $this->assertTrue($steps['rows'][0]['late']);
+        $this->get('/ar')->assertOk()->assertSee('data-segment="steps"', false)->assertSee(__('follow.board.told_tag'));
 
-        // The administrator (project manager of the city) sees the team's files first, with the responsible name (owner, 15 Dec 2026),
-        // and may switch to their own.
+        // The administrator (project manager of the city) sees where the team's files stand and those stuck, not another's own steps.
         $this->actingAs($this->account('role.administrator'));
-        Livewire::test(MyDesk::class)->assertSeeHtml('data-files-tab="all"')->assertSeeHtml('data-file="'.$rejected.'"')->assertSee($volunteer->username)
-            ->call('showAllFiles', false)->assertDontSeeHtml('data-file="'.$rejected.'"');
+        $this->get('/ar')->assertOk()->assertSee('data-phase="study"', false)->assertSee('data-segment="stuck"', false)->assertDontSee('data-segment="steps"', false);
         $this->assertSame([], app(FollowPath::class)->files($this->account('role.administrator'), false)['rows']);
     }
 

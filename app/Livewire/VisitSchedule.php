@@ -54,6 +54,10 @@ class VisitSchedule extends Component
     #[Url]
     public array $types = [];
 
+    /** @var list<string> 'missed' (its day passed) and / or 'week' (within 7 days): the visits the home page counts */
+    #[Url]
+    public array $due = [];
+
     #[Url]
     public bool $hidden = false;
 
@@ -100,7 +104,7 @@ class VisitSchedule extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['cities', 'years', 'months', 'kinds', 'visits', 'streets', 'types', 'hidden', 'q', 'editingFilter']);
+        $this->reset(['cities', 'years', 'months', 'kinds', 'visits', 'streets', 'types', 'due', 'hidden', 'q', 'editingFilter']);
         $this->resetPage();
     }
 
@@ -133,6 +137,7 @@ class VisitSchedule extends Component
         $choices = $this->choices();
 
         return [
+            'due' => ['label' => __('visits.schedule.due'), 'type' => 'options', 'options' => __('visits.schedule.dues')],
             'years' => ['label' => __('visits.schedule.year'), 'type' => 'options', 'options' => $years],
             'months' => ['label' => __('visits.schedule.months'), 'type' => 'options', 'options' => $months],
             'kinds' => ['label' => __('visits.schedule.kind'), 'type' => 'options', 'options' => ['V' => __('visits.schedule.vehicles'), 'O' => __('visits.schedule.others')]],
@@ -153,7 +158,7 @@ class VisitSchedule extends Component
         $values = array_values(array_unique(array_map('strval', $values)));
         match ($key) {
             'hidden' => $this->hidden = $values !== [],
-            'years', 'months', 'kinds', 'visits', 'streets', 'types' => $this->{$key} = $values,
+            'years', 'months', 'kinds', 'visits', 'streets', 'types', 'due' => $this->{$key} = $values,
             default => null,
         };
     }
@@ -211,7 +216,7 @@ class VisitSchedule extends Component
     {
         return $this->sortFilters() + VisitScheduleService::clean([
             'cities' => $this->cities, 'years' => $this->years, 'months' => $this->months, 'kinds' => $this->kinds, 'visits' => $this->visits, 'streets' => $this->streets,
-            'types' => $this->types, 'hidden' => $this->hidden, 'q' => mb_substr(trim($this->q), 0, 100) ?: null,
+            'types' => $this->types, 'due' => $this->due, 'hidden' => $this->hidden, 'q' => mb_substr(trim($this->q), 0, 100) ?: null,
         ]);
     }
 

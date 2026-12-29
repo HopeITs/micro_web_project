@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** X11: each account arranges its own desk, and a stored layout never shows what the account may not read. */
+/** X11: what each account pinned to its home page; a stored layout never shows what the account may not read. */
 class MyDeskArrangementTest extends TestCase
 {
     use RefreshDatabase;
@@ -37,38 +37,21 @@ class MyDeskArrangementTest extends TestCase
         return array_column(array_filter(app(DeskArrangement::class)->layout($account), fn ($item) => ! $item['hidden']), 'key');
     }
 
-    public function test_the_state_changes_card_lists_the_last_week_only(): void
-    {
-        $this->as('administrator');
-        DB::table('project_state_history')->update(['changed_on' => now()->subDays(30)->toDateString()]);
-        // Through the page: its middleware sets the account's cities.
-        $this->get('/ar')->assertOk()->assertSee(__('desk.card.states'))->assertSee(__('desk.states_empty', ['days' => 7]));
-        $row = DB::table('project_state_history')->where('is_current', true)->whereNull('deleted_at')->first();
-        DB::table('project_state_history')->where('id', $row->id)->update(['changed_on' => now()->toDateString(),
-            'project_state_id' => DB::table('project_states')->where('name_en', 'Accepted')->value('id')]);
-        $this->get('/ar')->assertDontSee(__('desk.states_empty', ['days' => 7]))->assertSee('wire:key="state-'.$row->project_id.'"', false);
-    }
-
-    public function test_hiding_moving_and_presets_are_saved_per_account(): void
+    /** The cards are gone from the page (X17.1.4), but the stored arrangement keeps them, per account. */
+    public function test_a_stored_arrangement_keeps_its_cards_and_opening_the_page_writes_nothing(): void
     {
         $other = WebAccount::where('username', 'role.financial')->firstOrFail();
         $me = $this->as('administrator');
         $this->assertSame(DeskArrangement::CARDS, $this->shown($me));
+        $this->get('/ar')->assertOk();
         $this->assertSame(0, DB::table('desk_layouts')->count(), 'nothing is written before the first change');
 
-        $page = Livewire::test(MyDesk::class)->call('edit')->assertSeeHtml('data-desk-preset="work"')
-            ->call('hide', 'cities')->assertSeeHtml('data-desk-show="cities"')->assertDontSee(__('hc.collected'))
-            ->call('move', 'facts', -1);
-        $this->assertSame(['waiting', 'facts', 'states', 'files', 'agenda', 'recent'], $this->shown($me));
+        $project = (int) DB::table('projects')->whereNull('deleted_at')->value('id');
+        DB::table('desk_layouts')->insert(['account_id' => $me->id, 'layout' => json_encode([['key' => 'recent', 'hidden' => false], ['key' => 'waiting', 'hidden' => false], ['key' => 'cities', 'hidden' => true]]),
+            'created_at' => now(), 'updated_at' => now()]);
+        $this->assertTrue(app(DeskArrangement::class)->togglePin($me, $project));
+        $this->assertSame(['recent', "project:{$project}", 'waiting', 'states', 'facts', 'files', 'agenda'], $this->shown($me));
         $this->assertSame(DeskArrangement::CARDS, $this->shown($other));
-
-        $page->call('reorder', ['recent', 'waiting', 'nonsense', 'facts']);
-        $this->assertSame(['recent', 'waiting', 'facts', 'states', 'files', 'agenda'], $this->shown($me));
-
-        $page->call('preset', 'numbers');
-        $this->assertSame(['facts', 'cities'], $this->shown($me));
-        $page->call('preset', 'unknown')->call('resetLayout');
-        $this->assertSame(DeskArrangement::CARDS, $this->shown($me));
     }
 
     public function test_a_followed_project_shows_only_while_the_account_may_read_it(): void
@@ -88,7 +71,7 @@ class MyDeskArrangementTest extends TestCase
         $this->assertFalse(app(DeskArrangement::class)->togglePin($me, (int) DB::table('projects')->where('city_id', $b)->orderByDesc('id')->value('id')));
     }
 
-    public function test_the_desk_holds_a_limited_number_of_projects_and_reset_keeps_them(): void
+    public function test_the_desk_holds_a_limited_number_of_projects(): void
     {
         $me = $this->as('administrator');
         $arrangement = app(DeskArrangement::class);
@@ -97,7 +80,6 @@ class MyDeskArrangementTest extends TestCase
             $this->assertTrue($arrangement->togglePin($me, (int) $id));
         }
         $this->assertFalse($arrangement->togglePin($me, (int) end($ids)));
-        $arrangement->reset($me);
         $this->assertCount(DeskArrangement::MAX_PINS, array_filter($this->shown($me), fn ($key) => str_starts_with($key, 'project:')));
     }
 }

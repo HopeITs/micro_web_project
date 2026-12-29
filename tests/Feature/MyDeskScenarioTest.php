@@ -6,8 +6,7 @@ use App\Livewire\MyDesk;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Services\Desk\DeskSummary;
-use App\Support\Datasets\ProjectsDataset;
-use App\Support\Datasets\QuerySpec;
+use App\Services\Desk\Today;
 use App\Support\Navigation;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
@@ -17,9 +16,8 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * X3 "My desk" user scenarios: each role sees exactly the tiles its capabilities allow, the numbers equal direct queries and leave out the
- * cities the account does not hold, only the account's own saved items appear, a guest sees no tasks or notices, and the page renders in
- * Arabic and English.
+ * The home page's user scenarios (X3, X17.1.4): the numbers equal direct queries and leave out the cities the account does not hold, only
+ * the account's own saved items appear, a guest sees no work or notices, and the page renders in Arabic and English.
  */
 class MyDeskScenarioTest extends TestCase
 {
@@ -50,18 +48,12 @@ class MyDeskScenarioTest extends TestCase
         DB::table('account_city_capabilities')->where('account_id', $account->id)->where('city_id', '<>', $city)->update(['revoked_at' => now()]);
     }
 
-    /** @return array<string, array<string, mixed>> the account's tiles by key */
-    private function tiles(WebAccount $account): array
+    /** @return array<string, array<string, mixed>> the account's kinds of work by key */
+    private function segments(WebAccount $account): array
     {
-        return collect(app(DeskSummary::class)->tiles($account))->keyBy('key')->all();
-    }
+        request()->attributes->replace([]);
 
-    private function keys(WebAccount $account): array
-    {
-        $keys = array_keys($this->tiles($account));
-        sort($keys);
-
-        return $keys;
+        return array_column(app(Today::class)->build($account->fresh())['segments'], null, 'key');
     }
 
     private function projectIn(int $city, int $skip = 0): object
@@ -76,21 +68,7 @@ class MyDeskScenarioTest extends TestCase
         DB::table('project_state_history')->where('project_id', $project)->where('is_current', true)->update(['project_state_id' => $id]);
     }
 
-    public function test_each_role_sees_exactly_the_tiles_its_capabilities_allow(): void
-    {
-        $expected = [
-            'administrator' => ['decisions', 'executive', 'installments', 'no_loan', 'notices', 'story_returns', 'visits'],
-            'financial' => ['executive', 'installments', 'no_loan', 'notices'],
-            'data-entry' => ['notices', 'story_returns', 'visits'],
-            'monitoring' => ['notices', 'visits'],
-            'guest' => [],
-        ];
-        foreach ($expected as $role => $keys) {
-            $this->assertSame($keys, $this->keys($this->as($role)), $role);
-        }
-    }
-
-    public function test_tile_counts_equal_direct_queries_and_leave_out_other_cities(): void
+    public function test_the_counts_equal_direct_queries_and_leave_out_other_cities(): void
     {
         [$a, $b] = $this->cities;
         $admin = $this->as('administrator');
@@ -108,6 +86,7 @@ class MyDeskScenarioTest extends TestCase
         $notice = fn (int $city, string $date, bool $seen = false) => DB::table('web_notices')->insert(['city_id' => $city, 'account_id' => null, 'kind' => 'visit', 'notice_date' => $date,
             'title' => 'v', 'body' => 'Visit M1-1', 'seen' => $seen, 'retired_by_kobo' => false, 'created_at' => now()]);
         $notice($a, $today);
+        $notice($a, now()->subDay()->toDateString());
         $notice($b, now()->subDays(3)->toDateString());
         $notice($b, now()->addDays(40)->toDateString());
         $notice($a, $today, true);
@@ -128,76 +107,57 @@ class MyDeskScenarioTest extends TestCase
             'no_loan' => DB::table('projects as p')->whereNull('p.deleted_at')->whereIn('p.city_id', $cities)->whereIn('p.id', fn ($q) => $q->select('project_id')->from('project_state_history')
                 ->where('is_current', 1)->whereNull('deleted_at')->where('project_state_id', DB::table('project_states')->where('name_en', 'Accepted')->value('id')))
                 ->whereNotIn('p.id', DB::table('loans')->whereNull('deleted_at')->select('project_id'))->count(),
-            'installments' => (int) DB::selectOne('select count(*) c from loan_installments i join loans l on l.id = i.loan_id join projects p on p.id = l.project_id where i.deleted_at is null and l.deleted_at is null '
-                .'and p.deleted_at is null and i.is_paid = 0 and i.due_on < ? and p.city_id in ('.implode(',', $cities).')', [now()->addDays(7)->toDateString()])->c,
-            'visits' => DB::table('web_notices')->where('kind', 'visit')->whereNull('account_id')->where('seen', 0)->whereIn('city_id', $cities)->where('notice_date', '<', now()->addDays(7)->toDateString())->count(),
+            'overdue' => (int) DB::selectOne('select count(distinct p.id) c from loan_installments i join loans l on l.id = i.loan_id join projects p on p.id = l.project_id where i.deleted_at is null and l.deleted_at is null '
+                .'and p.deleted_at is null and i.is_paid = 0 and i.due_on < ? and p.city_id in ('.implode(',', $cities).')', [$today])->c,
+            'missed' => DB::table('web_notices')->where('kind', 'visit')->whereNull('account_id')->where('seen', 0)->whereIn('city_id', $cities)->where('notice_date', '<', $today)->count(),
+            'visits' => DB::table('web_notices')->where('kind', 'visit')->whereNull('account_id')->where('seen', 0)->whereIn('city_id', $cities)->where('notice_date', '>=', $today)
+                ->where('notice_date', '<', now()->addDays(7)->toDateString())->count(),
             'executive' => collect(DB::table('executive_files as f')->join('projects as p', 'p.id', '=', 'f.project_id')->whereNull('f.deleted_at')->whereNull('p.deleted_at')->whereIn('f.city_id', $cities)->get(['f.current_on', 'f.months']))
                 ->filter(fn ($f) => Carbon::parse($f->current_on)->addMonthsNoOverflow((int) $f->months)->lt(now()->addDays(30)->startOfDay()))->count(),
             'notices' => DB::table('web_notices')->where('account_id', $admin->id)->where('seen', 0)->whereIn('city_id', $cities)->count(),
         ];
 
-        $tiles = $this->tiles($admin);
-        foreach ($counts($this->cities) as $key => $expected) {
-            $this->assertSame($expected, $tiles[$key]['count'], "$key (all cities)");
+        // An empty kind may be left out; the expired and the soon expiring executive files are two kinds.
+        $of = fn (array $segments, string $key) => $key === 'executive' ? ($segments['executive_expired']['count'] ?? 0) + ($segments['executive_soon']['count'] ?? 0) : ($segments[$key]['count'] ?? 0);
+        $all = $this->segments($admin);
+        foreach (['decisions', 'no_loan', 'overdue', 'missed', 'executive', 'notices'] as $key) {
+            $this->assertSame($counts($this->cities)[$key], $of($all, $key), "$key (all cities)");
         }
-        $this->assertGreaterThan(0, $tiles['decisions']['count']);
-        $this->assertGreaterThan(0, $tiles['no_loan']['count']);
-        $this->assertGreaterThan(0, $tiles['executive']['count']);
+        foreach (['decisions', 'no_loan', 'missed', 'executive'] as $key) {
+            $this->assertGreaterThan(0, $of($all, $key), $key);
+        }
 
         // A data-entry account held in one city counts that city alone.
         $entry = $this->as('data-entry');
         $this->onlyCity($entry, $a);
-        $one = $this->tiles($entry);
-        $this->assertSame($counts([$a])['visits'], $one['visits']['count']);
-        $this->assertLessThan($tiles['visits']['count'], $one['visits']['count']);
-        $this->assertSame(1, $one['visits']['count']);
+        $one = $this->segments($entry);
+        foreach (['visits', 'missed'] as $key) {
+            $this->assertSame($counts([$a])[$key], $of($one, $key), "$key (city $a only)");
+        }
+        $this->assertSame(1, $of($one, 'missed'));
+        $this->assertLessThan($of($all, 'missed'), $of($one, 'missed'));
 
         // Same for the financial account in the second city.
         $financial = $this->as('financial');
         $this->onlyCity($financial, $b);
-        $two = $this->tiles($financial);
-        $expected = $counts([$b]);
-        foreach (['no_loan', 'installments', 'executive'] as $key) {
-            $this->assertSame($expected[$key], $two[$key]['count'], "$key (city $b only)");
+        $two = $this->segments($financial);
+        foreach (['no_loan', 'overdue', 'executive'] as $key) {
+            $this->assertSame($counts([$b])[$key], $of($two, $key), "$key (city $b only)");
         }
-        $this->assertLessThan($tiles['executive']['count'], $two['executive']['count']);
+        $this->assertLessThan($of($all, 'executive'), $of($two, 'executive'));
     }
 
     public function test_the_old_task_board_is_gone_from_the_desk_and_the_menus_and_a_saved_layout_still_loads(): void
     {
         $admin = $this->as('administrator');
-        $actions = collect(app(DeskSummary::class)->quickActions($admin));
-        $this->assertStringContainsString('/follow', $actions->firstWhere('key', 'follow')['href']);
-        $this->assertFalse($actions->contains('key', 'task_board'));
         $menu = collect(Navigation::for($admin))->flatten(1);
         $this->assertTrue($menu->contains('key', 'follow'));
         $this->assertFalse($menu->contains('key', 'tasks'));
         $this->get('/ar')->assertOk()->assertDontSee('/task-board', false);
 
-        DB::table('desk_layouts')->insert(['account_id' => $admin->id, 'layout' => json_encode([['key' => 'tasks', 'hidden' => false], ['key' => 'waiting', 'hidden' => false]]),
+        DB::table('desk_layouts')->insert(['account_id' => $admin->id, 'layout' => json_encode([['key' => 'tasks', 'hidden' => false], ['key' => 'waiting', 'hidden' => false], ['key' => 'project:'.($project = $this->projectIn($this->cities[0])->id), 'hidden' => false]]),
             'created_at' => now(), 'updated_at' => now()]);
-        Livewire::test(MyDesk::class)->assertOk()->assertDontSeeHtml('data-key="tasks"')->assertSeeHtml('data-key="waiting"');
-    }
-
-    public function test_tile_links_open_the_lists_with_the_same_numbers(): void
-    {
-        $admin = $this->as('administrator');
-        foreach ($this->cities as $city) {
-            $accepted = $this->projectIn($city, 2)->id;
-            $this->setState($accepted, 'Accepted');
-            DB::table('loans')->where('project_id', $accepted)->update(['deleted_at' => now()]);
-            $this->setState($this->projectIn($city, 0)->id, 'Waiting');
-        }
-        $tiles = $this->tiles($admin);
-        foreach (['decisions', 'no_loan'] as $key) {
-            parse_str((string) parse_url($tiles[$key]['href'], PHP_URL_QUERY), $query);
-            $dataset = new ProjectsDataset;
-            $spec = QuerySpec::fromArray(['filters' => collect($query['f'])->map(fn ($f, $field) => ['field' => $field, 'op' => $f['op'], 'values' => $f['values'] ?? []])->values()->all()])->validate($dataset);
-            $list = $dataset->query()->whereIn($dataset->cityColumn(), $this->cities);
-            $spec->apply($list, $dataset, [], false);
-            $this->assertSame($tiles[$key]['count'], $list->count(), $key);
-        }
-        $this->assertStringContainsString('/payments', $tiles['installments']['href']);
+        Livewire::test(MyDesk::class)->assertOk()->assertDontSeeHtml('data-key="tasks"')->assertSeeHtml('data-key="project:'.$project.'"');
     }
 
     public function test_only_own_saved_items_show_default_first_and_private_ones_of_others_never(): void
@@ -258,28 +218,21 @@ class MyDeskScenarioTest extends TestCase
         $this->assertLessThan($total, $one);
     }
 
-    public function test_guest_sees_no_tasks_or_notices_blocks_and_an_empty_desk(): void
+    public function test_guest_sees_no_work_or_notices_and_no_empty_block_for_saved_views(): void
     {
         $this->as('guest');
-        $page = Livewire::test(MyDesk::class);
-        $page->assertDontSee(__('desk.tile.tasks'))->assertDontSee(__('desk.tile.notices'))->assertDontSee(__('desk.tile.installments'))
-            ->assertSee(__('desk.waiting_none'))->assertDontSeeHtml('data-desk-tile=');
-        // X6.2: with nothing saved there is no empty block for saved views.
-        $page->call('loadCards')->assertDontSee(__('desk.views'))->assertDontSeeHtml('data-desk-card=');
+        $this->get('/ar')->assertOk()->assertDontSee('data-segment=', false)->assertDontSee(__('desk.seg.notices'))->assertDontSee(__('desk.seg.overdue'));
+        Livewire::test(MyDesk::class)->assertDontSeeHtml('data-key=')->call('loadCards')->assertDontSeeHtml('data-desk-card=');
     }
 
     public function test_the_page_renders_in_arabic_and_english(): void
     {
         $this->as('administrator');
-        $this->get('/ar')->assertOk()->assertSee('مكتبي')->assertSee('بانتظاري')->assertSeeLivewire(MyDesk::class);
-        $this->get('/en')->assertOk()->assertSee('My desk')->assertSee('Waiting on me');
-        foreach (['ar', 'en'] as $locale) {
-            app()->setLocale($locale);
-            Livewire::test(MyDesk::class)->call('loadCards')->assertOk()->assertSee(__('desk.actions'))->assertSee(__('desk.action.new_application'));
-        }
+        $this->get('/ar')->assertOk()->assertSee('البرنامج اليوم')->assertSee('مطلوب منك')->assertSee('أين يلزم الانتباه')->assertSeeLivewire(MyDesk::class);
+        $this->get('/en')->assertOk()->assertSee('The programme today')->assertSee('Asked of you')->assertSee('Where attention is needed');
         // No recently-opened list: recents never hold people or projects (owner decision, 20 Nov 2026).
         $this->get('/en')->assertDontSee('mp.recent.projects', false);
         $this->as('guest');
-        $this->get('/en')->assertOk()->assertSee('My desk')->assertDontSee(__('desk.tile.tasks', [], 'en'));
+        $this->get('/en')->assertOk()->assertSee('Your work today')->assertDontSee('Asked of you');
     }
 }

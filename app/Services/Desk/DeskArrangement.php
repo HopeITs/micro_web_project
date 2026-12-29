@@ -11,22 +11,16 @@ use App\Services\AccountAccess;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Which cards "My desk" shows and in what order (X11, table `desk_layouts`). A layout is an ordered list of
- * ['key' => ..., 'hidden' => bool]; a key is one of CARDS, `saved:<id>` (the account's own saved view or report) or
- * `project:<id>` (a project the account follows). Whatever is stored or sent by the browser is checked against what the account
+ * What the account pinned to its home page, in its saved order (X11, table `desk_layouts`). A layout is an ordered list of
+ * ['key' => ..., 'hidden' => bool]; a key is `saved:<id>` (the account's own saved view or report), `project:<id>` (a project the
+ * account follows) or one of CARDS. Since X17.1.4 the page has one arrangement by role, so CARDS are no longer shown; they stay in the
+ * stored layout, where the accounts arranged them. Whatever is stored or sent by the browser is checked against what the account
  * may see now on every read, so a layout never shows anything by itself. The row is written on the first change only.
  */
 final class DeskArrangement
 {
-    /** The fixed cards, in their default order; saved views and followed projects go after the first five. */
+    /** The cards of the desk before X17.1.4, kept in the stored layouts; saved views and followed projects go after the first five. */
     public const CARDS = ['waiting', 'states', 'facts', 'files', 'agenda', 'cities', 'recent'];
-
-    /** Ready arrangements: the kinds each one shows. */
-    public const PRESETS = [
-        'essentials' => ['waiting', 'states', 'facts', 'files', 'agenda', 'saved', 'project', 'cities', 'recent'],
-        'work' => ['waiting', 'states', 'files', 'agenda', 'project', 'saved'],
-        'numbers' => ['facts', 'cities', 'saved'],
-    ];
 
     public const MAX_PINS = 6;
 
@@ -53,59 +47,9 @@ final class DeskArrangement
         return array_values($out);
     }
 
-    /** The shown cards take the order of `$keys`; hidden ones stay after them. Unknown keys are ignored. */
-    public function reorder(WebAccount $account, array $keys): void
-    {
-        $layout = array_column($this->layout($account), null, 'key');
-        $ordered = [];
-        foreach ($keys as $key) {
-            if (is_string($key) && isset($layout[$key])) {
-                $ordered[$key] = $layout[$key];
-            }
-        }
-
-        $this->save($account, array_values($ordered + $layout));
-    }
-
-    /** Moves a shown card one place up (-1) or down (+1) among the shown cards. */
-    public function move(WebAccount $account, string $key, int $step): void
-    {
-        $shown = array_column(array_filter($this->layout($account), fn ($item) => ! $item['hidden']), 'key');
-        $from = array_search($key, $shown, true);
-        $to = $from === false ? false : $from + ($step < 0 ? -1 : 1);
-        if ($to === false || ! isset($shown[$to])) {
-            return;
-        }
-        [$shown[$from], $shown[$to]] = [$shown[$to], $shown[$from]];
-        $this->reorder($account, $shown);
-    }
-
     public function setHidden(WebAccount $account, string $key, bool $hidden): void
     {
         $this->save($account, array_map(fn ($item) => $item['key'] === $key ? ['hidden' => $hidden] + $item : $item, $this->layout($account)));
-    }
-
-    public function preset(WebAccount $account, string $name): void
-    {
-        $kinds = self::PRESETS[$name] ?? null;
-        if ($kinds === null) {
-            return;
-        }
-        $rank = fn (array $item) => array_search($this->kind($item['key']), $kinds, true);
-        $layout = array_map(fn ($item) => ['hidden' => $rank($item) === false] + $item, $this->layout($account));
-        usort($layout, fn ($a, $b) => [$a['hidden'], (int) $rank($a)] <=> [$b['hidden'], (int) $rank($b)]);
-
-        $this->save($account, $layout);
-    }
-
-    /** Back to the default arrangement. Followed projects stay followed. */
-    public function reset(WebAccount $account): void
-    {
-        $pins = array_values(array_filter($this->layout($account), fn ($item) => $this->kind($item['key']) === 'project'));
-        DB::table('desk_layouts')->where('account_id', $account->id)->delete();
-        if ($pins !== []) {
-            $this->save($account, [...$this->layout($account), ...array_map(fn ($item) => ['key' => $item['key'], 'hidden' => false], $pins)]);
-        }
     }
 
     public function hasView(WebAccount $account, int $view): bool

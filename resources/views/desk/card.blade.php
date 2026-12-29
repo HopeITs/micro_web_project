@@ -3,6 +3,7 @@
 <x-hc.card :title="$card['name']" wire:key="saved-{{ $card['id'] }}" style="min-width:0" data-desk-card="{{ $card['id'] }}">
     <x-slot:actions>
         @if($card['default'])<span class="hc-badge">{{ __('desk.default') }}</span>@endif
+        @include('desk.pin-actions', ['href' => $card['href'], 'title' => $card['name'], 'remove' => 'removeView('.$card['id'].')'])
     </x-slot:actions>
     <p class="muted" style="font-size:.85rem;margin-block-end:8px">{{ __($card['analysis'] ? 'desk.kind_analysis' : ($card['kind'] === 'report' ? 'desk.kind_report' : 'desk.kind_view')) }}</p>
     @if($card['kind'] === 'view' && $card['count'] !== null)
@@ -37,5 +38,4 @@
             </ol>
         @endif
     @endif
-    <x-slot:footer><a href="{{ $card['href'] }}">{{ __('desk.open') }}</a></x-slot:footer>
 </x-hc.card>

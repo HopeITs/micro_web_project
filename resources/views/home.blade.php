@@ -1,6 +1,29 @@
+{{-- "Today" (X17.1.4): one arrangement by role. A manager: figures, where the files stand, what is asked, the cities. The others: what is
+     asked beside their two figures. Whoever has nothing to do: the figures and where the files stand. The pins come last. --}}
+@php
+    $ar = app()->isLocale('ar');
+    $work = $today['segments'] !== [];
+    $cities = implode($ar ? '، ' : ', ', $today['cities']);
+@endphp
 <x-layouts.hc :title="__('hc.nav_home')">
-    {{-- X11: the whole home page is the account's own desk. --}}
-    <div class="hc-home">
-        <livewire:my-desk />
+    <div @class(['hc-td', 'is-quiet' => ! $work]) data-today>
+        <h1>{{ __($today['manager'] ? 'desk.title_manager' : 'desk.title') }} <small>{{ now()->locale($ar ? 'ar_SY' : 'en')->translatedFormat('l j F Y') }}@if($cities !== '') · {{ $cities }}@endif</small></h1>
+        @if($today['manager'] || ! $work)
+            @include('desk.figures', ['wide' => true])
+            @include('desk.flow')
+        @endif
+        <div class="hc-td-cols">
+            @if($work)
+                <div class="hc-td-stack">@include('desk.todo')</div>
+            @endif
+            <div class="hc-td-stack">
+                @if($today['attention'])
+                    @include('desk.attention')
+                @elseif($work && ! $today['manager'])
+                    @include('desk.figures', ['wide' => false])
+                @endif
+                <livewire:my-desk/>
+            </div>
+        </div>
     </div>
 </x-layouts.hc>

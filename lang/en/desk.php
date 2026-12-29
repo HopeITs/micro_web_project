@@ -1,31 +1,36 @@
 <?php
 
-// "My desk" (X3): the home page of one account.
+// "Today" (X17.1.4): the home page of one account, then what it pinned there.
 return [
-    'title' => 'My desk', 'intro' => 'What waits on you, your saved views and reports, and the shortcuts you may use.', 'overview' => 'Your cities in numbers',
-    'waiting' => 'Waiting on me', 'waiting_none' => 'Nothing is waiting on you', 'waiting_none_hint' => 'Tasks, notices and decisions that need you will appear here.',
-    'tile' => [
-        'notices' => 'Unread notices', 'decisions' => 'Applications waiting for a decision', 'no_loan' => 'Accepted projects without a loan',
-        'installments' => 'Instalments overdue or due this week', 'visits' => 'Visits due this week', 'executive' => 'Executive files expiring within 30 days',
-        'story_returns' => 'Website stories returned for correction',
+    'title' => 'Your work today', 'title_manager' => 'The programme today', 'today' => 'Today',
+    'figures' => 'Programme figures',
+    'fig' => [
+        'funded' => '{1} project funded in :year|[0,*] projects funded in :year',
+        'lent' => 'lent in :year, in dollars',
+        'overdue' => '{1} project with overdue instalments|[0,*] projects with overdue instalments',
+        'reached' => '{1} person in the funded families|[0,*] people in the funded families',
+        'visited' => '{1} monitoring visit made in :year|[0,*] monitoring visits made in :year',
+        'in_year' => ':value in :year', 'worth' => 'worth :value', 'uncounted' => 'Not counted (SYP without a rate): :n',
+        'of_funded' => '{0} no funded projects|{1} in 1 funded project|[2,*] in :count funded projects',
     ],
-    'actions' => 'Quick actions',
-    'action' => [
-        'new_application' => 'New application', 'add_person' => 'Add a person', 'national_check' => 'Check a national number', 'record_visit' => 'Record a visit',
-        'follow' => 'Project follow-up', 'send_message' => 'Send a message', 'reports' => 'Reports', 'payments' => 'Payment schedule',
+    'flow' => 'Where do the files stand now?', 'flow_all' => 'Project follow-up',
+    'attention' => 'Where attention is needed', 'city' => 'City', 'col' => ['decisions' => 'Awaiting decision', 'overdue' => 'With overdue', 'missed' => 'Missed visits'],
+    'todo' => 'Asked of you', 'kinds' => 'Kind of work', 'all' => 'Show the whole list (:n)', 'nothing' => 'Nothing is asked of you now.',
+    'seg' => [
+        'steps' => 'Waiting for my step', 'decisions' => 'Awaiting decision', 'stuck' => 'Stuck files', 'overdue' => 'Overdue instalments', 'week' => 'Instalments within 7 days',
+        'visits' => 'Visits within 7 days', 'missed' => 'Missed visits', 'study' => 'Under study', 'no_loan' => 'Accepted without a loan',
+        'executive_expired' => 'Expired executive files', 'executive_soon' => 'Executive files expiring within 30 days', 'story_returns' => 'Stories sent back',
+        'agenda' => 'My activities, today and late', 'notices' => 'Unread notices',
     ],
-    'show_all' => 'Show all', 'open_first' => 'Open the oldest', 'today' => 'Today', 'nothing_in' => 'Nothing now in:',     'first' => ['installments' => 'Oldest due date', 'executive' => 'First expiry'],
-    'item' => ['requested' => 'Requested :date', 'due' => 'Due :date', 'visit' => 'Visit on :date', 'expires' => 'Expires :date', 'returned' => 'Returned :date'],
-    'views' => 'My views and reports', 'loading' => 'Loading your views…', 'views_none' => 'No saved views or reports yet',
-    'views_none_hint' => 'Filter a list or build a report, then save it: it will show here with its live numbers.',
-    'views_more' => ':count more saved item(s) are not shown.', 'views_all' => 'All views (projects)', 'reports_all' => 'All reports',
-    'default' => 'Default', 'kind_view' => 'Saved view', 'kind_report' => 'Saved report', 'kind_analysis' => 'Saved analysis', 'total' => 'Total', 'view_full' => 'Your desk shows :count saved cards. Remove one to add another.', 'rows' => 'rows', 'report_empty' => 'No data in your cities for this report.', 'open' => 'Open',
-    'recent' => 'Recently opened projects', 'recent_none' => 'Projects you open will appear here, on this device only.',
-    'edit' => 'Arrange my desk', 'done' => 'Done', 'edit_hint' => 'Drag a card by its handle or move it with the arrows, and hide what you do not need. Every change is saved at once.',
-    'presets' => 'Ready layout:', 'preset' => ['essentials' => 'Essentials', 'work' => 'Daily work', 'numbers' => 'Numbers'], 'reset' => 'Back to default',
-    'hidden_cards' => 'Hidden cards:', 'move_up' => 'Move up', 'move_down' => 'Move down', 'hide' => 'Hide',
-    'card' => ['waiting' => 'Waiting on me', 'files' => 'My files', 'agenda' => 'My activities', 'facts' => 'Your cities in numbers', 'cities' => 'By city', 'recent' => 'Latest applications', 'states' => 'Latest state changes'],
-    'states_empty' => 'No project changed state in the last :days days.',
-    'all_hidden' => 'Every card is hidden', 'all_hidden_hint' => 'Press "Arrange my desk" to show what you want.',
-    'pin' => 'Add to my desk', 'pinned' => 'On my desk', 'pin_full' => 'Your desk holds :count projects. Remove one to add another.',
+    'when' => [
+        'months' => '{1} for 1 month|[0,*] for :count months', 'years' => '{1} for 1 year|[0,*] for :count years', 'installments' => '{1} 1 instalment|[0,*] :count instalments',
+    ],
+    'what' => ['overdue' => ':amount overdue', 'installment' => 'Instalment: :amount', 'visit' => ':visit visit', 'with' => 'with: :role', 'executive' => 'The executive file expires', 'syp' => ':amount SYP'],
+    'do' => ['decide' => 'Record the decision', 'step' => 'Open the step', 'payment' => 'Record a payment', 'visit' => 'Record the visit', 'study' => 'Complete the file', 'loan' => 'Record the loan',
+        'executive' => 'Open the file', 'story' => 'Edit the story', 'activity' => 'Open the agenda', 'notice' => 'Read the notice'],
+    // What the account pinned
+    'loading' => 'Loading your views…', 'views_more' => ':count more saved item(s) are not shown.', 'views_all' => 'All views (projects)', 'reports_all' => 'All reports',
+    'default' => 'Default', 'kind_view' => 'Saved view', 'kind_report' => 'Saved report', 'kind_analysis' => 'Saved analysis', 'total' => 'Total', 'rows' => 'rows', 'report_empty' => 'No data in your cities for this report.',
+    'open' => 'Open', 'unpin' => 'Remove from home',
+    'pin' => 'Pin to home', 'pinned' => 'Pinned to home', 'pin_full' => 'Your home page holds :count projects. Remove one to add another.', 'view_full' => 'Your home page shows :count saved cards. Remove one to add another.',
 ];

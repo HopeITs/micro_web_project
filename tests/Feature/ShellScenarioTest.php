@@ -43,7 +43,7 @@ class ShellScenarioTest extends TestCase
     public function test_data_entry_signs_in_and_sees_home_and_projects(): void
     {
         $this->post('/ar/login', ['login' => 'role.data-entry@hcsyria.org', 'password' => 'password'])->assertRedirect('/ar');
-        $this->get('/ar')->assertOk()->assertSee('200')->assertSee('دمشق');
+        $this->get('/ar')->assertOk()->assertSee('data-figure="funded"', false)->assertSee('عملك اليوم');
         $this->get('/ar/projects')->assertRedirect(route('explore.index', ['locale' => 'ar', 's' => 'requests', 'ds' => 'projects']));
         $this->get('/ar/explore')->assertOk()->assertSeeLivewire(ExplorePage::class);
         $this->followingRedirects()->get('/en/projects')->assertOk()->assertSee('Projects');
@@ -75,7 +75,7 @@ class ShellScenarioTest extends TestCase
         $damascusProject = Project::where('city_id', $this->cityId('DAM'))->value('id');
 
         $this->actingAs($account);
-        $this->get('/ar')->assertOk()->assertSee('40')->assertDontSee('حلب');
+        $this->get('/ar')->assertOk()->assertSee('data-figure="funded"', false)->assertSee('دمشق')->assertDontSee('حلب');
         $this->get("/ar/projects/{$damascusProject}")->assertOk()->assertSee('DAM-');
         $this->get("/ar/projects/{$aleppoProject}")->assertNotFound();
 

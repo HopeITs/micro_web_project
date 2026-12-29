@@ -37,7 +37,26 @@ final class VisitScheduleService
     /** The desktop's visit filter: Opening, M1–M5, MFinal, Closing, Clearance. */
     public const VISITS = ['Opening', 'M1', 'M2', 'M3', 'M4', 'M5', 'MFinal', 'Closing', 'Clearance'];
 
+    /** The "when" filter: visits whose day passed and that nobody hid, and those of the next WEEK days. The home page counts them with the same rule. */
+    public const DUE = ['missed', 'week'];
+
+    /** "Within 7 days": today and the six days after it. */
+    public const WEEK = 7;
+
     public function __construct(private AccountAccess $access, private AccountAuditTrail $audit, private NoticeService $notices) {}
+
+    /**
+     * Only the visits (no clearances) not hidden that are missed and / or fall within the week; `web_notices` is `n` in the query.
+     *
+     * @param  list<string>  $due
+     */
+    public static function due(Builder $query, array $due): Builder
+    {
+        $today = CarbonImmutable::today();
+        $query->where('n.kind', NoticeService::VISIT)->where('n.seen', false)->where('n.notice_date', '<', $today->addDays(in_array('week', $due, true) ? self::WEEK : 0)->toDateString());
+
+        return in_array('missed', $due, true) ? $query : $query->where('n.notice_date', '>=', $today->toDateString());
+    }
 
     /** Cities where the account may read visits. */
     public function cities(WebAccount $account): Collection
@@ -67,8 +86,8 @@ final class VisitScheduleService
     }
 
     /**
-     * @param  array{cities?: list<int>, years?: list<int>, months?: list<int>, kinds?: list<string>, visits?: list<string>, streets?: list<int>, types?: list<int>, hidden?: bool, q?: ?string, sort?: ?string, dir?: ?string}  $filters
-     *                                                                                                                                                                                                                                     (the single year / kind / visit / street / type of the old addresses still work)
+     * @param  array{cities?: list<int>, years?: list<int>, months?: list<int>, kinds?: list<string>, visits?: list<string>, streets?: list<int>, types?: list<int>, due?: list<string>, hidden?: bool, q?: ?string, sort?: ?string, dir?: ?string}  $filters
+     *                                                                                                                                                                                                                                                         (the single year / kind / visit / street / type of the old addresses still work)
      */
     public function schedule(WebAccount $account, array $filters): array
     {
@@ -107,7 +126,7 @@ final class VisitScheduleService
     /**
      * The filters in their plural form: the old single `year`, `kind`, `visit`, `street` and `type` become one-item lists, every list is cleaned.
      *
-     * @return array{cities: list<int>, years: list<int>, months: list<int>, kinds: list<string>, visits: list<string>, streets: list<int>, types: list<int>, hidden: bool, q: ?string, sort: mixed, dir: mixed}
+     * @return array{cities: list<int>, years: list<int>, months: list<int>, kinds: list<string>, visits: list<string>, streets: list<int>, types: list<int>, due: list<string>, hidden: bool, q: ?string, sort: mixed, dir: mixed}
      */
     public static function clean(array $filters): array
     {
@@ -123,6 +142,7 @@ final class VisitScheduleService
             'cities' => $ints((array) ($filters['cities'] ?? []), 1, PHP_INT_MAX), 'years' => $ints($many('years', 'year'), 2000, 2100), 'months' => $ints((array) ($filters['months'] ?? []), 1, 12),
             'kinds' => array_values(array_intersect($many('kinds', 'kind'), ['V', 'O'])), 'visits' => array_values(array_intersect($many('visits', 'visit'), self::VISITS)),
             'streets' => $ints($many('streets', 'street'), 1, PHP_INT_MAX), 'types' => $ints($many('types', 'type'), 1, PHP_INT_MAX),
+            'due' => array_values(array_intersect(self::DUE, array_filter((array) ($filters['due'] ?? []), 'is_string'))),
             'hidden' => (bool) ($filters['hidden'] ?? false), 'q' => $filters['q'] ?? null, 'sort' => $filters['sort'] ?? null, 'dir' => $filters['dir'] ?? null,
         ];
     }
@@ -157,6 +177,7 @@ final class VisitScheduleService
         if (empty($filters['hidden'])) {
             $query->where('n.seen', false);
         }
+        empty($filters['due']) || self::due($query, $filters['due']);
         if (! empty($filters['years'])) {
             $query->where(function (Builder $any) use ($filters) {
                 foreach ($filters['years'] as $year) {

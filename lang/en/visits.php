@@ -59,6 +59,7 @@ return [
         'question_required' => 'No question can be left unanswered.', 'mark' => 'Choose a rating for each visitor (ضعيف / وسط / جيد).',
     ],
     'schedule' => [
+        'due' => 'When', 'dues' => ['missed' => 'Missed', 'week' => 'Within 7 days'],
         'title' => 'Visit schedule', 'intro' => 'The shared visit and clearance notices of your cities. Those who manage visits hide or restore a notice, note it and reschedule it.',
         'groups' => ['opening' => 'Opening', 'monitoring' => 'Monitoring (M1–MFinal)', 'closing' => 'Closing', 'clearance' => 'Clearance'], 'hidden_filter' => 'Hidden',
         'year' => 'Year', 'months' => 'Months', 'kind' => 'Project kind', 'vehicles' => 'Vehicles', 'others' => 'Other projects', 'visit' => 'Visit', 'street' => 'Project area', 'type' => 'Project type',

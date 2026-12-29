@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Livewire\AgendaPage;
-use App\Livewire\MyDesk;
 use App\Livewire\ProjectFollowPath;
 use App\Models\WebAccount;
 use App\Services\Agenda\Agenda;
+use App\Services\Desk\Today;
 use App\Services\FollowUp\FollowPath;
 use App\Services\Lifecycle\LifecycleService;
 use Database\Seeders\DatabaseSeeder;
@@ -85,7 +85,8 @@ class AgendaScenarioTest extends TestCase
         $this->assertSame('open', $this->stepStatus($project, 'زيارة المحل'));
 
         // It shows on the desk; "done" first asks for the visit itself (the checklist record), then ticks the step of the path.
-        Livewire::test(MyDesk::class)->assertSeeHtml('data-desk-activity="'.$activity.'"');
+        $this->assertSame([$activity], array_column(collect(app(Today::class)->build($volunteer)['segments'])->firstWhere('key', 'agenda')['rows'], 'id'));
+        $this->get('/ar')->assertSee('data-segment="agenda"', false);
         $page->call('markDone', $activity)->assertSeeHtml('data-proof="checklist_shop_visit"');
         $this->assertSame('scheduled', DB::table('activities')->value('status'));
         $page->set('proofWin.data.visitor_1', (string) $this->teamMember())->call('saveProof')->assertHasNoErrors()

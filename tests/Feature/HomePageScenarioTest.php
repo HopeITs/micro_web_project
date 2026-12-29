@@ -2,20 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\MyDesk;
 use App\Models\WebAccount;
-use App\Services\Desk\DeskSummary;
+use App\Services\Desk\Today;
 use App\Support\Navigation;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * X6.2 (approved 30 November 2026): the home page shows one alert for the most pressing thing, then what waits on the account with the
- * items themselves, kinds with nothing in one line, and three actions by role; the sidebar's groups are folded except the current one,
- * the developer's component page has no item, and a phone has a bottom bar. Numbers, permissions and cities are those of the desk before.
+ * The home page (X6.2, X17.1.4): what waits on the account with the items themselves, in its own cities; the sidebar's groups are folded
+ * except the current one, the developer's component page has no item, and a phone has a bottom bar.
  */
 class HomePageScenarioTest extends TestCase
 {
@@ -64,54 +61,37 @@ class HomePageScenarioTest extends TestCase
         return (int) $row->project_id;
     }
 
-    public function test_the_most_pressing_thing_is_the_alert_and_every_other_kind_appears_exactly_once(): void
+    public function test_what_waits_longest_comes_first_and_no_national_number_is_on_the_page(): void
     {
         $admin = $this->as('administrator');
         $this->waiting('Waiting');
         $project = $this->oldestInstallment($this->cities[0]);
 
-        $desk = app(DeskSummary::class);
-        $tiles = collect($desk->tiles($admin))->keyBy('key');
-        $board = $desk->board($admin);
-
-        $this->assertSame('installments', $board['alert']['key']);
-        $this->assertSame($tiles['installments']['count'], $board['alert']['count']);
-        $this->assertSame('2001-02-03', $board['alert']['first']['date']);
-        $this->assertStringContainsString("/applications/{$project}/finance", $board['alert']['first']['href']);
-
-        $this->assertSame('decisions', $board['featured']['key']);
-        $this->assertCount(min(DeskSummary::ITEM_LIMIT, $tiles['decisions']['count']), $board['featured']['items']);
-        $dates = array_column($board['featured']['items'], 'date');
-        $sorted = $dates;
+        $segments = array_column(app(Today::class)->build($admin)['segments'], null, 'key');
+        $this->assertCount(Today::MANAGER_ROWS, $segments['decisions']['rows']);
+        $dates = DB::table('projects')->whereIn('id', array_column($segments['decisions']['rows'], 'project'))->pluck('request_date', 'id');
+        $shown = array_map(fn ($row) => $dates[$row['project']], $segments['decisions']['rows']);
+        $sorted = $shown;
         sort($sorted);
-        $this->assertSame($sorted, $dates, 'the longest waiting first');
-        $this->assertNotSame('', $board['featured']['items'][0]['title']);
+        $this->assertSame($sorted, $shown, 'the longest waiting first');
+        $this->assertGreaterThan(0, $segments['overdue']['count']);
 
-        $shown = array_merge([$board['alert']['key'], $board['featured']['key']], array_column($board['others'], 'key'), $board['zero']);
-        $keys = $tiles->keys()->all();
-        sort($shown);
-        sort($keys);
-        $this->assertSame($keys, $shown);
-        foreach ($board['others'] as $tile) {
-            $this->assertGreaterThan(0, $tile['count']);
+        $page = $this->get('/ar')->assertOk()->assertSee('data-segment="overdue"', false);
+        foreach ($segments['decisions']['rows'] as $row) {
+            $this->assertNotSame('', $row['name']);
+            $page->assertSee($row['href'], false);
         }
-        foreach ($board['zero'] as $key) {
-            $this->assertSame(0, $tiles[$key]['count']);
-        }
-
-        $page = $this->get('/ar')->assertOk()->assertSee('data-desk-alert="installments"', false)->assertSee(__('desk.open_first', [], 'ar'));
-        foreach ($board['featured']['items'] as $item) {
-            $page->assertSee($item['href'], false);
-        }
-        // No national number on the home page.
+        $financial = array_column(app(Today::class)->build($this->as('financial'))['segments'], null, 'key');
+        $this->assertGreaterThan(0, $financial['overdue']['count']);
+        $this->assertTrue(DB::table('projects')->where('id', $project)->exists());
         $numbers = DB::table('people')->whereNotNull('national_number')->where('national_number', '<>', '')->limit(500)->pluck('national_number');
-        foreach ($numbers as $number) {
+        $mobiles = DB::table('people')->whereNotNull('mobile')->where('mobile', '<>', '')->limit(500)->pluck('mobile');
+        foreach ($numbers->merge($mobiles) as $number) {
             $page->assertDontSee((string) $number);
         }
-        $this->get('/en')->assertOk()->assertSee('Oldest due date');
     }
 
-    public function test_every_listed_kind_gives_items_that_open_their_project_inside_the_accounts_cities(): void
+    public function test_every_listed_kind_gives_rows_that_open_their_project_inside_the_accounts_cities(): void
     {
         $admin = $this->as('administrator');
         $this->waiting('Waiting');
@@ -121,56 +101,31 @@ class HomePageScenarioTest extends TestCase
         foreach ($this->cities as $city) {
             $project = DB::table('projects')->where('city_id', $city)->whereNull('deleted_at')->orderBy('id')->first();
             DB::table('web_notices')->insert(['city_id' => $city, 'account_id' => null, 'project_id' => $project->id, 'project_number' => $project->project_number, 'kind' => 'visit',
-                'notice_date' => now()->toDateString(), 'title' => 'Visit caption', 'body' => 'Visit M1-O', 'seen' => false, 'retired_by_kobo' => false, 'created_at' => now()]);
+                'notice_date' => now()->subDay()->toDateString(), 'title' => 'Visit caption', 'body' => 'Visit M1-O', 'seen' => false, 'retired_by_kobo' => false, 'created_at' => now()]);
             DB::table('executive_files')->insert(['city_id' => $city, 'project_id' => $project->id, 'current_on' => now()->subMonths(30)->toDateString(), 'months' => 12, 'created_at' => now(), 'updated_at' => now()]);
             $this->oldestInstallment($city);
         }
 
-        $desk = app(DeskSummary::class);
         $this->onlyCity($admin, $this->cities[1]);
-        $admin = $admin->fresh();
-        foreach (['decisions', 'no_loan', 'installments', 'visits', 'executive'] as $key) {
-            $items = $desk->items($admin, $key, 50);
-            $this->assertNotEmpty($items, $key);
-            foreach ($items as $item) {
-                $this->assertSame($this->cities[1], (int) $item['row']->city_id, $key);
-                $this->assertMatchesRegularExpression('~/(applications|projects)/'.$item['row']->project_id.'(/|$)~', $item['href'], $key);
-                $this->assertNotNull($item['date'], $key);
+        $segments = array_column(app(Today::class)->build($admin->fresh())['segments'], null, 'key');
+        foreach (['decisions', 'no_loan', 'overdue', 'missed', 'executive_expired'] as $key) {
+            $this->assertNotEmpty($segments[$key]['rows'], $key);
+            foreach ($segments[$key]['rows'] as $row) {
+                $this->assertSame($this->cities[1], (int) DB::table('projects')->where('id', $row['project'])->value('city_id'), $key);
+                $this->assertMatchesRegularExpression('~/(applications|projects)/'.$row['project'].'(/|#|$)~', $row['href'], $key);
+                $this->assertNotSame('', $row['when'], $key);
             }
         }
-        $this->assertSame([], $desk->items($admin, 'notices', 5));
-        $guest = $this->as('guest');
-        foreach (['decisions', 'no_loan', 'installments', 'visits', 'executive'] as $key) {
-            $this->assertSame([], $desk->items($guest, $key, 5), $key);
-        }
+        $this->assertSame([], app(Today::class)->build($this->as('guest'))['segments']);
     }
 
-    public function test_three_actions_by_role_and_a_calm_page_when_nothing_waits(): void
-    {
-        $actions = fn (string $role) => array_column(array_slice(app(DeskSummary::class)->quickActions($this->as($role)), 0, DeskSummary::HOME_ACTIONS), 'key');
-        $this->assertSame(['new_application', 'record_visit', 'national_check'], $actions('administrator'));
-        $this->assertSame('payments', $actions('financial')[0]);
-
-        $this->as('administrator');
-        $html = Livewire::test(MyDesk::class)->html();
-        $this->assertSame(DeskSummary::HOME_ACTIONS, substr_count($html, 'data-action="'));
-
-        $this->as('guest');
-        Livewire::test(MyDesk::class)->assertSee(__('desk.waiting_none'))->assertDontSeeHtml('data-desk-alert=')->assertDontSeeHtml('data-desk-item=')
-            ->call('loadCards')->assertDontSee(__('desk.views'));
-
-        // A kind with nothing is named once in the quiet line.
-        $this->as('data-entry');
-        Livewire::test(MyDesk::class)->assertSeeHtml('data-desk-zero="notices"')->assertDontSeeHtml('data-desk-tile="notices"');
-    }
-
-    public function test_the_home_numbers_open_the_data_page_on_the_stage(): void
+    public function test_the_home_numbers_open_the_data_page(): void
     {
         $this->as('administrator');
-        $page = $this->get('/en')->assertOk()->assertSee('data-home-stage="on_hold"', false)->assertSee('data-reach="reached"', false);
-        preg_match('~href="([^"]+)" data-home-stage="financed"~', $page->getContent(), $link);
+        $page = $this->get('/en')->assertOk();
+        preg_match('~data-figure="funded">\s*<a href="([^"]+)"~', $page->getContent(), $link);
         $this->assertNotEmpty($link);
-        $this->followingRedirects()->get(html_entity_decode($link[1]))->assertOk()->assertSee('data-section-tab', false);
+        $this->followingRedirects()->get(html_entity_decode($link[1]))->assertOk()->assertSee('data-reach="reached"', false);
     }
 
     public function test_sidebar_groups_are_folded_except_the_current_one_and_the_phone_has_a_bottom_bar(): void

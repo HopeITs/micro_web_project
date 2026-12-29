@@ -71,7 +71,7 @@ return [
     'filters' => 'Filters', 'filter_add' => 'Filter', 'filter_remove' => 'Remove the :field filter', 'filter_done' => 'Done', 'filter_apply' => 'Apply', 'filter_operator' => 'Match',
     'filter_op_in' => 'Is', 'filter_op_not_in' => 'Is not', 'filter_op_empty' => 'Empty', 'filter_op_not_empty' => 'Not empty', 'filter_not' => 'not',
     'filter_find_value' => 'Find a value', 'filter_no_values' => 'No values in the current results.', 'filter_presets' => 'Quick ranges', 'filter_from' => 'From', 'filter_to' => 'To',
-    'filter_preset_this_month' => 'This month', 'filter_preset_last_90_days' => 'Last 90 days', 'filter_preset_this_year' => 'This year',
+    'filter_preset_this_month' => 'This month', 'filter_preset_last_30_days' => 'Last 30 days', 'filter_preset_last_year' => 'Last year', 'filter_preset_last_90_days' => 'Last 90 days', 'filter_preset_this_year' => 'This year',
     'filter_contains_hint' => 'Contains (separate alternatives with a comma or a new line)', 'search_multi_hint' => 'Several numbers or names? Separate them with commas or paste a column from Excel.',
     'views_mine' => 'My views', 'view_save' => 'Save view', 'view_save_as' => 'Save the current filters as a view', 'view_name' => 'View name', 'view_save_hint' => 'Only the filters are saved, never the search box or names.',
     'view_saved' => 'View ":name" saved.', 'view_updated' => 'View ":name" updated with the current filters.', 'view_deleted' => 'View ":name" deleted.',

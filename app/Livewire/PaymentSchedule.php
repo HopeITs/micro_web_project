@@ -212,6 +212,21 @@ class PaymentSchedule extends Component
         return $this->viewCounts ??= $schedule->viewCounts($schedule->cityIdsFor(auth()->user(), $filters), $filters);
     }
 
+    protected function forgetWorkedOut(): void
+    {
+        $this->viewCounts = null;
+    }
+
+    protected function tabCondition(): ?string
+    {
+        return null; // the views are not a filter
+    }
+
+    protected function lastWords(): array
+    {
+        return [...($this->tab === 'due' ? [] : [$this->tab === 'all' ? __('hc.list_bar.all') : __('finance.payments.views.'.$this->tab)]), ...$this->filterWords()];
+    }
+
     /** The views as tabs ("all" is added by the bar); the two unpaid/paid views of old links show a tab only while chosen. */
     protected function listTabs(): array
     {

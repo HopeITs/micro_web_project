@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Models\WebAccount;
 use App\Services\Strength\StrengthListQuery;
@@ -23,6 +24,7 @@ use Livewire\WithPagination;
  */
 class StrengthList extends Component
 {
+    use EasesSearching;
     use HasPlainListBar;
     use WithPagination;
 
@@ -120,6 +122,30 @@ class StrengthList extends Component
     // ---------------------------------------------------------------- the drawer filters (HasPlainListBar)
 
     private ?array $filterMemo = null;
+
+    protected function lastProperties(): array
+    {
+        return ['search', 'cities', 'tab', 'trade', 'neighbourhood', 'currency'];
+    }
+
+    protected function countMatching(): int
+    {
+        $list = app(StrengthListQuery::class);
+        $rows = $list->narrow($list->all($list->cityIds(auth()->user(), $this->cities), $this->search), ['trade' => $this->trade, 'neighbourhood' => $this->neighbourhood, 'currency' => $this->currency]);
+
+        return $this->tab === '' ? $rows->count() : $rows->where('status', $this->tab)->count();
+    }
+
+    protected function forgetWorkedOut(): void
+    {
+        $this->filterMemo = null;
+    }
+
+    /** The status is a tab here, and its column shows it. */
+    public function pickCellValue(string $field, string $value, string $how = 'only'): void
+    {
+        $how === 'not' || $this->setColumnFilter($field, $how === 'all' ? '' : $value);
+    }
 
     protected function plainFilters(): array
     {

@@ -76,7 +76,7 @@ return [
     'filters' => 'الفلاتر', 'filter_add' => 'فلتر', 'filter_remove' => 'إزالة فلتر :field', 'filter_done' => 'تم', 'filter_apply' => 'تطبيق', 'filter_operator' => 'طريقة المطابقة',
     'filter_op_in' => 'يساوي', 'filter_op_not_in' => 'لا يساوي', 'filter_op_empty' => 'فارغ', 'filter_op_not_empty' => 'غير فارغ', 'filter_not' => 'ليس',
     'filter_find_value' => 'ابحث في القيم', 'filter_no_values' => 'لا توجد قيم ضمن النتائج الحالية.', 'filter_presets' => 'فترات جاهزة', 'filter_from' => 'من', 'filter_to' => 'إلى',
-    'filter_preset_this_month' => 'هذا الشهر', 'filter_preset_last_90_days' => 'آخر 90 يوماً', 'filter_preset_this_year' => 'هذه السنة',
+    'filter_preset_this_month' => 'هذا الشهر', 'filter_preset_last_30_days' => 'آخر 30 يوماً', 'filter_preset_last_year' => 'السنة الماضية', 'filter_preset_last_90_days' => 'آخر 90 يوماً', 'filter_preset_this_year' => 'هذه السنة',
     'filter_contains_hint' => 'يحتوي على (افصل البدائل بفاصلة أو سطر جديد)', 'search_multi_hint' => 'عدة أرقام أو أسماء؟ افصلها بفاصلة أو الصق عموداً من Excel.',
     'views_mine' => 'عروضي', 'view_save' => 'حفظ العرض', 'view_save_as' => 'حفظ الفلاتر الحالية كعرض', 'view_name' => 'اسم العرض', 'view_save_hint' => 'تُحفظ الفلاتر فقط، ولا يُحفظ نص البحث أو الأسماء.',
     'view_saved' => 'حُفظ العرض ":name".', 'view_updated' => 'حُدّث العرض ":name" بالفلاتر الحالية.', 'view_deleted' => 'حُذف العرض ":name".',

@@ -68,6 +68,14 @@
                                 <input type="{{ $input }}" class="hc-input hc-pivot-mini" x-ref="to" value="{{ $item['to'] }}" step="any" aria-label="{{ __('pivot.to') }}" placeholder="{{ __('pivot.to') }}">
                             @endif
                         </div>
+                        @if($two && $input === 'date')
+                            <div class="hc-pivot-inline hc-pivot-periods" role="group" aria-label="{{ __('hc.filter_presets') }}">
+                                @foreach(\App\Support\Datasets\QuerySpec::DATE_PRESETS as $period)
+                                    @php([$first, $last] = \App\Support\Datasets\QuerySpec::presetRange($period))
+                                    <button type="button" class="hc-chip" wire:click="setConditionRange({{ $g }}, {{ $i }}, '{{ $first }}', '{{ $last }}')" aria-pressed="{{ $item['from'] === $first && $item['to'] === $last ? 'true' : 'false' }}" data-period="{{ $period }}">{{ __('hc.filter_preset_'.$period) }}</button>
+                                @endforeach
+                            </div>
+                        @endif
                     @elseif($subject['options'] !== [] && ($relation || in_array($item['op'], ['in', 'not_in'], true)))
                         @if($subject['optional'])<p class="hc-hint">{{ __('pivot.values_optional') }}</p>@endif
                         <div class="hc-pivot-checks" role="group" aria-label="{{ $label }}">

@@ -90,7 +90,7 @@ final class ListTitle
         if (($filter['op'] ?? '') !== 'between') {
             return null;
         }
-        [$from, $to] = $filter['values'] === ['this_year'] ? QuerySpec::presetRange('this_year') : array_pad(array_map('strval', $filter['values']), 2, '');
+        [$from, $to] = in_array($filter['values'], [['this_year'], ['last_year']], true) ? QuerySpec::presetRange($filter['values'][0]) : array_pad(array_map('strval', $filter['values']), 2, '');
         $year = substr($from, 0, 4);
 
         return $year !== '' && $from === $year.'-01-01' && $to === $year.'-12-31' ? $year : null;

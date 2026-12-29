@@ -3,9 +3,11 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\AddsToBasket;
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\HasConditions;
 use App\Livewire\Concerns\HasDatasetColumns;
 use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\PicksCellValues;
 use App\Livewire\Concerns\PicksRows;
 use App\Livewire\Concerns\SaysConditions;
 use App\Models\Report;
@@ -96,6 +98,7 @@ use Throwable;
 class ExplorePage extends Component
 {
     use AddsToBasket;
+    use EasesSearching;
     use HasConditions;
     use HasDatasetColumns {
         canExportTable as traitCanExportTable;
@@ -103,6 +106,7 @@ class ExplorePage extends Component
     use HasSmartFilters {
         applyView as traitApplyView;
     }
+    use PicksCellValues;
     use PicksRows;
     use SaysConditions;
     use WithPagination;
@@ -364,13 +368,13 @@ class ExplorePage extends Component
             $op = (string) ($filter['op'] ?? '');
             $values = array_map('strval', (array) ($filter['values'] ?? []));
             $two = $op === 'between' && count($values) === 2;
-            $entry = ['kind' => 'text', 'label' => $field->label(), 'value' => '', 'options' => [], 'selected' => [],
+            $entry = ['field' => $key, 'kind' => 'text', 'label' => $field->label(), 'value' => '', 'options' => [], 'selected' => [],
                 'words' => in_array($op, ['contains', 'in'], true) ? implode(', ', $values) : '', 'from' => $two ? $values[0] : '', 'to' => $two ? $values[1] : ''];
             if ($field->hasOptions()) {
                 $options = $field->options();
                 // "Not X" ticks every other value: what is ticked is always what the list shows.
                 $selected = $op === 'not_in' ? array_values(array_diff(array_map('strval', array_keys($options)), $values)) : ($op === 'in' ? $values : []);
-                $entry = [...$entry, 'kind' => 'multi', 'options' => $options, 'selected' => $selected, 'value' => $filter === null ? '' : $this->summary($field, $filter)];
+                $entry = [...$entry, 'kind' => 'multi', 'options' => $options, 'selected' => $selected, 'value' => $filter === null ? '' : $this->summary($field, $filter), 'hide' => $this->canHideValues($filter)];
             } elseif ($field->type === 'text' || $field->type === 'number') {
                 $simple = in_array($op, ['contains', 'in'], true);
                 $entry['value'] = $filter === null ? '' : ($simple ? implode(', ', $values) : $this->summary($field, $filter));
@@ -385,6 +389,48 @@ class ExplorePage extends Component
         }
 
         return $out;
+    }
+
+    // ---------------------------------------------------------------- X17.3.6: an empty list, and the last conditions of each source
+
+    protected function lastProperties(): array
+    {
+        return ['search', 'filters', 'textFilters', 'conditions'];
+    }
+
+    protected function lastName(): string
+    {
+        return self::class.':'.$this->source;
+    }
+
+    protected function worthRemembering(): bool
+    {
+        return ! $this->isSummary() && ! isset($this->filters[Dataset::ROW]) && ! isset($this->textFilters[Dataset::ROW])
+            && ($this->conditions['groups'] === [] || $this->whereTree() !== null); // a condition still waiting for its value is none
+    }
+
+    protected function countMatching(): int
+    {
+        return $this->rowsOf($this->filteredQuery());
+    }
+
+    protected function cleanLast(): void
+    {
+        $this->cleanKeptFilters();
+        $this->conditions = $this->cleanConditions($this->conditions);
+        $this->conditions = ReportItemEditor::treeDraft($this->whereTree()); // the complete ones
+    }
+
+    protected function lastCities(): array
+    {
+        return []; // the city is one of the filters here
+    }
+
+    protected function lastWords(): array
+    {
+        $chips = $this->conditionChips($this->filterChips($this->offeredFields(), [...$this->filters, ...$this->textFilters]), $this->conditionBuilder())['chips'];
+
+        return array_map(fn (array $c) => $c['label'].($c['summary'] === '' ? '' : ': '.$c['summary']), $chips);
     }
 
     // ---------------------------------------------------------------- X6.1: one box searches and takes questions
@@ -772,6 +818,7 @@ class ExplorePage extends Component
     {
         $this->resetForSource();
         $this->enforce(false);
+        $this->lastOffered = $this->offersLast();
     }
 
     private function resetForSource(): void
@@ -1748,6 +1795,7 @@ class ExplorePage extends Component
             'title' => ListTitle::make($dataset, $filters, $filterChips, $this->search, $conditions, $count),
             'count' => ListTitle::count($dataset, $total),
             'chips' => $chips,
+            'without' => $total === 0 ? $this->withoutOne($chips) : [],
             'builder' => $builder,
             'figures' => $this->figures($totals),
             'funded' => $this->fundedLine(),

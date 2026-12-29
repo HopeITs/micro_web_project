@@ -28,7 +28,7 @@
                 {{-- The second line of a phone card: the type and whose file it is. --}}
                 <span class="hc-l-sub"><bdi>{{ $type }}</bdi> • <a href="{{ $ownerUrl }}">@if($r->project_id)<x-hc.project-number :code="$r->city_code" :number="$r->project_number"/>@else{{ $owner }}@endif</a></span>
             </td>
-            <td class="is-long" data-label="{{ __('attachments.type') }}"><span class="hc-l-text">{{ $type }}</span></td>
+            <td class="is-long" data-label="{{ __('attachments.type') }}"><x-list.value :filter="$filters['type'] ?? null" :value="$r->attachment_type_id"><span class="hc-l-text">{{ $type }}</span></x-list.value></td>
             <td class="is-long" data-label="{{ __('attachments.owner') }}">
                 @if($r->project_id)
                     <a class="row-link" href="{{ $ownerUrl }}"><x-hc.project-number :code="$r->city_code" :number="$r->project_number"/></a>
@@ -37,7 +37,7 @@
                     <a class="row-link" href="{{ $ownerUrl }}"><span>{{ $owner }}</span></a>
                 @endif
             </td>
-            <td data-label="{{ __('hc.city') }}">{{ $en ? $r->city_en : $r->city_ar }}</td>
+            <td data-label="{{ __('hc.city') }}"><x-list.value :filter="$filters['city'] ?? null" :value="$r->city_id">{{ $en ? $r->city_en : $r->city_ar }}</x-list.value></td>
             <td data-label="{{ __('attachments.uploaded') }}"><span class="num">{{ $r->uploaded_at ? substr((string) $r->uploaded_at, 0, 10) : '—' }}</span>@if($r->uploader)<span class="rq-more">{{ $r->uploader }}</span>@endif</td>
             <td class="is-state">
                 @if($r->available)

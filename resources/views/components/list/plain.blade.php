@@ -91,6 +91,7 @@
         @endif
 
         @if(($this->askNote ?? '') !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $this->askNote }}</p>@endif
+        <x-list.last/>
         {{ $notes ?? '' }}
     </x-slot:head>
 
@@ -126,12 +127,14 @@
                 @if($total === 0)
                     <tbody><tr class="hc-l-empty"><td colspan="{{ count($columns) + (isset($lead) ? 1 : 0) + (isset($last) ? 1 : 0) }}">
                         @isset($empty){{ $empty }}@else<x-hc.empty :title="$emptyTitle ?? __('hc.no_results')" :icon="$emptyIcon">{{ $emptyText }}</x-hc.empty>@endisset
+                        @if(method_exists($this, 'withoutOne'))<x-list.without :without="$this->withoutOne($chips, $bar['tabs'])"/>@endif
                     </td></tr></tbody>
                 @else
                     {{ $slot }}
                 @endif
             </table>
         </div>
+        <x-list.value-menu/>
     @endisset
 
     <x-slot:foot>

@@ -99,6 +99,7 @@
 
         @if($list['read'] !== '')<p class="hc-l-note" role="status" data-ask-read>{{ __('lists.read_as') }} {{ $list['read'] }}</p>@endif
         @if($askNote !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $askNote }}</p>@endif
+        <x-list.last/>
         @if($error)<x-hc.alert type="warning">{{ $error }}</x-hc.alert>@endif
         <p class="hc-l-note" role="status" aria-live="polite" x-data="{ said: '', t: null }" x-on:basket-added.window="said = $event.detail.text; clearTimeout(t); t = setTimeout(() => said = '', 6000)" x-show="said !== ''" x-cloak>
             <span x-text="said"></span> <a class="hc-l-link" href="{{ route('reports.basket', ['locale' => app()->getLocale()]) }}">{{ __('basket.mine') }}</a>
@@ -125,7 +126,7 @@
 
     <x-list.selection-bar :actions="$pickedActions"/>
     {{-- The table stays when nothing matches, so the menus of its columns stay in reach. --}}
-    <x-list.table :rows="$rowsPage" :table="$table" :filters="$columnFilters" :currency="$list['currency']" :card="$list['card']" :narrowed="$chips !== []"/>
+    <x-list.table :rows="$rowsPage" :table="$table" :filters="$columnFilters" :currency="$list['currency']" :card="$list['card']" :narrowed="$chips !== []" :without="$list['without']"/>
 
     <x-slot:foot>
         {{-- The totals follow every condition; while rows are picked their own totals stand first. Money is never added across currencies. --}}

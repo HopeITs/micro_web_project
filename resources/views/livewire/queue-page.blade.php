@@ -51,7 +51,7 @@
                 <td data-label="{{ $columns['city']['label'] }}">{{ $r['city'] }}</td>
                 <td data-label="{{ $columns['career']['label'] }}">@if($r['career'])<span class="hc-l-text">{{ $r['career'] }}</span>@else<span class="hc-l-none">—</span>@endif</td>
                 @if($legal)
-                    <td data-label="{{ $columns['kind']['label'] }}"><span class="mo-one">{{ $kind }}</span>@if($about !== '')<span class="mo-sub" title="{{ $about }}">{{ $about }}</span>@endif</td>
+                    <td data-label="{{ $columns['kind']['label'] }}"><x-list.value :filter="$kindPick" :value="$r['kind']"><span class="mo-one">{{ $kind }}</span></x-list.value>@if($about !== '')<span class="mo-sub" title="{{ $about }}">{{ $about }}</span>@endif</td>
                     <td data-label="{{ $columns['date']['label'] }}">@if($r['scheduled_on'])<span class="ltr num mo-date" dir="ltr">{{ $r['scheduled_on'] }}@if($r['time']) {{ $r['time'] }}@endif</span>@else<span class="hc-l-none">—</span>@endif</td>
                 @else
                     @foreach(['tick1' => ['logistics_on', 'logistics_by'], 'tick2' => ['team_on', 'team_by']] as $key => [$on, $by])

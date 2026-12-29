@@ -87,3 +87,7 @@
     .hc-ss-modes { width: 100%; }
     .hc-ss-modes .hc-chip { flex: 1; justify-content: center; }
 }
+.hc-pivot-periods { margin-block-start: 6px; }
+.hc-pivot-periods .hc-chip { font-size: max(.9rem, 14.4px); }
+.hc-pivot-inline.hc-pivot-periods > button.hc-chip[aria-pressed="true"] { color: var(--ink); }
+@media (max-width: 640px) { .hc-pivot-periods .hc-chip { min-height: 44px; } }

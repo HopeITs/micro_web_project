@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
@@ -19,6 +20,7 @@ use Livewire\WithPagination;
  */
 class AttachmentsIndex extends Component
 {
+    use EasesSearching;
     use ExportsPrivately;
     use HasPlainListBar;
     use HasTableSort;
@@ -138,6 +140,21 @@ class AttachmentsIndex extends Component
     private function filters(string $category = ''): array
     {
         return ['q' => $this->search, 'cities' => array_map('intval', $this->cities), 'category' => $category, 'types' => array_map('intval', $this->types), 'owners' => $this->owners];
+    }
+
+    protected function lastProperties(): array
+    {
+        return ['search', 'cities', 'category', 'types', 'owners'];
+    }
+
+    protected function countMatching(): int
+    {
+        return app(AttachmentService::class)->searchQuery(auth()->user(), $this->exportFilters(), false)->count();
+    }
+
+    protected function lastWords(): array
+    {
+        return [...($this->category === '' ? [] : [__('attachments.categories.'.$this->category)]), ...$this->plainWords()];
     }
 
     protected function exportTarget(): array

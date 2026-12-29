@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Models\WebAccount;
@@ -25,6 +26,7 @@ use Livewire\WithPagination;
  */
 class ExecutiveFilesList extends Component
 {
+    use EasesSearching;
     use FiltersInColumns;
     use HasPlainListBar;
     use WithPagination;
@@ -112,6 +114,24 @@ class ExecutiveFilesList extends Component
     // ---------------------------------------------------------------- the drawer filters (HasPlainListBar)
 
     private ?array $filterMemo = null;
+
+    protected function lastProperties(): array
+    {
+        return ['search', 'cities', 'tab', 'impound', 'year'];
+    }
+
+    protected function countMatching(): int
+    {
+        $files = app(ExecutiveFilesQuery::class);
+        $rows = $files->narrow($files->all($files->cityIds(auth()->user(), $this->cities), $this->search), ['impound' => $this->impound, 'year' => $this->year]);
+
+        return $this->tab === '' ? $rows->count() : $rows->where('status', $this->tab)->count();
+    }
+
+    protected function forgetWorkedOut(): void
+    {
+        $this->filterMemo = null;
+    }
 
     protected function plainFilters(): array
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
@@ -21,6 +22,7 @@ use Livewire\Component;
  */
 class FundingPage extends Component
 {
+    use EasesSearching;
     use ExportsPrivately;
     use FiltersInColumns;
     use HasPlainListBar;
@@ -156,6 +158,25 @@ class FundingPage extends Component
         return ['tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'donor' => $this->donor, 'currency' => $this->currency, 'sort' => $this->sort];
     }
 
+    protected function lastProperties(): array
+    {
+        return ['q', 'cities', 'tab', 'donor', 'currency'];
+    }
+
+    protected function countMatching(): int
+    {
+        $rows = $this->service()->rows(auth()->user(), array_map('intval', $this->cities), ['tab' => 'all'] + $this->filters());
+
+        return count(array_filter($rows, fn (array $r) => $this->inTab($r, $this->tab)));
+    }
+
+    private function inTab(array $row, string $tab): bool
+    {
+        return match ($tab) {
+            'open' => in_array($row['status'], ['ok', 'near'], true), 'near' => in_array($row['status'], ['near', 'empty'], true), 'expired' => $row['status'] === 'expired', default => true,
+        };
+    }
+
     protected function exportTarget(): array
     {
         return ['funding', 'funding.export'];
@@ -202,11 +223,8 @@ class FundingPage extends Component
     {
         $account = auth()->user();
         $all = $this->service()->rows($account, array_map('intval', $this->cities), ['tab' => 'all'] + $this->filters());
-        $match = fn (array $r, string $t) => match ($t) {
-            'open' => in_array($r['status'], ['ok', 'near'], true), 'near' => in_array($r['status'], ['near', 'empty'], true), 'expired' => $r['status'] === 'expired', default => true,
-        };
-        $rows = $this->ordered(array_values(array_filter($all, fn ($r) => $match($r, $this->tab))));
-        $tabs = array_map(fn ($t) => ['key' => $t, 'label' => __('funding.tabs.'.$t), 'count' => count(array_filter($all, fn ($r) => $match($r, $t))), 'active' => $t === $this->tab,
+        $rows = $this->ordered(array_values(array_filter($all, fn ($r) => $this->inTab($r, $this->tab))));
+        $tabs = array_map(fn ($t) => ['key' => $t, 'label' => __('funding.tabs.'.$t), 'count' => count(array_filter($all, fn ($r) => $this->inTab($r, $t))), 'active' => $t === $this->tab,
             'tone' => $t === 'near' ? 'warn' : null], self::TABS);
         $en = app()->isLocale('en');
         $cityList = $this->service()->cities($account);

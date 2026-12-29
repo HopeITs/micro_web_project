@@ -41,16 +41,16 @@
                     @elseif($key === 'number')
                         <a class="row-link" href="{{ $url }}"><span class="hc-pnum">{{ $cells[$key] }}</span></a>
                     @elseif($key === 'status')
-                        <x-list.row-state :cell="['text' => $cells[$key], 'tone' => null, 'icon' => in_array($row->status, ['weak', 'rejected'], true) ? 'warning' : 'trend']"/>
+                        <x-list.value :filter="$filters[$key]" :value="$row->status"><x-list.row-state :cell="['text' => $cells[$key], 'tone' => null, 'icon' => in_array($row->status, ['weak', 'rejected'], true) ? 'warning' : 'trend']"/></x-list.value>
                     @elseif($key === 'updated')
                         {{-- The day, and the hour under it. --}}
                         <span class="num">{{ substr($cells[$key], 0, 10) }}</span> <span class="rq-more">{{ substr($cells[$key], 11) }}</span>
                     @elseif(in_array($key, ['score', 'profit', 'currency', 'version'], true))
-                        <span class="hc-l-text ltr num" dir="ltr">{{ $cells[$key] }}</span>
+                        <x-list.value :filter="$filters[$key] ?? null" :value="$cells[$key]"><span class="hc-l-text ltr num" dir="ltr">{{ $cells[$key] }}</span></x-list.value>
                     @elseif($key === 'by')
                         <span class="str-by" title="{{ $cells[$key] }}">{{ $cells[$key] }}</span>
                     @else
-                        <span class="hc-l-text">{{ $cells[$key] }}</span>
+                        <x-list.value :filter="$key === $title ? null : ($filters[$key] ?? null)" :value="$key === 'city' ? $row->city_id : $cells[$key]"><span class="hc-l-text">{{ $cells[$key] }}</span></x-list.value>
                     @endif
                     @if($key === $title)<x-list.phone-card :words="$words" :href="$url"/>@endif
                 </td>

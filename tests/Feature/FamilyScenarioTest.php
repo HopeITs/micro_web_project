@@ -463,7 +463,7 @@ class FamilyScenarioTest extends TestCase
         $this->damascusOnly();
         $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001');
         $bar = $list->viewData('listBar');
-        $list->assertSeeHtml('data-list-bar')->assertSeeHtml("exportTable('xlsx')")->assertSeeHtml('data-ask="search"');
+        $list->assertSeeHtml('data-conditions-panel')->assertSeeHtml("exportTable('xlsx')")->assertSeeHtml('data-ask="search"');
         $this->assertSame(['all', 'attention', 'shared', 'noworker'], array_column($bar['tabs'], 'key'));
         $this->assertSame([2, 1, 2, 1], array_column($bar['tabs'], 'count'));
         $this->assertSame(2, $list->viewData('households')->total());
@@ -550,6 +550,29 @@ class FamilyScenarioTest extends TestCase
         app()->forgetInstance(CityContext::class);
         app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
         Livewire::test(FamiliesIndex::class)->assertDontSeeHtml("exportTable('xlsx')")->call('exportTable', 'xlsx')->assertForbidden();
+    }
+
+    public function test_the_families_list_has_one_sentence_title_removable_chips_no_ticks_and_sorts_from_the_column_name(): void
+    {
+        $book = $this->sharedBook();
+        $this->damascusOnly();
+        $plain = Livewire::test(FamiliesIndex::class);
+        $plain->assertSee(__('families.all_title'))->assertSeeHtml('data-column="members"')->assertDontSeeHtml('data-pick')->assertDontSeeHtml('data-chip=')
+            ->assertSee(trans_choice('families.count', $plain->viewData('households')->total(), ['count' => $plain->viewData('households')->total()]));
+
+        $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001')->call('toggleCity', $this->city('DAM'))->call('togglePick', 'size', '4-5');
+        $this->assertSame(['search', 'city', 'size'], array_column($list->viewData('chips'), 'key'));
+        $city = DB::table('cities')->where('code', 'DAM')->value('name_ar');
+        $this->assertStringStartsWith(__('families.title').' '.__('lists.in_city', ['city' => $city]), $list->viewData('title'));
+        $list->assertSeeHtml('data-chip="size"')->assertSeeHtml('data-shared')->assertSee(__('families.shared_badge', ['count' => 2]));
+        $list->set('cities', [])->call('removeFilter', 'size')->set('search', '');
+        $this->assertSame([], $list->viewData('chips'));
+
+        $list->set('search', 'DAM-77001')->call('sortTo', '-members')->assertSet('sort', 'members')->assertSet('dir', 'desc');
+        $this->assertSame([$book['head'], $book['other']], array_column($list->viewData('households')->items(), 'head_id'));
+        $list->call('sortTo', 'members');
+        $this->assertSame([$book['other'], $book['head']], array_column($list->viewData('households')->items(), 'head_id'));
+        $list->call('sortTo', 'nonsense')->assertSet('sort', 'members')->call('sortTo', '')->assertSet('sort', 'head')->assertSet('dir', '');
     }
 
     /** X7 T11b: «اسأل» on the families list (size and quick filters, a tab, a city), words left stay as the search. */

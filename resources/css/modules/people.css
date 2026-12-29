@@ -10,25 +10,50 @@
 .hc-tabs [role="tab"]:focus-visible { box-shadow: inset 0 0 0 2px var(--brand); }
 
 /* ------------------------------------------------------------------ families list */
-.fam-index { display: grid; gap: 12px; container-type: inline-size; }
-.fam-index > * { min-width: 0; }
-.fam-summary { font-size: .85rem; }
-.fam-table td { vertical-align: top; }
-.fam-table th, .fam-table td { padding-inline: 10px; }
-.fam-table th:first-child, .fam-c-toggle { width: 1%; padding-inline-end: 0; }
+/* X17.2 the families list inside the new list frame (modules/lists.css): one row per household, its members under it. */
+.fam-table > tbody > tr > td { border-block-end: 1px solid var(--line); }
+.fam-table > tbody:last-child > tr:last-child > td { border-block-end: 0; }
+.fam-table .fam-c-toggle { width: 44px; padding-inline: 2px; }
+/* two lines in the 44px of a row */
+.hc-l .hc-l-table.fam-table.fam-table[data-smart] > tbody > tr.fam-row > td { height: 44px; padding-block: 1px; line-height: 1.25; }
+.fam-c-head > .row-link > span, .fam-c-number > * { line-height: 1.25 !important; }
+@media (min-width: 641px) { .fam-c-toggle .hc-icon-btn { min-height: 34px; height: 34px; } }
+.hc-l .hc-l-table.fam-table > tbody > tr > td { padding-inline: 8px; }
+@media (max-width: 640px) { .hc-l .hc-l-table.fam-table > tbody > tr > td { padding-inline: 0; } }
+.fam-th { padding-inline: 6px; color: var(--ink-2); font-size: max(.95rem, 14.4px); font-weight: 600; }
 .fam-chev { transition: transform .2s; }
 .fam-group.is-open .fam-chev { transform: rotate(180deg); }
-.fam-group.is-open .fam-row { background: var(--surface-2); }
-.fam-group:not(:last-child) tr:last-child td { border-block-end: 1px solid var(--line); }
-.fam-c-head { min-width: 220px; width: 34%; }
+.fam-group.is-open .fam-row > td { background: var(--surface-2); }
+.fam-c-head > :is(.row-link, .fam-line) { max-width: 19rem; }
+@media (min-width: 641px) and (max-width: 1365px) { .fam-c-head > :is(.row-link, .fam-line) { max-width: 14rem; } }
+.fam-c-head { min-width: 12rem; }
+.fam-c-head > .row-link { display: block; }
+.fam-c-head > .row-link > span { display: block !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fam-line { display: flex; align-items: center; gap: 12px; overflow: hidden; color: var(--ink-2); font-size: max(.9rem, 14.4px); line-height: 1.35; white-space: nowrap; }
+.fam-line > * { flex: none; }
+.fam-line > .fam-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fam-note > svg { display: inline; margin-inline-end: 5px; vertical-align: -3px; color: var(--muted); }
+.fam-note.is-late, .fam-note.is-late > svg { color: var(--danger); }
+.fam-c-number .hc-l-state { gap: 5px; }
+.hc-l-table .fam-c-projects .hc-pnum, .fam-path .hc-pnum { color: var(--ink); }
+/* also the family page (fam-sub) and the person page (fam-tel) */
 .fam-sub { display: block; color: var(--muted); font-size: .8rem; }
 .fam-tel { display: inline-flex; align-items: center; gap: 5px; }
-.fam-tel:hover { color: var(--brand); text-decoration: underline; }
-.fam-match { display: block; font-size: .8rem; font-weight: 700; color: var(--info); }
-.fam-notes { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 4px; }
-.fam-c-number .hc-badge { margin-block-start: 4px; }
+.fam-tel:hover { text-decoration: underline; text-underline-offset: 4px; }
+.fam-match { overflow: hidden; max-width: 20rem; color: var(--info); font-weight: 700; text-overflow: ellipsis; }
 .fam-c-number > .num { display: block; white-space: nowrap; }
-.fam-c-projects .hc-badge { margin-block-start: 4px; }
+.fam-c-number .hc-l-state { color: var(--ink-2); font-size: max(.9rem, 14.4px); }
+/* the latest project: its number, then its state under it */
+.fam-c-projects { white-space: nowrap; }
+.fam-project { display: flex; align-items: baseline; gap: 5px; }
+.fam-c-projects .hc-l-state { gap: 5px; }
+.hc-l .hc-l-table.fam-table > tbody > tr > td.fam-c-toggle { padding-inline: 2px; }
+/* long column names take two lines, so the columns stay narrow */
+.fam-table .hc-l-col-btn { max-width: 8.5rem; white-space: normal; }
+.fam-facts-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 8px; color: var(--ink-2); }
+.fam-facts-line:empty { display: none; }
+.fam-detail .fam-mini li, .fam-detail .fam-mini li > .muted, .fam-detail .fam-role, .fam-detail .hc-badge { font-size: max(.9rem, 14.4px); }
+.fam-path { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fam-detail > td { background: var(--surface-2); }
 .fam-mini { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; }
 .fam-mini li { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 2px 8px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: .88rem; }
@@ -38,23 +63,30 @@
 .fam-mini a { font-weight: 700; }
 .fam-mini a:hover, .fam-name:hover { color: var(--brand); }
 
-/* In a narrow place each household becomes a card: head, book number, the four counts and projects. */
-@container (max-width: 880px) {
-    .fam-table, .fam-table tbody { display: block; }
-    .fam-table thead { display: none; }
-    .fam-table .fam-group { border-block-end: 1px solid var(--line); }
-    .fam-table .fam-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 8px 10px; padding: 12px 16px; }
-    .fam-table .fam-row > td, .fam-table .fam-group tr:last-child td { display: block; border: 0; padding: 0; min-width: 0; width: auto; overflow-wrap: anywhere; }
-    .fam-table .fam-row > td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--muted); font-weight: 700; }
-    .fam-table .fam-row > .fam-c-head { grid-column: 1 / 5; grid-row: 1; }
-    .fam-table .fam-row > .fam-c-toggle { grid-column: 5; grid-row: 1; }
-    .fam-table .fam-row > .fam-c-number, .fam-table .fam-row > .fam-c-projects { grid-column: 1 / -1; }
-    /* x-show hides a row with an inline style, which wins over these rules. */
-    .fam-table .fam-detail { display: block; }
-    .fam-table .fam-detail > td { display: block; padding: 12px 16px; }
+@media (max-width: 640px) {
+    .fam-table > tbody > tr.fam-row { grid-template-columns: minmax(0, 1fr) auto 44px; }
+    .fam-table > tbody > tr.fam-row > td.is-title { grid-area: 1 / 1; min-width: 0; width: auto; }
+    .fam-table > tbody > tr.fam-row > td.is-state { grid-area: 1 / 2; padding-inline-start: 10px; text-align: end; }
+    .fam-table > tbody > tr.fam-row > td.fam-c-toggle { display: block; grid-area: 1 / 3; position: relative; z-index: 1; width: auto; }
+    .fam-table .fam-c-toggle .hc-icon-btn { min-width: 44px; min-height: 44px; }
+    .fam-table .fam-c-projects .hc-pnum, .fam-table .fam-project { display: none; }
+    .fam-table .fam-line .fam-tel { display: none; }
+    .fam-c-head { min-width: 0; }
+    /* name, number and city, then what matched or the notes */
+    .fam-table > tbody > tr.fam-row > td.fam-c-head { display: flex; flex-direction: column; }
+    .fam-c-head > .fam-line { order: 1; }
+    .fam-c-head > :is(.row-link, .fam-line) { max-width: none; }
+    .fam-table > tbody > tr.fam-row { padding-block: 3px; }
+    .hc-l .hc-l-table.fam-table.fam-table[data-smart] > tbody > tr.fam-row > td { height: auto; padding-block: 0; }
+    .fam-table .hc-l-sub { line-height: 1.3; }
+    .fam-table .fam-line { min-width: 0; }
+    .fam-table > tbody > tr.fam-detail { display: block; }
+    .fam-table > tbody > tr.fam-detail > td { display: block; padding: 12px 0 4px; }
+    .fam-table > tbody { border-block-end: 1px solid var(--line); }
+    .fam-table > tbody:last-child { border-block-end: 0; }
+    .fam-table > tbody > tr { border-block-end: 0; }
 }
 
-/* ------------------------------------------------------------------ one household */
 .fam-home { container-type: inline-size; scroll-margin-block-start: calc(var(--header-h) + 12px); }
 .fam-home-head { flex-wrap: wrap; }
 .fam-actions { display: flex; flex-wrap: wrap; gap: 8px; }

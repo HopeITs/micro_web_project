@@ -182,14 +182,15 @@ class PurchasesList extends Component
 
     public function render(): View
     {
-        $rows = $this->withCurrency($this->tableQuery())->toBase()->paginate($this->perPage());
+        $sums = $this->sums($this->exportQuery());
+        $rows = $this->dataset()->page($this->withCurrency($this->tableQuery()), $this->perPage(), (int) $sums->sum('figure_rows'));
 
         $bar = $this->listBar($rows->total());
 
         return view('livewire.purchases-list', [
             'rows' => $rows,
             'listBar' => $bar,
-            'screen' => $this->listScreen($rows, $bar),
+            'screen' => $this->listScreen($rows, $bar, $sums),
             'add' => $this->addButton('purchasing.show', 'purchasing.manage', ['purchasing.view', 'applications.view'], __('purchases_list.add')),
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),

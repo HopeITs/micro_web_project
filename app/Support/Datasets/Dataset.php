@@ -6,6 +6,7 @@ use App\Models;
 use App\Services\People\Households;
 use App\Support\ContactAccess;
 use App\Support\MoneyAccess;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Expression;
@@ -151,6 +152,33 @@ abstract class Dataset
         }
 
         return (int) $this->lean((clone $query)->reorder()->select(DB::raw('COUNT(*) as n')))->value('n');
+    }
+
+    /** From how many rows on page() chooses the rows of the page before it reads their columns. */
+    protected const PAGE_BY_ID_FROM = 500;
+
+    /**
+     * One page of an ordered query with its columns. A long list first picks the ids of the page without the joins only the columns read,
+     * then reads the columns of those rows alone. When a row has not exactly one id (a project with two current states), the page is read
+     * the plain way, so the rows are always those of paginate().
+     *
+     * @param  int  $total  the count of the query
+     */
+    public function page(Builder $query, int $perPage, int $total): LengthAwarePaginator
+    {
+        $base = $query->toBase();
+        if ($total < static::PAGE_BY_ID_FROM || $base->groups !== null || $base->distinct || $base->unions !== null) {
+            return $base->paginate($perPage, total: $total);
+        }
+        $key = $query->getModel()->getQualifiedKeyName();
+        $page = $this->lean((clone $base)->select($key.' as page_key'))->paginate($perPage, total: $total);
+        $ids = $page->getCollection()->pluck('page_key')->all();
+        $rows = (clone $base)->whereIn($key, $ids)->get();
+        if (count(array_unique($ids)) !== count($ids) || $rows->count() !== count($ids)) {
+            return $base->paginate($perPage, total: $total);
+        }
+
+        return $page->setCollection($rows);
     }
 
     /** Free-text search on the base query (see SearchTerms for the OR / AND rules). */

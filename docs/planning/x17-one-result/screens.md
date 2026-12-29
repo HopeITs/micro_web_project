@@ -24,9 +24,9 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
 | [~] | All requests, and the data sources of its section | `explore.index`, `projects.index` (redirect) | `explore-page`, `explore/*`, `all-data`, `smart-search/*`, `components/list/*`, `components/hc/list-bar`, `components/hc/filter-bar`, `components/hc/col-filters`, `components/hc/column-picker`, `partials/filters-style` | yes |
-| [ ] | Loans and instalments | `finance.loans`, `finance.payments`, `finance.analysis` (redirect) | `loans-list`, `payment-schedule`, `finance/_tabs` | yes |
-| [ ] | Purchases | `finance.purchases` | `purchases-list` | yes |
-| [ ] | People and families, lists | `families.index`, `people.index` | `families-index`, `people-index`, `people/_tabs` | yes |
+| [x] | Loans and instalments | `finance.loans`, `finance.payments`, `finance.analysis` (redirect) | `loans-list`, `payment-schedule`, `finance/_tabs` | yes |
+| [x] | Purchases | `finance.purchases` | `purchases-list` | yes |
+| [x] | People and families, lists | `families.index`, `people.index` | `families-index`, `people-index`, `people/_tabs` | yes |
 | [~] | Statistics and chart of a list | `analyze`, `reports.summary` and `statistics` (redirects) | `pivot-workbench`, `partials/pivot-*`, `partials/stat-table`, `report-summary` (unused) | yes |
 
 ## Stage 3: the other lists, and the one search box

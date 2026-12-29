@@ -38,11 +38,11 @@ final class PaymentScheduleService
     }
 
     /**
-     * What the page shows around the table: totals per currency, the tile counts, the permitted cities and groups, and the list query
+     * What the page shows around the table: totals per currency, the permitted cities and groups, and the list query
      * (every filter and the view applied, no select or order: the page chooses its columns) with the date column it is ordered by by default.
      *
      * @param  array{view?: string, cities?: list<int>, year?: ?int, month?: ?int, group?: ?int, currency?: ?string}  $filters
-     * @return array{query: EloquentBuilder, dateColumn: string, totals: Collection, tiles: array<string, int>, cityOptions: Collection, groups: Collection, canExport: bool}
+     * @return array{query: EloquentBuilder, dateColumn: string, totals: Collection, cityOptions: Collection, groups: Collection, canExport: bool}
      */
     public function overview(WebAccount $account, array $filters, bool $audit = true): array
     {
@@ -53,7 +53,7 @@ final class PaymentScheduleService
             ->map(fn ($row) => (object) ['currency' => $row->currency, 'installments' => (int) $row->installments, 'total' => Money::canonical($row->total) ?? '0']);
 
         return [
-            'query' => $query, 'dateColumn' => $this->dateColumn($filters), 'totals' => $totals, 'tiles' => $this->tiles($ids, $filters), 'cityOptions' => $permitted,
+            'query' => $query, 'dateColumn' => $this->dateColumn($filters), 'totals' => $totals, 'cityOptions' => $permitted,
             'groups' => DB::table('donor_groups')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
             'canExport' => $permitted->contains(fn ($city) => $this->access->check($account, (int) $city->id, 'finance.export')),
         ];
@@ -240,14 +240,6 @@ final class PaymentScheduleService
             'paid' => $query->where('loan_installments.is_paid', true),
             default => null,
         };
-    }
-
-    /** Counts of the three tiles, under the city, group and currency filters (not the year/month ones). */
-    private function tiles(array $cityIds, array $filters): array
-    {
-        unset($filters['spec'], $filters['search'], $filters['year'], $filters['month']); // the tiles count under the city, group and currency filters only
-
-        return $this->countViews($this->base($cityIds, $filters), ['overdue', 'month', 'paid_month'], $filters);
     }
 
     /**

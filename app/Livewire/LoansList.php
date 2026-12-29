@@ -143,7 +143,8 @@ class LoansList extends Component
 
     public function render(): View
     {
-        $rows = $this->withCurrency($this->tableQuery())->toBase()->paginate($this->perPage());
+        $sums = $this->sums($this->exportQuery());
+        $rows = $this->dataset()->page($this->withCurrency($this->tableQuery()), $this->perPage(), (int) $sums->sum('figure_rows'));
 
         $add = $this->addButton('finance.show', 'finance.manage', ['finance.view', 'applications.view'], __('hc.nav_add_loan'));
         $analyze = $add === null ? null : SmartSearch::analyzeUrl(auth()->user(), 'search_loans');
@@ -152,7 +153,7 @@ class LoansList extends Component
         return view('livewire.loans-list', [
             'rows' => $rows,
             'listBar' => $bar,
-            'screen' => $this->listScreen($rows, $bar),
+            'screen' => $this->listScreen($rows, $bar, $sums),
             'add' => $add,
             'analyze' => $analyze === null ? null : ['url' => $analyze, 'source' => 'search_loans'],
             'table' => $this->dataTable(),

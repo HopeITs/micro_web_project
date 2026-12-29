@@ -117,7 +117,7 @@ trait HasListScreen
             }
         }
 
-        return $query->groupBy('figure_currency')->orderBy('figure_currency')->get();
+        return $this->dataset()->lean($query->groupBy('figure_currency')->orderBy('figure_currency'))->get();
     }
 
     /** @return list<array{label: string, value: string, hint: ?string}> the number of rows first, then every amount in every currency */

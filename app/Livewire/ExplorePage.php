@@ -1779,7 +1779,7 @@ class ExplorePage extends Component
             if ($dataset->currencyField() !== null) {
                 $query->addSelect(DB::raw($dataset->field($dataset->currencyField())->sql.' as row_currency')); // whatever the columns: it heads the amounts
             }
-            $rows = $query->toBase()->paginate($this->perPage(), total: $totals['kpis']['count']);
+            $rows = $dataset->page($query, $this->perPage(), $totals['kpis']['count']);
         }
         $filterBar = $this->filterBar();
         $list = $this->isSummary() ? null : $this->listParts($filterBar['chips'], (int) $rows?->total(), $totals);

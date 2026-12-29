@@ -14,6 +14,7 @@ use App\Support\Datasets\QuerySpec;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -92,6 +93,38 @@ class LeanCountScenarioTest extends TestCase
         return $cases;
     }
 
+    public function test_a_page_of_a_long_list_holds_the_rows_of_the_plain_page_for_every_source_and_order(): void
+    {
+        $byId = 0;
+        foreach (['administrator', 'legal'] as $role) {
+            foreach (DatasetRegistry::readableBy($this->as($role)) as $key => $dataset) {
+                $keys = array_keys($dataset->columns());
+                $sorts = [[]];
+                foreach (array_filter($dataset->fields(), fn (Field $f) => $f->sortable) as $field) {
+                    $sorts[] = [['field' => $field->key, 'dir' => 'desc']];
+                }
+                foreach ($sorts as $sort) {
+                    foreach ([1, 2] as $number) {
+                        Paginator::currentPageResolver(fn () => $number);
+                        $query = fn () => $dataset->order($dataset->selectColumns($dataset->query(), $keys), new QuerySpec([], $sort));
+                        $plain = $query()->toBase()->paginate(7, total: 100000);
+                        $seen = 0;
+                        DB::listen(function ($q) use (&$seen) {
+                            $seen += (int) str_contains($q->sql, 'page_key');
+                        });
+                        // A total this large takes the long way round whatever the sample holds.
+                        $page = $dataset->page($query(), 7, 100000);
+                        $byId += $seen;
+                        $label = "{$role} {$key} ".json_encode($sort)." page {$number}";
+                        $this->assertEquals($plain->items(), $page->items(), $label);
+                        $this->assertSame([$plain->total(), $plain->currentPage()], [$page->total(), $page->currentPage()], $label);
+                    }
+                }
+            }
+        }
+        $this->assertGreaterThan(100, $byId, 'The ids were read first.');
+    }
+
     public function test_every_count_and_sum_equals_the_whole_query_for_every_source(): void
     {
         $dropped = $filled = [];
@@ -160,7 +193,8 @@ class LeanCountScenarioTest extends TestCase
         $dataset = new InstallmentsDataset;
         $lines = [];
         DB::listen(function ($q) use (&$lines) {
-            if (str_starts_with($q->sql, 'select') && preg_match('/from [`"]?loan_installments/', $q->sql)) {
+            // The read of the few rows of a page by their ids is not a read of the list (Dataset::page()).
+            if (str_starts_with($q->sql, 'select') && preg_match('/from [`"]?loan_installments/', $q->sql) && ! preg_match('/loan_installments[`"]?\.[`"]?id[`"]? in \(/', $q->sql)) {
                 $lines[] = $q->sql;
             }
         });
@@ -203,9 +237,6 @@ class LeanCountScenarioTest extends TestCase
             }
             $overview = $schedule->overview($account, ['view' => 'unpaid'] + $filters, audit: false);
             $this->assertSame($overview['query']->toBase()->count(), $overview['totals']->sum('installments'), $label);
-            $narrow = array_intersect_key($filters, ['cities' => 1, 'group' => 1, 'currency' => 1]);
-            $all = $schedule->viewCounts($schedule->cityIdsFor($account, $narrow), $narrow);
-            $this->assertEquals(array_intersect_key($all, $overview['tiles']), $overview['tiles'], "tiles {$label}");
         }
         $this->assertGreaterThan(0, $schedule->viewCounts($schedule->cityIdsFor($account, []), [])['paid_month']);
     }

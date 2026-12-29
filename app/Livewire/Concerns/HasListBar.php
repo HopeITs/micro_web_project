@@ -112,7 +112,7 @@ trait HasListBar
     {
         $q = $this->filteredQuery($this->listTabsField())->toBase()->reorder();
 
-        return (int) CountCache::remember('total', $q, fn () => $q->count());
+        return (int) CountCache::remember('total', $q, fn () => $this->dataset()->countRows($q));
     }
 
     /** The filter field the tabs set (its own filter is left out of their counts). */

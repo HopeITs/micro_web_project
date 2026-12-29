@@ -293,7 +293,7 @@ class PaymentSchedule extends Component
             $query->orderBy($overview['dateColumn']);
         }
 
-        $rows = $this->withCurrency($this->tableQuery($query))->toBase()->paginate($this->perPage());
+        $rows = $this->dataset()->page($this->withCurrency($this->tableQuery($query)), $this->perPage(), (int) $overview['totals']->sum('installments'));
 
         $bar = $this->listBar($this->rowsTotal = $rows->total());
         $relaxed = $filters['view'] === 'due' && PaymentScheduleService::narrowed($smart);
@@ -308,7 +308,7 @@ class PaymentSchedule extends Component
             'screen' => $this->listScreen($rows, $bar, $sums, $said),
             'add' => $add,
             'analyze' => $analyze === null ? null : ['url' => $analyze, 'source' => 'installments'],
-            'totals' => $overview['totals'], 'tiles' => $overview['tiles'], 'cityOptions' => $overview['cityOptions'], 'groups' => $overview['groups'],
+            'totals' => $overview['totals'], 'cityOptions' => $overview['cityOptions'], 'groups' => $overview['groups'],
             'filters' => array_filter($filters, fn ($v) => $v !== null && $v !== []),
             'relaxed' => $relaxed,
             'table' => $this->dataTable(),

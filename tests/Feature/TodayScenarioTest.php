@@ -144,7 +144,8 @@ class TodayScenarioTest extends TestCase
         $further = ['no_loan', 'executive_expired', 'executive_soon'];
         $segments = [
             'administrator' => ['decisions', 'stuck', 'overdue', 'missed', ...$further],
-            'financial' => ['steps', 'overdue', 'week', ...$further],
+            // Executive files are renewed by the legal role, not by finance (owner decision of 21 Nov 2026).
+            'financial' => ['steps', 'overdue', 'week', 'no_loan'], 'legal' => ['steps', 'executive_expired', 'executive_soon'],
             'monitoring' => ['steps', 'visits', 'missed'],
             'data-entry' => ['steps', 'study', 'visits', 'missed'],
             'guest' => [], 'national_viewer' => [],
@@ -231,6 +232,30 @@ class TodayScenarioTest extends TestCase
             }
         }
         $this->assertGreaterThan(0, $steps);
+    }
+
+    public function test_changed_states_of_the_last_days_open_the_list_with_the_same_count(): void
+    {
+        foreach (['administrator', 'data-entry', 'guest'] as $role) {
+            $account = $this->account($role);
+            $before = $this->today($account)['changes'];
+            $row = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->where('h.is_current', true)
+                ->where('s.name_en', '<>', 'Waiting')->where('h.changed_on', '<', now()->subDays(20)->toDateString())->orderBy('h.id')->value('h.id');
+            DB::table('project_state_history')->where('id', $row)->update(['changed_on' => now()->toDateString()]);
+            $after = $this->today($account)['changes'];
+            $this->assertSame(($before['count'] ?? 0) + 1, $after['count'], $role);
+            $this->assertSame($after['count'], $this->listed($after['href']), $role);
+            $this->actingAs($account)->get(route('home', ['locale' => 'ar']))->assertOk()->assertSee('data-changes="'.$after['count'].'"', false);
+        }
+    }
+
+    public function test_a_followed_project_hidden_before_still_shows_and_can_be_removed(): void
+    {
+        $me = $this->account('administrator');
+        $project = (int) DB::table('projects')->where('city_id', $this->cities[0])->whereNull('deleted_at')->value('id');
+        DB::table('desk_layouts')->insert(['account_id' => $me->id, 'layout' => json_encode([['key' => 'project:'.$project, 'hidden' => true]]), 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($me);
+        Livewire::test(MyDesk::class)->assertSeeHtml('data-key="project:'.$project.'"')->call('removeProject', $project)->assertDontSeeHtml('data-key="project:'.$project.'"');
     }
 
     public function test_funded_is_every_project_that_received_money_by_the_year_of_its_loan(): void
@@ -324,6 +349,8 @@ class TodayScenarioTest extends TestCase
     public function test_the_menu_number_is_remembered_and_a_failing_number_leaves_the_page_open(): void
     {
         $account = $this->account('data-entry');
+        // A file with a volunteer stands at a step after "choose the volunteer".
+        DB::table('projects')->whereIn('city_id', $this->cities)->update(['responsible_account_id' => $account->id]);
         $steps = $this->keyed($this->today($account)['segments'])['steps'];
         $this->assertGreaterThan(0, $steps['count']);
         $this->assertSame($steps['count'], app(MySteps::class)->cachedCount($account));

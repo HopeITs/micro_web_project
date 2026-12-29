@@ -116,15 +116,15 @@ class ReachCountScenarioTest extends TestCase
     public function test_home_and_projects_list_show_the_three_units_in_both_languages(): void
     {
         $this->as('administrator');
-        $reach = app(ReachCounter::class)->count(Project::query());
+        // Today (X17.1.4) shows the people of the funded families; the three units stay on the lists.
+        $paid = DB::table('project_state_history as h')->join('project_states as s', 's.id', '=', 'h.project_state_id')->where('h.is_current', true)->whereNull('h.deleted_at')
+            ->whereIn('s.name_en', ['Financed', 'Finished', 'Canceled', 'Closed'])->pluck('h.project_id');
+        $reach = app(ReachCounter::class)->count(Project::query()->whereIn('projects.id', $paid));
         foreach (['ar', 'en'] as $locale) {
             app()->setLocale($locale);
             $this->get(route('home', ['locale' => $locale]))->assertOk()
-                ->assertSee('data-reach="beneficiaries"', false)
-                ->assertSee(number_format($reach['beneficiaries']))
-                ->assertSee(number_format($reach['reached']))
-                ->assertSee(__('hc.reach_how'));
-            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee(__('hc.reach_reached'));
+                ->assertSeeInOrder(['data-figure="reached"', number_format($reach['reached'])], false);
+            $this->get(route('explore.index', ['locale' => $locale]))->assertOk()->assertSee('data-reach="beneficiaries"', false)->assertSee(__('hc.reach_reached'));
         }
     }
 }

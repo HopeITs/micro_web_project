@@ -621,12 +621,12 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.0.1 Branch with the present look, pushed | done 28 Dec |
 | X17.0.2 List of all screens, and a check that none is missing (`coverage.mjs`) | done 28 Dec |
 | **Stage 1, frame, sidebar, Today, follow-up** | |
-| X17.1.1 Frame: header, colours and sizes from the tokens, one row height, density button removed, tabs, back button | to do |
-| X17.1.2 Sidebar: five daily items and six groups; one permission per item, "view only"; phone bar | to do |
-| X17.1.3 "New" menu by permission, with "add on a project" | to do |
-| X17.1.4 Today, by role; pins and saved arrangements kept | to do |
-| X17.1.5 Project follow-up: my steps first, files per step, calmer table | to do |
-| X17.1.6 Checks (sizes, colours, roles, AR/EN), deploy, online check | to do |
+| X17.1.1 Frame: header, colours and sizes from the tokens, one row height, density button removed, tabs, back button | built on branch `claude/x17-stage1-frame-c2ab45`, checked locally with ten roles on synthetic data (29 Dec); not deployed, waits for the owner's go-ahead |
+| X17.1.2 Sidebar: five daily items and six groups; one permission per item, "view only"; phone bar | built on branch `claude/x17-stage1-frame-c2ab45`, checked locally with ten roles on synthetic data (29 Dec); not deployed, waits for the owner's go-ahead |
+| X17.1.3 "New" menu by permission, with "add on a project" | built on branch `claude/x17-stage1-frame-c2ab45`, checked locally with ten roles on synthetic data (29 Dec); not deployed, waits for the owner's go-ahead |
+| X17.1.4 Today, by role; pins and saved arrangements kept | built on branch `claude/x17-stage1-frame-c2ab45`, checked locally with ten roles on synthetic data (29 Dec); not deployed, waits for the owner's go-ahead |
+| X17.1.5 Project follow-up: my steps first, files per step, calmer table | built on branch `claude/x17-stage1-frame-c2ab45`, checked locally with ten roles on synthetic data (29 Dec); not deployed, waits for the owner's go-ahead |
+| X17.1.6 Checks (sizes, colours, roles, AR/EN), deploy, online check | local checks done 29 Dec; deploy and online check wait for the owner's go-ahead |
 | **Stage 2, lists and statistics: projects and money** | |
 | X17.2.1 One meaning of "funded" everywhere, with its explanation; message to the team | to do |
 | X17.2.2 The list screen: "I want to see", few conditions, title as a sentence, filters from the column name | to do |

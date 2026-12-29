@@ -141,10 +141,16 @@ class MyDeskScenarioTest extends TestCase
         $financial = $this->as('financial');
         $this->onlyCity($financial, $b);
         $two = $this->segments($financial);
-        foreach (['no_loan', 'overdue', 'executive'] as $key) {
+        foreach (['no_loan', 'overdue'] as $key) {
             $this->assertSame($counts([$b])[$key], $of($two, $key), "$key (city $b only)");
         }
-        $this->assertLessThan($of($all, 'executive'), $of($two, 'executive'));
+        // Executive files are asked of who renews them: the legal account, not finance.
+        $this->assertSame(0, $of($two, 'executive'));
+        $legal = $this->as('legal');
+        $this->onlyCity($legal, $b);
+        $three = $this->segments($legal);
+        $this->assertSame($counts([$b])['executive'], $of($three, 'executive'));
+        $this->assertLessThan($of($all, 'executive'), $of($three, 'executive'));
     }
 
     public function test_the_old_task_board_is_gone_from_the_desk_and_the_menus_and_a_saved_layout_still_loads(): void

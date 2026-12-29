@@ -68,7 +68,6 @@
 .hc-agenda-team legend { font-weight: 700; font-size: .9rem; padding: 0 4px; }
 .hc-agenda-form-actions { display: flex; gap: 8px; }
 /* The desk card "my activities". */
-.hc-desk-item.is-agenda { grid-column: 1 / -1; }
 .hc-agenda-desk { list-style: none; margin: 0; padding: 0; }
 .hc-agenda-desk li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 8px 16px; border-block-end: 1px solid var(--line); }
 .hc-agenda-desk li.is-late { background: var(--warn-soft, var(--surface-2)); }

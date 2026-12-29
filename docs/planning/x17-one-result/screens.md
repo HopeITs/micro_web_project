@@ -10,10 +10,10 @@ State: `[ ]` old look · `[~]` new look built, not accepted · `[x]` online and 
 
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
-| [ ] | Page frame: header, sidebar with six groups, phone bar, tabs, back button, colours, sizes, one row height | all pages | `components/layouts/hc`, `partials/nav-link`, `partials/section-tabs`, `components/hc/*`, `components/ui/*`, `partials/pwa-head` | yes |
-| [ ] | Today (replaces My desk; saved arrangements and pins stay in the database) | `home` | `home`, `my-desk`, `desk/*`, `desk-pin`, `desk-view-pin` | yes |
-| [ ] | Project follow-up: my steps first, files per step | `follow.index`, `tasks.board` (redirect) | `follow-board`, `step-confirm`, `partials/proof-window`, `task-board` (unused) | yes |
-| [ ] | New (menu) and add on a project | `quick-add` | `quick-add`, `project-picker` | yes |
+| [~] | Page frame: header, sidebar with six groups, phone bar, tabs, back button, colours, sizes, one row height | all pages | `components/layouts/hc`, `partials/nav-link`, `partials/section-tabs`, `components/hc/*`, `components/ui/*`, `partials/pwa-head` | yes |
+| [~] | Today (replaces My desk; saved arrangements and pins stay in the database) | `home` | `home`, `my-desk`, `desk/*`, `desk-pin`, `desk-view-pin` | yes |
+| [~] | Project follow-up: my steps first, files per step | `follow.index`, `tasks.board` (redirect) | `follow-board`, `step-confirm`, `partials/proof-window`, `task-board` (unused) | yes |
+| [~] | New (menu) and add on a project | `quick-add` | `quick-add`, `project-picker` | yes |
 
 ## Stage 2: the list and statistics screen, for projects and money
 

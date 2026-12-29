@@ -21,7 +21,6 @@
 .hc-files-tabs { display: flex; gap: 6px; margin-block-end: 10px; }
 .hc-files-urgent td { background: var(--danger-soft); }
 .hc-files-urgent .hc-files-next { color: var(--danger); font-weight: 700; }
-.hc-desk-item.is-files { grid-column: 1 / -1; }
 .hc-follow-late { color: var(--warn); font-weight: 700; }
 /* X17.1.5 the "project follow-up" page: "my steps" by step, "all files" with a column per step and its phone cards. */
 .hc-fw { position: relative; }

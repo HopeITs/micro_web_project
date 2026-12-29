@@ -10,7 +10,7 @@
                         <th scope="row">{{ $row['city'] }}</th>
                         @foreach($today['attention']['columns'] as $column)
                             @php $cell = $row['cells'][$column] ?? ['count' => null]; @endphp
-                            <td class="num" data-cell="{{ $column }}">@if(! $cell['count']){{ $cell['count'] ?? '—' }} @else <a href="{{ $cell['href'] }}" aria-label="{{ __('desk.col.'.$column) }}، {{ $row['city'] }}: {{ number_format($cell['count']) }}">{{ number_format($cell['count']) }}</a> @endif</td>
+                            <td class="num" data-cell="{{ $column }}">@if(! $cell['count']){{ $cell['count'] ?? '—' }} @else <a href="{{ $cell['href'] }}" aria-label="{{ __('desk.col.'.$column) }}{{ app()->isLocale('ar') ? '،' : ',' }} {{ $row['city'] }}: {{ number_format($cell['count']) }}">{{ number_format($cell['count']) }}</a> @endif</td>
                         @endforeach
                     </tr>
                 @endforeach

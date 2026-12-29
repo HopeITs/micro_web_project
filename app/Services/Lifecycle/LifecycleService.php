@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\FollowUp\FollowPath;
+use App\Services\FollowUp\MySteps;
 use App\Services\Staff\NoticeService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  * Desktop rules kept: On Hold is only recorded by a preliminary application, Waiting only follows the full application, an
  * Accepted project becomes Financed only when finance records its loan; Accepted opens the "f" tasks once; Withdrew removes the
  * donor; Withdrew, Canceled, Finished and Closed mark every notice of the project seen.
- * No change sends a notice (owner, 21 December 2026): "My desk" lists the latest changes.
+ * No change sends a notice (owner, 21 December 2026): "Today" counts those of the last days and opens them.
  */
 final class LifecycleService
 {
@@ -252,6 +253,7 @@ final class LifecycleService
             $decision = 'lifecycle:row/'.$row.':donor/'.($previousDonor ?? 'none').':tasks/'.($opened > 0 ? 1 : 0);
             $this->audit->record($account->id, 'lifecycle.transitioned', 'succeeded', $city, subjectType: 'application_entity', subjectId: $projectId, decision: $decision, details: $details);
         });
+        MySteps::forget((int) $account->id);
     }
 
     /**

@@ -8,6 +8,9 @@
 <x-layouts.hc :title="__('hc.nav_home')">
     <div @class(['hc-td', 'is-quiet' => ! $work]) data-today>
         <h1>{{ __($today['manager'] ? 'desk.title_manager' : 'desk.title') }} <small>{{ now()->locale($ar ? 'ar_SY' : 'en')->translatedFormat('l j F Y') }}@if($cities !== '') · {{ $cities }}@endif</small></h1>
+        @if($today['changes'])
+            <p class="hc-td-changes"><a class="hc-td-link" href="{{ $today['changes']['href'] }}" data-changes="{{ $today['changes']['count'] }}">{{ trans_choice('desk.changes', $today['changes']['count'], ['count' => number_format($today['changes']['count'])]) }}</a></p>
+        @endif
         @if($today['manager'] || ! $work)
             @include('desk.figures', ['wide' => true])
             @include('desk.flow')

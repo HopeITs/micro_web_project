@@ -77,7 +77,7 @@ final class Today
 
     /**
      * @return array{manager: bool, cities: list<string>, figures: list<array<string, mixed>>, flow: ?array<string, array<string, mixed>>,
-     *               segments: list<array<string, mixed>>, attention: ?array<string, mixed>}
+     *               segments: list<array<string, mixed>>, attention: ?array<string, mixed>, changes: ?array{count: int, href: string}}
      */
     public function build(WebAccount $account): array
     {
@@ -114,7 +114,24 @@ final class Today
             'flow' => $files !== null && ($manager || $work === []) ? $this->flow($files) : null,
             'segments' => $work === [] ? array_values(array_filter($segments, fn (array $s) => $s['count'] > 0)) : $segments,
             'attention' => $manager ? $this->attention($decisions, $late, $visits) : null,
+            'changes' => $home === [] ? null : rescue(fn () => $this->stateChanges($home)),
         ];
+    }
+
+    /**
+     * Projects whose state changed in the last days: replaces the "state changed" notices (owner, 21 December 2026). A new application
+     * (Waiting) is no change.
+     *
+     * @param  list<int>  $cities
+     * @return ?array{count: int, href: string}
+     */
+    private function stateChanges(array $cities): ?array
+    {
+        $names = DB::table('project_states')->where('name_en', '<>', LifecycleService::WAITING)->pluck('name_en')->all();
+        $filters = ['state_changed_on' => ['op' => 'between', 'values' => [today()->subDays(self::WEEK - 1)->toDateString(), today()->toDateString()]]] + $this->stateFilter($names);
+        $count = $this->projectRows($filters, $cities)->count();
+
+        return $count === 0 ? null : ['count' => $count, 'href' => $this->projects($filters, $cities, '-state_changed_on')];
     }
 
     // ---------------------------------------------------------------- the figures
@@ -221,7 +238,7 @@ final class Today
         $cities = $this->held('finance.manage', 'finance.view', 'projects.view');
 
         return $this->figure('overdue', number_format($projects), trans_choice('desk.fig.overdue', $projects), $this->overdueHref($cities),
-            $this->paymentCities() !== $cities ? null : [__('desk.fig.worth', ['value' => $this->usd((float) $late->sum('usd'))]), $this->payments(['view' => 'overdue'])], $uncounted === 0 ? null : __('desk.fig.uncounted', ['n' => number_format($uncounted)]));
+            $this->paymentCities() !== $cities ? null : [__('desk.fig.worth', ['value' => $this->usd((float) $late->sum('usd'))]), $this->payments(['view' => 'overdue', 'f' => ['status' => ['op' => 'in', 'values' => ['overdue']]]])], $uncounted === 0 ? null : __('desk.fig.uncounted', ['n' => number_format($uncounted)]));
     }
 
     /** @param list<int> $cities */

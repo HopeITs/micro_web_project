@@ -6,6 +6,7 @@
     // The volunteer and the decision are set on the project page.
     $setOn = ['responsible' => '#follow-path', 'decision' => '#lifecycle'];
     $isMine = $tab === 'mine';
+    $comma = app()->isLocale('ar') ? '، ' : ', ';
 @endphp
 <div class="hc-fw" data-follow-board data-view="{{ $isMine ? 'mine' : 'files' }}">
     @if($notice !== '')<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
@@ -105,7 +106,7 @@
                                         @if($row['at']['record'] === 'partial' && $row['at']['hint'])<span class="hc-fw-meta" data-missing>{{ $row['at']['hint'] }}</span>@endif
                                     </div>
                                     <span @class(['hc-fw-wait', 'hc-fw-late' => $row['stuck']]) title="{{ $row['since'] }}">{{ $row['days'] === null ? '—' : $say('since_days', $row['days']) }}</span>
-                                    @php $name = $row['action']['label'].': '.$g['name'].'، '.($row['name'] ?? $row['code'].'-'.$row['number']); @endphp
+                                    @php $name = $row['action']['label'].': '.$g['name'].$comma.($row['name'] ?? $row['code'].'-'.$row['number']); @endphp
                                     @if(isset($setOn[$row['at']['proof']]))
                                         <x-hc.button variant="secondary" :href="$file($row, $setOn[$row['at']['proof']])" data-act="{{ $row['action']['key'] }}" aria-label="{{ $name }}">{{ $row['action']['label'] }}</x-hc.button>
                                     @else
@@ -164,7 +165,7 @@
                                     // The step where the file stands carries the days, so the eye lands on it.
                                     $text = $cell['next'] ? trim(($cell['mark'] === 'next' ? '' : $markText[$cell['mark']]).' '.$days) : $markText[$cell['mark']];
                                     $text = $text === '' ? $markText['next'] : $text;
-                                    $words = ($columns[$i]->label ?? '').': '.($cell['hint'] ?? __('follow.board.marks.'.$cell['mark'])).($cell['next'] && $row['days'] !== null ? '، '.$say('since_days', $row['days']) : '');
+                                    $words = ($columns[$i]->label ?? '').': '.($cell['hint'] ?? __('follow.board.marks.'.$cell['mark'])).($cell['next'] && $row['days'] !== null ? $comma.$say('since_days', $row['days']) : '');
                                     $class = \Illuminate\Support\Arr::toCssClasses(['hc-fw-mark', 'is-'.$cell['mark'], 'is-pill' => $cell['next'], 'is-mine' => $cell['next'] && $row['mine'], 'is-late' => $cell['next'] && $row['stuck']]);
                                 @endphp
                                 <td @class(['is-edge' => $columns[$i]->first ?? false, 'is-own' => $columns[$i]->own ?? false]) data-step="{{ $cell['id'] }}" data-mark="{{ $cell['mark'] }}">

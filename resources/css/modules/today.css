@@ -2,6 +2,7 @@
 .hc-td { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .hc-td h1 { margin: 0; }
 .hc-td h1 small { font-size: 1rem; font-weight: 400; color: var(--muted); }
+.hc-td-changes { margin: -12px 0 0; font-size: .92rem; }
 .hc-td h2 { margin: 0; font-size: 1.1rem; }
 .hc-td-cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .hc-td-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }

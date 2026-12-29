@@ -15,6 +15,7 @@ return [
     ],
     'flow' => 'Where do the files stand now?', 'flow_all' => 'Project follow-up',
     'attention' => 'Where attention is needed', 'city' => 'City', 'col' => ['decisions' => 'Awaiting decision', 'overdue' => 'With overdue', 'missed' => 'Missed visits'],
+    'changes' => '{1} The state of 1 project changed in the last 7 days|[2,*] The state of :count projects changed in the last 7 days',
     'todo' => 'Asked of you', 'kinds' => 'Kind of work', 'all' => 'Show the whole list (:n)', 'nothing' => 'Nothing is asked of you now.',
     'seg' => [
         'steps' => 'Waiting for my step', 'decisions' => 'Awaiting decision', 'stuck' => 'Stuck files', 'overdue' => 'Overdue instalments', 'week' => 'Instalments within 7 days',

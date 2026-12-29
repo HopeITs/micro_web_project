@@ -36,7 +36,8 @@ class MyDesk extends Component
     public function render(DeskSummary $desk, DeskArrangement $arrangement, DeskFacts $facts): View
     {
         $account = $this->account();
-        $shown = array_column(array_filter($arrangement->layout($account), fn (array $item) => ! $item['hidden']), 'key');
+        // A followed project always shows: the page has no place to bring a hidden one back, and it counts among the pins.
+        $shown = array_column(array_filter($arrangement->layout($account), fn (array $item) => ! $item['hidden'] || $arrangement->kind($item['key']) === 'project'), 'key');
         $ids = fn (string $kind) => array_values(array_map(fn (string $key) => (int) substr($key, strlen($kind) + 1), array_filter($shown, fn (string $key) => $arrangement->kind($key) === $kind)));
         $saved = $desk->savedItems($account)->keyBy('id');
         $views = $ids('saved');

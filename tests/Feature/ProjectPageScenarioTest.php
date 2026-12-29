@@ -8,7 +8,6 @@ use App\Services\AccessRoles;
 use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
 use App\Services\ProjectNumberAllocator;
-use App\Support\ProjectWorkspace;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -62,7 +61,7 @@ class ProjectPageScenarioTest extends TestCase
     /** The words a reader sees inside the page's own content (no attributes, no shell). */
     private function words(string $html): string
     {
-        $from = strpos($html, '<div class="hc-pj"');
+        $from = strpos($html, '<div class="hc-pf"');
         $this->assertNotFalse($from);
 
         return strip_tags(substr($html, $from, strpos($html, '</main>', $from) - $from));
@@ -172,7 +171,7 @@ class ProjectPageScenarioTest extends TestCase
             $html = $this->page();
             $words = $this->words($html);
             foreach (['حالةفريدة', 'اسمفريد', $number, 'مشروع التجربة'] as $fact) {
-                // The state shows in the header chip and, as the latest line, in the state history under the overview.
+                // The state shows in the header chip and, as the latest line, in the state history of its tab.
                 $this->assertSame($fact === 'حالةفريدة' ? 2 : 1, substr_count($words, $fact), $who.' · '.$fact);
             }
             // The national and mobile numbers are for the administrator and data entry only.
@@ -214,9 +213,10 @@ class ProjectPageScenarioTest extends TestCase
             $this->assertStringContainsString('data-attention="'.$key.'"', $html, $key);
         }
         // Only the instalment due before today counts (the finance module's rule), not the one due today or the paid one.
-        $this->assertStringContainsString(trans_choice('project_page.attention.overdue', 1, ['count' => 1, 'money' => ProjectWorkspace::money(250000, 'SYP')], 'ar'), $html);
+        $this->assertStringContainsString(trans_choice('project_file.loan.overdue', 1, ['count' => 1, 'day' => "\u{2066}".now()->subMonths(2)->toDateString()."\u{2069}"], 'ar'), $html);
+        $this->assertMatchesRegularExpression('#'.__('project_file.loan.overdue_amount', [], 'ar').'</dt><dd class="num"><svg.+?</svg>\s*'.__('desk.what.syp', ['amount' => '250,000'], 'ar').'</dd>#s', $html);
         $this->assertStringContainsString('/ar/people/'.$this->person.'/edit"', $html);
-        // With the finance module the loan is in its tile and page, not repeated as a table here.
+        // With the finance module the instalments are on its page, not repeated as a table here.
         $this->assertStringContainsString('data-module="finance"', $html);
         $this->assertStringNotContainsString('id="installments"', $html);
         $this->assertStringContainsString(__('project_page.tile.paid', ['percent' => 25], 'ar'), $html);
@@ -251,7 +251,7 @@ class ProjectPageScenarioTest extends TestCase
         DB::table('loan_installments')->where('loan_id', $loan)->update(['is_paid' => true]);
         DB::table('attachments')->insert(['city_id' => $this->city, 'project_id' => $this->project, 'original_name' => 'a.pdf', 'stored_path' => 'ftp/a.pdf', 'extension' => 'pdf', 'legacy_source' => 'file', 'created_at' => now(), 'updated_at' => now()]);
         $this->signIn('super.admin');
-        $this->assertStringNotContainsString('hc-pj-attention', $this->page());
+        $this->assertStringNotContainsString('data-attention=', $this->page());
     }
 
     public function test_a_full_application_without_scores_no_longer_asks_for_them(): void
@@ -336,21 +336,26 @@ class ProjectPageScenarioTest extends TestCase
         $this->assertSame(1, substr_count($html, 'data-project-status='));
     }
 
-    public function test_the_sections_of_the_current_stage_are_tiles_and_the_others_one_line_below(): void
+    public function test_the_sections_of_the_current_stage_come_first(): void
     {
+        $order = function (): array {
+            preg_match_all('#data-module="([a-z-]+)"#', $this->page('en'), $found);
+
+            return $found[1];
+        };
         $this->history('Waiting', '2024-01-10', 'Financed', '2024-03-05');
         $this->signIn('super.admin');
 
-        // Follow-up: finance and visits are this stage's work; the checklist stays one click away.
-        $html = $this->page('en');
-        $this->assertMatchesRegularExpression('#<li class="is-big"[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="finance"#', $html);
-        $this->assertMatchesRegularExpression('#<li class="is-big"[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="visits"#', $html);
-        $this->assertMatchesRegularExpression('#<li(?! class="is-big")[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="checklist"#', $html);
+        // Follow-up: finance and visits are this stage's work; the checklist stands after them.
+        $followed = $order();
+        $this->assertEqualsCanonicalizing(['finance', 'visits'], array_slice($followed, 0, 2));
+        $this->assertContains('checklist', $followed);
 
-        // Assessment: the checklist moves up into the tiles and finance into the line.
+        // Assessment: the checklist moves up and finance down; no section is lost.
         $this->history('Waiting', '2024-01-10', 'Under Review', '2024-02-01');
-        $html = $this->page('en');
-        $this->assertMatchesRegularExpression('#<li class="is-big"[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="checklist"#', $html);
-        $this->assertMatchesRegularExpression('#<li(?! class="is-big")[^>]*>\s*<a class="hc-pj-card[^"]*" href="[^"]+" data-module="finance"#', $html);
+        $assessed = $order();
+        $this->assertSame('checklist', $assessed[0]);
+        $this->assertGreaterThan(array_search('visits', $assessed, true), array_search('finance', $assessed, true));
+        $this->assertEqualsCanonicalizing($followed, $assessed);
     }
 }

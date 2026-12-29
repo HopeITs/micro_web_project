@@ -99,7 +99,7 @@ class FollowPathScenarioTest extends TestCase
 
         // The volunteer ticks the next step; a financial account may not tick a data-entry step of someone else's file.
         $this->actingAs($volunteer);
-        // The project page is a read-only guide (owner, 16 Dec 2026): registrations first, M&E visits last, no tick buttons; a step is ticked by its activity.
+        // The project page: registrations first, M&E visits last; a step leads to its work or its record (X17.5) and nothing is ticked by a cell.
         Livewire::test(ProjectFollowPath::class, ['projectId' => $project])->assertDontSeeHtml('data-mark=')->assertSee(__('follow.guide.zero_form'))->assertSee('الزيارة M1')
             ->assertSeeHtml('data-project-activities')->assertSee(__('follow.activities.none'));
         // No done without the record (owner, 23 Dec 2026): refused and nothing stored; with the opinion in the checklist the step waits for the answer.

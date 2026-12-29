@@ -517,6 +517,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/identity.css';
 @import './modules/touch.css';
 @import './modules/today.css';
+@import './modules/project-file.css';
 @import './modules/frame.css';
 
 /* Finance page: header strip, summary, sectioned loan form; every block wraps by available width, no fixed columns. */

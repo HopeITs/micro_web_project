@@ -126,6 +126,16 @@ class StatisticsScreenScenarioTest extends TestCase
         }
     }
 
+    /** Coded fields read through an expression (CASE, COALESCE): their numbers must find the same rows in the list. */
+    public function test_coded_fields_read_through_an_expression_open_their_rows(): void
+    {
+        DB::table('projects')->whereIn('id', DB::table('projects')->orderBy('id')->limit(4)->pluck('id'))->update(['partnership' => 3]);
+        foreach ([['projects', 'partnership'], ['projects', 'owner_education'], ['projects', 'owner_education_type'], ['family_members', 'education_type']] as [$source, $group]) {
+            $component = Livewire::test(PivotWorkbench::class, ['datasets' => [$source]])->call('setGroup', $group)->assertSet('error', null);
+            $this->assertGreaterThan(1, $this->assertLinksHoldTheirNumbers($component, "{$source} {$group}"), "{$source} {$group}");
+        }
+    }
+
     public function test_comparisons_empty_values_and_dates_open_the_narrow_list(): void
     {
         DB::table('people')->whereIn('id', DB::table('people')->orderBy('id')->limit(3)->pluck('id'))->update(['sex' => null]);

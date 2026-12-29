@@ -261,6 +261,10 @@ final class QuerySpec
         $column = $field->expression();
         $isText = $field->type === 'text';
         $values = array_map(fn ($v) => in_array($field->type, ['number', 'money'], true) && $v !== null && $v !== '' ? $v + 0 : $v, $values);
+        if ($field->type === 'lookup') {
+            // Ids are numbers: SQLite does not match '1' to the 1 of an expression (MySQL and MariaDB do).
+            $values = array_map(fn ($v) => is_string($v) && ctype_digit($v) ? (int) $v : $v, $values);
+        }
 
         match ($op) {
             'in' => $query->whereIn($column, $values),

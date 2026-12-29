@@ -201,6 +201,7 @@ final class ProjectsDataset extends Dataset
             ." WHEN {$yrs} >= 2 AND {$yrs} < 3 THEN 'y2' WHEN {$yrs} >= 3 AND {$yrs} < 4 THEN 'y3' WHEN {$yrs} >= 4 AND {$yrs} < 5 THEN 'y4' ELSE 'ymore' END"
             ." FROM loans ls WHERE ls.id = {$loan} AND ls.taken_on IS NOT NULL)";
         $partnership = 'CASE WHEN COALESCE(projects.partnership, 0) < 1 THEN 1 ELSE projects.partnership END';
+        $partnership = $sqlite ? "CAST({$partnership} AS TEXT)" : $partnership; // its values are the option keys, compared as text
         $funded = "CASE WHEN st.name_en IN ('".implode("', '", StatisticsService::FUNDED)."') THEN 'funded' ELSE 'not_funded' END";
 
         return [

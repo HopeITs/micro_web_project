@@ -5,7 +5,7 @@ namespace App\Services\Ask;
 /**
  * The vocabulary of the ask box: phrases (Arabic and English, already folded and stemmed) with a kind and a payload.
  * Kinds: stop, neg, with, gt, lt, ge, le, between, from, to, after, before, tunit (day|week|month|year), unit (age|usd|syp|amount|
- * loan|requested|project), mult, dual, last, next, rel, month, pay, pwith, datefield, fieldword, pnum, group, measure, entity.
+ * loan|requested|project), mult, dual, last, next, rel, month, pay, pwith, funded, datefield, fieldword, pnum, group, measure, entity.
  * Several entries may share a phrase; matchAt() takes the longest one of the kinds the caller asks for.
  */
 final class AskLexicon
@@ -180,7 +180,7 @@ final class AskLexicon
             'sex' => ['جنس', 'الجنس', 'sex', 'gender'],
             'marital_status' => ['الحاله الاجتماعيه', 'حاله اجتماعيه', 'marital status', 'marital'],
             'education' => ['التعليم', 'المستوى التعليمي', 'تحصيل', 'education', 'تحصيل علمي'],
-            'state' => ['حاله', 'حاله المشروع', 'state', 'status'],
+            'state' => ['حاله', 'حاله المشروع', 'حالته', 'حالتها', 'حالتهم', 'state', 'status'],
             'stage' => ['مرحله', 'المرحله', 'stage'],
             'currency' => ['عمله', 'currency'],
             'status' => ['حاله الدفعه', 'payment status'],
@@ -201,10 +201,12 @@ final class AskLexicon
         $l->addAll(['انثي', 'اناث', 'امراه', 'نساء', 'سيدات', 'سيده', 'female', 'females', 'woman', 'women', 'girl'], 'entity', ['sex', 'female']);
         $l->addAll(['usd', 'dollar', 'دولار'], 'currencyword', 'USD');
         $l->addAll(['syp', 'ليره', 'ل.س', 'sp'], 'currencyword', 'SYP');
-        // "funded by …": read only when a donor or donor group follows (AskScan::fundedByAt); otherwise the state word below.
+        // "funded by …": read only when a donor or donor group follows (AskScan::fundedByAt); otherwise the word below.
         $l->addAll(['ممول من', 'ممولين من', 'بتمويل من', 'بتمويل', 'تمويل من', 'funded by', 'financed by'], 'fundedby');
+        // X17: every project that received money, whatever its state now (AskScan::fundedAt); "state funded" is the state Financed alone.
+        $l->addAll(['ممول', 'ممولين', 'funded', 'financed'], 'funded');
+        $l->addAll(['فقط', 'only'], 'stop');
         // Synonyms of project states.
-        $l->addAll(['funded', 'ممولين'], 'entity_en', 'Financed');
         $l->addAll(['approved', 'موافق عليه'], 'entity_en', 'Accepted');
         $l->addAll(['withdrawn', 'withdrew'], 'entity_en', 'Withdrew');
         $l->addAll(['cancelled'], 'entity_en', 'Canceled');

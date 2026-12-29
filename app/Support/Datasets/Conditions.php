@@ -17,7 +17,8 @@ use Illuminate\Database\Eloquent\Builder;
  * Two levels only: the items of a group are joined by the group's join, the groups by the top join. A field item is a QuerySpec filter
  * (equals / is one of = "in", not = "not_in", a range = "between", "gt", "lt", empty, not empty) on a filterable field that is never
  * sensitive or a national / mobile number; a relation item is one of the dataset's relations() (EXISTS / NOT EXISTS on SQL the dataset
- * wrote itself). errors() is as strict as QuerySpec::validate(); apply() only adds a nested WHERE to a query that already started from
+ * wrote itself), and may ask for the related record's own value and whose record it is: {"relation": "loss", "op": "has", "values": [3], "who":
+ * "family"} (values: option ids, or [from, to] for a number; who: 'applicant' when left out). errors() is as strict as QuerySpec::validate(); apply() only adds a nested WHERE to a query that already started from
  * the dataset's city-scoped base, through the query builder and bound values.
  */
 final class Conditions
@@ -28,6 +29,9 @@ final class Conditions
     public const OPS = ['in', 'not_in', 'between', 'gt', 'lt', 'empty', 'not_empty'];
 
     public const RELATION_OPS = ['has', 'has_not'];
+
+    /** Whose records a relation of a project reads: its applicant and partners, or a member of their families. */
+    public const WHO = ['applicant', 'family'];
 
     public const MAX_GROUPS = 10;
 
@@ -69,12 +73,16 @@ final class Conditions
                     continue;
                 }
                 if (array_key_exists('relation', $item)) {
-                    if (array_diff(array_map('strval', array_keys($item)), ['relation', 'op']) !== []) {
-                        $errors[] = "{$path}: a relation takes only relation and op";
+                    if (array_diff(array_map('strval', array_keys($item)), ['relation', 'op', 'values', 'who']) !== []) {
+                        $errors[] = "{$path}: a relation takes only relation, op, values and who";
                     } elseif (! is_string($item['relation']) || ! isset($relations[$item['relation']])) {
                         $errors[] = "{$path}: unknown relation [".(is_scalar($item['relation']) ? $item['relation'] : '?').']';
                     } elseif (! in_array($item['op'] ?? null, self::RELATION_OPS, true)) {
                         $errors[] = "{$path}: a relation is \"has\" or \"has_not\"";
+                    } else {
+                        foreach (self::relationErrors($relations[$item['relation']], $item) as $error) {
+                            $errors[] = "{$path}: {$error}";
+                        }
                     }
 
                     continue;
@@ -104,6 +112,61 @@ final class Conditions
         return $errors;
     }
 
+    /** @return list<string> */
+    private static function relationErrors(array $relation, array $item): array
+    {
+        if (array_key_exists('who', $item) && (! $relation['who'] || ! in_array($item['who'], self::WHO, true))) {
+            return ['who does not apply to this relation'];
+        }
+        $values = $item['values'] ?? [];
+        if ($values === []) {
+            return $relation['required'] ? ['a value is needed'] : [];
+        }
+
+        return $relation['value'] === null ? ['this relation takes no values']
+            : QuerySpec::valueErrors($relation['value'], $relation['value']->hasOptions() ? 'in' : 'between', $values);
+    }
+
+    /**
+     * A relation item from a form's draft (subject "@relation", op, values, from, to, who): option values as chosen, a number as [from, to].
+     * Not checked here (errors()).
+     */
+    public static function relationItem(Dataset $dataset, array $draft): array
+    {
+        $key = substr((string) ($draft['subject'] ?? ''), 1);
+        $relation = $dataset->relations()[$key] ?? null;
+        $bound = fn (string $side) => trim((string) ($draft[$side] ?? '')) === '' ? null : trim((string) $draft[$side]);
+        $values = match (true) {
+            ($relation['value'] ?? null) === null => [],
+            $relation['value']->hasOptions() => array_values((array) ($draft['values'] ?? [])),
+            default => $bound('from') === null && $bound('to') === null ? [] : [$bound('from'), $bound('to')],
+        };
+
+        return ['relation' => $key, 'op' => (string) ($draft['op'] ?? ''), ...($values === [] ? [] : ['values' => $values]),
+            ...(($relation['who'] ?? false) && ($draft['who'] ?? '') === 'family' ? ['who' => 'family'] : [])];
+    }
+
+    /** @return array{0: string, 1: list<int|float|string>} the EXISTS of a (validated) relation item and its bound values */
+    private static function relationSql(array $relation, array $item): array
+    {
+        $and = '';
+        $bindings = [];
+        $values = array_values($item['values'] ?? []);
+        if ($values !== [] && $relation['value']->hasOptions()) {
+            $and = " AND {$relation['value']->sql} IN (".implode(', ', array_fill(0, count($values), '?')).')';
+            $bindings = array_map(fn ($v) => ctype_digit((string) $v) ? (int) $v : $v, $values);
+        } elseif ($values !== []) {
+            foreach (['>=', '<='] as $i => $operator) {
+                if ($values[$i] !== null && $values[$i] !== '') {
+                    $and .= " AND {$relation['value']->sql} {$operator} ?";
+                    $bindings[] = $values[$i] + 0;
+                }
+            }
+        }
+
+        return [($item['op'] === 'has_not' ? 'NOT ' : '').'EXISTS ('.$relation['sql']($and, $item['who'] ?? self::WHO[0]).')', $bindings];
+    }
+
     /** Adds the (already validated) tree to the query as one nested WHERE. */
     public static function apply(Builder $query, Dataset $dataset, array $tree): void
     {
@@ -114,7 +177,7 @@ final class Conditions
                     foreach ($group['items'] as $item) {
                         $one->where(function (Builder $q) use ($item, $dataset, $relations) {
                             if (isset($item['relation'])) {
-                                $q->whereRaw(($item['op'] === 'has_not' ? 'NOT ' : '').'EXISTS ('.$relations[$item['relation']]['sql'].')');
+                                $q->whereRaw(...self::relationSql($relations[$item['relation']], $item));
                             } else {
                                 QuerySpec::applyFilter($q, $dataset->field($item['field']), $item['op'], array_values((array) ($item['values'] ?? [])));
                             }
@@ -140,6 +203,19 @@ final class Conditions
         return $out;
     }
 
+    /** @return list<mixed> every value a tree holds (of its fields and its relations) */
+    public static function values(?array $tree): array
+    {
+        $out = [];
+        foreach ((array) ($tree['groups'] ?? []) as $group) {
+            foreach ((array) ($group['items'] ?? []) as $item) {
+                array_push($out, ...array_values((array) ($item['values'] ?? [])));
+            }
+        }
+
+        return $out;
+    }
+
     /** @return list<string> the relation keys a tree uses */
     public static function relations(?array $tree): array
     {
@@ -153,6 +229,14 @@ final class Conditions
         }
 
         return array_values(array_unique($out));
+    }
+
+    /** @return list<string> the per-city capabilities that read the records a tree's relations test */
+    public static function capabilities(Dataset $dataset, ?array $tree): array
+    {
+        $relations = $dataset->relations();
+
+        return array_values(array_unique(array_merge(...array_map(fn (string $key) => $relations[$key]['capabilities'] ?? [], self::relations($tree)))));
     }
 
     /** A flat list of filters (all of them must hold) as one tree; null when there are none. */

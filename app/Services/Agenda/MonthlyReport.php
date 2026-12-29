@@ -274,24 +274,24 @@ final class MonthlyReport
 
     /**
      * M&E of the month: follow-up visits made, other visits by kind, instalments due in the month and paid, and instalments unpaid
-     * whose date passed by the end of the month.
+     * whose date passed by the end of the month. The instalments are counted in $moneyCities only (MoneyAccess); null when there is none.
      *
-     * @return array{me_visits: int, visits: list<array{kind: string, count: int}>, due: int, paid: int, overdue: int}
+     * @return array{me_visits: int, visits: list<array{kind: string, count: int}>, due: ?int, paid: ?int, overdue: ?int}
      */
-    public function monitoring(string $month, array $cities): array
+    public function monitoring(string $month, array $cities, array $moneyCities): array
     {
         [$from, $to] = self::bounds($month);
         $visits = DB::table('visits')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereBetween('visit_date', [$from, $to])
             ->groupBy('kind')->selectRaw('kind, COUNT(*) as n')->orderByDesc('n')->get()
             ->map(fn ($v) => ['kind' => (string) ($v->kind ?? '—'), 'count' => (int) $v->n])->all();
-        $due = DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNull('adjustment')->whereBetween('due_on', [$from, $to]);
+        $due = DB::table('loan_installments')->whereIn('city_id', $moneyCities)->whereNull('deleted_at')->whereNull('adjustment')->whereBetween('due_on', [$from, $to]);
 
         return [
             'me_visits' => DB::table('me_visits')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereBetween('visit_date', [$from, $to])->count(),
             'visits' => $visits,
-            'due' => (clone $due)->count(),
-            'paid' => (clone $due)->where('is_paid', true)->count(),
-            'overdue' => DB::table('loan_installments')->whereIn('city_id', $cities)->whereNull('deleted_at')->whereNull('adjustment')->where('due_on', '<=', min($to, now()->toDateString()))
+            'due' => $moneyCities === [] ? null : (clone $due)->count(),
+            'paid' => $moneyCities === [] ? null : (clone $due)->where('is_paid', true)->count(),
+            'overdue' => $moneyCities === [] ? null : DB::table('loan_installments')->whereIn('city_id', $moneyCities)->whereNull('deleted_at')->whereNull('adjustment')->where('due_on', '<=', min($to, now()->toDateString()))
                 ->where(fn ($w) => $w->where('is_paid', false)->orWhereNull('is_paid'))->count(),
         ];
     }

@@ -81,7 +81,7 @@ final class FollowPath
      * whether the step only waits for the answer to "is it done?", and `hint` that state in words.
      *
      * @param  Collection<int, object>  $projects  rows with id, city_id, project_subtype_id, responsible_account_id
-     * @return array<int, array{state: ?string, state_ar: ?string, changed_on: ?string, steps: list<array<string, mixed>>, next: ?array<string, mixed>, done: int, total: int}>
+     * @return array<int, array{state: ?string, state_ar: ?string, changed_on: ?string, steps: list<array<string, mixed>>, next: ?array<string, mixed>, done: int, total: int, last_on: ?string}>
      */
     public function paths(Collection $projects): array
     {
@@ -144,7 +144,9 @@ final class FollowPath
                 }
                 $steps[] = $item;
             }
-            $out[$id] = ['state' => $state?->name_en, 'state_ar' => $state?->name_ar, 'changed_on' => $state?->changed_on, 'steps' => $steps, 'next' => $next, 'done' => $done, 'total' => $total];
+            $out[$id] = ['state' => $state?->name_en, 'state_ar' => $state?->name_ar, 'changed_on' => $state?->changed_on, 'steps' => $steps, 'next' => $next, 'done' => $done, 'total' => $total,
+                // The day of the last step done, for since().
+                'last_on' => isset($rows[$id]) ? $rows[$id]->max('done_on') : null];
         }
 
         return $out;
@@ -534,6 +536,22 @@ final class FollowPath
     {
         return $path['state'] === LifecycleService::REJECTED
             && collect($path['steps'])->contains(fn ($s) => $s['proof'] === 'notified' && $s['applies'] === 'yes' && $s['status'] === 'open' && $s['record'] === 'none');
+    }
+
+    /** The step a project stands at, or null when its state asks for no step: only registered, stopped (a rejected file once its applicant was told) or over. */
+    public static function standsAt(array $path): ?array
+    {
+        return match (true) {
+            self::awaitsMessage($path) => collect($path['steps'])->firstWhere('proof', 'notified'),
+            in_array($path['state'], [LifecycleService::ON_HOLD, ...self::STOPPED_STATES, ...self::FINAL_STATES], true) => null,
+            default => $path['next'],
+        };
+    }
+
+    /** The day a file has waited at its step since, as on the follow-up page: the later of the state change and the last done step. */
+    public static function since(array $path): ?string
+    {
+        return max(substr((string) $path['changed_on'], 0, 10), substr((string) $path['last_on'], 0, 10)) ?: null;
     }
 
     // ---------------------------------------------------------------- the desk

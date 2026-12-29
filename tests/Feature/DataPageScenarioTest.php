@@ -66,8 +66,8 @@ class DataPageScenarioTest extends TestCase
     public function test_the_page_is_one_table_under_the_source_title_the_path_tabs_and_one_bar(): void
     {
         $page = $this->page();
-        $page->assertSeeHtml('data-sources')->assertSeeHtml('class="hc-stage-tabs"')->assertSeeHtml('data-open="filters"')
-            ->assertSeeHtml('data-open="download"')->assertSeeHtml('data-ask="search"')->assertSeeHtml('class="hc-col-filters"')
+        $page->assertSeeHtml('data-sources')->assertSeeHtml('class="hc-l-tab"')->assertSeeHtml('data-open="filters"')
+            ->assertSeeHtml('data-open="download"')->assertSeeHtml('data-ask="search"')->assertSeeHtml('data-column="city"')->assertDontSeeHtml('hc-col-filters')
             ->assertSeeHtml('data-download="mix"')->assertDontSeeHtml('hc-ask-toggle')->assertDontSeeHtml('hc-counts-path');
         $this->assertSame($this->projects()->count(), $page->viewData('stageTotal'));
         $this->assertSame($page->viewData('stageTotal'), array_sum(array_column($page->viewData('stageTiles'), 'count')), 'the tabs add up to "all"');
@@ -89,8 +89,8 @@ class DataPageScenarioTest extends TestCase
     {
         $page = $this->page();
         $columns = $page->viewData('columnFilters');
-        $this->assertSame('select', $columns['city']['kind']);
-        $this->assertSame('select', $columns['stage']['kind']);
+        $this->assertSame('multi', $columns['city']['kind']);
+        $this->assertSame('multi', $columns['stage']['kind']);
         $this->assertSame('date', $columns['request_date']['kind']);
         $this->assertSame('range', $columns['requested_amount']['kind']);
         $this->assertSame('text', $columns['beneficiary']['kind']);
@@ -98,9 +98,9 @@ class DataPageScenarioTest extends TestCase
         $dam = $this->city('DAM');
         $page->call('setColumnFilter', 'city', (string) $dam);
         $this->assertSame($this->projects()->where('p.city_id', $dam)->count(), $page->viewData('rowsPage')->total());
-        $this->assertSame((string) $dam, $page->viewData('columnFilters')['city']['value']);
+        $this->assertSame([(string) $dam], $page->viewData('columnFilters')['city']['selected']);
         $page->call('toggleFilterValue', 'city', (string) $this->city('ALP'));
-        $this->assertSame('__multi', $page->viewData('columnFilters')['city']['value']);
+        $this->assertEqualsCanonicalizing([(string) $dam, (string) $this->city('ALP')], $page->viewData('columnFilters')['city']['selected']);
         $page->call('setColumnFilter', 'city', '');
         $this->assertSame($this->projects()->count(), $page->viewData('rowsPage')->total());
 
@@ -117,7 +117,7 @@ class DataPageScenarioTest extends TestCase
         $this->assertArrayNotHasKey('beneficiary', $page->get('filters'));
         $this->assertSame(['zz-nobody'], $page->get('textFilters.beneficiary.values'));
         // Nothing matches, and the filters under the headers are still there to change it.
-        $page->assertSeeHtml('class="hc-col-filters"')->assertSee(__('hc.no_results'));
+        $page->assertSeeHtml('data-column="beneficiary"')->assertSee(__('lists.none'));
         $page->call('setColumnFilter', 'beneficiary', '');
 
         $page->call('setColumnFilter', 'request_date', 'this_year');
@@ -134,9 +134,9 @@ class DataPageScenarioTest extends TestCase
     public function test_the_search_box_takes_a_question_and_keeps_plain_words_as_a_search(): void
     {
         $page = $this->page()->set('search', 'المشاريع الممولة في حلب')->call('askSearch')->assertSet('search', '')->assertSet('askNote', '');
-        $financed = (int) DB::table('project_states')->where('name_en', 'Financed')->value('id');
+        $funded = DB::table('project_states')->whereIn('name_en', ['Financed', 'Finished', 'Canceled', 'Closed'])->pluck('id');
         $expected = $this->projects()->join('project_state_history as h', fn ($j) => $j->on('h.project_id', '=', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at'))
-            ->where('h.project_state_id', $financed)->where('p.city_id', $this->city('ALP'))->count();
+            ->whereIn('h.project_state_id', $funded)->where('p.city_id', $this->city('ALP'))->count();
         $this->assertSame($expected, $page->viewData('rowsPage')->total());
         $this->assertNotSame([], $page->get('filters'));
 
@@ -175,7 +175,7 @@ class DataPageScenarioTest extends TestCase
     {
         foreach (['ar', 'en'] as $locale) {
             $this->get(route('explore.index', ['locale' => $locale]))->assertOk()
-                ->assertSee(__('data.filters_title', [], $locale))->assertSee(__('data.download_mix', [], $locale))->assertSee(__('data.stage_all', [], $locale));
+                ->assertSee(__('lists.add_condition_label', [], $locale))->assertSee(__('data.download_mix', [], $locale))->assertSee(__('data.stage_all', [], $locale));
         }
         $this->as('role.guest');
         $this->page()->assertDontSeeHtml('data-open="download"')->assertDontSeeHtml('hc-downbar')->assertSeeHtml('data-open="filters"');

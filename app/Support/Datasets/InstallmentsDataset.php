@@ -11,6 +11,7 @@ use App\Services\Finance\FinanceService;
 use App\Services\ProjectNumberAllocator;
 use App\Support\ArabicSearch;
 use App\Support\CityContext;
+use App\Support\MoneyAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -28,10 +29,10 @@ final class InstallmentsDataset extends Dataset
         return 'installments';
     }
 
-    /** The cities of the payment schedule: applications and finance read access (as PaymentScheduleService). */
+    /** The cities of the payment schedule: applications and finance read access, and managing finance (MoneyAccess; as PaymentScheduleService). */
     public function viewCapabilities(): array
     {
-        return ['applications.view', 'finance.view'];
+        return ['applications.view', 'finance.view', MoneyAccess::CAPABILITY];
     }
 
     public function projectColumn(): ?string

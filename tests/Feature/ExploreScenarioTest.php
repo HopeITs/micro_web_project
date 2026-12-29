@@ -153,7 +153,7 @@ class ExploreScenarioTest extends TestCase
         $this->assertSame($full, $page->viewData('rowsPage')->total());
         $summary = $this->follow($page->call('toSummary'))->assertSet('showChart', false)->assertSet('filters.stage.values', ['full']);
         $this->assertSame($full, (int) $summary->viewData('slices')[0]['grand']['m1']['value']);
-        $summary->call('setMode', 'chart')->assertSet('filters.stage.values', ['full'])->assertSeeHtml('<canvas');
+        $summary->call('setMode', 'chart')->assertSet('filters.stage.values', ['full'])->assertSeeHtml('hc-sb-bar'); // X17.2.5: the bars lie in the table's rows
         $back = $this->follow($summary->call('setMode', 'records'))->assertSet('show', 'list');
         $this->assertSame($full, $back->viewData('rowsPage')->total());
         $this->assertSame($full, (int) $back->viewData('kpis')['count']);

@@ -18,9 +18,20 @@ final class ExplorePresets
     public const VIEWS = ['list', 'pivot', 'chart'];
 
     /**
+     * The ready questions of a source, without those that read a paid, left or overdue field the signed-in account may not see (MoneyAccess).
+     *
      * @return list<array{key: string, view: string, rows: string, rowGrain: string, columns: string, columnGrain: string, measure: string, measureField: string, chart: string, filters: list<array{field: string, op: string, values: list<string>}>}>
      */
     public static function for(string $dataset): array
+    {
+        $hidden = DatasetRegistry::find($dataset)?->hiddenKeys() ?? [];
+
+        return array_values(array_filter(self::all($dataset),
+            fn (array $q) => array_intersect([$q['rows'], $q['columns'], $q['measureField'], ...array_column($q['filters'], 'field')], $hidden) === []));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function all(string $dataset): array
     {
         $q = fn (string $key, string $view, string $rows = '', string $columns = '', string $chart = 'bar', string $measure = 'count', string $measureField = '', array $filters = [], string $rowGrain = '', string $columnGrain = '') => [
             'key' => $key, 'view' => $view, 'rows' => $rows, 'rowGrain' => $rowGrain, 'columns' => $columns, 'columnGrain' => $columnGrain,

@@ -146,6 +146,7 @@ return [
     'edit_cancel' => 'Cancel',
     'edit_conditions_kept' => ':count condition(s) of this data are kept as they are.',
     'edit_conditions_dropped' => 'The conditions of the previous source do not apply to this one and were removed.',
+    'edit_money' => 'This item reads what was paid, left or late, which only those who manage finance may see. It can be moved or removed, not edited.',
     'edit_not_allowed' => 'This source or field is not one you may use in a report.',
     'edit_same_field' => 'The rows and the columns need two different fields.',
     'edit_rows_needed' => 'Choose a field for the rows.',

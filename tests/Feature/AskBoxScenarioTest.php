@@ -14,7 +14,9 @@ use App\Services\AccountProvisioner;
 use App\Services\Ask\AskExamples;
 use App\Services\Ask\AskLinks;
 use App\Services\Ask\AskService;
+use App\Services\Reports\StatisticsService;
 use App\Support\CityContext;
+use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ProjectsDataset;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -96,15 +98,15 @@ class AskBoxScenarioTest extends TestCase
         $this->assertSame('projects', $payload['dataset']);
 
         $asked = Livewire::test(ExplorePage::class)->dispatch('ask-applied', ...$payload);
-        $manual = Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'state', $this->state('Financed'))->call('toggleCity', $this->city('ALP'));
+        $manual = Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'funded', 'funded')->call('toggleCity', $this->city('ALP'));
 
-        $asked->assertSet('filters', ['state' => ['op' => 'in', 'values' => [$this->state('Financed')]], 'city' => ['op' => 'in', 'values' => [(string) $this->city('ALP')]]]);
+        $asked->assertSet('filters', ['funded' => ['op' => 'in', 'values' => ['funded']], 'city' => ['op' => 'in', 'values' => [(string) $this->city('ALP')]]]);
         $this->assertGreaterThan(0, $manual->viewData('rowsPage')->total());
         $this->assertSame($manual->viewData('rowsPage')->total(), $asked->viewData('rowsPage')->total());
         $this->assertSame($this->ids($manual, 'rowsPage'), $this->ids($asked, 'rowsPage'));
         $this->assertSame(
             DB::table('projects as p')->join('project_state_history as h', fn ($j) => $j->on('h.project_id', '=', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at'))
-                ->whereNull('p.deleted_at')->where('p.city_id', $this->city('ALP'))->where('h.project_state_id', $this->state('Financed'))->count(),
+                ->whereNull('p.deleted_at')->where('p.city_id', $this->city('ALP'))->whereIn('h.project_state_id', array_map($this->state(...), StatisticsService::FUNDED))->count(),
             $asked->viewData('rowsPage')->total(),
         );
     }
@@ -113,7 +115,7 @@ class AskBoxScenarioTest extends TestCase
     {
         $this->role('role.administrator');
         Livewire::test(AskBox::class, ['dataset' => 'projects'])->set('question', 'المشاريع الممولة في حلب zzzxq')->call('ask')
-            ->assertSee(__('hc.state'))->assertSee(__('hc.city'))->assertSee(__('ask.not_understood'))->assertSee('zzzxq')
+            ->assertSee(DatasetRegistry::find('projects')->field('funded')->label())->assertSee(__('hc.city'))->assertSee(__('ask.not_understood'))->assertSee('zzzxq')
             ->call('removeChip', 'city')->assertDispatched('ask-applied')->assertDontSee(__('hc.city').':');
     }
 
@@ -122,14 +124,14 @@ class AskBoxScenarioTest extends TestCase
         $this->damascusClerk();
         $payload = $this->ask('projects', 'المشاريع الممولة في دمشق');
         $asked = Livewire::test(ExplorePage::class)->dispatch('ask-applied', ...$payload);
-        $manual = Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'state', $this->state('Financed'));
+        $manual = Livewire::test(ExplorePage::class)->call('toggleFilterValue', 'funded', 'funded');
         $this->assertSame($this->ids($manual, 'rowsPage'), $this->ids($asked, 'rowsPage'));
         $this->assertGreaterThan(0, $asked->viewData('rowsPage')->total());
 
         // Asking for Aleppo, which this account may not read, is ignored: no city filter, the word is reported, and no Aleppo row can show.
         $box = Livewire::test(AskBox::class, ['dataset' => 'projects'])->set('question', 'المشاريع الممولة في حلب')->call('ask');
         $box->assertSee(__('ask.not_understood'))->assertSee('حلب');
-        $this->assertSame([['field' => 'state', 'op' => 'in', 'values' => [$this->state('Financed')]]], $box->get('spec')['filters']);
+        $this->assertSame([['field' => 'funded', 'op' => 'in', 'values' => ['funded']]], $box->get('spec')['filters']);
         $this->assertSame($this->ids($manual, 'rowsPage'), $this->ids(Livewire::test(ExplorePage::class)->dispatch('ask-applied', dataset: 'projects', spec: $box->get('spec')), 'rowsPage'));
 
         // A forged event that names Aleppo cannot widen the list either: the list checks the spec again.
@@ -212,7 +214,7 @@ class AskBoxScenarioTest extends TestCase
         $this->role('role.administrator');
         $report = $this->ask('projects', 'عدد المشاريع الممولة حسب المدينة', 'report');
         $this->assertSame(['rows' => 'city', 'columns' => null, 'measure' => 'count'], $report['report']);
-        $this->assertSame('state', $report['spec']['filters'][0]['field']);
+        $this->assertSame('funded', $report['spec']['filters'][0]['field']);
         $this->assertArrayNotHasKey('report', $this->ask('projects', 'عدد المشاريع الممولة حسب المدينة'));
     }
 
@@ -236,7 +238,7 @@ class AskBoxScenarioTest extends TestCase
         $palette->call('openAsk');
         $url = $palette->effects['redirect'];
         $this->assertStringContainsString('projects', $url);
-        $this->assertStringContainsString(rawurlencode('f[state][values][0]') === '' ? 'f' : 'f%5Bstate%5D', $url);
+        $this->assertStringContainsString(rawurlencode('f[funded][values][0]') === '' ? 'f' : 'f%5Bfunded%5D', $url);
         $this->assertStringNotContainsString(rawurlencode('الممولة'), $url);
         $this->assertStringNotContainsString('الممولة', urldecode($url));
         $this->assertSame(1, AiQuery::count());
@@ -276,7 +278,7 @@ class AskBoxScenarioTest extends TestCase
         app()->setLocale('en');
         $this->role('role.administrator');
         $payload = $this->ask('projects', 'financed projects in Aleppo');
-        $this->assertSame('state', $payload['spec']['filters'][0]['field']);
-        Livewire::test(AskBox::class, ['dataset' => 'projects'])->assertSee(__('ask.title'))->assertSee('financed projects in Aleppo');
+        $this->assertSame('funded', $payload['spec']['filters'][0]['field']);
+        Livewire::test(AskBox::class, ['dataset' => 'projects'])->assertSee(__('ask.title'))->assertSee('funded projects in Aleppo');
     }
 }

@@ -212,19 +212,24 @@ class PaymentColumnsScenarioTest extends TestCase
         $this->actingAs($this->account);
         $this->get($url)->assertNotFound();
 
-        // Legal reads the schedule but has no finance.export: no buttons, the action and the route are refused and the refusal audited.
-        $legal = WebAccount::where('username', 'role.legal')->firstOrFail();
-        $this->actingAs($legal);
-        app(CityContext::class)->restrictTo(app(PaymentScheduleService::class)->cities($legal)->pluck('id'));
+        // Reading finance alone no longer opens the schedule (X17: paid and late need finance.manage).
+        $this->actingAs(WebAccount::where('username', 'role.legal')->firstOrFail());
+        $this->get('/ar/payments')->assertForbidden();
+
+        // Who manages finance but has no finance.export: no buttons, the action and the route are refused and the refusal audited.
+        $noExport = WebAccount::where('username', 'role.financial')->firstOrFail();
+        DB::table('account_city_capabilities')->where('account_id', $noExport->id)->where('capability', 'finance.export')->update(['revoked_at' => now()]);
+        $this->actingAs($noExport);
+        app(CityContext::class)->restrictTo(app(PaymentScheduleService::class)->cities($noExport)->pluck('id'));
         $denied = Livewire::test(PaymentSchedule::class)->assertDontSeeHtml('exportTable(');
         $this->assertFalse($denied->viewData('columnPicker')['can_export']);
         $denied->call('exportTable', 'csv')->assertForbidden();
         $token = str_repeat('b', 40);
-        Cache::put('dataset-export:'.$token, ['account' => $legal->id, 'component' => PaymentSchedule::class, 'format' => 'csv',
+        Cache::put('dataset-export:'.$token, ['account' => $noExport->id, 'component' => PaymentSchedule::class, 'format' => 'csv',
             'state' => [], 'columns' => ['number'], 'sort' => []], now()->addMinute());
         $this->get(route('payments.export', ['locale' => 'ar', 'token' => $token]))->assertForbidden();
-        $this->assertDatabaseHas('account_audit_events', ['actor_account_id' => $legal->id, 'event_type' => 'access.denied', 'outcome' => 'denied']);
-        $this->assertSame(0, DB::table('account_audit_events')->where('actor_account_id', $legal->id)->where('event_type', 'installments.exported')->count());
+        $this->assertDatabaseHas('account_audit_events', ['actor_account_id' => $noExport->id, 'event_type' => 'access.denied', 'outcome' => 'denied']);
+        $this->assertSame(0, DB::table('account_audit_events')->where('actor_account_id', $noExport->id)->where('event_type', 'installments.exported')->count());
     }
 
     /** X7 T8c: the views are tabs with counts on the shared list bar; a tab click filters live; old group/currency/view addresses are mapped. */

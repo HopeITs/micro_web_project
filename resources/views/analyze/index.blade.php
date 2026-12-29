@@ -1,5 +1,5 @@
 <x-layouts.hc :title="__('data.reports_title')">
-    {{-- W4 «البحث الذكي», modes «جدول» and «رسم» (the records are /explore, the same head): every source the account reads. --}}
-    <x-hc.data-hub/>
+    {{-- X17: the tabs of Reports in one line; the heading is the statistics' own (the sentence of its conditions), as on the list. --}}
+    <x-hc.data-hub :head="false"/>
     <livewire:pivot-workbench />
 </x-layouts.hc>

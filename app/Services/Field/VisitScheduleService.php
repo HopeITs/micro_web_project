@@ -11,6 +11,7 @@ use App\Services\Finance\Fields;
 use App\Services\ProjectNumberAllocator;
 use App\Services\Staff\NoticeService;
 use App\Support\ContactAccess;
+use App\Support\MoneyAccess;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Carbon\CarbonImmutable;
@@ -233,13 +234,14 @@ final class VisitScheduleService
             'home_area' => DB::table('project_applicants as sa')->join('people as sp', 'sp.id', '=', 'sa.person_id')->leftJoin('streets as ss', 'ss.id', '=', 'sp.street_id')
                 ->whereColumn('sa.project_id', 'n.project_id')->whereNull('sa.deleted_at')->orderByRaw("CASE WHEN sa.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('sa.id')->select('ss.name_ar')->limit(1),
             'next_due' => DB::table('loan_installments as si')->join('loans as sl', 'sl.id', '=', 'si.loan_id')->whereColumn('sl.project_id', 'n.project_id')
-                ->whereNull('sl.deleted_at')->whereNull('si.deleted_at')->whereNull('si.adjustment')->where('si.is_paid', false)->selectRaw('MIN(si.due_on)'),
+                ->whereNull('sl.deleted_at')->whereNull('si.deleted_at')->whereNull('si.adjustment')->where('si.is_paid', false)
+                ->whereIn('si.city_id', MoneyAccess::cities())->selectRaw('MIN(si.due_on)'),
         ], $filters['sort'] ?? null, $filters['dir'] ?? null);
 
         return $query->orderBy('n.notice_date')->orderBy('n.id');
     }
 
-    /** Adds the beneficiary's home area and mobile, the next unpaid instalment and the visit status to a page of rows. */
+    /** Adds the beneficiary's home area and mobile, the next unpaid instalment (only where the account manages finance: MoneyAccess) and the visit status to a page of rows. */
     private function decorate(Collection $rows): Collection
     {
         $projects = $rows->pluck('project_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
@@ -247,7 +249,7 @@ final class VisitScheduleService
             ->whereIn('a.project_id', $projects ?: [0])->whereNull('a.deleted_at')->orderByRaw("CASE WHEN a.role = 'مستفيد' THEN 0 ELSE 1 END")->orderBy('a.id')
             ->get(['a.project_id', 'a.person_id', DB::raw(ContactAccess::sql('pe.mobile', 'pe.city_id').' as mobile'), 's.name_ar as home_area', 'pe.first_name', 'pe.last_name', 'pe.father_name'])->groupBy('project_id');
         $next = DB::table('loan_installments as i')->join('loans as l', 'l.id', '=', 'i.loan_id')->whereIn('l.project_id', $projects ?: [0])->whereNull('l.deleted_at')->whereNull('i.deleted_at')->whereNull('i.adjustment')
-            ->where('i.is_paid', false)->groupBy('l.project_id')->select(['l.project_id', DB::raw('MIN(i.due_on) as due')])->pluck('due', 'project_id');
+            ->where('i.is_paid', false)->whereIn('i.city_id', MoneyAccess::cities())->groupBy('l.project_id')->select(['l.project_id', DB::raw('MIN(i.due_on) as due')])->pluck('due', 'project_id');
         $status = $this->status($rows, $people);
 
         return $rows->map(function ($row) use ($people, $next, $status) {
@@ -308,12 +310,14 @@ final class VisitScheduleService
         $this->audit->record($account->id, 'reports.exported', 'succeeded');
         $en = app()->getLocale() === 'en';
 
-        return [array_map(fn ($k) => __('visits.schedule.columns.'.$k), ['number', 'project', 'beneficiary', 'state', 'donor', 'type', 'visit', 'date', 'home_area', 'project_area', 'mobile', 'next_due', 'status', 'note']),
-            (function () use ($query, $en) {
+        $money = MoneyAccess::any($account);
+
+        return [array_map(fn ($k) => __('visits.schedule.columns.'.$k), ['number', 'project', 'beneficiary', 'state', 'donor', 'type', 'visit', 'date', 'home_area', 'project_area', 'mobile', ...($money ? ['next_due'] : []), 'status', 'note']),
+            (function () use ($query, $en, $money) {
                 foreach ($query->lazy(500)->chunk(500) as $chunk) {
                     foreach ($this->decorate(collect($chunk->all())) as $r) {
                         yield [$r->display_number, $r->project_name, $r->title, $en && $r->state_en ? $r->state_en : $r->state_ar, $en && $r->donor_en ? $r->donor_en : $r->donor_ar,
-                            $en && $r->type_en ? $r->type_en : $r->type_ar, $r->body, $r->notice_date, $r->home_area, $r->project_area, $r->mobile, $r->next_due,
+                            $en && $r->type_en ? $r->type_en : $r->type_ar, $r->body, $r->notice_date, $r->home_area, $r->project_area, $r->mobile, ...($money ? [$r->next_due] : []),
                             match ($r->status) {
                                 'done' => __('visits.schedule.done'), 'na' => '—', default => __('visits.schedule.not_yet')
                             }, $r->note];

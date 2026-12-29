@@ -133,7 +133,13 @@ final class QuerySpec
         if (! in_array($op, $field->ops(), true)) {
             return ["operator [{$op}] does not apply to {$field->type} field [{$field->key}]"];
         }
-        $values = $filter['values'] ?? [];
+
+        return self::valueErrors($field, $op, $filter['values'] ?? []);
+    }
+
+    /** @return list<string> the problems of an operator's values for a field (also the values of a relation, see Conditions) */
+    public static function valueErrors(Field $field, string $op, mixed $values): array
+    {
         if (! is_array($values) || ! array_is_list($values)) {
             return ['values must be a list'];
         }
@@ -255,6 +261,10 @@ final class QuerySpec
         $column = $field->expression();
         $isText = $field->type === 'text';
         $values = array_map(fn ($v) => in_array($field->type, ['number', 'money'], true) && $v !== null && $v !== '' ? $v + 0 : $v, $values);
+        if ($field->type === 'lookup') {
+            // Ids are numbers: SQLite does not match '1' to the 1 of an expression (MySQL and MariaDB do).
+            $values = array_map(fn ($v) => is_string($v) && ctype_digit($v) ? (int) $v : $v, $values);
+        }
 
         match ($op) {
             'in' => $query->whereIn($column, $values),

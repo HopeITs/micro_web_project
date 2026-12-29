@@ -74,7 +74,7 @@ class ReportSummaryHandoffTest extends TestCase
             $this->assertStringNotContainsString('exportReport(', $html);
 
             $this->get(route('analyze', ['locale' => $locale]))->assertOk()->assertSeeLivewire(PivotWorkbench::class)
-                ->assertSee(__('data.add_to_report'))->assertSee('data-add-report', false)->assertSee('data-export="pivot"', false);
+                ->assertSee(__('lists.add_to_report'))->assertSee('data-add-report', false)->assertSee('data-export="pivot"', false);
         }
     }
 
@@ -93,7 +93,7 @@ class ReportSummaryHandoffTest extends TestCase
             $pivot = $this->follow($page->call('setMode', 'table'));
             $pivot->assertSet('source', 'projects')->assertSet('showChart', false)->assertSet('cities', [$alp])
                 ->assertSet('filters', array_diff_key($page->get('filters'), ['city' => 1]))->assertSet('textFilters', $page->get('textFilters'));
-            $this->assertSame($rows, $pivot->viewData('head')['total'], $locale);
+            $this->assertSame($rows, $pivot->viewData('total'), $locale);
             $this->assertSame((float) $rows, $this->grand($pivot), $locale);
 
             // «سجلات» goes back with the same state, and the same rows.

@@ -25,7 +25,7 @@ class PageQueryBudgetTest extends TestCase
             'home' => ['', 61], // +2 with the requests menu item and the analysis cards
             'data: projects' => ['explore?ds=projects', 38],
             'project' => ['projects/1', 88],
-            'people' => ['people', 25],
+            'people' => ['explore?s=people&ds=people', 25],
             'person' => ['people/1', 108],
             'families' => ['families', 30],
             'notifications' => ['notifications', 60],

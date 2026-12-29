@@ -1,0 +1,195 @@
+/* X17.5 the project file (projects.show; picture approved by the owner, 29 Dec 2026). Everything under .hc-pf, so the shared panels
+ * (attachments, papers, story, state) look calm here and stay as they are elsewhere. Red is for the main button and for what is late. */
+.hc-pf, .hc-pf-stack, .hc-pf-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+.hc-pf > *, .hc-pf-stack > * { min-width: 0; }
+.hc-pf > .hc-back { justify-self: start; margin-block-end: -12px; }
+.hc-pf .hc-btn { font-size: max(.92rem, 14.4px); }
+.hc-pf .hc-btn-sm, .hc-pf > .hc-back .hc-btn { font-size: 14.4px; }
+.hc-pf-stack { align-content: start; }
+.hc-pf p { margin: 0; }
+.hc-pf ul:where([class^="hc-pf"], .hc-pf-attention ul), .hc-pf ol:where([class^="hc-pf"]) { list-style: none; margin: 0; padding: 0; }
+.hc-pf :where([id]) { scroll-margin-block-start: calc(var(--header-h) + 14px); }
+.hc-pf .hc-card { border-color: var(--line); box-shadow: none; }
+.hc-pf-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+.hc-pf-link:hover { color: var(--ink-2); }
+.hc-pf :is(.hc-pf-link, .hc-pf-step, .hc-pf-phases button, .hc-pf-modules a, .hc-pf-tabs button, h1 a, .hc-pf-facts a):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--radius-xs); box-shadow: none; }
+.hc-pf-late { color: var(--danger); }
+.hc-pf-late svg { flex: none; }
+
+/* header */
+.hc-pf-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.hc-pf-identity { display: grid; flex: 1 1 min(100%, 440px); gap: 4px; min-width: 0; }
+.hc-pf-titleline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.hc-pf-titleline h1 { min-width: 0; overflow-wrap: anywhere; }
+.hc-pf h1 a { color: inherit; text-decoration: none; }
+.hc-pf h1 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.hc-pf-status { padding: 3px 12px; font-size: max(.92rem, 14.4px); }
+.hc-pf-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; color: var(--ink-2); }
+.hc-pf-facts li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; min-width: 0; overflow-wrap: anywhere; }
+.hc-pf-facts:not(.hc-pf-contact) li + li::before { content: "·"; margin-inline-end: 4px; color: var(--muted); }
+.hc-pf-facts .hc-pnum { color: inherit; font-weight: inherit; }
+.hc-pf-contact { gap: 0 22px; }
+.hc-pf-contact svg { flex: none; color: var(--muted); }
+.hc-pf-contact a { color: var(--ink); text-underline-offset: 4px; }
+.hc-pf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* the next step and the three phases */
+.hc-pf-next { padding: 22px 26px 14px; }
+.hc-pf-next-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; padding-block-end: 18px; }
+.hc-pf-next-main > div { flex: 1 1 min(100%, 320px); display: grid; gap: 4px; min-width: 0; color: var(--ink-2); }
+.hc-pf-next-label { color: var(--muted); font-size: max(.92rem, 14.4px); font-weight: 600; }
+.hc-pf-next h2 { color: var(--ink); font-size: 1.5rem; line-height: 1.45; overflow-wrap: anywhere; }
+.hc-pf .hc-pf-next-main > .hc-btn { min-height: 48px; padding-inline: 22px; font-size: 1rem; }
+.hc-pf-next-ended { padding-block: 2px 18px; font-size: 1.12rem; font-weight: 600; }
+.hc-pf-phases { display: flex; flex-wrap: wrap; gap: 2px 26px; padding-block-start: 10px; border-block-start: 1px solid var(--line); }
+.hc-pf-phases button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-align: start; cursor: pointer; }
+.hc-pf-phases button:hover > span:nth-child(2) { text-decoration: underline; text-underline-offset: 5px; }
+.hc-pf-phases .is-done { color: var(--ok); }
+.hc-pf-phases .is-now { color: var(--ink); font-weight: 700; }
+
+/* "Is the step done?" right under it: the red stays with the next step while that one has its button. */
+.hc-pf > [data-step-confirm] .hc-card { margin: 0 !important; }
+.hc-pf > [data-step-confirm] :is(.hc-follow-meta, .hc-follow-mark) { font-size: 14.4px; }
+.hc-pf-next:has([data-next-do]) + [data-step-confirm] .hc-btn-primary { border-color: var(--line-strong); background: var(--surface); color: var(--ink); }
+
+/* Every sign has one size, as on the follow-up page: a tick, or a circle that is full at the next step, half full with an incomplete record. */
+.hc-pf-mark { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; color: var(--muted); }
+.hc-pf-mark i { display: grid; place-items: center; box-sizing: border-box; width: 14px; height: 14px; font-size: 1.05rem; font-style: normal; line-height: 1; print-color-adjust: exact; }
+.hc-pf-mark:is(.is-next, .is-open, .is-partial) i { border: 1.5px solid currentColor; border-radius: 50%; }
+.hc-pf-mark.is-next i { background: currentColor; }
+.hc-pf-mark.is-partial i { background: linear-gradient(currentColor 0 0) 0 / 50% 100% no-repeat; }
+.hc-pf-mark.is-done { color: var(--ok); }
+.hc-pf-mark:is(.is-next, .is-ask, .is-partial) { color: var(--ink); }
+.hc-pf-mark.is-ask i { font-weight: 700; }
+
+/* tabs: the look of .hc-viewtabs */
+.hc-pf-tabs { display: flex; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; border-block-end: 1px solid var(--line-strong); scrollbar-width: thin; }
+.hc-pf-tabs button { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 46px; padding: 8px 13px; border: 0; border-block-end: 3px solid transparent; background: none; color: var(--ink-2); font: inherit; font-size: 1rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.hc-pf-tabs button:hover { border-block-end-color: var(--line-strong); color: var(--ink); }
+.hc-pf-tabs button[aria-selected="true"] { border-block-end-color: var(--ink); color: var(--ink); font-weight: 700; }
+.hc-pf .hc-pf-tabs button:focus-visible { outline-offset: -2px; }
+
+/* the overview: the work beside the facts */
+.hc-pf-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+/* No loan, steps or needs for this account: the facts take the whole width, two cards beside each other. */
+.hc-pf-cols:is(.is-single, :not(:has(> .hc-pf-stack:first-child section))) { grid-template-columns: minmax(0, 1fr); }
+.hc-pf-cols:not(.is-single):not(:has(> .hc-pf-stack:first-child section)) > .hc-pf-stack:first-child { display: none; }
+.hc-pf-cols:is(.is-single, :not(:has(> .hc-pf-stack:first-child section))) > .hc-pf-stack { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.hc-pf-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px 26px; }
+.hc-pf-card h2 { font-size: 1.2rem; }
+.hc-pf-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.hc-pf-card .hc-btn-sm { min-height: 38px; font-size: max(.92rem, 14.4px); }
+
+.hc-pf-amounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px; margin: 0; }
+.hc-pf-amounts div { min-width: 0; }
+.hc-pf-amounts dt { color: var(--ink-2); font-size: max(.95rem, 14.4px); }
+.hc-pf-amounts dd { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1.12rem; font-weight: 700; overflow-wrap: anywhere; }
+.hc-pf-amounts .hc-pf-of { color: var(--ink-2); font-size: max(.9rem, 14.4px); font-weight: 400; }
+.hc-pf-amounts .hc-pf-late dt { color: inherit; }
+.hc-pf-loan .hc-progress { height: 6px; }
+.hc-pf-loan .hc-progress span { background: var(--ok); }
+.hc-pf-loan-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.hc-pf-loan-foot > .hc-pf-late { font-weight: 600; }
+.hc-pf-loan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-inline-start: auto; }
+
+.hc-pf-responsible { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.hc-pf-responsible form { display: flex; flex: 0 1 340px; gap: 8px; min-width: min(100%, 250px); }
+.hc-pf-responsible .hc-select { flex: 1 1 auto; min-width: 0; min-height: 38px; }
+.hc-pf-responsible .hc-btn { flex: none; }
+.hc-pf-responsible .hc-error { flex-basis: 100%; }
+.hc-pf-phase h3 { margin-block-end: 2px; color: var(--ink-2); font-size: 1rem; }
+.hc-pf-steps li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-block: 6px; border-block-end: 1px solid var(--line); }
+.hc-pf-steps li > div { flex: 1 1 auto; min-width: 0; }
+.hc-pf-step { display: inline; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; text-decoration: none; overflow-wrap: anywhere; }
+:is(a, button).hc-pf-step { cursor: pointer; }
+:is(a, button).hc-pf-step:hover { text-decoration: underline; text-underline-offset: 5px; }
+.hc-pf-steps small { display: block; color: var(--muted); font-size: max(.92rem, 14.4px); }
+.hc-pf-role { flex: 0 1 auto; color: var(--ink-2); font-size: max(.95rem, 14.4px); text-align: end; }
+.hc-pf-steps .is-now :is(.hc-pf-step, .hc-pf-role) { color: var(--ink); font-weight: 700; }
+.hc-pf-steps .is-off .hc-pf-step { color: var(--ink-2); }
+.hc-pf-toggle { justify-self: start; }
+.hc-pf-activities li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 48px; padding-block: 6px; border-block-end: 1px solid var(--line); }
+.hc-pf-activities li:last-child { border-block-end: 0; }
+.hc-pf-activities a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 14px; color: var(--ink); text-decoration: none; }
+.hc-pf-activities a:hover strong { text-decoration: underline; text-underline-offset: 5px; }
+.hc-pf-activities .muted { margin-inline-start: auto; }
+
+/* the side */
+.hc-pf-attention h2 { display: flex; align-items: center; gap: 8px; }
+.hc-pf-attention h2 svg { flex: none; color: var(--warn); }
+.hc-pf-attention li { padding-block: 6px; border-block-end: 1px solid var(--line); }
+.hc-pf-attention li:last-child { border-block-end: 0; padding-block-end: 0; }
+.hc-pf-info { display: grid; margin: 0; }
+.hc-pf-info div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 10px; border-block-end: 1px solid var(--line); }
+.hc-pf-info div:last-child, .hc-pf-modules li:last-child { border-block-end: 0; }
+.hc-pf-info dt { flex: none; max-width: 50%; color: var(--ink-2); }
+.hc-pf-info dd { min-width: 0; margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+.hc-pf-modules li { border-block-end: 1px solid var(--line); }
+.hc-pf-modules a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; padding-block: 10px; color: var(--ink); text-decoration: none; }
+.hc-pf-modules a > span { display: inline-flex; align-items: center; gap: 6px; }
+.hc-pf-modules a:hover > span { text-decoration: underline; text-underline-offset: 5px; }
+.hc-pf-modules small { color: var(--ink-2); font-size: max(.92rem, 14.4px); }
+
+/* the shared panels, on this page only */
+.hc-pf .hc-pj-stagebar .hc-stages { border-color: var(--line); border-radius: var(--radius); }
+.hc-pf .hc-pj-stagebar :is(.hc-stage-label, .hc-stage-date), .hc-pf .hc-pj-stagebar .hc-stage.is-here .hc-stage-label { font-size: max(.9rem, 14.4px); }
+/* where the project stands now is ink, not red */
+.hc-pf .hc-stage.is-now .hc-stage-dot { border-color: var(--ink); box-shadow: 0 0 0 4px var(--line); }
+.hc-pf .hc-stage.is-now .hc-stage-dot::after { background: var(--ink); }
+.hc-pf .hc-timeline li.current::after { background: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.hc-pf .hc-pj-more > summary { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+.hc-pf .hc-pj-needs { gap: 10px; padding: 22px 26px; border: 1px solid var(--line); border-radius: var(--radius); }
+.hc-pf .hc-pj-needs h2 { font-size: 1.2rem; }
+.hc-pf .hc-pj-needs ul { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.hc-pf .hc-pj-needs li { align-items: center; min-height: 44px; font-size: 1rem; }
+.hc-pf .hc-pj-needs-mark { margin: 0; }
+.hc-pf .hc-pj-needs-fact { color: var(--ink-2); font-size: max(.92rem, 14.4px); }
+.hc-pf .hc-pj-needs .hc-link { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+.hc-pf .hc-pj-papers { padding: 22px 26px; }
+.hc-pf .hc-pj-papers h2 { font-size: 1.2rem; }
+.hc-pf .hc-pj-papers :is(h3, small) { color: var(--ink-2); font-size: max(.92rem, 14.4px); }
+.hc-pf .hc-pj-paper svg { color: var(--ink-2); }
+.hc-pf .hc-pf-panel :is(.hc-label, .hc-hint, .hc-badge, .hc-chip) { font-size: max(.9rem, 14.4px); }
+/* a form of a tab has a quiet button; a drawer keeps the red one, for it stands alone */
+.hc-pf .hc-pf-panel .hc-btn-primary:not(.hc-drawer *) { border-color: var(--line-strong); background: var(--surface); color: var(--ink); }
+.hc-pf .hc-pf-panel .hc-btn-primary:not(.hc-drawer *):hover { background: var(--surface-2); }
+.hc-pf #lifecycle .hc-section + .hc-section { margin-block-start: 10px; }
+.hc-pf .hc-label .req { color: var(--danger); font-size: inherit; }
+
+@media (max-width: 1023px) {
+    .hc-pf-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .hc-pf, .hc-pf-stack, .hc-pf-panels, .hc-pf-cols { gap: 14px; }
+    .hc-pf-card, .hc-pf-next, .hc-pf .hc-pj-needs, .hc-pf .hc-pj-papers { padding: 16px; }
+    .hc-pf-next { padding-block-end: 8px; }
+    .hc-pf-next-main > .hc-btn { flex: 1 1 100%; }
+    .hc-pf-phases { flex-direction: column; }
+    .hc-pf-actions { width: 100%; }
+    .hc-pf-actions > * { flex: 1 1 auto; }
+    .hc-pf-actions .hc-btn { padding-inline: 10px; }
+    .hc-pf-actions div .hc-btn { width: 100%; }
+    .hc-pf-amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .hc-pf-amounts dd { font-size: 1.02rem; }
+    .hc-pf-role { max-width: 42%; }
+}
+@media (pointer: coarse), (max-width: 600px) {
+    .hc-pf :is(.hc-pf-link, .hc-pf-phases button, .hc-pf-modules a, .hc-btn, .hc-pf-responsible .hc-select, .hc-pj-more > summary) { min-height: 44px; }
+    .hc-pf .hc-pj-copy button { width: 44px; height: 44px; margin-block: -6px; }
+    .hc-pf h1 a, .hc-pf-facts a, :is(a, button).hc-pf-step, .hc-pf-activities a, .hc-pf .hc-pj-needs li .hc-link { display: inline-flex; align-items: center; min-height: 44px; }
+    .hc-pf-facts li { min-height: 36px; }
+}
+
+@media print {
+    /* On paper: whose file, the next step, every step of the three phases, the loan and the details. */
+    /* Black on white also from the dark theme. */
+    .hc-pf { color-scheme: light; --surface: Canvas; --surface-2: Canvas; --ink: CanvasText; --ink-2: CanvasText; --muted: CanvasText; --ok: CanvasText; --warn: CanvasText; --danger: CanvasText; color: CanvasText; }
+    .hc-pf :is(.hc-back, .hc-pf-actions, .hc-pf-tabs, .hc-pf-toggle, .hc-pf-phase-title, .hc-pj-copy, .hc-btn, form, .hc-drawer-root, .hc-pf-loan-actions, .hc-pf-link, .hc-link),
+    .hc-pf > [data-step-confirm] { display: none !important; }
+    .hc-pf .hc-pf-panel:not(#pj-panel-overview) { display: none !important; }
+    .hc-pf #pj-panel-overview, .hc-pf .hc-pf-phase, .hc-pf .hc-pf-phase h3 { display: block !important; }
+    .hc-pf .hc-pf-all-title { display: inline !important; }
+    .hc-pf-cols { display: block; }
+    .hc-pf :is(.hc-pf-card, .hc-pj-needs) { margin-block-end: 12px; break-inside: auto; }
+    .hc-pf-steps li, .hc-pf-info div { min-height: 0; break-inside: avoid; }
+}

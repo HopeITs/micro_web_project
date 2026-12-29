@@ -65,13 +65,13 @@ class MiniPathTest extends TestCase
         $this->assertSame('', trim(Blade::render('<x-hc.mini-path state="Nope"/>')));
     }
 
-    public function test_the_data_page_projects_list_carries_the_dots_but_the_export_text_is_unchanged(): void
+    public function test_the_data_page_projects_list_names_the_state_with_its_icon_and_the_export_text_is_unchanged(): void
     {
         $this->seed(DatabaseSeeder::class);
         app()->setLocale('en');
         $this->actingAs(WebAccount::where('username', 'role.administrator')->firstOrFail());
         $html = $this->get('/en/explore')->assertOk()->getContent();
-        $this->assertStringContainsString('hc-mini-path', $html);
+        $this->assertMatchesRegularExpression('#<span class="hc-l-state [^"]*"\s+data-state="[A-Za-z ]+"\s*>.*?<svg data-icon=#s', $html);
         $field = (new ProjectsDataset)->field('state');
         $cell = $field->cell((object) ['col_state' => 'Waiting', 'row_state_en' => 'Waiting']);
         $this->assertSame('Waiting', $cell['export']);

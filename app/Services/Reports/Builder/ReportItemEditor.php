@@ -164,16 +164,17 @@ final class ReportItemEditor
      * The fields a condition may test: filterable, never sensitive or a contact number, never free text (it could hold a name) or the
      * city (the report's parameter).
      *
-     * @return array<string, array{label: string, type: string, ops: list<string>, options: array<string, string>}>
+     * @return array<string, array{label: string, type: string, ops: list<string>, options: array<string, string>, group: string}>
      */
-    public function conditionFields(Dataset $dataset): array
+    public function conditionFields(Dataset $dataset, bool $withOptions = true): array
     {
         $out = [];
         foreach ($dataset->filterable() as $key => $f) {
             if (! self::usable($f) || $key === 'city' || ! isset(self::TYPE_OPS[$f->type])) {
                 continue;
             }
-            $out[$key] = ['label' => $f->label(), 'type' => $f->type, 'ops' => self::TYPE_OPS[$f->type], 'options' => $f->hasOptions() ? $f->options() : []];
+            $out[$key] = ['label' => $f->label(), 'type' => $f->type, 'ops' => self::TYPE_OPS[$f->type], 'options' => $withOptions && $f->hasOptions() ? $f->options() : [],
+                'group' => $dataset->conditionGroup($key)];
         }
 
         return $out;
@@ -192,6 +193,20 @@ final class ReportItemEditor
         return $out;
     }
 
+    /**
+     * What a relation may be asked besides "has / has not": its record's value (type "options" or "number"; null: none) and whose it is.
+     *
+     * @return array{type: ?string, options: array<string, string>, required: bool, who: bool}
+     */
+    public function relationChoices(Dataset $dataset, string $key): array
+    {
+        $relation = $dataset->relations()[$key];
+        $value = $relation['value'];
+
+        return ['type' => $value === null ? null : ($value->hasOptions() ? 'options' : 'number'), 'options' => $value?->options() ?? [],
+            'required' => $relation['required'], 'who' => $relation['who']];
+    }
+
     // ---------------------------------------------------------------- conditions <-> draft
 
     /** A condition tree as the form edits it; an empty tree (no groups) when there is none. */
@@ -202,7 +217,10 @@ final class ReportItemEditor
             $items = [];
             foreach ((array) ($group['items'] ?? []) as $item) {
                 if (isset($item['relation'])) {
-                    $items[] = ['subject' => '@'.$item['relation'], 'op' => (string) $item['op'], 'values' => [], 'from' => '', 'to' => ''];
+                    // Two values may be two options or a range: both are kept, relationItem() reads the one the relation takes.
+                    $values = array_map(fn ($v) => (string) $v, array_values((array) ($item['values'] ?? [])));
+                    $items[] = ['subject' => '@'.$item['relation'], 'op' => (string) $item['op'], 'values' => $values, 'from' => $values[0] ?? '', 'to' => $values[1] ?? '',
+                        ...(($item['who'] ?? null) === 'family' ? ['who' => 'family'] : [])];
 
                     continue;
                 }
@@ -258,7 +276,11 @@ final class ReportItemEditor
                     if (! isset($relations[$relation]) || ! in_array($op, Conditions::RELATION_OPS, true)) {
                         $this->refuse(__('reports_page.edit_not_allowed'));
                     }
-                    $items[] = ['relation' => $relation, 'op' => $op];
+                    $one = Conditions::relationItem($dataset, $item);
+                    if (Conditions::errors($dataset, ['join' => 'and', 'groups' => [['join' => 'and', 'items' => [$one]]]]) !== []) {
+                        $this->refuse(__('reports_page.edit_condition_incomplete', $where));
+                    }
+                    $items[] = $one;
 
                     continue;
                 }
@@ -340,7 +362,7 @@ final class ReportItemEditor
             return [$filters, $tree];
         }
         // The flat filters were moved into the form when there was no tree; with a tree they stay beside it.
-        $kept = $original !== null ? $filters : [];
+        $kept = $original !== null ? $filters : array_values(array_filter($filters, self::pickedRows(...)));
 
         return [$kept, $this->tree($account, $dataset, (array) ($holder['where'] ?? []))];
     }
@@ -364,10 +386,16 @@ final class ReportItemEditor
         ];
     }
 
+    /** X17.2: rows picked in a list stay a filter of their own beside the form, which has no way to show them. */
+    private static function pickedRows(array $filter): bool
+    {
+        return ($filter['field'] ?? null) === Dataset::ROW;
+    }
+
     /** The conditions part of a draft (data or measure): the form, its starting point and what the item held. */
     private static function conditionsDraft(array $filters, ?array $where): array
     {
-        $tree = self::treeDraft($where ?? Conditions::fromFilters($filters));
+        $tree = self::treeDraft($where ?? Conditions::fromFilters(array_values(array_filter($filters, fn ($f) => ! self::pickedRows($f)))));
 
         return ['filters' => $filters, 'whereOriginal' => $where, 'where' => $tree, 'whereStart' => $tree, 'reset' => false];
     }
@@ -513,6 +541,9 @@ final class ReportItemEditor
         if ($dataset === null || ! in_array($draft['kind'] ?? null, self::KINDS, true)) {
             $this->refuse(__('reports_page.edit_not_allowed'));
         }
+        if ($this->readsHidden($dataset, $draft)) {
+            $this->refuse(__('reports_page.edit_money'));
+        }
         $fields = $this->dimensionFields($dataset);
         $rows = $this->dimension($draft['rows'] ?? [], $fields, true, $dataset);
         $columns = $this->dimension($draft['columns'] ?? [], $fields, false, $dataset);
@@ -590,6 +621,21 @@ final class ReportItemEditor
         $this->check($dataset, $data, $item);
 
         return $item;
+    }
+
+    /** Whether a draft names a paid, left or overdue field this account may not see (MoneyAccess): the item stays as its author made it. */
+    private function readsHidden(Dataset $dataset, array $draft): bool
+    {
+        $measures = array_values((array) ($draft['measures'] ?? []));
+        $reads = [$draft['rows']['field'] ?? '', $draft['columns']['field'] ?? '', ...array_column((array) ($draft['subrows'] ?? []), 'field'), ...array_column($measures, 'field')];
+        foreach ([$draft, ...$measures] as $holder) {
+            array_push($reads, ...array_column((array) ($holder['filters'] ?? []), 'field'));
+            foreach ((array) ($holder['where']['groups'] ?? []) as $group) {
+                array_push($reads, ...array_column((array) ($group['items'] ?? []), 'subject'));
+            }
+        }
+
+        return array_intersect($reads, $dataset->hiddenKeys()) !== [];
     }
 
     /** @return list<string> the keys the measures of a data definition read as (a keyless measure is "m<place>") */

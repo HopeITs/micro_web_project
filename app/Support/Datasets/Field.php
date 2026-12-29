@@ -38,6 +38,7 @@ final class Field
      * @param  array<string, string>  $with  extra values a cell needs, alias => SQL on the base query (selected only when the column is shown)
      * @param  (Closure(object, Field): array<string, mixed>)|null  $cell  overrides parts of the default cell (see cell())
      * @param  bool|null  $exportNumber  whether an xlsx writes the cell's export as a number (null: see exportsNumber())
+     * @param  bool  $money  a paid, left or overdue figure (MoneyAccess), not only an amount: the loan amount itself is of type "money" without it
      */
     public function __construct(
         public readonly string $key,
@@ -56,6 +57,7 @@ final class Field
         private readonly ?Closure $cell = null,
         public readonly bool $contact = false,
         private readonly ?bool $exportNumber = null,
+        public readonly bool $money = false,
     ) {
         if (! in_array($type, self::TYPES, true)) {
             throw new InvalidArgumentException("Unknown field type [{$type}] for [{$key}].");
@@ -71,7 +73,7 @@ final class Field
     }
 
     /**
-     * The same field reading through a guard (see Dataset::fields() and ContactAccess): every SQL it selects, filters, sorts or
+     * The same field reading through a guard (see Dataset::fields(), ContactAccess and MoneyAccess): every SQL it selects, filters, sorts or
      * searches is wrapped.
      *
      * @param  Closure(string): string  $guard
@@ -79,14 +81,14 @@ final class Field
     public function guarded(Closure $guard): self
     {
         return new self($this->key, $this->label, $this->type, $guard($this->sql), $this->filterable, $this->sortable, $this->groupable,
-            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, array_map($guard, $this->searchColumns), $this->with, $this->cell, $this->contact, $this->exportNumber);
+            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, array_map($guard, $this->searchColumns), $this->with, $this->cell, $this->contact, $this->exportNumber, $this->money);
     }
 
     /** X6.3: the same field read through other SQL (an age counted at another date). */
     public function withSql(string $sql): self
     {
         return new self($this->key, $this->label, $this->type, $sql, $this->filterable, $this->sortable, $this->groupable,
-            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, $this->searchColumns, $this->with, $this->cell, $this->contact, $this->exportNumber);
+            $this->aggregatable, $this->exportable, $this->sensitive, $this->options, $this->searchColumns, $this->with, $this->cell, $this->contact, $this->exportNumber, $this->money);
     }
 
     /** @return list<string> */

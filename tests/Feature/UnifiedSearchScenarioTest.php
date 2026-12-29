@@ -8,6 +8,8 @@ use App\Livewire\ReportSummary;
 use App\Models\SavedView;
 use App\Models\WebAccount;
 use App\Support\CityContext;
+use App\Support\Datasets\DatasetRegistry;
+use App\Support\Datasets\ListTitle;
 use App\Support\Navigation;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Query\Builder;
@@ -125,7 +127,10 @@ class UnifiedSearchScenarioTest extends TestCase
         $this->assertStringNotContainsString('ALP-', (string) $page->effects['redirect']);
         $summary = $this->follow($page)->assertSet('search', 'ALP-'.$number);
         $this->assertSame(1, (int) $summary->viewData('slices')[0]['grand']['m1']['value']);
-        $this->assertSame(1, $summary->viewData('head')['total']);
+        $this->assertSame(1, $summary->viewData('total'));
+        // The page tells the number beside its title.
+        $this->assertSame(1, preg_match('/data-list-count[^>]*>([^<]*)</', $summary->html(), $shown));
+        $this->assertSame(ListTitle::count(DatasetRegistry::find('projects'), 1), trim(html_entity_decode($shown[1])));
 
         $page->call('clearAll')->assertSet('search', '')->assertSet('filters', []);
         $this->assertSame($this->projects()->count(), $page->viewData('rowsPage')->total());

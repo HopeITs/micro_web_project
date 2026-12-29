@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  *            subrows  [dimension]  X5.7: more row fields under rows (nested rows with subtotals), in a table only
  *            measures [{key?, type, field?, filters?, where?, percent?: row|column|total, label?}]
  *            filters  [{field, op, values?}]   all must hold
- *            where    {join: and|or, groups: [{join: and|or, items: [{field, op, values?} | {relation, op: has|has_not}]}]}   X5.7
+ *            where    {join: and|or, groups: [{join: and|or, items: [{field, op, values?} | {relation, op: has|has_not, values?, who?}]}]}   X5.7
  *            A table, a chart or a "cards per row" needs rows; a single value may leave them out (its grand total is used).
  *
  * The data is checked by ReportSpec itself (fields, groups, bands, measures and filters of the source), plus the report rules: no field
@@ -102,7 +102,12 @@ final class ReportDefinition
         return ReportSpec::fromArray($data);
     }
 
-    /** @throws ValidationException on `pages`, naming the page and the part */
+    /**
+     * A paid, left or overdue field stays part of the shape for an account that may not see it (Dataset::keepingHidden()), so a saved
+     * report still opens and saves; ReportComputer leaves its figures out.
+     *
+     * @throws ValidationException on `pages`, naming the page and the part
+     */
     public function validate(mixed $pages): void
     {
         $this->page = 0;
@@ -320,7 +325,7 @@ final class ReportDefinition
     private function data(mixed $data, string $at, bool $grouped, bool $nested): ReportSpec
     {
         $this->keys($data, $at, $grouped ? ['source', 'rows', 'measures'] : ['source', 'measures'], self::DATA_KEYS);
-        $dataset = is_string($data['source']) ? ($this->datasets[$data['source']] ??= DatasetRegistry::find($data['source'])) : null;
+        $dataset = is_string($data['source']) ? ($this->datasets[$data['source']] ??= DatasetRegistry::find($data['source'])?->keepingHidden()) : null;
         if ($dataset === null) {
             $this->refuse("{$at}.source");
         }
@@ -371,7 +376,8 @@ final class ReportDefinition
         }
 
         // Sensitive and contact fields never, anywhere: a report cannot group, filter or count by them.
-        foreach ($spec->fieldKeys() as $key) {
+        // (X17.2: the rows picked in a list are ids only, and only a filter: ReportSpec refuses them anywhere else.)
+        foreach (array_diff($spec->fieldKeys(), [Dataset::ROW]) as $key) {
             $field = $dataset->field($key);
             if ($field === null || $field->sensitive || $field->contact) {
                 $this->refuse($at);
@@ -379,15 +385,15 @@ final class ReportDefinition
         }
         // Free text could hold a name; cities are chosen in the report's parameters.
         $conditions = Conditions::filters($spec->where);
+        $values = Conditions::values($spec->where);
         foreach ($spec->measureList() as $m) {
             array_push($conditions, ...Conditions::filters($m['where'] ?? null));
+            array_push($values, ...Conditions::values($m['where'] ?? null));
         }
         // A number the author typed in a condition is author text too: never a national or mobile number.
-        foreach ($conditions as $condition) {
-            foreach ($condition['values'] as $value) {
-                if (is_scalar($value)) {
-                    $this->contactFree((string) $value);
-                }
+        foreach ($values as $value) {
+            if (is_scalar($value)) {
+                $this->contactFree((string) $value);
             }
         }
         $filters = [...$spec->filters->filters, ...$conditions];
@@ -396,7 +402,7 @@ final class ReportDefinition
         }
         foreach ($filters as $filter) {
             $field = $dataset->field($filter['field']);
-            if ($field->type === 'text' || $field->key === 'city') {
+            if ($field->key === Dataset::ROW ? preg_grep('/\A[0-9][0-9-]{0,60}\z/', array_map('strval', $filter['values']), PREG_GREP_INVERT) !== [] : $field->type === 'text' || $field->key === 'city') {
                 $this->refuse("{$at}.filters");
             }
         }

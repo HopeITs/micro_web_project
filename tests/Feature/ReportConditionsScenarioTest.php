@@ -279,13 +279,13 @@ class ReportConditionsScenarioTest extends TestCase
         $data = $this->table(new ProjectsDataset, ['rows' => 'stage', 'where' => $tree('loan', 'has'), 'measures' => [['key' => 'n', 'type' => 'count']]]);
         $this->assertSame((float) $hasLoan, (float) $data->pivot(0, true)['grand']['n']['value']);
 
-        // Every relation of the projects partitions them.
+        // Every relation of the projects partitions them (those that need a value: ListConditionsScenarioTest).
         $grand = function (array $where) {
             $table = $this->table(new ProjectsDataset, ['rows' => 'stage', 'where' => $where, 'measures' => [['key' => 'n', 'type' => 'count']]]);
 
             return $table->isEmpty() ? 0.0 : (float) $table->pivot(0, true)['grand']['n']['value'];
         };
-        foreach (array_keys((new ProjectsDataset)->relations()) as $relation) {
+        foreach (array_keys(array_filter((new ProjectsDataset)->relations(), fn ($r) => ! $r['required'])) as $relation) {
             $has = $grand($tree($relation, 'has'));
             $not = $grand($tree($relation, 'has_not'));
             $this->assertSame((float) $this->projects()->count(), $has + $not, $relation);

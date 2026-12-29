@@ -53,6 +53,7 @@ class SmartSearchTest extends TestCase
                 $this->assertSame(1, substr_count($html, $marker));
             }
             $this->assertStringNotContainsString('data-mode="records"', $html);
+            $this->assertSame(1, substr_count($html, '<h1'), 'one heading: the sentence of the conditions');
             $this->assertStringContainsString('/'.$locale.'/reports/documents', $html);
             $this->get('/'.$locale.'/reports/documents')->assertOk()->assertSeeHtml('data-hub-tab="analysis"');
         }
@@ -105,7 +106,7 @@ class SmartSearchTest extends TestCase
         $this->as('administrator');
         $component = Livewire::test(PivotWorkbench::class, ['source' => 'projects'])->call('askWords', 'zzqx');
         $this->assertSame('zzqx', $component->get('search'));
-        $component->assertSeeHtml('data-clear-search')->call('clearSearch');
+        $component->assertSeeHtml('data-chip="search"')->call('clearSearch');
         $this->assertSame('', $component->get('search'));
 
         $records = Livewire::test(ExplorePage::class, ['source' => 'projects'])->call('askWords', 'qqzzx');

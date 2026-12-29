@@ -510,13 +510,16 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/plan.css';
 @import './modules/reports.css';
 @import './modules/pivot.css';
+@import './modules/stat-table.css';
 @import './modules/strength.css';
 @import './modules/motion.css';
 @import './modules/restored-items.css';
 @import './modules/identity.css';
 @import './modules/touch.css';
 @import './modules/today.css';
+@import './modules/project-file.css';
 @import './modules/frame.css';
+@import './modules/lists.css';
 
 /* Finance page: header strip, summary, sectioned loan form; every block wraps by available width, no fixed columns. */
 .hc-fin-head { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }

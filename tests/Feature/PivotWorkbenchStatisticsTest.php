@@ -118,17 +118,17 @@ class PivotWorkbenchStatisticsTest extends TestCase
         $this->admin();
         $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']]);
         $component->call('addValue', '', 'amount');
-        $this->assertSame(['type' => 'sum', 'field' => 'amount', 'percent' => null], $component->get('values')[2]);
-        $component->call('setValueType', 2, 'median')->call('addValue', '', 'note');
-        $this->assertSame(['median', 'filled'], array_column(array_slice($component->get('values'), 2), 'type'));
-        $this->assertSame(__('report_builder.measure_median').': '.__('hc.loan_amount'), $component->viewData('table')->measureHeads()[2]['label']);
+        $this->assertSame(['type' => 'sum', 'field' => 'amount', 'percent' => null], $component->get('values')[1]); // X17: the first look holds the count only
+        $component->call('setValueType', 1, 'median')->call('addValue', '', 'note');
+        $this->assertSame(['median', 'filled'], array_column(array_slice($component->get('values'), 1), 'type'));
+        $this->assertSame(__('report_builder.measure_median').': '.__('hc.loan_amount'), $component->viewData('table')->measureHeads()[1]['label']);
         // A text field takes only the counts; a contact or name field nothing at all.
-        $component->call('setValueType', 3, 'sum');
-        $this->assertSame('filled', $component->get('values')[3]['type']);
+        $component->call('setValueType', 2, 'sum');
+        $this->assertSame('filled', $component->get('values')[2]['type']);
         foreach (['mobile', 'beneficiary'] as $key) {
             $component->call('addValue', 'filled', $key)->assertSet('error', __('pivot.field_refused'));
         }
-        $this->assertCount(4, $component->get('values'));
+        $this->assertCount(3, $component->get('values'));
 
         // The engine refuses them too, and a median of a field that is not a number.
         foreach ([['filled', 'mobile'], ['empty', 'beneficiary'], ['median', 'note'], ['median', null]] as [$type, $field]) {
@@ -153,7 +153,7 @@ class PivotWorkbenchStatisticsTest extends TestCase
         $usd = collect($component->viewData('slices'))->firstWhere('currency', 'USD');
         $counts = array_column(array_map(fn ($r) => ['k' => $r['key'], 'n' => $r['total']['m1']['value']], $usd['rows']), 'n', 'k');
         $this->assertEquals(['#b:0' => 1, '#b:1' => 1, '#b:2' => 1], $counts);
-        $component->assertDontSeeHtml('wire:click="drill('); // a range has no list filter
+        $component->assertSeeHtml('r=%3D%23b%3A0'); // X17: a range opens its list too
         $component->call('setBands', 'rows', 0, 'abc')->assertSet('error', __('pivot.bands_invalid'));
 
         // A named group of states: the group's rows are counted together, the rest stay as they are.
@@ -195,7 +195,7 @@ class PivotWorkbenchStatisticsTest extends TestCase
         $grand = fn ($c) => array_sum(array_map(fn ($p) => $p['grand']['m1']['value'], $c));
         $this->assertEqualsWithDelta($grand(array_map(fn ($i) => $expected->pivot($i), array_keys($expected->slices))), $grand($component->viewData('slices')), 0.001);
         $this->assertLessThanOrEqual($all, $grand($component->viewData('slices')));
-        $component->assertSee(__('pivot.drill_off'));
+        $component->assertSeeHtml('&amp;go=m1'); // X17: numbers under AND / OR conditions open their list too
 
         // A contact number, a name, free text or a tampered relation are never conditions.
         foreach (['mobile', 'beneficiary', 'note', '@no_such'] as $subject) {
@@ -209,7 +209,7 @@ class PivotWorkbenchStatisticsTest extends TestCase
     {
         $this->admin();
         $component = Livewire::test(PivotWorkbench::class, ['datasets' => ['search_loans']])
-            ->call('setChartType', 'hbar')->assertSet('showChart', true)->assertSeeHtml('data-horizontal="1"')
+            ->call('setChartType', 'hbar')->assertSet('showChart', true)->assertSeeHtml('hc-sb-bar')->assertDontSeeHtml('data-chart=') // X17: the bars lie in the table's rows
             ->call('setChartType', 'pie')->assertSeeHtml('&quot;type&quot;:&quot;pie&quot;')
             ->call('setChartType', 'line')->assertSeeHtml('&quot;type&quot;:&quot;line&quot;')
             ->call('addField', 'columns', 'exchange_rate')->call('setBands', 'columns', 0, '1, 10')
@@ -229,7 +229,7 @@ class PivotWorkbenchStatisticsTest extends TestCase
         $component->call('addToReport')->assertSet('error', null);
         $this->assertStringContainsString('/reports', (string) ($component->effects['redirect'] ?? ''));
         $item = collect(session(ExplorePage::DOCUMENT_KEY))->last()['item'];
-        $this->assertSame('median', $item['data']['measures'][2]['type']);
+        $this->assertSame('median', $item['data']['measures'][1]['type']);
         $this->assertSame('not_empty', $item['data']['where']['groups'][0]['items'][0]['op']);
         $this->assertCount(3, $item['data']['columns']['bands']);
     }

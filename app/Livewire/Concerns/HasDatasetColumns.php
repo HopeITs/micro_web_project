@@ -113,6 +113,15 @@ trait HasDatasetColumns
         $this->resetTablePage();
     }
 
+    /** X17.2, the menu of a column name and the phone's order list: "key", "-key" (descending) or "" (the usual order). */
+    public function sortTo(string $choice): void
+    {
+        $key = ltrim($choice, '-');
+        $known = $this->dataset()->field($key)?->sortable && in_array($key, $this->visibleColumns(), true);
+        $this->tableSort = $known ? $this->sortParam([['field' => $key, 'dir' => str_starts_with($choice, '-') ? 'desc' : 'asc']]) : '';
+        $this->resetTablePage();
+    }
+
     public function updatedPerPage(): void
     {
         $this->perPage = $this->perPage();

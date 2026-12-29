@@ -7,6 +7,8 @@ namespace App\Http\Controllers;
 use App\Services\People\FamilyService;
 use App\Services\People\PeopleService;
 use App\Services\People\PersonFields;
+use App\Support\ProjectListAddress;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -14,12 +16,14 @@ use Illuminate\View\View;
 /** M4.3 people pages; the list, the form, the family and the sub-tables are Livewire components that recheck every action. */
 final class PeopleController
 {
-    public function index(Request $request, PeopleService $people): View
+    /** X16: the people list is the people source of the search page; the old address opens it with its cities and filters. */
+    public function index(Request $request, PeopleService $people, ProjectListAddress $address): RedirectResponse
     {
         $people->cityIds($request->user()) !== [] || abort(403);
         $people->audit($request->user(), 'people.list');
+        $request->session()->reflash();
 
-        return view('people.index');
+        return redirect()->route('explore.index', ['locale' => app()->getLocale(), ...$address->toPeoplePage($request->query())]);
     }
 
     public function create(Request $request, PeopleService $people): View

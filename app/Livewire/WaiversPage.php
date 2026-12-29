@@ -2,17 +2,34 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\OrdersRows;
 use App\Services\Finance\Fields;
 use App\Services\Finance\InstallmentWaivers;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** X15: the instalment waivers page — fill, preview, apply, and the history with export, e-mail to IT and undo. Every write is rechecked in InstallmentWaivers (`finance.waive` per city). */
+/**
+ * X15: the instalment waivers page — fill, preview, apply, and the history with export, e-mail to IT and undo. Every write is rechecked in
+ * InstallmentWaivers (`finance.waive` per city). X17.3.2: the history is the list (<x-list.plain>); a new waiver is filled in a window, and
+ * a row opens the window of its waiver.
+ */
 class WaiversPage extends Component
 {
+    use OrdersRows;
+
+    #[Url(except: '')]
+    public string $sort = '';
+
+    /** The window of a new waiver. */
+    public bool $adding = false;
+
+    /** The waiver whose window is open. */
+    public ?int $opened = null;
+
     public string $city = '';
 
     public string $scope = 'city';
@@ -52,6 +69,34 @@ class WaiversPage extends Component
     private function service(): InstallmentWaivers
     {
         return app(InstallmentWaivers::class);
+    }
+
+    protected function orders(): array
+    {
+        $city = app()->isLocale('en') ? 'city_en' : 'city_ar';
+
+        return ['reason' => ['reason'], 'city' => [$city], 'from' => ['period_from'], 'to' => ['period_to'], 'projects' => ['projects'], 'installments' => ['waived']];
+    }
+
+    public function openForm(): void
+    {
+        $this->closeWindows();
+        $this->adding = true;
+    }
+
+    public function openWaiver(int $id): void
+    {
+        $this->closeWindows();
+        $this->opened = $id;
+        $this->emails[$id] ??= (string) ($this->service()->history(auth()->user())->firstWhere('id', $id)?->notify_email);
+    }
+
+    /** What was typed for a new waiver stays for the next time the window opens. */
+    public function closeWindows(): void
+    {
+        $this->adding = false;
+        $this->opened = null;
+        $this->resetErrorBag();
     }
 
     private function input(): array
@@ -95,29 +140,37 @@ class WaiversPage extends Component
         if ($this->run(fn () => $this->service()->apply(auth()->user(), $this->input()))) {
             $this->summary = [];
             $this->reason = $this->message = $this->email = $this->project = '';
+            $this->adding = false;
             $this->notice = __('finance.waivers.done_apply');
         }
     }
 
     public function revertWaiver(int $id): void
     {
-        $this->run(fn () => $this->service()->revert(auth()->user(), $id)) && $this->notice = __('finance.waivers.done_revert');
+        $this->run(fn () => $this->service()->revert(auth()->user(), $id)) && $this->said(__('finance.waivers.done_revert'));
     }
 
     public function sendWaiver(int $id): void
     {
         $email = trim((string) ($this->emails[$id] ?? DB::table('installment_waivers')->where('id', $id)->value('notify_email')));
-        $this->run(fn () => $this->service()->mail(auth()->user(), $id, $email)) && $this->notice = __('finance.waivers.done_send');
+        $this->run(fn () => $this->service()->mail(auth()->user(), $id, $email)) && $this->said(__('finance.waivers.done_send'));
+    }
+
+    private function said(string $notice): void
+    {
+        $this->opened = null;
+        $this->notice = $notice;
     }
 
     public function render(): View
     {
         $en = app()->getLocale() === 'en';
+        $history = $this->service()->history(auth()->user());
 
         return view('livewire.waivers-page', [
             'cities' => $this->service()->cities(auth()->user()),
             'groups' => DB::table('donor_groups')->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get(['id', 'name_ar', 'name_en']),
-            'history' => $this->service()->history(auth()->user()),
+            'history' => $this->ordered($history->all()), 'waiver' => $this->opened === null ? null : $history->firstWhere('id', $this->opened),
             'en' => $en, 'day' => fn ($d) => Fields::day($d),
         ]);
     }

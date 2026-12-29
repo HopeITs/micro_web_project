@@ -23,6 +23,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class LogisticsQueue
 {
+    /** X17.3.2: what each column of the list is ordered by (App\Support\RowOrder). */
+    public const ORDERS = ['project' => ['project'], 'beneficiary' => ['beneficiary'], 'city' => ['city'], 'career' => ['career'], 'tick1' => ['logistics_on'], 'tick2' => ['team_on'], 'amount' => ['currency', 'final_amount']];
+
     public const FROM_ACTIVITY = ['أمر صرف', 'بروتوكول تسليم'];
 
     public const CURRENCIES = ['SYP', 'USD'];

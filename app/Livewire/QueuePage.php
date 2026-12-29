@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
+use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\OrdersRows;
 use App\Livewire\Concerns\PicksProject;
 use App\Services\AccountAccess;
 use App\Services\Papers\PaperSettings;
@@ -18,14 +20,17 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * X13.4 the lawyer's queue (`queue = legal`) and the logistics queue (`queue = logistics`) on the shared list bar. Each row opens a print
- * window: the project's facts, the signing lawyer of the city (or a warning that there is none), the page where the papers' data is
- * corrected, and the papers themselves. Every change is said on the page (safety notices, owner 15 Dec 2026).
+ * X13.4 the lawyer's queue (`queue = legal`) and the logistics queue (`queue = logistics`). Each row opens its window:
+ * the project's facts, the signing lawyer of the city (or a warning that there is none), the page where the papers' data is corrected,
+ * and the papers themselves. Every change is said on the page (safety notices, owner 15 Dec 2026).
+ * X17.3.2: drawn in the new list look (<x-list.plain>): a row carries only its next step; the window has every action of the row.
  */
 class QueuePage extends Component
 {
     use ExportsPrivately;
+    use FiltersInColumns;
     use HasPlainListBar;
+    use OrdersRows;
     use PicksProject;
 
     #[Locked]
@@ -42,6 +47,9 @@ class QueuePage extends Component
 
     /** @var list<string> */
     public array $kind = [];
+
+    #[Url(except: '')]
+    public string $sort = '';
 
     public string $notice = '';
 
@@ -168,6 +176,7 @@ class QueuePage extends Component
     {
         app(LogisticsQueue::class)->tickLogistics(auth()->user(), $id);
         $this->notice = __('queues.logistics.tick1_saved');
+        $this->printing = null;
     }
 
     public function openTeam(int $id): void
@@ -202,9 +211,14 @@ class QueuePage extends Component
 
     // ---------------------------------------------------------------- list bar and export
 
+    protected function orders(): array
+    {
+        return $this->queue === 'legal' ? LegalQueue::ORDERS : LogisticsQueue::ORDERS;
+    }
+
     private function filters(): array
     {
-        return ['queue' => $this->queue, 'tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'kind' => $this->kind];
+        return ['queue' => $this->queue, 'tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'kind' => $this->kind, 'sort' => $this->sort];
     }
 
     protected function exportTarget(): array
@@ -253,9 +267,9 @@ class QueuePage extends Component
         $account = auth()->user();
         $service = $this->service();
         $all = $service->rows($account, array_map('intval', $this->cities), ['tab' => 'all'] + $this->filters());
-        $rows = array_values(array_filter($all, fn ($r) => match ($this->tab) {
+        $rows = $this->ordered(array_values(array_filter($all, fn ($r) => match ($this->tab) {
             'open' => $r['status'] !== 'done', 'all' => true, default => $r['status'] === $this->tab,
-        }));
+        })));
         $count = fn (string $t) => count(array_filter($all, fn ($r) => match ($t) {
             'open' => $r['status'] !== 'done', 'all' => true, default => $r['status'] === $t
         }));
@@ -286,7 +300,7 @@ class QueuePage extends Component
             }
         }
 
-        return view('livewire.queue-page', ['rows' => $rows, 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
+        return view('livewire.queue-page', ['rows' => $rows, 'kindPick' => $this->columnPick('kind'), 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
             'ticked' => $ticked = $this->ticking === null ? null : collect($all)->firstWhere('id', $this->ticking),
             'trancheOptions' => $ticked === null ? [] : app(FundingTranches::class)->options((int) $ticked['city_id'], $this->team['currency']),
             'noLawyer' => $this->queue === 'legal' ? $cityList->filter(fn ($c) => PaperSettings::signatory((int) $c->id, 'legal_representative') === null)

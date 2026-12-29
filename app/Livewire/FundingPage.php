@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
+use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\OrdersRows;
 use App\Services\AccountAccess;
 use App\Services\Queues\FundingTranches;
 use Illuminate\Contracts\View\View;
@@ -13,11 +15,16 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** X13.5 the funding tranches of the cities, on the shared list bar: the project manager (`funding.manage`) adds, changes and deletes them and sees each balance. */
+/**
+ * X13.5 the funding tranches of the cities: the project manager (`funding.manage`) adds, changes and deletes them and sees each balance.
+ * X17.3.2: drawn in the new list look (<x-list.plain>); a tranche is deleted from its own window, after a question.
+ */
 class FundingPage extends Component
 {
     use ExportsPrivately;
+    use FiltersInColumns;
     use HasPlainListBar;
+    use OrdersRows;
 
     public string $q = '';
 
@@ -33,6 +40,9 @@ class FundingPage extends Component
 
     /** @var list<string> */
     public array $currency = [];
+
+    #[Url(except: '')]
+    public string $sort = '';
 
     public string $notice = '';
 
@@ -136,9 +146,14 @@ class FundingPage extends Component
 
     // ---------------------------------------------------------------- list bar and export
 
+    protected function orders(): array
+    {
+        return FundingTranches::ORDERS;
+    }
+
     private function filters(): array
     {
-        return ['tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'donor' => $this->donor, 'currency' => $this->currency];
+        return ['tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'donor' => $this->donor, 'currency' => $this->currency, 'sort' => $this->sort];
     }
 
     protected function exportTarget(): array
@@ -190,7 +205,7 @@ class FundingPage extends Component
         $match = fn (array $r, string $t) => match ($t) {
             'open' => in_array($r['status'], ['ok', 'near'], true), 'near' => in_array($r['status'], ['near', 'empty'], true), 'expired' => $r['status'] === 'expired', default => true,
         };
-        $rows = array_values(array_filter($all, fn ($r) => $match($r, $this->tab)));
+        $rows = $this->ordered(array_values(array_filter($all, fn ($r) => $match($r, $this->tab))));
         $tabs = array_map(fn ($t) => ['key' => $t, 'label' => __('funding.tabs.'.$t), 'count' => count(array_filter($all, fn ($r) => $match($r, $t))), 'active' => $t === $this->tab,
             'tone' => $t === 'near' ? 'warn' : null], self::TABS);
         $en = app()->isLocale('en');
@@ -199,7 +214,8 @@ class FundingPage extends Component
         $listBar = $this->plainBar($tabs, count($rows), $this->q, __('funding.search'), $cityMenu, $this->cities, $this->canExportTable());
         $lists = $this->service()->lists();
 
-        return view('livewire.funding-page', ['rows' => $rows, 'listBar' => $listBar, 'cityMenu' => $cityMenu, 'donors' => $lists['donors'],
+        return view('livewire.funding-page', ['rows' => $rows, 'picks' => ['donor' => $this->columnPick('donor'), 'currency' => $this->columnPick('currency')],
+            'deleting' => $this->confirmDelete === null ? null : collect($all)->firstWhere('id', $this->confirmDelete), 'listBar' => $listBar, 'cityMenu' => $cityMenu, 'donors' => $lists['donors'],
             'groups' => $lists['groups'][(int) ($this->form['donor_id'] ?? 0)] ?? [], 'nearCount' => count(array_filter($all, fn ($r) => in_array($r['status'], ['near', 'empty'], true)))]);
     }
 }

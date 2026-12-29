@@ -2,14 +2,14 @@
 
 namespace App\Livewire;
 
-use App\Livewire\Concerns\HasDatasetColumns;
-use App\Livewire\Concerns\HasListBar;
-use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\HasListScreen;
 use App\Models\WebAccount;
+use App\Services\ProjectNumberAllocator;
 use App\Services\RestoredItems\RestoredItemsService;
 use App\Support\CityContext;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\RestoredItemsDataset;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -18,11 +18,16 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
+/**
+ * X14: the restored items, one row per recovery lot. X17.3.2: drawn as a list screen (<x-list.screen>): the tabs are where the quantity is, the
+ * picked rows are for Excel and, for who may manage them, for the page that sells, delivers or destroys several items at once.
+ * An amount never takes a currency here: the valuation and the purchase have a currency column each, empty when it is unknown.
+ */
 class RestoredItemsList extends Component
 {
-    use HasDatasetColumns;
-    use HasListBar;
-    use HasSmartFilters;
+    use HasListScreen {
+        pickScope as private listPickScope;
+    }
     use WithPagination;
 
     public string $search = '';
@@ -177,6 +182,37 @@ class RestoredItemsList extends Component
         $this->resetPage();
     }
 
+    protected function phoneCard(): array
+    {
+        return ['title' => 'item', 'sub' => ['number', 'category'], 'state' => null];
+    }
+
+    protected function figureFields(): array
+    {
+        return [];
+    }
+
+    protected function pickScope(): string
+    {
+        return $this->listPickScope().$this->status.'|'.$this->project;
+    }
+
+    /** The picked rows, in the order of the list, go to the page that disposes of several items; at most 100 of them. */
+    public function disposePicked(): void
+    {
+        $this->error = null;
+        $ids = $this->picking() ? $this->onPicked(fn () => $this->tableQuery()->toBase()->limit(101)->get()->pluck('id')->all()) : [];
+        if ($ids === null || $ids === []) {
+            return;
+        }
+        if (count($ids) > 100) {
+            $this->error = __('restored.too_many');
+
+            return;
+        }
+        $this->openBatch($ids);
+    }
+
     /** The browser sends selected visible ids; the server checks every id and its write permission again. */
     public function openBatch(array $items): void
     {
@@ -191,13 +227,32 @@ class RestoredItemsList extends Component
         $this->redirect(route('restored.batch', ['locale' => app()->getLocale(), 'items' => $ids]));
     }
 
+    /** The list screen with the two conditions the filters do not hold: the tab (in the title) and the project (in the title and as a chip). */
+    private function screen(LengthAwarePaginator $rows, array $bar): array
+    {
+        $said = in_array($this->status, RestoredItemsDataset::STATES, true) ? [['label' => __('restored.states.'.$this->status), 'summary' => '']] : [];
+        $chips = [];
+        if ($this->project !== null) {
+            $project = DB::table('projects as p')->join('cities as c', 'c.id', '=', 'p.city_id')->where('p.id', $this->project)->whereIn('p.city_id', $this->dataset()->permittedCityIds() ?: [0])
+                ->whereNull('p.deleted_at')->first(['c.code', 'p.project_number']);
+            $said[] = $scope = ['label' => __('restored.project'), 'summary' => $project === null ? '' : ProjectNumberAllocator::display((string) $project->code, (int) $project->project_number)];
+            $chips[] = ['key' => 'project', ...$scope, 'remove' => "\$set('project', null)", 'edit' => null];
+        }
+        $screen = $this->listScreen($rows, $bar, null, $said);
+        unset($screen['card']['units']);
+
+        return [...$screen, 'count' => trans_choice('restored.count', $rows->total(), ['count' => number_format($rows->total())]), 'chips' => [...$chips, ...$screen['chips']], 'currency' => null];
+    }
+
     public function render(): View
     {
         $this->authorizeRead();
-        $rows = $this->tableQuery()->toBase()->paginate($this->perPage());
+        $rows = $this->withCurrency($this->tableQuery())->toBase()->paginate($this->perPage());
+        $bar = $this->listBar($rows->total());
 
         return view('livewire.restored-items-list', [
-            'rows' => $rows, 'listBar' => $this->listBar($rows->total()), 'table' => $this->dataTable(), 'columnPicker' => $this->columnPicker(),
+            'rows' => $rows, 'listBar' => $bar, 'table' => $this->dataTable(), 'columnPicker' => $this->columnPicker(), 'screen' => $this->screen($rows, $bar),
+            'canAdd' => app(RestoredItemsService::class)->cities(auth()->user(), true)->isNotEmpty(),
             'canManage' => $this->permittedCities()->contains(fn ($city) => app(RestoredItemsService::class)->canManage(auth()->user(), (int) $city->id)),
         ]);
     }

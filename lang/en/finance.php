@@ -25,6 +25,8 @@ return [
         'delete_hint' => 'Only the administrator deletes a loan, and only while none of its instalments is paid.', 'deleted' => 'The loan is deleted; the project is Accepted again.',
     ],
     'waivers' => [
+        'new' => 'New waiver', 'next' => 'Next step', 'state' => 'State', 'projects_col' => 'Projects', 'sent' => 'List sent',
+        'count' => '{0} no waivers|{1} 1 waiver|[2,*] :count waivers', 'latest' => 'the latest :count',
         'title' => 'Instalment waivers', 'intro' => 'Waive the instalments of one or more months (a holiday, for example) for a whole city, a donor group or one project. A waived instalment is never late, and a compensating instalment is added at the end of every loan, so the number and the sum of instalments stay the same.',
         'city' => 'City', 'scope' => 'Scope', 'scopes' => ['city' => 'Every funded loan in the city', 'group' => 'A donor group', 'project' => 'One project'],
         'group' => 'Group', 'project' => 'Project number', 'project_hint' => 'Like DAM-2354, or just the number.', 'from' => 'From date', 'to' => 'To date', 'period_hint' => 'The unpaid instalments due in this period are waived.',

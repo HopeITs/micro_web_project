@@ -2,6 +2,8 @@
 
 // X13.5 funding tranches and the balance check.
 return [
+    'until' => 'to :date',
+    'all_title' => 'All funding tranches', 'count' => '{0} no tranches|{1} 1 tranche|[2,*] :count tranches',
     'page_intro' => 'The funding tranches of each city: donor, donor group, tranche number and the amount in its currency. Balance = the tranche amount − what the projects linked to it have committed.',
     'intro' => 'The balance is kept in the tranche\'s currency. A project is linked to a tranche at the second tick of the logistics queue; there is no tick without a tranche, and a link above the balance is refused.',
     'city' => 'City', 'donor' => 'Donor', 'group' => 'Donor group', 'number' => 'Tranche number', 'amount' => 'Amount', 'currency' => 'Currency', 'committed' => 'Committed',

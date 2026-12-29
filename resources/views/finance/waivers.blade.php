@@ -1,4 +1,4 @@
 <x-layouts.hc :title="__('finance.waivers.title')">
-    <div class="hc-page-head"><div><h1>{{ __('finance.waivers.title') }}</h1><p>{{ __('finance.waivers.intro') }}</p></div></div>
+    {{-- X17.3.2: the heading and the buttons are the list's own (the sentence of its conditions). --}}
     <livewire:waivers-page />
 </x-layouts.hc>

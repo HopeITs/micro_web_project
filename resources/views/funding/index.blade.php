@@ -1,4 +1,4 @@
 <x-layouts.hc :title="__('hc.nav_funding')">
-    <div class="hc-page-head"><div><h1>{{ __('hc.nav_funding') }}</h1><p>{{ __('funding.page_intro') }}</p></div></div>
+    {{-- X17.3.2: the heading and the buttons are the list's own (the sentence of its conditions). --}}
     <livewire:funding-page />
 </x-layouts.hc>

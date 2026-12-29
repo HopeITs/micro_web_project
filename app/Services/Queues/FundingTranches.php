@@ -23,6 +23,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class FundingTranches
 {
+    /** X17.3.2: what each column of the list is ordered by (App\Support\RowOrder). */
+    public const ORDERS = ['number' => ['number'], 'donor' => ['donor', 'group', 'donor'], 'city' => ['city'], 'amount' => ['currency', 'amount'], 'committed' => ['currency', 'spent'], 'balance' => ['currency', 'balance'], 'to' => ['to']];
+
     public const CURRENCIES = ['SYP', 'USD'];
 
     /** A balance at or under this share of the amount is "near zero". */

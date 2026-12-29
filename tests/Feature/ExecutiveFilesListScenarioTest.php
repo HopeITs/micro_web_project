@@ -201,4 +201,29 @@ class ExecutiveFilesListScenarioTest extends TestCase
         $this->assertFalse($list->viewData('listBar')['can_export']);
         $list->call('exportTable', 'xlsx')->assertForbidden();
     }
+
+    /** X17.3.2: one sentence with its count, chips that are removed, the order from the names of the columns, and "renew" only for who may write. */
+    public function test_the_list_says_its_conditions_and_offers_the_renewal_only_to_who_may_write(): void
+    {
+        $p = $this->sample();
+        $this->actingAs(WebAccount::where('username', 'role.legal')->firstOrFail());
+        $list = Livewire::test(ExecutiveFilesList::class)->assertSee(__('executive_list.all_title'))->assertSee('4 ملفات');
+        $this->assertSame(1, substr_count($list->html(), '<h1'));
+        $this->assertSame(2, substr_count($list->html(), 'data-renew="'), 'the file that ended and the one that ends soon');
+
+        $first = fn () => $list->viewData('rows')->items()[0]->project_id;
+        $list->call('sortTo', 'expiry');
+        $this->assertSame($p['expired']->id, $first());
+        $list->call('sortTo', '-expiry');
+        $this->assertNotSame($p['expired']->id, $first());
+        $list->call('sortTo', '')->assertSet('dir', '');
+
+        // The menu of the expiry date holds the years, the filter the panel calls "year".
+        $year = now()->subMonths(18)->format('Y');
+        $list->call('togglePick', 'year', $year)->assertSet('year', [$year])->assertSee("removeFilter('year')");
+        $list->call('setColumnFilter', 'expiry', '')->assertSet('year', []);
+
+        $this->actingAs(WebAccount::where('username', 'role.financial')->firstOrFail());
+        Livewire::test(ExecutiveFilesList::class)->assertDontSeeHtml('data-renew')->assertSee('4 ملفات');
+    }
 }

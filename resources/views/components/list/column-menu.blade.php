@@ -1,14 +1,15 @@
 {{--
     X17.2 a column name that opens its own menu: the order, the values (or words, numbers, a range) and "remove". $col: an entry of dataTable();
     $filter: the column's entry of columnFilters() (kind multi | text | date | range, value '' when none, options, selected, words, from, to) or null. Calls sortTo(), $toggle(field, value), setColumnFilter(), setFilterRange(),
-    setFilterPreset(). Escape or a press outside closes it and the focus returns to the name.
+    setFilterPreset(). A list without a registered dataset gives `kind` (text | number | date | list) in $col instead of `field`. Escape or a press outside closes it and the focus returns to the name.
 --}}
 @props(['col', 'filter' => null, 'toggle' => 'toggleFilterValue', 'unit' => null])
 @php
-    $field = $col['field'];
+    $field = $col['field'] ?? null;
     $k = \Illuminate\Support\Js::from($col['key']);
     $fk = \Illuminate\Support\Js::from($filter['field'] ?? $col['key']);
-    $kind = $field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type);
+    $kind = $col['kind'] ?? ($field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type));
+    $type = $field->type ?? $kind;
     $on = ($filter['value'] ?? '') !== '';
     $id = 'col-'.$col['key'];
 @endphp
@@ -44,7 +45,7 @@
                 @else
                     @if($filter['kind'] === 'text')
                         <form x-on:submit.prevent="$wire.setColumnFilter({{ $k }}, $refs.words.value); close()">
-                            <label class="hc-l-menu-title" for="{{ $id }}-w">{{ $field->type === 'number' ? __('lists.numbers') : __('lists.contains') }}</label>
+                            <label class="hc-l-menu-title" for="{{ $id }}-w">{{ $type === 'number' ? __('lists.numbers') : __('lists.contains') }}</label>
                             <input id="{{ $id }}-w" x-ref="words" class="hc-input" type="text" value="{{ $filter['words'] }}" autocomplete="off">
                             <button type="submit" class="hc-l-apply">{{ __('lists.apply') }}</button>
                         </form>
@@ -53,7 +54,7 @@
                             <button type="button" wire:click="setFilterPreset({{ $fk }}, '{{ $value }}')" x-on:click="close()" aria-pressed="{{ $filter['value'] === (string) $value ? 'true' : 'false' }}">{{ $label }}@if($filter['value'] === (string) $value)<x-hc.icon name="check" :size="16"/>@endif</button>
                         @endforeach
                     @endif
-                    @if($field->type !== 'text')
+                    @if($type !== 'text' && $type !== 'list')
                         @php($input = $filter['kind'] === 'date' ? 'type=date' : 'type=number step=any inputmode=decimal')
                         <form class="hc-l-range" x-on:submit.prevent="$wire.setFilterRange({{ $fk }}, $refs.from.value, $refs.to.value); close()">
                             <label><span>{{ __('lists.from') }}</span><input {{ $input }} x-ref="from" class="hc-input" value="{{ $filter['from'] ?? '' }}"></label>

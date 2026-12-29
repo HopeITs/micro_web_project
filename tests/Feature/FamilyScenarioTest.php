@@ -561,12 +561,12 @@ class FamilyScenarioTest extends TestCase
             ->assertSee(trans_choice('families.count', $plain->viewData('households')->total(), ['count' => $plain->viewData('households')->total()]));
 
         $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001')->call('toggleCity', $this->city('DAM'))->call('togglePick', 'size', '4-5');
-        $this->assertSame(['search', 'city', 'size'], array_column($list->viewData('chips'), 'key'));
+        $list->assertSeeHtmlInOrder(['data-chip="search"', 'data-chip="city"', 'data-chip="size"']);
         $city = DB::table('cities')->where('code', 'DAM')->value('name_ar');
-        $this->assertStringStartsWith(__('families.title').' '.__('lists.in_city', ['city' => $city]), $list->viewData('title'));
+        $list->assertSeeHtml('<span data-list-title>'.__('families.title').' '.__('lists.in_city', ['city' => $city]));
         $list->assertSeeHtml('data-chip="size"')->assertSeeHtml('data-shared')->assertSee(__('families.shared_badge', ['count' => 2]));
         $list->set('cities', [])->call('removeFilter', 'size')->set('search', '');
-        $this->assertSame([], $list->viewData('chips'));
+        $list->assertDontSeeHtml('data-chip=');
 
         $list->set('search', 'DAM-77001')->call('sortTo', '-members')->assertSet('sort', 'members')->assertSet('dir', 'desc');
         $this->assertSame([$book['head'], $book['other']], array_column($list->viewData('households')->items(), 'head_id'));

@@ -117,4 +117,34 @@ final class ListTitle
     {
         return app()->isLocale('en') ? ', ' : '، ';
     }
+
+    /**
+     * The sentence of a list without a registered dataset: the city has words of its own, up to MAX_TAILS other conditions follow, more than
+     * that are only counted (the chips say the rest).
+     *
+     * @param  string  $all  the title without a condition («كل العائلات»)
+     * @param  string  $noun  the title a condition follows («العائلات»)
+     * @param  list<string>  $cities  the names of the chosen cities
+     * @param  list<string>  $tails  the other conditions in words
+     */
+    public static function plain(string $all, string $noun, array $cities, array $tails, string $search = ''): string
+    {
+        if (trim($search) !== '') {
+            $tails[] = __('lists.with_words', ['text' => mb_strimwidth(trim($search), 0, 40, '…')]);
+        }
+        $count = count($tails) + ($cities === [] ? 0 : 1);
+        if ($count === 0) {
+            return $all;
+        }
+        if (count($tails) > self::MAX_TAILS) {
+            return __('lists.title_count', ['source' => $noun, 'conditions' => trans_choice('lists.conditions_count', $count, ['count' => $count])]);
+        }
+        $where = match (true) {
+            $cities === [] => '',
+            count($cities) > 3 => ' '.__('lists.in_cities', ['count' => count($cities)]),
+            default => ' '.__('lists.in_city', ['city' => implode(__('lists.and'), $cities)]),
+        };
+
+        return $noun.$where.implode('', array_map(fn ($t) => (app()->isLocale('en') ? ', ' : '، ').$t, $tails));
+    }
 }

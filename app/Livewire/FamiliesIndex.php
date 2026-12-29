@@ -7,7 +7,6 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\People\FamilyService;
 use App\Services\People\PeopleService;
-use App\Support\Datasets\ListTitle;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +21,7 @@ use Livewire\WithPagination;
  * national number, so it stays out of the URL (as on the people list); the URL keeps only city ids and filter codes.
  * X7 T10a: drawn with the shared list bar (<x-hc.list-bar>); no registered dataset has one row per household, so the list keeps its own query
  * and describes its multi-choice filters (HasPlainListBar). Tabs: all / need attention / shared book / nobody working, with counts.
- * X17.2: drawn in the new list look (<x-list.frame>): the title is a sentence of the conditions, one row of removable chips, one conditions
+ * X17.2: drawn in the new list look (<x-list.plain>): the title is a sentence of the conditions, one row of removable chips, one conditions
  * panel, the order from the column name. The query and the numbers are unchanged.
  */
 class FamiliesIndex extends Component
@@ -182,32 +181,6 @@ class FamiliesIndex extends Component
         $this->redirect(route('families.export', ['locale' => app()->getLocale(), 'token' => $token]));
     }
 
-    /**
-     * The title as a sentence of the conditions: the city has words of its own, up to two other conditions follow, more than that are
-     * only counted (the chips say the rest).
-     *
-     * @param  list<string>  $cityNames  the chosen cities
-     * @param  list<string>  $tails  the other conditions in words
-     */
-    private function title(array $cityNames, array $tails): string
-    {
-        $count = count($tails) + ($cityNames === [] ? 0 : 1);
-        if ($count === 0) {
-            return __('families.all_title');
-        }
-        $comma = app()->isLocale('en') ? ', ' : '، ';
-        if (count($tails) > ListTitle::MAX_TAILS) {
-            return __('lists.title_count', ['source' => __('families.title'), 'conditions' => trans_choice('lists.conditions_count', $count, ['count' => $count])]);
-        }
-        $where = match (true) {
-            $cityNames === [] => '',
-            count($cityNames) > 3 => ' '.__('lists.in_cities', ['count' => count($cityNames)]),
-            default => ' '.__('lists.in_city', ['city' => implode(__('lists.and'), $cityNames)]),
-        };
-
-        return __('families.title').$where.implode('', array_map(fn ($t) => $comma.$t, $tails));
-    }
-
     private function filters(): array
     {
         return ['search' => $this->search, 'quick' => $this->quick, 'size' => (array) $this->size, 'extras' => $this->extras, 'sort' => $this->sort, 'dir' => $this->dir];
@@ -230,35 +203,12 @@ class FamiliesIndex extends Component
         $bar = $this->plainBar($tabs, $households->total(), $this->search, __('families.search_placeholder'),
             $cityOptions->mapWithKeys(fn ($c) => [(int) $c->id => ($en ? $c->name_en : $c->name_ar).' · '.$c->code])->all(), $this->cities, $this->canExportTable());
 
-        // One chip per condition: the search, the cities, then the drawer filters. The tab is shown by the tabs themselves.
-        $chosenCities = $cityOptions->filter(fn ($c) => in_array((int) $c->id, array_map('intval', $this->cities), true));
-        $cityNames = $chosenCities->map(fn ($c) => $en ? $c->name_en : $c->name_ar)->values()->all();
-        $search = trim($this->search);
-        $chips = [];
-        if ($search !== '') {
-            $chips[] = ['key' => 'search', 'label' => __('lists.search_chip'), 'summary' => $search, 'remove' => "\$set('search', '')", 'edit' => ''];
-        }
-        if ($cityNames !== []) {
-            $chips[] = ['key' => 'city', 'label' => __('hc.city'), 'summary' => implode($en ? ', ' : '، ', $cityNames), 'remove' => "\$set('cities', [])", 'edit' => ''];
-        }
-        foreach ($bar['chips'] as $chip) {
-            $chips[] = [...$chip, 'remove' => "removeFilter('{$chip['key']}')", 'edit' => ''];
-        }
-        $tails = $this->quick === '' ? [] : [__('families.tiles.'.$this->quick)];
-        foreach ($bar['chips'] as $chip) {
-            $tails[] = $chip['label'].': '.$chip['summary'];
-        }
-        if ($search !== '') {
-            $tails[] = __('lists.with_words', ['text' => mb_strimwidth($search, 0, 40, '…')]);
-        }
         $people = app(PeopleService::class);
 
         return view('livewire.families-index', [
             'households' => $households,
             'totals' => $totals,
             'listBar' => $bar,
-            'chips' => $chips,
-            'title' => $this->title($cityNames, $tails),
             'canAdd' => $people->cityIds($account, 'people.manage') !== [],
             'direction' => $this->dir ?: (FamilyService::SORTS[$this->sort] ?? 'asc'),
         ]);

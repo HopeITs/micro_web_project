@@ -20,7 +20,7 @@
 @media (min-width: 641px) { .fam-c-toggle .hc-icon-btn { min-height: 34px; height: 34px; } }
 .hc-l .hc-l-table.fam-table > tbody > tr > td { padding-inline: 8px; }
 @media (max-width: 640px) { .hc-l .hc-l-table.fam-table > tbody > tr > td { padding-inline: 0; } }
-.fam-th { padding-inline: 6px; color: var(--ink-2); font-size: max(.95rem, 14.4px); font-weight: 600; }
+.hc-l-th { padding-inline: 6px; color: var(--ink-2); font-size: max(.95rem, 14.4px); font-weight: 600; }
 .fam-chev { transition: transform .2s; }
 .fam-group.is-open .fam-chev { transform: rotate(180deg); }
 .fam-group.is-open .fam-row > td { background: var(--surface-2); }

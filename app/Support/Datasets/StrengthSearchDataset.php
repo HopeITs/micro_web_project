@@ -83,6 +83,12 @@ final class StrengthSearchDataset extends SearchTypeDataset
         return [];
     }
 
+    /** ua on its id. */
+    protected function optionalJoins(): array
+    {
+        return [...parent::optionalJoins(), 'ua'];
+    }
+
     public function query(): Builder
     {
         $role = ProjectReportFilters::BENEFICIARY_ROLE;

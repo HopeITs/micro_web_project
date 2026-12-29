@@ -88,6 +88,12 @@ abstract class SearchTypeDataset extends Dataset
         return self::householdOfPersonSql('bp.id');
     }
 
+    /** withProject()'s beneficiary: ba and bp on their ids, bap on the project it is grouped by. */
+    protected function optionalJoins(): array
+    {
+        return ['bap', 'ba', 'bp'];
+    }
+
     /**
      * Joins the project with its city, its state in force and its beneficiary; `$on` holds the project id (null: the base is projects).
      *

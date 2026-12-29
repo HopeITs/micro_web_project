@@ -13,6 +13,12 @@ final class SpecialCasesSearchDataset extends SearchTypeDataset
         return 'special-cases';
     }
 
+    /** w on its id. */
+    protected function optionalJoins(): array
+    {
+        return [...parent::optionalJoins(), 'w'];
+    }
+
     public function query(): Builder
     {
         return $this->withProject(SpecialCase::query(), 'special_cases.project_id')

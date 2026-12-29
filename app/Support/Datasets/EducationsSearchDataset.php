@@ -19,6 +19,12 @@ final class EducationsSearchDataset extends SearchTypeDataset
         return 'educations';
     }
 
+    /** All on their ids; not ed (a person may hold several certificates). */
+    protected function optionalJoins(): array
+    {
+        return [...parent::optionalJoins(), 'rl', 'el', 'es', 'et'];
+    }
+
     public function query(): Builder
     {
         $query = FamilyMember::query()

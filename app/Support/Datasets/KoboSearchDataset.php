@@ -59,6 +59,12 @@ final class KoboSearchDataset extends SearchTypeDataset
         return 'kobo_submissions.city_id';
     }
 
+    /** v, p and bp on their ids, f on its unique city and form, mr on the submission it is grouped by. */
+    protected function optionalJoins(): array
+    {
+        return ['f', 'mr', 'v', 'p', 'bp'];
+    }
+
     public function query(): Builder
     {
         $records = DB::table('kobo_monitoring_records')->whereNull('deleted_at')

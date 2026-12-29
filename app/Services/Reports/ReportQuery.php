@@ -89,7 +89,7 @@ final class ReportQuery
             'max' => $select[] = DB::raw("MAX({$measure->sql}) as m_max"),
             default => null,
         };
-        $rows = $base->select($select)->groupBy(...$group)->get();
+        $rows = $dataset->lean($base->select($select)->groupBy(...$group))->get();
 
         return $this->shape($spec, $dataset, $rowField, $colField, $currency !== null, $rows);
     }
@@ -199,7 +199,7 @@ final class ReportQuery
             if ($group !== []) {
                 $query->groupBy(...$group);
             }
-            foreach ($query->get() as $row) {
+            foreach ($dataset->lean($query)->get() as $row) {
                 if ((int) $row->g_n === 0) {
                     continue; // the grand total of no rows
                 }
@@ -271,7 +271,7 @@ final class ReportQuery
             $inner->whereRaw($condition, $more);
         }
         $partition = $group === [] ? '' : 'PARTITION BY '.implode(', ', $group).' ';
-        $numbered = DB::query()->fromSub($inner, 'mt')->select([...$group, 'g_v'])
+        $numbered = DB::query()->fromSub($dataset->lean($inner), 'mt')->select([...$group, 'g_v'])
             ->selectRaw("ROW_NUMBER() OVER ({$partition}ORDER BY g_v) as g_rn, COUNT(*) OVER (".rtrim($partition).') as g_cnt');
         $query = DB::query()->fromSub($numbered, 'mn')->select($group)->selectRaw('AVG(g_v) as g_med')
             ->whereRaw('2 * g_rn BETWEEN g_cnt AND g_cnt + 2');

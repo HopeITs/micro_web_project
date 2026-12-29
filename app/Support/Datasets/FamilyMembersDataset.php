@@ -40,6 +40,12 @@ final class FamilyMembersDataset extends Dataset
         return 'families.index';
     }
 
+    /** hp on its id. */
+    protected function optionalJoins(): array
+    {
+        return ['hp'];
+    }
+
     public function query(): Builder
     {
         // FamilyMember::query() carries CityScope and the soft-delete scope: the permitted cities apply before any filter.

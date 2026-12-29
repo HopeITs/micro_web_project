@@ -2,6 +2,7 @@
 
 namespace App\Services\Ask;
 
+use App\Services\Reports\StatisticsService;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\ReportSpec;
@@ -295,6 +296,10 @@ final class AskScan
 
     private function entityAt(int $i): ?int
     {
+        $funded = $this->fundedAt($i);
+        if ($funded !== null) {
+            return $funded;
+        }
         $m = $this->lex->matchAt($this->t, $i, ['entity', 'entity_en']);
         $byField = [];
         $len = 0;
@@ -372,9 +377,110 @@ final class AskScan
     }
 
     /**
+     * X17 (owner, 28 December 2026): "الممولة", "funded" = every project that received money, whatever its state now
+     * (StatisticsService::FUNDED): the source's `funded` field, or those states where it has only a state. Beside the word "state"
+     * («حالة ممول فقط», "state funded only") it is the state Financed alone, and beside another state («الممولة والمرفوضة») the
+     * states of both.
+     */
+    private function fundedAt(int $i): ?int
+    {
+        $len = $this->fundedWord($i);
+        if ($len === null) {
+            return null;
+        }
+        $op = $this->neg ? 'not_in' : 'in';
+        $states = fn (array $names) => array_values(array_map(fn ($n) => (string) $this->enIndex[$n][1], array_filter($names, fn ($n) => ($this->enIndex[$n][0] ?? '') === 'state')));
+        if ($this->besideState($i, $len)) {
+            return $this->add('state', $op, $states(['Financed'])) ? $len : null;
+        }
+        if ($this->has('funded') && ! $this->listedWithState($i, $len)) {
+            return $this->add('funded', $op, ['funded']) ? $len : null;
+        }
+
+        return $this->add('state', $op, $states(StatisticsService::FUNDED)) ? $len : null;
+    }
+
+    /** The words "ممول", "funded" at $i, unless they belong to a longer name or to "the funder" («الجهة الممولة») or name a donor's funding. */
+    private function fundedWord(int $i): ?int
+    {
+        $m = $this->lex->matchAt($this->t, $i, ['funded']);
+        if ($m === null || ($this->lex->matchAt($this->t, $i, ['entity', 'fieldword'])['len'] ?? 0) > $m['len'] || $this->fundedByAt($i) !== null) {
+            return null;
+        }
+        $before = $this->lex->matchAt($this->t, $i - 1, ['fieldword']);
+
+        return $before !== null && $before['len'] > 1 ? null : $m['len'];
+    }
+
+    /** Whether the word "state" (or "stage") stands beside the words at $i («حالة ممول», "state is funded", "funded state"), not as what a report groups by. */
+    private function besideState(int $i, int $len): bool
+    {
+        $k = $i - 1;
+        while (isset($this->t[$k]) && array_intersect($this->t[$k]['alts'], ['هي', 'هو', 'is', 'are', '=']) !== []) {
+            $k--;
+        }
+        foreach ([0, 1] as $back) {
+            $m = $this->lex->matchAt($this->t, $k - $back, ['fieldword']);
+            if ($m !== null && $m['len'] === $back + 1 && array_intersect(['state', 'stage'], $m['payloads']) !== []) {
+                return $this->lex->matchAt($this->t, $k - $back - 1, ['group']) === null;
+            }
+        }
+        $after = $this->lex->matchAt($this->t, $i + $len, ['fieldword']);
+
+        return $after !== null && ! AskSkeleton::isArabic($this->t[$i]['raw']) && array_intersect(['state', 'stage'], $after['payloads']) !== [];
+    }
+
+    /** Whether "and" / "or" joins the words at $i to the name of a state: together they name states, one of which a project has. */
+    private function listedWithState(int $i, int $len): bool
+    {
+        $joins = fn (int $k) => count($this->t[$k]['alts'] ?? []) > 1 && str_starts_with(AskText::norm($this->t[$k]['raw']), 'و');
+        $state = function (int $k): bool {
+            foreach ($this->lex->matchAt($this->t, $k, ['entity', 'entity_en'])['payloads'] ?? [] as $p) {
+                if ((is_array($p) ? $p[0] : ($this->enIndex[$p][0] ?? '')) === 'state') {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        $sep = fn (int $k) => $this->lex->matchAt($this->t, $k, ['sep'])['len'] ?? 0;
+        $next = $i + $len;
+        $skip = $sep($next);
+        if (($skip > 0 || $joins($next)) && $state($next + $skip)) {
+            return true;
+        }
+        $skip = $sep($i - 1);
+        if ($skip === 0 && ! $joins($i)) {
+            return false;
+        }
+        // the name before may have two words ("under review")
+        foreach ([1, 2, 3] as $back) {
+            $k = $i - $skip - $back;
+            if (($this->lex->matchAt($this->t, $k, ['entity', 'entity_en'])['len'] ?? 0) === $back && $state($k)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether the question asks for funded projects (not the state alone, not "not funded", not "funded by"): its period is then the funding's. */
+    private function countsFunded(): bool
+    {
+        foreach ($this->t as $i => $_) {
+            $len = $this->fundedWord($i);
+            if ($len !== null && ! $this->besideState($i, $len) && ($this->lex->matchAt($this->t, $i - 1, ['neg']) === null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * "ممولة من كاريتاس", "funded by …", "بتمويل من …": when a donor or donor group follows, the words mean "by that donor",
-     * so they are used up here without the state filter and the donor is read next. Without one they are left alone and
-     * "ممولة" keeps meaning the state Financed.
+     * so they are used up here without a filter of their own and the donor is read next. Without one they are left alone and
+     * "ممولة" means every funded project (fundedAt()).
      */
     private function fundedByAt(int $i): ?int
     {
@@ -1028,6 +1134,9 @@ final class AskScan
                 $chosen ??= $key;
                 $this->use($i, $m['len']);
             }
+        }
+        if ($chosen === null && $this->has('fund_date') && $this->countsFunded()) {
+            $default = 'fund_date'; // "الممولة في 2024": the year of the funding, not of the request
         }
         $this->dateField = $chosen ?? ($this->has($default) ? $default : null);
     }

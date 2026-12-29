@@ -688,7 +688,7 @@ final class Today
         return $this->held('applications.view', 'visits.view', 'visits.manage');
     }
 
-    /** @return list<int> the cities of the payment schedule where the account also records payments */
+    /** @return list<int> the cities of the payment schedule (PaymentScheduleService::cities) */
     private function paymentCities(): array
     {
         return $this->held('applications.view', 'finance.view', 'finance.manage');
@@ -732,9 +732,7 @@ final class Today
 
     private function payments(array $query): string
     {
-        $cities = $this->paymentCities();
-
-        return route('finance.payments', $this->locale() + $query + (count($cities) < count($this->held('applications.view', 'finance.view')) ? ['cities' => $cities] : []));
+        return route('finance.payments', $this->locale() + $query);
     }
 
     private function schedule(string $due, array $cities): string

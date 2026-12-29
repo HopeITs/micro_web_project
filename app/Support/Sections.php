@@ -29,7 +29,7 @@ final class Sections
             'more' => ['family_members', 'search_educations', 'search_work_experiences', 'search_current_works', 'search_courses', 'search_goals',
                 'search_assets', 'search_losses', 'search_illness', 'search_home_power', 'search_relief_aids', 'search_aid_sources']],
         'finance' => ['title' => 'hc.group_finance', 'item' => 'loans',
-            'pages' => ['loans' => ['finance.loans', 'hc.tab_loans', 'finance.view'], 'payments' => ['finance.payments', 'hc.nav_payments', 'finance.view']],
+            'pages' => ['loans' => ['finance.loans', 'hc.tab_loans', 'finance.view'], 'payments' => ['finance.payments', 'hc.nav_payments', 'finance.manage']],
             'sources' => ['search_loans']],
         // Its pages are the tabs of VisitsHub: the Kobo forms, the schedule, the results and the statistics.
         'visits' => ['title' => 'hc.nav_visits', 'item' => 'visits', 'pages' => [],

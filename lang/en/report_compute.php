@@ -4,6 +4,9 @@
 return [
     'not_visible' => 'This block is not shown: your account may not read “:source” in the chosen cities.',
     'not_exported' => 'This block is left out of the file: exporting “:source” is not allowed in the chosen cities.',
+    'money_hidden' => 'This block is not shown: what was paid, what is left and what is late are only for those who manage finance.',
+    'money_dropped' => 'Some columns are not shown: what was paid, what is left and what is late are only for those who manage finance.',
+    'money_cities' => 'What was paid, what is left and what is late cover only: :cities.',
     'failed' => 'This block could not be computed; check its definition.',
     'no_data' => 'No data for this block in the chosen cities and years.',
     'cities_only' => '“:source” covers only: :cities.',

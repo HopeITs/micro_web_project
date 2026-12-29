@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\WebAccount;
 use App\Services\Ask\LocalQueryParser;
 use App\Services\Ask\ParseResult;
 use App\Support\Datasets\DatasetRegistry;
@@ -9,6 +10,7 @@ use App\Support\Datasets\QuerySpec;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CitiesSeeder;
 use Database\Seeders\ReferenceListsSeeder;
+use Database\Seeders\RoleAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -72,14 +74,14 @@ class LocalQueryParserTest extends TestCase
     public function test_financed_projects_in_a_city_in_arabic(): void
     {
         $r = $this->parse('projects', 'المشاريع الممولة في حلب');
-        $this->assertSame(['state' => ['in', [$this->state('Financed')]], 'city' => ['in', [(string) $this->city('ALP')]]], $this->filters($r));
+        $this->assertSame(['funded' => ['in', ['funded']], 'city' => ['in', [(string) $this->city('ALP')]]], $this->filters($r));
         $this->assertSame([], $r->unknown);
     }
 
     public function test_financed_projects_in_a_city_in_english(): void
     {
         $r = $this->parse('projects', 'show financed projects in Damascus');
-        $this->assertSame(['state' => ['in', [$this->state('Financed')]], 'city' => ['in', [(string) $this->city('DAM')]]], $this->filters($r));
+        $this->assertSame(['funded' => ['in', ['funded']], 'city' => ['in', [(string) $this->city('DAM')]]], $this->filters($r));
         $this->assertSame([], $r->unknown);
     }
 
@@ -162,6 +164,8 @@ class LocalQueryParserTest extends TestCase
 
     public function test_payment_words_and_currency(): void
     {
+        $this->seed(RoleAccountsSeeder::class);
+        $this->actingAs(WebAccount::where('username', 'role.administrator')->firstOrFail()); // paid and overdue need finance.manage (X17)
         $this->assertSame(['status' => ['in', ['overdue']]], $this->filters($this->parse('installments', 'الدفعات المتأخرة')));
         $this->assertSame(['status' => ['in', ['paid']]], $this->filters($this->parse('installments', 'paid installments')));
         $r = $this->parse('installments', 'دفعات غير مدفوعة بالدولار أكثر من 500 دولار');
@@ -220,7 +224,7 @@ class LocalQueryParserTest extends TestCase
     public function test_a_city_outside_the_accounts_rights_is_ignored_and_reported(): void
     {
         $r = $this->parse('projects', 'المشاريع الممولة في حلب', [$this->city('DAM')]);
-        $this->assertSame(['state' => ['in', [$this->state('Financed')]]], $this->filters($r));
+        $this->assertSame(['funded' => ['in', ['funded']]], $this->filters($r));
         $this->assertSame(['حلب'], $r->unknown);
         $r = $this->parse('projects', 'projects in Damascus and Aleppo', [$this->city('DAM')]);
         $this->assertSame(['city' => ['in', [(string) $this->city('DAM')]]], $this->filters($r));
@@ -245,7 +249,7 @@ class LocalQueryParserTest extends TestCase
         $this->assertSame(['rows' => 'currency', 'columns' => null, 'measure' => 'sum:amount'], $r->report);
         $r = $this->parse('projects', 'financed projects per city');
         $this->assertSame('city', $r->report['rows']);
-        $this->assertSame(['state' => ['in', [$this->state('Financed')]]], $this->filters($r));
+        $this->assertSame(['funded' => ['in', ['funded']]], $this->filters($r));
     }
 
     public function test_not_married_and_negated_states(): void

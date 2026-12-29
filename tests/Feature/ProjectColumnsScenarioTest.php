@@ -83,17 +83,17 @@ class ProjectColumnsScenarioTest extends TestCase
         $this->assertSame($dataset->defaultColumns(), $this->shownKeys($list));
 
         // New related columns exist and render.
-        $list->call('setColumns', ['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'])
-            ->assertSet('columnError', null)->assertSet('tableColumns', 'state,number,loan_amount,overdue_installments,state_changed_on,donor')
-            ->assertSeeHtml('data-label="'.__('hc.loan_amount').'"')->assertSeeHtml('data-label="'.__('hc.overdue_installments').'"')
+        $list->call('setColumns', ['state', 'number', 'loan_amount', 'fund_date', 'state_changed_on', 'donor'])
+            ->assertSet('columnError', null)->assertSet('tableColumns', 'state,number,loan_amount,fund_date,state_changed_on,donor')
+            ->assertSeeHtml('data-label="'.__('hc.loan_amount').'"')->assertSeeHtml('data-label="'.__('statistics.axes.fund_year').'"')
             ->assertDontSeeHtml('data-label="'.__('hc.requested').'"');
-        $this->assertSame(['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'], $this->shownKeys($list));
+        $this->assertSame(['state', 'number', 'loan_amount', 'fund_date', 'state_changed_on', 'donor'], $this->shownKeys($list));
         $first = $list->viewData('rowsPage')->items()[0];
         $this->assertSame((int) DB::table('loans')->where('project_id', $first->id)->whereNull('deleted_at')->sum('amount'), (int) $first->col_loan_amount);
 
         // An unknown key is refused and leaves the columns as they were.
         $list->call('setColumns', ['number', 'password'])->assertSet('columnError', __('hc.columns_invalid'));
-        $this->assertSame(['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'], $this->shownKeys($list));
+        $this->assertSame(['state', 'number', 'loan_amount', 'fund_date', 'state_changed_on', 'donor'], $this->shownKeys($list));
         try {
             $dataset->validColumns(['number', 'password']);
             $this->fail('an unknown column must be refused');
@@ -105,11 +105,11 @@ class ProjectColumnsScenarioTest extends TestCase
         // Saved with the view (columns alone are enough to save), then restored on a fresh list.
         $list->call('saveView', 'أعمدتي')->assertSet('viewError', null);
         $view = SavedView::sole();
-        $this->assertSame(['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'], $view->columns);
+        $this->assertSame(['state', 'number', 'loan_amount', 'fund_date', 'state_changed_on', 'donor'], $view->columns);
         $fresh = Livewire::test(ExplorePage::class);
         $this->assertSame($dataset->defaultColumns(), $this->shownKeys($fresh));
         $fresh->call('applyView', $view->id);
-        $this->assertSame(['state', 'number', 'loan_amount', 'overdue_installments', 'state_changed_on', 'donor'], $this->shownKeys($fresh));
+        $this->assertSame(['state', 'number', 'loan_amount', 'fund_date', 'state_changed_on', 'donor'], $this->shownKeys($fresh));
 
         // Hide some and overwrite; reset brings the defaults back.
         $fresh->call('setColumns', ['number', 'state'])->call('overwriteView', $view->id);

@@ -126,7 +126,7 @@ final class ProjectsDataset extends Dataset
             new Field('beneficiaries', 'hc.stat_beneficiaries', 'number', '(SELECT COUNT(*) FROM project_applicants bx WHERE bx.project_id = projects.id AND bx.deleted_at IS NULL)', aggregatable: true),
             new Field('loan_usd', 'search.columns.loan_usd', 'number',
                 '(SELECT SUM('.ProjectReportFilters::usdSql('lx').') FROM loans lx WHERE lx.project_id = projects.id AND lx.deleted_at IS NULL AND NOT (lx.currency IN (\'SYP\', \'SP\') AND COALESCE(lx.exchange_rate, 0) <= 1))', aggregatable: true),
-            new Field('overdue_installments', 'hc.overdue_installments', 'number', $overdue),
+            new Field('overdue_installments', 'hc.overdue_installments', 'number', $overdue, money: true),
             ...$this->statisticsAxes($lookup),
             ...$this->applicationFields($lookup),
         ];

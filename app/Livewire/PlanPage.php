@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\Agenda\ActivityProof;
 use App\Services\Agenda\Agenda;
 use App\Services\Agenda\MonthlyReport;
+use App\Support\MoneyAccess;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
@@ -185,7 +186,7 @@ class PlanPage extends Component
                 'movement' => $report->movement($this->month, $scope),
                 'committees' => $report->committees($account, $this->month, $scope),
                 'late' => $report->late($account, $scope),
-                'monitoring' => $report->monitoring($this->month, $scope),
+                'monitoring' => $report->monitoring($this->month, $scope, array_values(array_intersect($scope, MoneyAccess::cities($account)))),
                 'notes' => $report->notes($this->month, $scope),
             ];
         }

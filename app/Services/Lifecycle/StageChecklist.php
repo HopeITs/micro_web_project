@@ -34,7 +34,7 @@ final class StageChecklist
 
     /**
      * @param  array<string, bool>  $flags  the project page's flags ('tracks', 'write', 'checklist', 'finance')
-     * @param  ?array<string, mixed>  $loan  ProjectWorkspace::loan(), only for accounts holding finance.view
+     * @param  ?array<string, mixed>  $loan  ProjectWorkspace::loan(), only for accounts holding finance.view (its instalments only with finance.manage)
      * @param  ?array<string, mixed>  $files  ProjectWorkspace::files(), null when the account may not see attachments
      * @return list<array{key: string, label: string, done: bool, fact: ?string, url: ?string, action: ?string, drawer: ?string}>
      */

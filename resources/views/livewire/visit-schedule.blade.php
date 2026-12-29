@@ -11,11 +11,12 @@
             @if($rows->isEmpty())
                 <x-hc.empty :title="__('visits.schedule.none')" icon="calendar">{{ __('visits.schedule.none_hint') }}</x-hc.empty>
             @else
-            @php($sortable = \App\Services\Field\VisitScheduleService::SORT_KEYS)
+            @php($money = \App\Support\MoneyAccess::any())
+            @php($sortable = array_values(array_diff(\App\Services\Field\VisitScheduleService::SORT_KEYS, $money ? [] : ['next_due'])))
             <x-hc.sort-select :columns="collect($sortable)->mapWithKeys(fn ($col) => [$col => __('visits.schedule.columns.'.$col)])->all()" :sort="$sortKey" :dir="$sortDir"/>
             <table class="hc-table stack" data-smart="off">
                 <thead><tr>
-                    @foreach(['number', 'project', 'beneficiary', 'state', 'donor', 'type', 'visit', 'date', 'home_area', 'project_area', 'mobile', 'next_due', 'status', 'note'] as $col)@if(in_array($col, $sortable, true))<x-hc.sort-th :column="$col" :label="__('visits.schedule.columns.'.$col)" :sort="$sortKey" :dir="$sortDir"/>@else<th>{{ __('visits.schedule.columns.'.$col) }}</th>@endif @endforeach
+                    @foreach(['number', 'project', 'beneficiary', 'state', 'donor', 'type', 'visit', 'date', 'home_area', 'project_area', 'mobile', ...($money ? ['next_due'] : []), 'status', 'note'] as $col)@if(in_array($col, $sortable, true))<x-hc.sort-th :column="$col" :label="__('visits.schedule.columns.'.$col)" :sort="$sortKey" :dir="$sortDir"/>@else<th>{{ __('visits.schedule.columns.'.$col) }}</th>@endif @endforeach
                     <th></th>
                 </tr></thead>
                 <tbody>
@@ -33,7 +34,7 @@
                         <td data-label="{{ __('visits.schedule.columns.home_area') }}">{{ $r->home_area ?: '—' }}</td>
                         <td data-label="{{ __('visits.schedule.columns.project_area') }}">{{ $r->project_area ?: '—' }}</td>
                         <td data-label="{{ __('visits.schedule.columns.mobile') }}" class="ltr">{{ $r->mobile ?: '—' }}</td>
-                        <td data-label="{{ __('visits.schedule.columns.next_due') }}" class="num">{{ $r->next_due ?: '—' }}</td>
+                        @if($money)<td data-label="{{ __('visits.schedule.columns.next_due') }}" class="num">{{ $r->next_due ?: '—' }}</td>@endif
                         <td data-label="{{ __('visits.schedule.columns.status') }}">@if($r->status === 'done')<x-hc.badge tone="ok">{{ __('visits.schedule.done') }}</x-hc.badge>@elseif($r->status === 'na') — @else<x-hc.badge tone="warn">{{ __('visits.schedule.not_yet') }}</x-hc.badge>@endif</td>
                         <td data-label="{{ __('visits.schedule.columns.note') }}">{{ $r->note ?: '—' }}@if($r->change_reason)<br><small class="muted">{{ $r->change_reason }}</small>@endif</td>
                         <td class="full">

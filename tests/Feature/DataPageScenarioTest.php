@@ -134,9 +134,9 @@ class DataPageScenarioTest extends TestCase
     public function test_the_search_box_takes_a_question_and_keeps_plain_words_as_a_search(): void
     {
         $page = $this->page()->set('search', 'المشاريع الممولة في حلب')->call('askSearch')->assertSet('search', '')->assertSet('askNote', '');
-        $financed = (int) DB::table('project_states')->where('name_en', 'Financed')->value('id');
+        $funded = DB::table('project_states')->whereIn('name_en', ['Financed', 'Finished', 'Canceled', 'Closed'])->pluck('id');
         $expected = $this->projects()->join('project_state_history as h', fn ($j) => $j->on('h.project_id', '=', 'p.id')->where('h.is_current', true)->whereNull('h.deleted_at'))
-            ->where('h.project_state_id', $financed)->where('p.city_id', $this->city('ALP'))->count();
+            ->whereIn('h.project_state_id', $funded)->where('p.city_id', $this->city('ALP'))->count();
         $this->assertSame($expected, $page->viewData('rowsPage')->total());
         $this->assertNotSame([], $page->get('filters'));
 

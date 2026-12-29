@@ -43,7 +43,7 @@ class PaymentSchedule extends Component
 
     protected function savedViewShareCapability(): string
     {
-        return 'finance.view';
+        return 'finance.manage';
     }
 
     /** The city chips are saved as a `city` filter (ids only); the search box and the tab are not saved. */

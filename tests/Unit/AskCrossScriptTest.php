@@ -84,12 +84,12 @@ class AskCrossScriptTest extends TestCase
         $this->assertSame(['donor'], $this->fields($this->parse('مشاريع ممولة من منظمة النور التجريبية')));
     }
 
-    public function test_funded_without_a_donor_is_still_the_state(): void
+    public function test_funded_without_a_donor_is_every_funded_project(): void
     {
         $this->donor('Karitas Demo');
-        $this->assertSame(['state'], $this->fields($this->parse('المشاريع الممولة')));
-        $this->assertEqualsCanonicalizing(['state', 'city'], $this->fields($this->parse('مشاريع ممولة في حلب')));
-        $this->assertSame(['state'], $this->fields($this->parse('funded projects')));
+        $this->assertSame(['funded'], $this->fields($this->parse('المشاريع الممولة')));
+        $this->assertEqualsCanonicalizing(['funded', 'city'], $this->fields($this->parse('مشاريع ممولة في حلب')));
+        $this->assertSame(['funded'], $this->fields($this->parse('funded projects')));
     }
 
     public function test_latin_ch_is_read_both_ways(): void
@@ -159,8 +159,8 @@ class AskCrossScriptTest extends TestCase
             $this->assertSame([], $r->filters, $q);
             $this->assertSame([$word], $r->unknown, $q);
         }
-        // «ممولة» then keeps meaning the state
-        $this->assertSame(['state'], $this->fields($this->parse('مشاريع ممولة من كاريتاس')));
+        // «ممولة» then keeps meaning every funded project
+        $this->assertSame(['funded'], $this->fields($this->parse('مشاريع ممولة من كاريتاس')));
 
         for ($n = 1; $n <= 7; $n++) {
             $this->donor("Fondation Demo {$n}");

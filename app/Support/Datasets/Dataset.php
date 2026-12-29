@@ -5,6 +5,7 @@ namespace App\Support\Datasets;
 use App\Models;
 use App\Services\People\Households;
 use App\Support\ContactAccess;
+use App\Support\MoneyAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
@@ -20,6 +21,9 @@ abstract class Dataset
 {
     /** @var array<string, Field>|null */
     private ?array $fields = null;
+
+    /** See keepingHidden(). */
+    private bool $keepsHidden = false;
 
     abstract public function key(): string;
 
@@ -82,12 +86,40 @@ abstract class Dataset
         if ($this->fields === null) {
             $this->fields = [];
             foreach ($this->define() as $field) {
+                if ($field->money) {
+                    // Paid, left and overdue read as empty outside the cities where the account manages finance; with no such city the
+                    // field is not there at all: no column, filter, sort, measure or question can name it.
+                    if ($this->keepsHidden || ($money ??= MoneyAccess::any())) {
+                        $this->fields[$field->key] = $field->guarded(fn (string $sql) => MoneyAccess::sql($sql, $this->cityColumn()));
+                    }
+
+                    continue;
+                }
                 // National and mobile numbers read as empty outside the cities where the account manages people.
                 $this->fields[$field->key] = $field->contact ? $field->guarded(fn (string $sql) => $this->contact($sql)) : $field;
             }
         }
 
         return $this->fields;
+    }
+
+    /**
+     * The same source with the money fields the account may not see kept as fields that read empty, so a report saved with one can still
+     * be opened and saved by that account (ReportDefinition). Never used to show a column, a filter or a figure.
+     */
+    public function keepingHidden(): static
+    {
+        $copy = clone $this;
+        $copy->fields = null;
+        $copy->keepsHidden = true;
+
+        return $copy;
+    }
+
+    /** @return list<string> the money fields left out for the signed-in account */
+    public function hiddenKeys(): array
+    {
+        return array_values(array_diff(array_keys($this->keepingHidden()->fields()), array_keys($this->fields())));
     }
 
     public function field(string $key): ?Field

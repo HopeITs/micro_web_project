@@ -102,7 +102,12 @@ final class ReportDefinition
         return ReportSpec::fromArray($data);
     }
 
-    /** @throws ValidationException on `pages`, naming the page and the part */
+    /**
+     * A paid, left or overdue field stays part of the shape for an account that may not see it (Dataset::keepingHidden()), so a saved
+     * report still opens and saves; ReportComputer leaves its figures out.
+     *
+     * @throws ValidationException on `pages`, naming the page and the part
+     */
     public function validate(mixed $pages): void
     {
         $this->page = 0;
@@ -320,7 +325,7 @@ final class ReportDefinition
     private function data(mixed $data, string $at, bool $grouped, bool $nested): ReportSpec
     {
         $this->keys($data, $at, $grouped ? ['source', 'rows', 'measures'] : ['source', 'measures'], self::DATA_KEYS);
-        $dataset = is_string($data['source']) ? ($this->datasets[$data['source']] ??= DatasetRegistry::find($data['source'])) : null;
+        $dataset = is_string($data['source']) ? ($this->datasets[$data['source']] ??= DatasetRegistry::find($data['source'])?->keepingHidden()) : null;
         if ($dataset === null) {
             $this->refuse("{$at}.source");
         }

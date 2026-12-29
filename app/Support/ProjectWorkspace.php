@@ -76,7 +76,8 @@ final class ProjectWorkspace
         $views = $flags['tracks'];
 
         $applicant = $this->applicant($project);
-        // Amounts and instalments belong to the finance right, with or without the finance module's own page.
+        // The loan amount belongs to the finance right, with or without the finance module's own page; what was paid and what is late only
+        // to who manages finance (loan()).
         $money = $this->can('finance.view');
         $loan = $money ? $this->loan($project) : null;
         $files = $this->files($project);
@@ -215,7 +216,10 @@ final class ProjectWorkspace
         ];
     }
 
-    /** The loan in short; "overdue" is the finance module's rule: unpaid and due before today. */
+    /**
+     * The loan in short; "overdue" is the finance module's rule: unpaid and due before today. Without finance.manage in the city
+     * (MoneyAccess) only the amount is told: `paid` and `percent` are null and there are no instalment rows.
+     */
     private function loan(Project $project): ?array
     {
         $loan = $project->loans->first();
@@ -223,7 +227,8 @@ final class ProjectWorkspace
             return null;
         }
         $today = CarbonImmutable::today()->toDateString();
-        $rows = $loan->loanInstallments->values()->map(fn ($i) => [
+        $sees = $this->can(MoneyAccess::CAPABILITY);
+        $rows = ($sees ? $loan->loanInstallments : collect())->values()->map(fn ($i) => [
             'amount' => (float) $i->amount,
             'due' => $i->due_on?->format('Y-m-d'),
             'paid' => (bool) $i->is_paid,
@@ -236,8 +241,8 @@ final class ProjectWorkspace
         return [
             'amount' => $amount,
             'currency' => (string) $loan->currency,
-            'paid' => $paid,
-            'percent' => $amount > 0 ? (int) min(100, round($paid / $amount * 100)) : 0,
+            'paid' => $sees ? $paid : null,
+            'percent' => ! $sees ? null : ($amount > 0 ? (int) min(100, round($paid / $amount * 100)) : 0),
             'rows' => $rows->all(),
             'overdue' => $late->count(),
             'overdueAmount' => (float) $late->sum('amount'),
@@ -269,7 +274,7 @@ final class ProjectWorkspace
         if ($flags['finance']) {
             $modules[] = $tile('finance', 'wallet', __('finance.open'), $this->url('finance.show', ['project' => $id]), $loan === null ? [__('hc.no_loan')] : [
                 __('project_page.tile.loan', ['money' => self::money($loan['amount'], $loan['currency'])]),
-                __('project_page.tile.paid', ['percent' => $loan['percent']]),
+                $loan['percent'] === null ? null : __('project_page.tile.paid', ['percent' => $loan['percent']]),
                 $loan['nextDue'] ? __('project_page.tile.next_due', ['date' => $loan['nextDue']]) : null,
             ], ['percent' => $loan['percent'] ?? null, 'alert' => ($loan['overdue'] ?? 0) > 0]);
         }

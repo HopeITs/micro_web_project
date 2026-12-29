@@ -55,7 +55,7 @@ final class AskSourceVocabulary
 
     /** Kinds that give a single word a meaning of its own. */
     private const MEANINGS = ['stop', 'sep', 'neg', 'with', 'gt', 'lt', 'ge', 'le', 'between', 'from', 'to', 'after', 'before', 'tunit', 'unit', 'mult',
-        'dual', 'last', 'next', 'rel', 'month', 'group', 'measure', 'pnum', 'pay', 'entity', 'entity_en', 'fieldword', 'currencyword'];
+        'dual', 'last', 'next', 'rel', 'month', 'group', 'measure', 'pnum', 'pay', 'funded', 'entity', 'entity_en', 'fieldword', 'currencyword'];
 
     public static function extends(Dataset $dataset): bool
     {

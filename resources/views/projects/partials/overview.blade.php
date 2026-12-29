@@ -23,8 +23,10 @@
         @if($loan)
             <dl class="hc-dl">
                 <div><dt>{{ __('hc.amount') }}</dt><dd class="num">{{ number_format($loan['amount']) }} <span class="muted">{{ $loan['currency'] }}</span></dd></div>
+                @if($loan['paid'] !== null)
                 <div><dt>{{ __('hc.paid') }}</dt><dd class="num">{{ number_format($loan['paid']) }}</dd></div>
                 <div><dt>{{ __('hc.collected') }} <span class="num">{{ $loan['percent'] }}%</span></dt><dd><div class="hc-progress"><span style="width: {{ $loan['percent'] }}%"></span></div></dd></div>
+                @endif
                 @if($loan['nextDue'])<div><dt>{{ __('project_page.next_installment') }}</dt><dd class="num">{{ $loan['nextDue'] }}</dd></div>@endif
             </dl>
             @if($loan['rows'] !== [])

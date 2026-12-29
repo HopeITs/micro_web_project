@@ -535,6 +535,9 @@ final class ReportItemEditor
         if ($dataset === null || ! in_array($draft['kind'] ?? null, self::KINDS, true)) {
             $this->refuse(__('reports_page.edit_not_allowed'));
         }
+        if ($this->readsHidden($dataset, $draft)) {
+            $this->refuse(__('reports_page.edit_money'));
+        }
         $fields = $this->dimensionFields($dataset);
         $rows = $this->dimension($draft['rows'] ?? [], $fields, true, $dataset);
         $columns = $this->dimension($draft['columns'] ?? [], $fields, false, $dataset);
@@ -612,6 +615,21 @@ final class ReportItemEditor
         $this->check($dataset, $data, $item);
 
         return $item;
+    }
+
+    /** Whether a draft names a paid, left or overdue field this account may not see (MoneyAccess): the item stays as its author made it. */
+    private function readsHidden(Dataset $dataset, array $draft): bool
+    {
+        $measures = array_values((array) ($draft['measures'] ?? []));
+        $reads = [$draft['rows']['field'] ?? '', $draft['columns']['field'] ?? '', ...array_column((array) ($draft['subrows'] ?? []), 'field'), ...array_column($measures, 'field')];
+        foreach ([$draft, ...$measures] as $holder) {
+            array_push($reads, ...array_column((array) ($holder['filters'] ?? []), 'field'));
+            foreach ((array) ($holder['where']['groups'] ?? []) as $group) {
+                array_push($reads, ...array_column((array) ($group['items'] ?? []), 'subject'));
+            }
+        }
+
+        return array_intersect($reads, $dataset->hiddenKeys()) !== [];
     }
 
     /** @return list<string> the keys the measures of a data definition read as (a keyless measure is "m<place>") */

@@ -55,6 +55,7 @@ class AskSourcesScenarioTest extends TestCase
 
     public function test_loans_by_city_lateness_and_year(): void
     {
+        $this->actingAs(WebAccount::where('username', 'role.administrator')->firstOrFail()); // paid, left and overdue need finance.manage (X17)
         $result = $this->parse('search_loans', 'قروض حلب ودمشق المتأخرة من 2024');
         $f = $this->filters($result);
         $this->assertEqualsCanonicalizing([$this->city('ALP'), $this->city('DAM')], $f['city'][1]);

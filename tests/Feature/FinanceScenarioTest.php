@@ -317,9 +317,9 @@ class FinanceScenarioTest extends TestCase
 
         $this->get('/ar/payments/export?format=csv&view=unpaid')->assertOk();
         $this->assertTrue(DB::table('account_audit_events')->where('event_type', 'reports.exported')->exists());
-        // Legal reads the schedule but has no finance.export.
+        // Legal holds finance.view only: paid and late need finance.manage (X17), so neither the schedule nor its file opens.
         $this->as('role.legal');
-        $this->get('/ar/payments')->assertOk();
+        $this->get('/ar/payments')->assertForbidden();
         $this->get('/ar/payments/export?format=csv')->assertForbidden();
     }
 }

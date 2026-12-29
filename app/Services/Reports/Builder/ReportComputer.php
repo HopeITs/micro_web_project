@@ -13,8 +13,10 @@ use App\Services\Reports\ReportQuery;
 use App\Services\Reports\ReportTable;
 use App\Services\Reports\Saved\ReportDefinition;
 use App\Services\Reports\Saved\ReportStore;
+use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
+use App\Support\MoneyAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -252,9 +254,47 @@ final class ReportComputer
         return [['type' => 'cards', 'cards' => $cards], ...$this->notes($notes)];
     }
 
+    /** @return list<string> the paid, left and overdue fields of a source that read nothing in the report's cities for this account (MoneyAccess) */
+    private function hiddenMoney(WebAccount $account, array $scope, Dataset $dataset): array
+    {
+        $money = array_keys(array_filter($dataset->keepingHidden()->fields(), fn ($field) => $field->money));
+
+        return $money === [] || array_intersect($scope['cities'], MoneyAccess::cities($account)) === [] ? $money : $dataset->hiddenKeys();
+    }
+
+    /**
+     * A table without the values that read a money field the account may not see: the other values stay, under the keys they had. When
+     * nothing would be left, or its rows, columns or conditions need such a field, it stays whole and run() refuses it: the same title
+     * over other rows would say something else.
+     *
+     * @return array{0: array, 1: list<string>} the item and its notes
+     */
+    private function withoutHidden(WebAccount $account, array $scope, array $item): array
+    {
+        $hidden = $this->hiddenMoney($account, $scope, DatasetRegistry::find((string) $item['data']['source']));
+        $kept = [];
+        foreach (array_values($item['data']['measures']) as $i => $m) {
+            $reads = [$m['field'] ?? null, ...array_column([...($m['filters'] ?? []), ...Conditions::filters($m['where'] ?? null)], 'field')];
+            if (array_intersect($reads, $hidden) === []) {
+                $kept[] = [...$m, 'key' => ($m['key'] ?? '') === '' ? 'm'.($i + 1) : $m['key']];
+            }
+        }
+        if ($kept === [] || count($kept) === count($item['data']['measures'])) {
+            return [$item, []];
+        }
+        $item['data']['measures'] = $kept;
+        if (isset($item['sort']) && $item['sort']['by'] !== ReportDefinition::SORT_LABEL && ! in_array($item['sort']['by'], array_column($kept, 'key'), true)) {
+            unset($item['sort']);
+        }
+
+        return [$item, [__('report_compute.money_dropped')]];
+    }
+
     private function table(WebAccount $account, array $scope, array $item): array
     {
+        [$item, $dropped] = $this->withoutHidden($account, $scope, $item);
         [$table, $notes] = $this->run($account, $scope, $item['data']);
+        $notes = $table === null ? $notes : [...$notes, ...$dropped];
         if ($table === null || $table->isEmpty()) {
             return $this->notes($table === null ? $notes : [...$notes, __('report_compute.no_data')]);
         }
@@ -477,11 +517,18 @@ final class ReportComputer
             // X5.7: a "has / has not" condition needs the related records' own capabilities in a city.
             $extra = [...($scope['export'] ? $dataset->exportCapabilities() : []), ...$spec->relationCapabilities($dataset)];
             $covered = array_values(array_intersect($this->query->cityIds($account, $dataset, $extra), $scope['cities']));
-            if ($covered === []) {
+            $money = array_filter($spec->fieldKeys(), fn (string $key) => $dataset->field($key)?->money);
+            $moneyCities = $money === [] ? [] : array_values(array_intersect($covered, MoneyAccess::cities($account)));
+            if ($covered !== [] && (array_intersect($spec->fieldKeys(), $this->hiddenMoney($account, $scope, $dataset)) !== [] || ($money !== [] && $moneyCities === []))) {
+                $notes[] = __('report_compute.money_hidden');
+            } elseif ($covered === []) {
                 $notes[] = __($scope['export'] ? 'report_compute.not_exported' : 'report_compute.not_visible', ['source' => $dataset->label()]);
             } else {
                 if (count($covered) < count($scope['cities'])) {
                     $notes[] = __('report_compute.cities_only', ['source' => $dataset->label(), 'cities' => $this->cityList($covered)]);
+                }
+                if (count($moneyCities) < count($covered) && $money !== []) {
+                    $notes[] = __('report_compute.money_cities', ['cities' => $this->cityList($moneyCities)]);
                 }
                 $narrow = null;
                 if ($scope['year_from'] !== null || $scope['year_to'] !== null) {

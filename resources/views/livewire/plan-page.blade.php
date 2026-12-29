@@ -203,8 +203,10 @@
                 <ul class="hc-plan-list">
                     <li><span>{{ __('plan.report.me_visits') }}</span><b class="num">{{ $monitoring['me_visits'] }}</b></li>
                     @foreach($monitoring['visits'] as $v)<li><span>{{ __('plan.report.visits_kind', ['kind' => $v['kind']]) }}</span><b class="num">{{ $v['count'] }}</b></li>@endforeach
+                    @if($monitoring['due'] !== null)
                     <li><span>{{ __('plan.report.installments_due') }}</span><b class="num">{{ $monitoring['paid'] }} / {{ $monitoring['due'] }}</b></li>
                     <li><span>{{ __('plan.report.installments_overdue') }}</span><b @class(['num', 'hc-follow-late' => $monitoring['overdue'] > 0])>{{ $monitoring['overdue'] }}</b></li>
+                    @endif
                 </ul>
             </x-hc.card>
 

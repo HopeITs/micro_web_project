@@ -10,6 +10,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\ProjectNumberAllocator;
 use App\Support\Datasets\InstallmentsDataset;
 use App\Support\Datasets\QuerySpec;
+use App\Support\MoneyAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * The payment schedule across the permitted cities (M4.9, desktop Payments_Form) on the unified tables. Owner decision 4 (21 Nov 2026):
  * it opens on the unpaid instalments due by the end of this month, overdue ones included, with count tiles (overdue, due this month,
  * paid this month) that filter the list; year, month, city, donor group and currency filters; count and sum per currency (never added
- * across currencies). Reading needs `applications.view` + `finance.view` in a city; the export also `finance.export` there.
+ * across currencies). Reading needs `applications.view`, `finance.view` and `finance.manage` in a city (MoneyAccess); the export also `finance.export` there.
  */
 final class PaymentScheduleService
 {
@@ -29,10 +30,10 @@ final class PaymentScheduleService
 
     public function __construct(private AccountAccess $access, private AccountAuditTrail $audit) {}
 
-    /** Cities where the account may read finance data. */
+    /** Cities whose instalments the account may read: finance read access is not enough, they show what was paid and what is late (MoneyAccess). */
     public function cities(WebAccount $account): Collection
     {
-        return $this->access->citiesWithAll($account, ['applications.view', 'finance.view']);
+        return $this->access->citiesWithAll($account, ['applications.view', 'finance.view', MoneyAccess::CAPABILITY]);
     }
 
     /**

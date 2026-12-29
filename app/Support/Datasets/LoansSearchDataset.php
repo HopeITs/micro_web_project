@@ -30,7 +30,7 @@ final class LoansSearchDataset extends SearchTypeDataset
         return 'currency';
     }
 
-    /** The tiles: lent, paid and remaining, per currency (the other figures are columns and pivot measures). */
+    /** The tiles: lent, paid and remaining (the last two with finance.manage), per currency (the other figures are columns and pivot measures). */
     public function kpiMoney(): ?array
     {
         return ['amount', 'paid', 'remaining'];
@@ -74,18 +74,18 @@ final class LoansSearchDataset extends SearchTypeDataset
             new Field('return_rate', 'search.columns.return_rate', 'number', "(CASE WHEN {$amount} = 0 THEN NULL ELSE ROUND(1.0 * {$returned} * 100 / {$amount}, 2) END)"),
             new Field('to_return', 'search.columns.to_return', 'money', $returned, aggregatable: true),
             new Field('installment', 'search.columns.installment', 'money', $instalment, aggregatable: true),
-            new Field('paid', 'search.columns.paid', 'money', $paid, aggregatable: true),
-            new Field('remaining', 'search.columns.remaining', 'money', $remaining, aggregatable: true),
+            new Field('paid', 'search.columns.paid', 'money', $paid, aggregatable: true, money: true),
+            new Field('remaining', 'search.columns.remaining', 'money', $remaining, aggregatable: true, money: true),
             new Field('total_installments', 'search.columns.total_installments', 'number', "(CASE WHEN {$instalment} = 0 THEN NULL ELSE ROUND(1.0 * {$returned} / {$instalment}, 2) END)"),
-            new Field('paid_installments', 'search.columns.paid_installments', 'number', '(SELECT COUNT(*) '.$inst(' AND i.is_paid = 1').')', aggregatable: true),
+            new Field('paid_installments', 'search.columns.paid_installments', 'number', '(SELECT COUNT(*) '.$inst(' AND i.is_paid = 1').')', aggregatable: true, money: true),
             new Field('remaining_installments', 'search.columns.remaining_installments', 'number',
-                "(CASE WHEN {$instalment} = 0 THEN NULL ELSE ROUND((CASE WHEN {$byRate} < 0 THEN 0 ELSE {$byRate} END) / {$instalment}, 2) END)"),
-            new Field('first_due', 'search.columns.first_due', 'date', '(SELECT MIN(i.due_on) '.$inst('').')'),
-            new Field('last_paid', 'search.columns.last_paid', 'date', '(SELECT MAX(i.received_on) '.$inst(' AND i.is_paid = 1').')'),
-            new Field('due_date', 'search.columns.due_date', 'date', "(CASE WHEN {$state} = 'Financed' THEN {$lastDue} END)"),
+                "(CASE WHEN {$instalment} = 0 THEN NULL ELSE ROUND((CASE WHEN {$byRate} < 0 THEN 0 ELSE {$byRate} END) / {$instalment}, 2) END)", money: true),
+            new Field('first_due', 'search.columns.first_due', 'date', '(SELECT MIN(i.due_on) '.$inst('').')', money: true),
+            new Field('last_paid', 'search.columns.last_paid', 'date', '(SELECT MAX(i.received_on) '.$inst(' AND i.is_paid = 1').')', money: true),
+            new Field('due_date', 'search.columns.due_date', 'date', "(CASE WHEN {$state} = 'Financed' THEN {$lastDue} END)", money: true),
             new Field('months_late', 'search.columns.months_late', 'number',
-                "(CASE WHEN {$remaining} = 0 THEN 0 WHEN {$lastDue} IS NULL OR {$state} IN ({$closed}) THEN NULL ELSE {$months} END)", aggregatable: true),
-            new Field('unpaid_installments', 'search.columns.unpaid_installments', 'number', '(SELECT COUNT(*) '.$inst(' AND i.is_paid = 0').')', aggregatable: true),
+                "(CASE WHEN {$remaining} = 0 THEN 0 WHEN {$lastDue} IS NULL OR {$state} IN ({$closed}) THEN NULL ELSE {$months} END)", aggregatable: true, money: true),
+            new Field('unpaid_installments', 'search.columns.unpaid_installments', 'number', '(SELECT COUNT(*) '.$inst(' AND i.is_paid = 0').')', aggregatable: true, money: true),
             new Field('note', 'search.columns.note', 'text', 'loans.note'),
             ...$this->projectFields('finance', ['donor', 'group']),
             new Field('receipt', 'search.columns.receipt', 'text', 'loans.receipt_number'),
@@ -105,7 +105,7 @@ final class LoansSearchDataset extends SearchTypeDataset
 
     public function defaultColumns(): array
     {
-        return ['number', 'beneficiary', 'state', 'loan_date', 'currency', 'amount', 'paid', 'remaining', 'months_late'];
+        return array_values(array_intersect(['number', 'beneficiary', 'state', 'loan_date', 'currency', 'amount', 'paid', 'remaining', 'months_late'], array_keys($this->columns())));
     }
 
     protected function rowSelect(): array

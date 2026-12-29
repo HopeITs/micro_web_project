@@ -8,6 +8,8 @@ State: `[ ]` old look · `[~]` new look built, not accepted · `[x]` online and 
 
 ## Stage 1: frame, sidebar, Today, project follow-up
 
+Online since 29 December 2026 (`e9aa3f1`), checked there as manager. The rows stay `[~]` until accounts of other roles are checked online.
+
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
 | [~] | Page frame: header, sidebar with six groups, phone bar, tabs, back button, colours, sizes, one row height | all pages | `components/layouts/hc`, `partials/nav-link`, `partials/section-tabs`, `components/hc/*`, `components/ui/*`, `partials/pwa-head` | yes |

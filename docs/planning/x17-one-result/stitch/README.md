@@ -2,7 +2,7 @@
 
 Status: **waiting for the owner's answer, one by one. Nothing is built.** The approved design stays as written in [../README.md](../README.md).
 
-- Side by side page: `index.html` here (also published as a private artifact); pictures in `pictures/` (`*-approved.png` from the mockup, `*-stitch.png` the new drawing). Names and numbers are invented.
+- Side by side page: `index.html` here (also a private page: https://claude.ai/artifact/KT5EkGe4h8RnT6Ti7Wcdbp); pictures in `pictures/` (`*-approved.png` from the mockup, `*-stitch.png` the new drawing). Names and numbers are invented.
 - Stitch project: https://stitch.withgoogle.com/projects/2393956045638278889 (private; it also holds superseded first versions, the pictures here are the ones that count).
 - Reviewed with the skill `ui-ux-pro-max`; colours and rules of the identity from `hc-ui-ux`. Stitch has no Somar Sans, so the drawings use Rubik; the word «الشعار» stands for the logo.
 
@@ -31,6 +31,6 @@ The explanation of "funded", the follow-up signs "partial record" and "waiting f
 
 ## Checked
 
-Every drawing viewed after correction: Arabic, right to left, menu items. Contrast of 14 small or grey or red text samples measured from seven of the pictures: lowest 4.7, so all above 4.5. The page checked at 375, 760 and 1360 px, light and dark.
+Every drawing viewed after correction: Arabic, right to left, menu items. Contrast of 14 small or grey or red text samples measured in five of the ten drawings (today, reports, form, list, dark): lowest 4.7, limit 4.5. The page checked at 375, 760 and 1360 px, light and dark.
 
 Not checked: staff have not tried it; English is not drawn; the drawings are pictures, not working screens.

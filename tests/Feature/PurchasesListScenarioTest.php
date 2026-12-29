@@ -189,4 +189,32 @@ class PurchasesListScenarioTest extends TestCase
         $this->actingAs(WebAccount::where('username', 'role.legal')->firstOrFail());
         Livewire::test(PurchasesList::class)->call('exportTable', 'csv')->assertForbidden();
     }
+
+    /** X17.2.4: the title says the category, totals stay apart per currency, an unknown currency is said and never guessed. */
+    public function test_the_list_screen_title_totals_and_picked_export(): void
+    {
+        [$dam] = $this->twoCities();
+        $tools = $this->category('Tools');
+        $this->purchase($dam, 'Hammer', $tools, 'USD', 2, '10.50');
+        $this->purchase($dam, 'Saw', $tools, 'SYP', 1, '3000');
+        $this->purchase($dam, 'Old lamp', null, 'USD', 1, '7');
+        DB::table('purchases')->where('item_name', 'Old lamp')->update(['currency' => null]);
+        $this->accountWith('qa.purchases.screen', 'DAM', ['projects.view', 'applications.view', 'purchasing.view', 'reports.export']);
+        app(CityContext::class)->restrictTo([$dam->city_id]);
+
+        $this->assertSame(1, preg_match_all('/<h1\b/', (string) $this->get('/ar/purchases')->assertOk()->getContent()));
+        $list = Livewire::test(PurchasesList::class);
+        $this->assertSame(__('lists.all.purchases_list'), $list->viewData('screen')['title']);
+        $values = array_column($list->viewData('screen')['figures'], 'value');
+        $this->assertSame(['3', '7 '.__('lists.no_currency'), '3,000 '.__('lists.syp'), '21 USD'], $values);
+        $list->call('setColumns', ['item', 'price'])->assertSee(__('lists.no_currency'));
+
+        $list->call('selectTab', (string) $tools);
+        $this->assertStringContainsString('Tools', $list->viewData('screen')['title']);
+        $id = (string) DB::table('purchases')->where('item_name', 'Saw')->value('id');
+        $list->set('picked', [$id])->call('exportTable', 'csv');
+        $body = $this->get($list->effects['redirect'])->assertOk()->streamedContent();
+        $this->assertStringContainsString('Saw', $body);
+        $this->assertStringNotContainsString('Hammer', $body);
+    }
 }

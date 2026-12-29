@@ -2,9 +2,7 @@
 
 namespace App\Livewire;
 
-use App\Livewire\Concerns\HasDatasetColumns;
-use App\Livewire\Concerns\HasListBar;
-use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\HasListScreen;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
@@ -21,15 +19,13 @@ use Livewire\WithPagination;
 
 /**
  * X7 T12a: the list of all purchased items (one row per item) of the projects in the cities where the account reads purchasing
- * (applications.view + purchasing.view, as the project's purchasing page), built like the loans list: one-row list bar (tabs by purchasing
- * category with counts, search by project number or beneficiary, cities, filters), chosen columns, header sort and filters, paging and the
+ * (applications.view + purchasing.view, as the project's purchasing page), built like the loans list (<x-list.screen>, X17.2.4: tabs by purchasing
+ * category with counts, search by project number or beneficiary, cities, filters, chosen columns, column menus), paging and the
  * Excel export of what is shown (reports.export). Each project number opens that project's purchasing page.
  */
 class PurchasesList extends Component
 {
-    use HasDatasetColumns;
-    use HasListBar;
-    use HasSmartFilters;
+    use HasListScreen;
     use WithPagination;
 
     /** Project numbers / names; can hold a name, so it stays out of the URL. */
@@ -174,13 +170,27 @@ class PurchasesList extends Component
         $this->resetPage();
     }
 
+    protected function phoneCard(): array
+    {
+        return ['title' => 'item', 'sub' => ['beneficiary', 'number', 'total'], 'state' => null];
+    }
+
+    protected function figureFields(): array
+    {
+        return ['total'];
+    }
+
     public function render(): View
     {
-        $rows = $this->tableQuery()->toBase()->paginate($this->perPage());
+        $rows = $this->withCurrency($this->tableQuery())->toBase()->paginate($this->perPage());
+
+        $bar = $this->listBar($rows->total());
 
         return view('livewire.purchases-list', [
             'rows' => $rows,
-            'listBar' => $this->listBar($rows->total()),
+            'listBar' => $bar,
+            'screen' => $this->listScreen($rows, $bar),
+            'add' => $this->addButton('purchasing.show', 'purchasing.manage', ['purchasing.view', 'applications.view'], __('purchases_list.add')),
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),
         ]);

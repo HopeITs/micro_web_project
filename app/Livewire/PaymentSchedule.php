@@ -2,25 +2,25 @@
 
 namespace App\Livewire;
 
-use App\Livewire\Concerns\HasDatasetColumns;
-use App\Livewire\Concerns\HasListBar;
-use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\HasListScreen;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\PaymentScheduleService;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\InstallmentsDataset;
+use App\Support\Datasets\ListTitle;
+use App\Support\Datasets\QuerySpec;
+use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** The payment schedule page (M4.9, owner decision 4). X7 T8c: drawn with the one-row list bar, the views as tabs with counts, totals per currency. */
+/** The payment schedule page (M4.9, owner decision 4). X17.2.4: drawn as a list screen (<x-list.screen>), the views as tabs with counts, totals per currency. */
 class PaymentSchedule extends Component
 {
-    use HasDatasetColumns;
-    use HasListBar;
-    use HasSmartFilters {
+    use HasListScreen {
         savableViewFilters as smartSavableViewFilters;
         loadViewFilters as smartLoadViewFilters;
     }
@@ -117,10 +117,15 @@ class PaymentSchedule extends Component
         return ['search', 'tab', 'cities', 'year', 'month', 'group', 'currency', 'filters', 'textFilters', 'tableSort'];
     }
 
-    /** The page's list query for the export: view, year, month and filters applied, in schedule order unless the user sorted. */
+    /**
+     * The page's list query for the export: view, year, month and filters applied, in schedule order unless the user sorted. Picked rows are
+     * applied after the view: as one more filter they would open the "due" view to every instalment (PaymentScheduleService::narrowed()).
+     */
     public function exportQuery(): Builder
     {
-        [$query, $dateColumn] = app(PaymentScheduleService::class)->exportList(auth()->user(), $this->scheduleFilters());
+        [$picked, $filters] = collect($this->querySpec()->filters)->partition(fn (array $f) => $f['field'] === Dataset::ROW)->map(fn ($part) => new QuerySpec($part->values()->all()))->all();
+        [$query, $dateColumn] = app(PaymentScheduleService::class)->exportList(auth()->user(), ['spec' => $filters] + $this->scheduleFilters());
+        $picked->apply($query, $this->dataset(), [], false);
 
         return $this->sortList() === [] ? $query->orderBy($dateColumn) : $query;
     }
@@ -263,6 +268,21 @@ class PaymentSchedule extends Component
         ];
     }
 
+    protected function phoneCard(): array
+    {
+        return ['title' => 'beneficiary', 'sub' => ['amount', 'due_on'], 'state' => 'status'];
+    }
+
+    protected function figureFields(): array
+    {
+        return ['amount'];
+    }
+
+    protected function figureLabel(string $key, object $line): string
+    {
+        return $this->dataset()->field($key)->label().' · '.ListTitle::count($this->dataset(), (int) $line->figure_rows);
+    }
+
     public function render(PaymentScheduleService $schedule): View
     {
         $filters = $this->filters();
@@ -273,15 +293,24 @@ class PaymentSchedule extends Component
             $query->orderBy($overview['dateColumn']);
         }
 
-        $rows = $this->tableQuery($query)->toBase()->paginate($this->perPage());
+        $rows = $this->withCurrency($this->tableQuery($query))->toBase()->paginate($this->perPage());
+
+        $bar = $this->listBar($this->rowsTotal = $rows->total());
+        $relaxed = $filters['view'] === 'due' && PaymentScheduleService::narrowed($smart);
+        $sums = $overview['totals']->map(fn (object $t) => (object) ['figure_currency' => $t->currency, 'figure_rows' => $t->installments, 'sum_amount' => $t->total]);
+        $said = $relaxed || $filters['view'] === 'all' ? [] : [['label' => Str::lcfirst(__('finance.payments.views.'.$filters['view'])), 'summary' => '']];
+        $add = $this->addButton('finance.show', 'finance.manage', ['finance.view', 'applications.view'], __('hc.nav_add_loan'));
+        $analyze = $add === null ? null : SmartSearch::analyzeUrl(auth()->user(), 'installments');
 
         return view('livewire.payment-schedule', [
             'rows' => $rows,
-            'listBar' => $this->listBar($this->rowsTotal = $rows->total()),
+            'listBar' => $bar,
+            'screen' => $this->listScreen($rows, $bar, $sums, $said),
+            'add' => $add,
+            'analyze' => $analyze === null ? null : ['url' => $analyze, 'source' => 'installments'],
             'totals' => $overview['totals'], 'tiles' => $overview['tiles'], 'cityOptions' => $overview['cityOptions'], 'groups' => $overview['groups'],
             'filters' => array_filter($filters, fn ($v) => $v !== null && $v !== []),
-            'relaxed' => $filters['view'] === 'due' && PaymentScheduleService::narrowed($smart),
-            'filterBar' => $this->filterBar(),
+            'relaxed' => $relaxed,
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),
         ]);

@@ -24,6 +24,9 @@
 .hc-l-explain, .hc-l-note { margin: 0; color: var(--ink-2); font-size: max(.95rem, 14.4px); }
 .hc-l-explain { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 
+/* the button that opens the project picker, as high as the others */
+.hc-l-acts > .hc-cmdk-root > .hc-btn { min-height: 40px; padding-block: 6px; }
+
 /* ---- the row of conditions */
 .hc-l-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hc-l-bar .hc-ss-modes { flex-wrap: nowrap; gap: 0; padding: 3px; border-radius: var(--radius-sm); background: var(--surface-3); }
@@ -86,6 +89,9 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
 .hc-l-table > tbody > tr:last-child > td { border-block-end: 0; }
 .hc-l-table > tbody > tr:not(.hc-l-empty):hover > td { background: var(--surface-2); }
 .hc-l-table > tbody > tr.is-picked > td { background: var(--surface-3); }
+/* on the darker ground of a picked row the quiet and the red words keep their contrast */
+.hc-l-table > tbody > tr.is-picked :is(.hc-l-none, .hc-l-unit) { color: var(--ink-2); }
+.hc-l-table > tbody > tr.is-picked .hc-l-state.is-late { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); }
 /* numbers read from the left in both languages, so their last digits stand under each other at the right, and the name stands over them */
 .hc-l-table td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 [dir="ltr"] .hc-l-table th.num .hc-l-col { display: flex; justify-content: flex-end; }
@@ -96,6 +102,9 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
 .hc-l-table td.num :is(.row-link > span, .hc-l-text), .hc-l-table .hc-pnum { display: inline; white-space: nowrap; }
 .hc-l-none, .hc-l-unit { color: var(--muted); font-size: max(.92rem, 14.4px); }
 .hc-l-sub { display: none; }
+/* a late row keeps a red edge whatever its columns; its state says it in words */
+.hc-l-table > tbody > tr.is-late > td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+[dir="rtl"] .hc-l-table > tbody > tr.is-late > td:first-child { box-shadow: inset -3px 0 0 var(--danger); }
 .hc-l-tick { width: 44px; padding: 0 !important; }
 .hc-l-tick label { display: grid; place-items: center; width: 44px; min-height: 42px; cursor: pointer; }
 .hc-l-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); cursor: pointer; }
@@ -154,6 +163,7 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
     .hc-l-acts { flex-wrap: nowrap; }
     .hc-l-btn.is-icon { min-width: 44px; border: 0; background: none; }
     .hc-l-acts > .hc-btn { width: 44px; padding: 0; justify-content: center; }
+    .hc-l-acts > .hc-cmdk-root > .hc-btn { width: 44px; min-height: 44px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
     .hc-l-acts > .hc-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .hc-l-chips, .hc-l-tail .hc-l-search { display: none; }
     .hc-l-tail { order: 2; flex-basis: 100%; height: 0; margin: 0; }
@@ -180,11 +190,12 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
     .hc-l-table > thead { display: none; }
     .hc-l-table > tbody > tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 64px; padding: 7px 14px; border-block-end: 1px solid var(--line); }
     .hc-l-table > tbody > tr:last-child { border-block-end: 0; }
+    .hc-l-table > tbody > tr.is-late { border-inline-start: 3px solid var(--danger); padding-inline-start: 11px; }
     .hc-l-table > tbody > tr > td { display: none; height: auto; padding: 0; border: 0; background: none !important; }
     .hc-l-table > tbody > tr > td.is-title { display: block; grid-area: 1 / 1; }
     .hc-l-table > tbody > tr > td.is-state { display: block; grid-area: 1 / 2; padding-inline-start: 10px; }
     .hc-l-table > tbody > tr.is-picked { background: var(--surface-3); }
-    .hc-l-table .row-link > span { -webkit-line-clamp: 1 !important; }
+    .hc-l-table :is(.row-link > span, .is-title > .hc-l-text) { -webkit-line-clamp: 1 !important; }
     .hc-l-table .is-title > .hc-l-text { font-weight: 600; }
     .hc-l-sub { display: block; overflow: hidden; color: var(--ink-2); font-size: max(.92rem, 14.4px); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
     a.hc-l-sub::after { content: ''; position: absolute; inset: 0; }

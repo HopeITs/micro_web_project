@@ -307,11 +307,11 @@ class ListExportsScenarioTest extends TestCase
             }
         }
         $html = $this->get('/ar/loans')->assertOk()->getContent();
-        $this->assertStringContainsString('class="hc-col-filters"', $html);
-        $this->assertStringContainsString('data-col-multi', $html);
-        $this->assertStringContainsString(__('data.col_search', [], 'ar'), $html);
-        $this->assertStringContainsString(__('data.col_range', [], 'ar'), $html);
-        $this->get('/en/loans')->assertOk()->assertSee(__('data.col_search', [], 'en'))->assertSee(__('data.col_all', [], 'en'));
+        // X17.2.4: the filters open from the column names (words or numbers, values to tick, a range).
+        foreach (['data-column="number"', 'data-column="currency"', "toggleColumnValue('currency', 'USD')", "setFilterRange('amount'", __('lists.numbers', [], 'ar'), __('lists.show_only', [], 'ar')] as $part) {
+            $this->assertStringContainsString($part, html_entity_decode($html, ENT_QUOTES), $part);
+        }
+        $this->get('/en/loans')->assertOk()->assertSee(__('lists.numbers', [], 'en'))->assertSee(__('lists.show_only', [], 'en'));
 
         $list = Livewire::test(LoansList::class);
         $all = $list->viewData('rows')->total();
@@ -353,7 +353,7 @@ class ListExportsScenarioTest extends TestCase
         // Nothing matches: the table and its header filters stay; an empty header value and Clear remove the filters.
         $list->call('setColumnFilter', 'number', '99999999');
         $this->assertSame(0, $list->viewData('rows')->total());
-        $list->assertSeeHtml('class="hc-col-filters"')->assertSee(__('hc.no_results'));
+        $list->assertSeeHtml('data-column="number"')->assertSee(__('lists.none'));
         $list->call('setColumnFilter', 'currency', '');
         $this->assertArrayNotHasKey('currency', $list->get('filters'));
         $list->call('clearFilters')->assertSet('filters', [])->assertSet('textFilters', []);
@@ -423,7 +423,7 @@ class ListExportsScenarioTest extends TestCase
 
         $this->as('role.financial');
         $payments = Livewire::test(PaymentSchedule::class)->call('show', 'all');
-        $payments->assertSeeHtml('class="hc-col-filters"')->assertSeeHtml('data-col-filter="status"');
+        $payments->assertSeeHtml('data-column="status"')->assertSeeHtml('hc-l-menu');
         $payments->call('toggleColumnValue', 'currency', 'USD');
         $this->assertContains('currency', array_column($payments->viewData('listBar')['chips'], 'key'));
     }

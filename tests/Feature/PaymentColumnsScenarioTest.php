@@ -10,6 +10,7 @@ use App\Services\AccountProvisioner;
 use App\Services\Finance\PaymentScheduleService;
 use App\Support\CityContext;
 use App\Support\Datasets\InstallmentsDataset;
+use App\Support\Datasets\ListTitle;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -96,8 +97,9 @@ class PaymentColumnsScenarioTest extends TestCase
         $page = $this->page();
         $this->assertSame($dataset->defaultColumns(), $this->shownKeys($page));
         $this->assertSame(['number', 'beneficiary', 'group', 'amount', 'currency', 'due_on', 'status', 'received_on'], $dataset->defaultColumns());
-        // Today's table stays: status badge, the finance link and the totals block.
-        $page->assertSee(__('finance.installments.not_paid'))->assertSee(__('finance.payments.open'))->assertSee(__('finance.payments.totals'));
+        // Today's table stays: the state, the finance link, the red mark of a late row and the totals per currency.
+        $page->assertSee(__('finance.installments.not_paid'))->assertSee(__('finance.payments.open'))->assertSeeHtml('is-late')
+            ->assertSee('1,250 USD')->assertSee(ListTitle::count($dataset, 3));
 
         $page->call('setColumns', ['status', 'number', 'loan_amount', 'installment_no', 'days_overdue', 'mobile'])->assertSet('columnError', null)
             ->assertSeeHtml('data-label="'.__('finance.payments.columns.days_overdue').'"')->assertDontSeeHtml('data-label="'.__('finance.payments.columns.amount').'"');
@@ -263,5 +265,26 @@ class PaymentColumnsScenarioTest extends TestCase
         $this->assertArrayHasKey('group', $old->get('filters'));
         $this->assertContains('unpaid', array_column($old->viewData('listBar')['tabs'], 'key'));
         $old->assertSee(__('finance.payments.tiles.overdue'));
+    }
+
+    /** X17.2.4: the title says the view; picked rows never open the "due" view to the instalments it leaves out. */
+    public function test_the_title_says_the_view_and_the_picked_rows_stay_inside_it(): void
+    {
+        [$a] = $this->fixture();
+        $page = Livewire::test(PaymentSchedule::class)->set('currency', 'USD');
+        $this->assertStringContainsString(__('finance.payments.views.due'), $page->viewData('screen')['title']);
+        $page->assertSeeHtml(route('finance.show', ['locale' => 'ar', 'project' => $a->id]));
+        $rows = $page->viewData('rows');
+        $out = (string) $rows->items()[0]->id;
+        $page->set('pickedAll', true)->set('picked', [$out])->call('setColumns', ['number', 'amount'])->call('exportTable', 'csv');
+        [, $file] = $this->csv($page);
+        $this->assertCount($rows->total() - 1, $file, 'the due instalments but one, not every instalment');
+        $figures = $page->instance()->pickedFigures();
+        $this->assertSame((string) ($rows->total() - 1), $figures[0]['value']);
+
+        // Words relax the "due" view as before: the title no longer says it, the note does.
+        $page->set('search', 'zzz');
+        $this->assertStringNotContainsString(__('finance.payments.views.due'), $page->viewData('screen')['title']);
+        $page->assertSee(__('hc.pay_view_relaxed'))->assertSet('picked', [])->assertSet('pickedAll', false);
     }
 }

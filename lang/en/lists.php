@@ -2,8 +2,8 @@
 
 // X17.2: the list screen (the title as a sentence of the conditions, the conditions, the column menus, picking rows).
 return [
-    'noun' => ['projects' => 'Projects', 'people' => 'People', 'installments' => 'Instalments', 'family_members' => 'Family members', 'search_loans' => 'Loans'],
-    'all' => ['projects' => 'All requests', 'people' => 'All people', 'installments' => 'All instalments', 'family_members' => 'All family members', 'search_loans' => 'All loans'],
+    'noun' => ['projects' => 'Projects', 'people' => 'People', 'installments' => 'Instalments', 'family_members' => 'Family members', 'search_loans' => 'Loans', 'purchases_list' => 'Purchases'],
+    'all' => ['projects' => 'All requests', 'people' => 'All people', 'installments' => 'All instalments', 'family_members' => 'All family members', 'search_loans' => 'All loans', 'purchases_list' => 'All purchases'],
     'funded' => ['projects' => 'Funded projects'],
     'not_funded' => ['projects' => 'Projects not funded'],
     'with_state' => 'in state :state',
@@ -23,6 +23,7 @@ return [
         'installments' => ':count instalment|:count instalments',
         'family_members' => ':count member|:count members',
         'search_loans' => ':count loan|:count loans',
+        'purchases_list' => ':count item|:count items',
         'rows' => ':count row|:count rows',
     ],
 
@@ -73,6 +74,7 @@ return [
     'totals' => 'Totals',
     'count_label' => 'Count',
     'syp' => 'SYP',
+    'no_currency' => 'no currency',
 
     'select' => 'Select rows',
     'pick_row' => 'Select: :name',

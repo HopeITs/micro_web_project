@@ -3,8 +3,8 @@
 // X17.2: شاشة القائمة (العنوان جملة من الشروط، الشروط، قوائم الأعمدة، تحديد الأسطر).
 return [
     // العنوان: اسم المصدر وحده، ثم بلا شروط، ثم بكلمة التمويل.
-    'noun' => ['projects' => 'المشاريع', 'people' => 'الأشخاص', 'installments' => 'الأقساط', 'family_members' => 'أفراد العائلات', 'search_loans' => 'القروض'],
-    'all' => ['projects' => 'كل الطلبات', 'people' => 'كل الأشخاص', 'installments' => 'كل الأقساط', 'family_members' => 'كل أفراد العائلات', 'search_loans' => 'كل القروض'],
+    'noun' => ['projects' => 'المشاريع', 'people' => 'الأشخاص', 'installments' => 'الأقساط', 'family_members' => 'أفراد العائلات', 'search_loans' => 'القروض', 'purchases_list' => 'المشتريات'],
+    'all' => ['projects' => 'كل الطلبات', 'people' => 'كل الأشخاص', 'installments' => 'كل الأقساط', 'family_members' => 'كل أفراد العائلات', 'search_loans' => 'كل القروض', 'purchases_list' => 'كل المشتريات'],
     'funded' => ['projects' => 'المشاريع الممولة'],
     'not_funded' => ['projects' => 'المشاريع غير الممولة'],
     'with_state' => 'بحالة :state',
@@ -24,6 +24,7 @@ return [
         'installments' => 'لا أقساط|قسط واحد|قسطان|:count أقساط|:count قسطاً|:count قسط',
         'family_members' => 'لا أفراد|فرد واحد|فردان|:count أفراد|:count فرداً|:count فرد',
         'search_loans' => 'لا قروض|قرض واحد|قرضان|:count قروض|:count قرضاً|:count قرض',
+        'purchases_list' => 'لا مواد|مادة واحدة|مادتان|:count مواد|:count مادة|:count مادة',
         'rows' => 'لا أسطر|سطر واحد|سطران|:count أسطر|:count سطراً|:count سطر',
     ],
 
@@ -77,6 +78,7 @@ return [
     'totals' => 'المجاميع',
     'count_label' => 'العدد',
     'syp' => 'ل.س',
+    'no_currency' => 'بلا عملة',
 
     // تحديد الأسطر.
     'select' => 'تحديد أسطر',

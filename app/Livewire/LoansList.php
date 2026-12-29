@@ -2,13 +2,12 @@
 
 namespace App\Livewire;
 
-use App\Livewire\Concerns\HasDatasetColumns;
-use App\Livewire\Concerns\HasListBar;
-use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\HasListScreen;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\LoansSearchDataset;
+use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -20,13 +19,11 @@ use Livewire\WithPagination;
  * X7 T7c: the list of all loans and funding (one row per loan) of the cities where the account reads finance (applications.view + finance.view,
  * as the source `search_loans`; paid, left and late columns only where it manages finance, see MoneyAccess), built like the payment schedule: search by project number or beneficiary, smart filters, city chips,
  * chosen columns, header sort, paging and the export of what is shown (finance.export). Each project number opens its finance page.
- * X7 T8a: drawn with the one-row list bar (<x-hc.list-bar>): the application path as tabs, search and ask, the city menu, the filters drawer.
+ * X17.2.4: drawn as a list screen (<x-list.screen>): the application path as tabs, the conditions, the column menus, picked rows for Excel.
  */
 class LoansList extends Component
 {
-    use HasDatasetColumns;
-    use HasListBar;
-    use HasSmartFilters;
+    use HasListScreen;
     use WithPagination;
 
     /** Project numbers / names (several separated by a comma or a new line); can hold a name, so it stays out of the URL. */
@@ -104,10 +101,10 @@ class LoansList extends Component
         $this->resetPage();
     }
 
-    /** The tabs: "all" and the application path of the loan's project. */
+    /** The tabs: "all" and the application path of the loan's project; a stage without a loan is left out, the chosen one never. */
     protected function listTabs(): array
     {
-        return $this->projectStageTabs();
+        return array_values(array_filter($this->projectStageTabs(), fn (array $tab) => $tab['count'] > 0 || $tab['active']));
     }
 
     public function selectTab(string $key): void
@@ -134,13 +131,30 @@ class LoansList extends Component
         $this->resetPage();
     }
 
+    protected function phoneCard(): array
+    {
+        return ['title' => 'beneficiary', 'sub' => ['number', 'amount'], 'state' => 'state'];
+    }
+
+    protected function figureFields(): array
+    {
+        return ['amount', 'paid', 'remaining'];
+    }
+
     public function render(): View
     {
-        $rows = $this->tableQuery()->toBase()->paginate($this->perPage());
+        $rows = $this->withCurrency($this->tableQuery())->toBase()->paginate($this->perPage());
+
+        $add = $this->addButton('finance.show', 'finance.manage', ['finance.view', 'applications.view'], __('hc.nav_add_loan'));
+        $analyze = $add === null ? null : SmartSearch::analyzeUrl(auth()->user(), 'search_loans');
+        $bar = $this->listBar($rows->total());
 
         return view('livewire.loans-list', [
             'rows' => $rows,
-            'listBar' => $this->listBar($rows->total()),
+            'listBar' => $bar,
+            'screen' => $this->listScreen($rows, $bar),
+            'add' => $add,
+            'analyze' => $analyze === null ? null : ['url' => $analyze, 'source' => 'search_loans'],
             'table' => $this->dataTable(),
             'columnPicker' => $this->columnPicker(),
         ]);

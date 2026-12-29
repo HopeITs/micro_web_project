@@ -1,7 +1,7 @@
 {{--
     X17.2: the conditions panel of the list and of the statistics (the frame's panelOpen): what to see ($want, with the variables of
     explore/partials/sources and $pages), the search on a phone, the cities ($cities by id, $chosen ids as text), the filters ($filterBar) and
-    the AND / OR builder ($builder). $total: the rows found; $clearable: some condition is in force.
+    the AND / OR builder ($builder; left out: a list without it). $total: the rows found; $clearable: some condition is in force.
 --}}
 <div class="hc-drawer-root" x-show="panelOpen" x-cloak x-on:keydown.escape.window="panelOpen = false" data-conditions-panel>
     <div class="hc-overlay" x-on:click="panelOpen = false" aria-hidden="true"></div>
@@ -32,7 +32,9 @@
                 @endif
             </div>
             <x-hc.filter-bar :bar="[...$filterBar, 'ask' => null, 'views' => null]"/>
-            @include('livewire.partials.pivot-conditions')
+            @isset($builder)
+                @include('livewire.partials.pivot-conditions')
+            @endisset
         </div>
         <footer>
             <x-hc.button x-on:click="panelOpen = false">{{ __('data.show_results', ['count' => number_format($total)]) }}</x-hc.button>

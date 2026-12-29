@@ -104,7 +104,7 @@ class LoansListScenarioTest extends TestCase
         $this->assertSame([(int) $dam->city_id], collect($rows->items())->map(fn ($r) => (int) DB::table('loans')->where('id', $r->id)->value('city_id'))->unique()->values()->all());
     }
 
-    /** X7 T8a: the one-row list bar (tabs with counts, search and ask, city menu, filters drawer, chips, columns). */
+    /** X7 T8a, X17.2.4 look: tabs with counts, search and ask, cities, the conditions panel, chips, columns. */
     public function test_the_list_bar_tabs_cities_ask_and_drawer_filter_the_loans(): void
     {
         foreach (DB::table('cities')->pluck('id') as $city) {
@@ -116,10 +116,10 @@ class LoansListScenarioTest extends TestCase
         app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
 
         $html = $this->get('/ar/loans')->assertOk()->getContent();
-        foreach (['data-list-bar=', 'hc-stage-tabs', 'data-tab="all"', 'data-ask="search"', 'data-open="filters"', 'hc-drawer', 'column-picker-panel'] as $part) {
+        foreach (['data-list-screen', 'hc-l-tabs', 'data-tab="all"', 'data-ask="search"', 'data-open="filters"', 'data-conditions-panel', 'data-cities', 'column-picker-panel'] as $part) {
             $this->assertStringContainsString($part, $html, $part);
         }
-        $this->get('/en/loans')->assertOk()->assertSee(__('hc.list_bar.filters', [], 'en'))->assertSee(__('hc.list_bar.ask', [], 'en'));
+        $this->get('/en/loans')->assertOk()->assertSee(__('lists.add_condition_label', [], 'en'))->assertSee(__('lists.search_hint', [], 'en'));
 
         // Tabs: "all" counts every loan shown; each stage counts its loans and, clicked, narrows the list to exactly that many.
         $list = Livewire::test(LoansList::class);
@@ -170,5 +170,57 @@ class LoansListScenarioTest extends TestCase
         $this->actingAs(WebAccount::where('username', 'role.guest')->firstOrFail());
         $this->get('/ar')->assertOk()->assertDontSee(route('finance.loans', ['locale' => 'ar']), false);
         $this->get('/ar/loans')->assertForbidden();
+    }
+
+    /** X17.2.4: one heading that says the conditions, chips that take them out, totals per currency, and Excel of the picked rows only. */
+    public function test_the_list_screen_says_its_conditions_adds_up_and_exports_the_picked_rows(): void
+    {
+        $dam = $this->project($this->city('DAM'));
+        $other = $this->project($this->city('ALP'));
+        $this->loan($dam, 1000);
+        $this->loan($dam, 300);
+        $this->loan($other, 70);
+        $this->actingAs(WebAccount::where('username', 'role.financial')->firstOrFail());
+        app(CityContext::class)->restrictTo(DB::table('cities')->pluck('id'));
+
+        $html = $this->get('/ar/loans')->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('/<h1\b/', $html));
+        $this->assertStringContainsString(__('lists.all.search_loans', [], 'ar'), $html);
+
+        $list = Livewire::withQueryParams(['cities' => [$dam->city_id], 'f' => ['currency' => ['op' => 'in', 'values' => ['USD']]]])->test(LoansList::class);
+        $screen = $list->viewData('screen');
+        $city = DB::table('cities')->where('id', $dam->city_id)->value(app()->isLocale('en') ? 'name_en' : 'name_ar');
+        $this->assertStringContainsString($city, $screen['title']);
+        $this->assertStringContainsString('USD', $screen['title']);
+        $this->assertSame(['city', 'currency'], array_column($screen['chips'], 'key'));
+        $sum = (float) DB::table('loans')->where('city_id', $dam->city_id)->where('currency', 'USD')->whereNull('deleted_at')->sum('amount');
+        $this->assertContains(number_format($sum).' USD', array_column($screen['figures'], 'value'));
+
+        // The ticks stay while the page turns or the order changes, and go when the conditions change.
+        $ids = DB::table('loans')->where('project_id', $dam->id)->orderByDesc('id')->limit(2)->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $list->call('setColumnFilter', 'city', '')->assertSet('cities', [])->set('picked', $ids)->call('sortTo', '-amount')->assertSet('picked', $ids);
+        $list->call('exportTable', 'csv')->assertSet('error', null);
+        $body = $this->get($list->effects['redirect'])->assertOk()->streamedContent();
+        $this->assertCount(3, preg_split('/\r\n/', trim($body)), 'a heading and the two picked rows');
+        $list->call('toggleColumnValue', 'currency', 'USD')->assertSet('picked', []);
+
+        // Every row but one.
+        $total = $list->viewData('rows')->total();
+        $list->set('pickedAll', true)->set('picked', [$ids[0]])->call('exportTable', 'csv');
+        $this->assertCount($total, preg_split('/\r\n/', trim($this->get($list->effects['redirect'])->streamedContent())));
+    }
+
+    public function test_who_only_reads_finance_gets_no_paid_or_left_total_and_no_tick_boxes(): void
+    {
+        $dam = $this->project($this->city('DAM'));
+        $this->loan($dam, 111);
+        $this->accountWith('qa.loans.read', 'DAM', ['projects.view', 'applications.view', 'finance.view']);
+        app(CityContext::class)->restrictTo([$dam->city_id]);
+        $list = Livewire::test(LoansList::class)->assertDontSeeHtml('data-pick-shown')->assertDontSeeHtml('data-analyze');
+        $labels = array_column($list->viewData('screen')['figures'], 'label');
+        $this->assertContains(__('hc.loan_amount'), $labels);
+        $this->assertNotContains(__('search.columns.paid'), $labels);
+        $this->assertNotContains(__('search.columns.remaining'), $labels);
+        $list->assertDontSee(__('search.columns.paid'))->assertDontSee(__('search.columns.remaining'));
     }
 }

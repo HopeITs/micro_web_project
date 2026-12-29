@@ -4,8 +4,10 @@
     are cards: `card` says which columns make them: ['title' => key, 'sub' => [keys], 'state' => key|null, 'all' => show the other columns too].
     rows: a paginator of dataset rows (each has `id`); table: HasDatasetColumns::dataTable(); filters: columnFilters() (kind multi | text |
     date | range); currency: the alias of the row's currency, selected on every row; narrowed: whether any condition is on (the words of an empty list); toggle: the method that ticks a value of a multi filter.
+    Optional: link (fn (row) => address) with link-title puts a link on the project number, or on the first filled column when it is hidden,
+    for a source whose cells have none; late (fn (row) => bool) draws a red edge on a late row; card.units (the alias of the row's currency) writes it beside an amount on a phone card.
 --}}
-@props(['rows', 'table', 'filters' => [], 'selectable' => true, 'currency' => null, 'card', 'toggle' => 'toggleFilterValue', 'narrowed' => true])
+@props(['rows', 'table', 'filters' => [], 'selectable' => true, 'currency' => null, 'card', 'toggle' => 'toggleFilterValue', 'narrowed' => true, 'link' => null, 'linkTitle' => null, 'late' => null])
 @php
     $units = $currency === null ? [] : collect($rows->items())->pluck($currency)->filter()->unique()->values()->all();
     $unitOf = fn (?string $code) => match ($code) { 'SYP', 'SP' => __('lists.syp'), null => '', default => $code };
@@ -31,11 +33,18 @@
     @foreach($rows as $row)
         @php
             $cells = array_map(fn ($c) => $c['field']->cell($row), $byKey);
+            if ($link !== null) {
+                $linked = isset($cells['number']) ? 'number' : collect($cells)->search(fn ($c) => $c['text'] !== '' && ! $c['badge']);
+                $linked === false || $cells[$linked]['href'] = $link($row);
+            }
             $name = $cells[$card['title']]['text'] ?? '';
-            $href = collect($cells)->pluck('href')->filter()->first();
+            $href = $link !== null ? $link($row) : collect($cells)->pluck('href')->filter()->first();
+            // Every word is isolated (U+2068 … U+2069): numbers, codes and dates beside each other keep their order in Arabic.
+            $said = fn (string $key) => ! isset($card['units']) || $cells[$key]['text'] === '' ? $cells[$key]['text']
+                : "\u{2068}".$cells[$key]['text'].($byKey[$key]['field']->type === 'money' ? ' '.$unitOf((string) $row->{$card['units']}) : '')."\u{2069}";
             $id = (string) $row->id;
         @endphp
-        <tr wire:key="row-{{ $id }}" data-row="{{ $id }}" @if($selectable) :class="isOn(@js($id)) && 'is-picked'" @endif>
+        <tr @class(['is-late' => $late !== null && $late($row)]) wire:key="row-{{ $id }}" data-row="{{ $id }}" @if($selectable) :class="isOn(@js($id)) && 'is-picked'" @endif>
             @if($selectable)
                 <td class="hc-l-tick"><label><input type="checkbox" x-effect="$el.checked = isOn(@js($id))" x-on:change="flip(@js($id), $el)" aria-label="{{ __('lists.pick_row', ['name' => $name !== '' ? $name : $id]) }}" data-pick></label></td>
             @endif
@@ -47,11 +56,11 @@
                     @elseif($cell['badge'])
                         <x-list.row-state :cell="$cell"/>
                     @elseif($cell['href'])
-                        <a class="row-link" href="{{ $cell['href'] }}"><span @class([$cell['class'], 'ltr' => $cell['ltr']]) @if($cell['ltr']) dir="ltr" @endif>{{ $cell['text'] }}</span></a>
+                        <a class="row-link" href="{{ $cell['href'] }}" @if($linkTitle) title="{{ $linkTitle }}" @endif><span @class([$cell['class'], 'ltr' => $cell['ltr']]) @if($cell['ltr']) dir="ltr" @endif>{{ $cell['text'] }}</span></a>
                     @else
                         <span @class(['hc-l-text', $cell['class'], 'ltr' => $cell['ltr']]) @if($cell['ltr']) dir="ltr" @endif>{{ $cell['text'] }}</span>@if($col['field']->type === 'money' && count($units) > 1) <small class="hc-l-unit">{{ $unitOf((string) $row->{$currency}) }}</small>@endif
                     @endif
-                    @if($key === $card['title'])<x-list.phone-card :words="array_map(fn ($s) => $cells[$s]['text'], $card['sub'])" :href="$href"/>@endif
+                    @if($key === $card['title'])<x-list.phone-card :words="array_map($said, $card['sub'])" :href="$href"/>@endif
                 </td>
             @endforeach
         </tr>

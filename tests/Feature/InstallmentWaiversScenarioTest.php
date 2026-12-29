@@ -206,4 +206,26 @@ class InstallmentWaiversScenarioTest extends TestCase
         $this->assertSame(1, DB::table('installment_waivers')->count());
         Livewire::test(WaiversPage::class)->set('city', (string) $this->city)->set('reason', '')->call('applyWaiver')->assertHasErrors(['reason']);
     }
+
+    /** X17.3.2: the history is one list with its count in the title; a new waiver and a waiver of the list open in a window. */
+    public function test_the_history_is_one_list_whose_rows_open_their_waiver(): void
+    {
+        $id = $this->waivers()->apply(WebAccount::where('username', 'role.administrator')->firstOrFail(), $this->input(['reason' => 'Eid', 'email' => 'it@example.org']))['id'] ?? (int) DB::table('installment_waivers')->value('id');
+        DB::table('installment_waivers')->where('id', $id)->update(['notified_at' => null]);
+        $this->waivers()->apply(WebAccount::where('username', 'role.administrator')->firstOrFail(), $this->input(['reason' => 'Adha', 'from' => '2026-05-01', 'to' => '2026-05-31']));
+        $page = Livewire::test(WaiversPage::class)->assertSee('إعفاءان')->assertDontSeeHtml('data-waiver-window')->assertDontSeeHtml('id="w-city"')->assertDontSeeHtml('data-conditions-panel');
+        $this->assertSame(1, substr_count($page->html(), '<h1'));
+
+        $page->call('sortTo', 'reason');
+        $this->assertSame(['Adha', 'Eid'], array_column(json_decode(json_encode($page->viewData('history')), true), 'reason'));
+        $page->call('sortTo', '-reason');
+        $this->assertSame(['Eid', 'Adha'], array_column(json_decode(json_encode($page->viewData('history')), true), 'reason'));
+        $page->call('sortTo', 'nothing')->assertSet('sort', '');
+
+        // The address typed with the waiver is offered again; undoing it closes the window, and the row then has no next step.
+        $page->call('openWaiver', $id)->assertSeeHtml('data-waiver-window')->assertSet('emails.'.$id, 'it@example.org')->assertSeeHtml('data-waiver-revert')
+            ->call('revertWaiver', $id)->assertHasNoErrors()->assertSet('opened', null)->assertSee(__('finance.waivers.done_revert'));
+        $page->call('openWaiver', $id)->assertDontSeeHtml('data-waiver-revert');
+        $page->call('openForm')->assertSet('opened', null)->set('reason', 'Kept')->call('closeWindows')->call('openForm')->assertSet('reason', 'Kept');
+    }
 }

@@ -10,12 +10,13 @@
     columns: key => ['label' => , 'kind' => text | number | date | list | null, 'filter' => an entry as in <x-list.column-menu>, or left out]; no kind: no order.
     sort, dir: the column the rows are ordered by; the component answers sortTo('key' | '-key' | ''). toggle: the call that ticks a value of a column filter.
     search-model: the name of the search property (null: no search). rows: a paginator, or null for a list without pages (then give total).
+    conditions: false for a list with no search and no filter: no row of conditions and no panel.
     Slots: actions, own (more buttons of a wide screen), menu (the same on a phone, role="menuitem"), lead (a <th> before the columns), last (a <th> after them, for the next action),
     tools (beside the search: columns), notes (lines under the conditions), empty, filters (the panel's sections; left out: <x-hc.plain-filters>), totals, foot, windows.
     Leave the default slot out of a list that is not a table and give `body` instead (cards, a board): the card then holds only that.
 --}}
 @props(['bar', 'all', 'noun', 'count', 'rows' => null, 'total' => null, 'columns' => [], 'sort' => '', 'dir' => 'asc', 'toggle' => 'togglePick', 'searchModel' => 'search',
-    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search'])
+    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search', 'conditions' => true])
 @php
     $total ??= $rows?->total() ?? 0;
     $comma = app()->isLocale('en') ? ', ' : '، ';
@@ -33,6 +34,7 @@
     $orders = array_filter($columns, fn ($c) => ($c['kind'] ?? null) !== null && ($c['sortable'] ?? true));
     $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
     $id = $bar['id'];
+    $choices = isset($filters) || count($bar['cities']) > 1 || (method_exists($this, 'plainFilterSections') && $this->plainFilterSections() !== []);
     $ask = method_exists($this, 'askSearch') ? '$wire.askSearch()' : '';
 @endphp
 <x-list.frame :total="$total" :picks="false" :tabs-label="$tabsLabel" {{ $attributes->merge(['data-list-plain' => true]) }}>
@@ -58,7 +60,8 @@
             </div>
         </x-list.title>
 
-        <x-list.conditions :chips="$chips">
+        @if($conditions)
+        <x-list.conditions :chips="$chips" :add="$choices">
             @if($orders !== [])
                 <x-slot:sort>
                     <label class="hc-l-btn hc-l-order hc-l-phone"><span aria-hidden="true">⇅</span><span class="sr-only">{{ __('lists.sort') }}</span>
@@ -84,6 +87,7 @@
             @endif
             @isset($tools)<x-slot:tail>{{ $tools }}</x-slot:tail> @endisset
         </x-list.conditions>
+        @endif
 
         @if(($this->askNote ?? '') !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $this->askNote }}</p>@endif
         {{ $notes ?? '' }}
@@ -151,6 +155,7 @@
 
     <x-slot:windows>
         {{-- The conditions, closed until asked for: the search on a phone, the cities and the filters of the list. --}}
+        @if($conditions)
         <div class="hc-drawer-root" x-show="panelOpen" x-cloak x-on:keydown.escape.window="panelOpen = false" data-conditions-panel>
             <div class="hc-overlay" x-on:click="panelOpen = false" aria-hidden="true"></div>
             <section class="hc-drawer" role="dialog" aria-modal="true" aria-label="{{ __('lists.conditions') }}" x-trap.noscroll="panelOpen">
@@ -188,6 +193,7 @@
                 </footer>
             </section>
         </div>
+        @endif
         {{ $windows ?? '' }}
     </x-slot:windows>
 </x-list.frame>

@@ -204,4 +204,41 @@ class QueueScenarioTest extends TestCase
         // The second visit adds nothing.
         Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertDontSeeHtml('data-queue-synced');
     }
+
+    /** X17.3.2: a row carries its next step only, its window has every action, and the order comes from the names of the columns. */
+    public function test_a_queue_is_one_list_with_one_button_a_row(): void
+    {
+        $legal = $this->account('role.legal');
+        $this->actingAs($legal);
+        $page = Livewire::test(QueuePage::class, ['queue' => 'legal']);
+        foreach ([['clearance', 3, 2], ['inspection', 4, 1]] as [$kind, $skip, $days]) {
+            [, $number] = $this->project($skip);
+            $page->call('openAdd')->set('projectQ', $number)->set('add.kind', $kind)->set('add.date', now()->addDays($days)->toDateString())->call('saveAdd')->assertHasNoErrors();
+        }
+        $page->set('tab', 'all')->assertSee(__('queues.legal.all_title'))->assertSee('عملان');
+        $this->assertSame(1, substr_count($page->html(), '<h1'));
+        // A clearance has its paper first; a check has no paper, so it is done at once.
+        $this->assertSame([1, 1], [substr_count($page->html(), 'data-queue-print="'), substr_count($page->html(), 'data-queue-done="')]);
+
+        $kinds = fn () => array_column($page->viewData('rows'), 'kind');
+        $page->call('sortTo', 'date');
+        $this->assertSame(['inspection', 'clearance'], $kinds());
+        $page->call('sortTo', '-date');
+        $this->assertSame(['clearance', 'inspection'], $kinds());
+        $page->call('togglePick', 'kind', 'clearance')->assertSee("removeFilter('kind')");
+        $this->assertSame(['clearance'], $kinds());
+        $page->call('removeFilter', 'kind');
+
+        $id = (int) $page->viewData('rows')[0]['id'];
+        $page->call('openPrint', $id)->assertSeeHtml('data-window-done')->assertSeeHtml('data-queue-delete')->call('markDone', $id)->assertDontSeeHtml('data-print-window');
+        $page->call('openPrint', $id)->assertDontSeeHtml('data-window-done')->assertDontSeeHtml('data-queue-delete');
+
+        // Logistics: the button of a row shows only to who may give that tick.
+        [$project] = $this->project(5);
+        $row = app(LogisticsQueue::class)->add($this->account('role.administrator'), $project);
+        $this->actingAs($this->account('role.logistics'));
+        $page = Livewire::test(QueuePage::class, ['queue' => 'logistics'])->assertSeeHtml('data-tick1')->call('openPrint', $row)->assertSeeHtml('data-window-tick1')
+            ->call('tickLogistics', $row)->assertDontSeeHtml('data-print-window')->assertDontSeeHtml('data-tick2');
+        $page->call('openPrint', $row)->assertDontSeeHtml('data-window-tick2');
+    }
 }

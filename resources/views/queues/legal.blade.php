@@ -1,4 +1,4 @@
 <x-layouts.hc :title="__('hc.nav_legal_queue')">
-    <div class="hc-page-head"><div><h1>{{ __('hc.nav_legal_queue') }}</h1><p>{{ __('queues.legal.page_intro') }}</p></div></div>
+    {{-- X17.3.2: the heading and the buttons are the list's own (the sentence of its conditions). --}}
     <livewire:queue-page queue="legal" />
 </x-layouts.hc>

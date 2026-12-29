@@ -185,4 +185,33 @@ class FundingScenarioTest extends TestCase
         $this->actingAs($this->account('role.administrator'));
         Livewire::test(FundingPage::class)->call('exportTable', 'xlsx')->assertRedirect();
     }
+
+    /** X17.3.2: one sentence with its count, the order from the names of the columns, and delete inside the window of a tranche. */
+    public function test_the_tranches_are_one_list_ordered_from_its_columns_and_deleted_from_their_window(): void
+    {
+        $this->tranche('T-2', '900');
+        $this->tranche('T-1', '5000');
+        $id = $this->tranche('T-3', '7000000', 'SYP');
+        $this->actingAs($this->account('role.administrator'));
+        $page = Livewire::test(FundingPage::class)->assertSee(__('funding.all_title'))->assertSee('3 دفعات')->assertDontSeeHtml('id="funding-form"');
+        $this->assertSame(1, substr_count($page->html(), '<h1'));
+        $order = fn () => array_column($page->viewData('rows'), 'number');
+        $page->call('sortTo', 'number');
+        $this->assertSame(['T-1', 'T-2', 'T-3'], $order());
+        // Amounts are ordered inside their currency, never across two currencies.
+        $page->call('sortTo', 'amount');
+        $this->assertSame(['T-3', 'T-2', 'T-1'], $order());
+        $page->call('sortTo', '-amount');
+        $this->assertSame(['T-1', 'T-2', 'T-3'], $order());
+
+        $page->call('togglePick', 'currency', 'SYP')->assertSet('currency', ['SYP'])->assertSee("removeFilter('currency')");
+        $this->assertSame(['T-3'], $order());
+        $page->call('removeFilter', 'currency')->assertSet('currency', []);
+        $page->set('q', 'T-1')->assertSee(__('lists.search_chip'));
+        $this->assertSame(['T-1'], $order());
+
+        $page->set('q', '')->call('edit', $id)->assertSeeHtml('data-funding-delete')->call('askDelete', $id)->assertDontSeeHtml('id="funding-form"')
+            ->assertSee(__('funding.confirm_delete', ['tranche' => 'T-3']))->call('delete')->assertSee(__('funding.deleted'));
+        $this->assertNotNull(DB::table('funding_tranches')->where('id', $id)->value('deleted_at'));
+    }
 }

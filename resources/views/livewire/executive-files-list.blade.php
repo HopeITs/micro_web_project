@@ -1,64 +1,50 @@
-<div>
-    @php
-        $en = app()->getLocale() === 'en';
-        $locale = app()->getLocale();
-        $columns = ['number' => __('executive.project_number'), 'beneficiary' => __('executive.beneficiary'), 'city' => __('hc.city'), 'file' => __('executive.number'), 'impound' => __('executive.impound_type'),
-            'begin' => __('executive.begin'), 'current' => __('executive.current'), 'months' => __('executive.months'), 'expiry' => __('executive.expires')];
-        $tones = ['expired' => 'danger', 'soon' => 'warn', 'valid' => 'ok', 'incomplete' => 'info'];
-    @endphp
-    <x-hc.card :flush="true">
-        {{-- X7 T12c: the shared one-row list bar (tabs by the state of the file with counts, search and ask, cities, multi-choice filters, one Excel button). --}}
-        <x-hc.list-bar :bar="$listBar" :export="true">
-            <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
-        </x-hc.list-bar>
-
-        <div class="hc-table-wrap" wire:loading.class="opacity-60">
-        @if($rows->isEmpty())
-            <x-hc.empty :title="__('executive_list.none')" icon="clipboard">{{ __('executive_list.none_hint') }}</x-hc.empty>
-        @else
-            {{-- Server-side search, sort and pages: the client-side table tools stay off. --}}
-            <table class="hc-table" data-smart="off">
-                <thead><tr>
-                    @foreach($columns as $key => $label)
-                        <th scope="col" @class(['num' => in_array($key, ['months'], true)]) aria-sort="{{ $sort === $key ? ($direction === 'asc' ? 'ascending' : 'descending') : 'none' }}">
-                            <button type="button" class="hc-sort @if($sort === $key) is-sorted @endif" wire:click="sortBy('{{ $key }}')">
-                                <span>{{ $label }}</span><span class="hc-sort-ind" aria-hidden="true">{{ $sort === $key ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span>
-                            </button>
-                        </th>
-                    @endforeach
-                    <th scope="col">{{ __('executive.state') }}</th>
-                </tr></thead>
-                <tbody>
-                @foreach($rows as $row)
-                    <tr wire:key="ef-{{ $row->id }}">
-                        <td data-label="{{ $columns['number'] }}"><a class="row-link hc-pnum" href="{{ route('executive.show', ['locale' => $locale, 'project' => $row->project_id]) }}">{{ $row->number }}</a></td>
-                        <td data-label="{{ $columns['beneficiary'] }}">{{ $row->beneficiary !== '' ? $row->beneficiary : '—' }}</td>
-                        <td data-label="{{ $columns['city'] }}">{{ $en ? $row->city_en : $row->city_ar }}</td>
-                        <td data-label="{{ $columns['file'] }}"><span class="ltr">{{ $row->file_number ?: '—' }}</span></td>
-                        <td data-label="{{ $columns['impound'] }}">{{ $row->impound_type !== '' ? $row->impound_type : '—' }}</td>
-                        <td data-label="{{ $columns['begin'] }}"><span class="ltr num">{{ $row->begin_on ?: '—' }}</span></td>
-                        <td data-label="{{ $columns['current'] }}"><span class="ltr num">{{ $row->current_on ?: '—' }}</span></td>
-                        <td class="num" data-label="{{ $columns['months'] }}">{{ $row->months ?? '—' }}</td>
-                        <td data-label="{{ $columns['expiry'] }}"><span class="ltr num">{{ $row->expiry ?? '—' }}</span></td>
-                        <td data-label="{{ __('executive.state') }}"><x-hc.badge :tone="$tones[$row->status]">{{ __('executive_list.tabs.'.$row->status) }}</x-hc.badge></td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
+{{-- X17.3.2: the executive files in the new list look (<x-list.plain>); the tabs are the state of the file. --}}
+@php
+    $en = app()->getLocale() === 'en';
+    $locale = app()->getLocale();
+    $columns = ['number' => ['label' => __('executive.project_number'), 'kind' => 'text'], 'beneficiary' => ['label' => __('executive.beneficiary'), 'kind' => 'text'], 'city' => ['label' => __('hc.city'), 'kind' => 'text'],
+        'file' => ['label' => __('executive.number'), 'kind' => 'text'], 'impound' => ['label' => __('executive.impound_type'), 'kind' => 'text', 'filter' => $picks['impound']],
+        'begin' => ['label' => __('executive.begin'), 'kind' => 'date'], 'current' => ['label' => __('executive.current'), 'kind' => 'date'], 'months' => ['label' => __('executive.months'), 'kind' => 'number'],
+        'expiry' => ['label' => __('executive.expires'), 'kind' => 'date', 'filter' => $picks['expiry']], 'state' => ['label' => __('executive.state')]];
+    $icons = ['expired' => 'clock', 'soon' => 'clock', 'valid' => 'check', 'incomplete' => 'warning'];
+    $none = '<span class="hc-l-none">—</span>';
+@endphp
+<x-list.plain :bar="$listBar" :all="__('executive_list.all_title')" :noun="__('executive_list.title')" :count="trans_choice('executive_list.count', $rows->total(), ['count' => number_format($rows->total())])"
+    :rows="$rows" :columns="$columns" :sort="$sort" :dir="$direction" :per-page="$perPageChoices" table="mo-table is-exec" empty-icon="clipboard" :empty-title="__('executive_list.none')" :empty-text="__('executive_list.none_hint')">
+    <x-slot:actions>
+        {{-- X7 T12c: add an executive file from the list: choose the project by number or beneficiary name (only cities where executive files can be written). --}}
+        @if($manages !== [])
+            <livewire:project-picker target="executive.show" capability="executive_files.manage" :label="__('executive_list.add')" key="list-add"/>
         @endif
-        </div>
+    </x-slot:actions>
+    @if($manages !== [])
+        <x-slot:last><th scope="col"><span class="sr-only">{{ __('executive_list.next') }}</span></th></x-slot:last>
+    @endif
 
-        <div class="hc-pagination">
-            <span aria-live="polite">{{ __('hc.results', ['count' => number_format($rows->total())]) }}@if($rows->lastPage() > 1) · {{ __('hc.page', ['page' => $rows->currentPage(), 'pages' => $rows->lastPage()]) }}@endif</span>
-            <label class="hc-per-page"><span>{{ __('hc.per_page') }}</span>
-                <select class="hc-select" wire:model.live="perPage">@foreach($perPageChoices as $n)<option value="{{ $n }}">{{ $n }}</option>@endforeach</select>
-            </label>
-            @if($rows->lastPage() > 1)
-            <nav aria-label="pagination">
-                <x-hc.button variant="secondary" size="sm" wire:click="previousPage" :disabled="$rows->onFirstPage()">{{ __('hc.previous') }}</x-hc.button>
-                <x-hc.button variant="secondary" size="sm" wire:click="nextPage" :disabled="! $rows->hasMorePages()">{{ __('hc.next') }}</x-hc.button>
-            </nav>
+    <tbody>
+    @foreach($rows as $row)
+        @php($url = route('executive.show', ['locale' => $locale, 'project' => $row->project_id]))
+        <tr wire:key="ef-{{ $row->id }}" @class(['is-late' => $row->status === 'expired'])>
+            <td data-label="{{ $columns['number']['label'] }}"><a class="row-link hc-pnum" href="{{ $url }}">{{ $row->number }}</a></td>
+            <td class="is-title" data-label="{{ $columns['beneficiary']['label'] }}">
+                @if($row->beneficiary !== '')<a class="row-link" href="{{ $url }}"><span>{{ $row->beneficiary }}</span></a>@else{!! $none !!}@endif
+                <x-list.phone-card :words="[$row->number, $row->expiry ? __('executive_list.ends', ['date' => $row->expiry]) : '']" :href="$url"/>
+            </td>
+            <td data-label="{{ $columns['city']['label'] }}">{{ $en ? $row->city_en : $row->city_ar }}</td>
+            <td data-label="{{ $columns['file']['label'] }}">@if($row->file_number)<span class="ltr" dir="ltr">{{ $row->file_number }}</span>@else{!! $none !!}@endif</td>
+            <td data-label="{{ $columns['impound']['label'] }}">@if($row->impound_type !== '')<span class="hc-l-text">{{ $row->impound_type }}</span>@else{!! $none !!}@endif</td>
+            @foreach(['begin' => $row->begin_on, 'current' => $row->current_on] as $key => $day)
+                <td data-label="{{ $columns[$key]['label'] }}">@if($day)<span class="ltr num mo-date">{{ $day }}</span>@else{!! $none !!}@endif</td>
+            @endforeach
+            <td class="num" data-label="{{ $columns['months']['label'] }}">@if($row->months !== null){{ $row->months }}@else{!! $none !!}@endif</td>
+            <td data-label="{{ $columns['expiry']['label'] }}">@if($row->expiry)<span class="ltr num mo-date">{{ $row->expiry }}</span>@else{!! $none !!}@endif</td>
+            <td class="is-state" data-label="{{ $columns['state']['label'] }}"><x-list.row-state :cell="['text' => __('executive_list.tabs.'.$row->status), 'tone' => $row->status === 'expired' ? 'danger' : null, 'icon' => $icons[$row->status]]"/></td>
+            @if($manages !== [])
+                <td class="mo-act">@if(in_array($row->status, ['expired', 'soon'], true) && in_array((int) $row->city_id, $manages, true))<x-hc.button size="sm" variant="secondary" :href="$url" data-renew>{{ __('executive_list.renew') }}</x-hc.button>@endif</td>
             @endif
-        </div>
-    </x-hc.card>
-</div>
+        </tr>
+    @endforeach
+    </tbody>
+
+    <x-slot:foot><p class="hc-l-note">{{ __('executive_list.intro') }}</p></x-slot:foot>
+</x-list.plain>

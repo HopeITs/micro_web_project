@@ -638,4 +638,32 @@ class RestoredItemsScenarioTest extends TestCase
             is_file($path) && unlink($path);
         }
     }
+
+    /** X17.3.2: the list screen keeps the picked rows' page and its checks, and gives no amount a currency that is not recorded. */
+    public function test_the_list_screen_keeps_the_picked_rows_action_and_never_invents_a_currency(): void
+    {
+        $account = $this->account();
+        $project = $this->project();
+        $service = app(RestoredItemsService::class);
+        [$a] = $service->recover($account, $project->id, [$this->recovery($this->purchase($project), 5)], $this->operation());
+        [$b] = $service->recover($account, $project->id, [$this->recovery($this->purchase($project), 5)], $this->operation());
+        app(CityContext::class)->restrictTo([$project->city_id]);
+        $page = Livewire::test(RestoredItemsList::class)->assertSee('مادتان')->assertSeeHtml('disposePicked');
+        $this->assertSame(1, substr_count($page->html(), '<h1'));
+        $this->assertNull($page->viewData('screen')['currency']);
+        $this->assertArrayNotHasKey('units', $page->viewData('screen')['card']);
+
+        $page->call('disposePicked')->assertNoRedirect();
+        $page->set('picked', [$a, $b])->call('disposePicked')->assertRedirectContains('/restored-items/');
+        Livewire::test(RestoredItemsList::class)->set('picked', [$a])->call('selectTab', 'stock')->assertSet('picked', []);
+        $page = Livewire::test(RestoredItemsList::class, ['project' => $project->id])->set('project', $project->id);
+        $this->assertSame('project', $page->viewData('screen')['chips'][0]['key']);
+        $page->set('project', null);
+        $this->assertSame([], $page->viewData('screen')['chips']);
+
+        // A reader has the list without the action, and is refused when it is called anyway.
+        $this->account('national_viewer');
+        $page = Livewire::test(RestoredItemsList::class)->assertDontSeeHtml('disposePicked')->assertDontSee(__('restored.add'));
+        $page->call('openBatch', [$a])->assertForbidden();
+    }
 }

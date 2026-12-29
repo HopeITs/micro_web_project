@@ -27,13 +27,9 @@
 .ri-entry-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 16px; }
 .ri-preview-bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; padding: 16px; }
 .ri-preview-bar .hc-field { flex: 1 1 220px; }
-.ri-preview-table { min-width: 1000px; }
 .ri-preview-table td, .ri-preview-table th { white-space: normal; }
 .ri-preview-table td:first-child { min-width: 280px; max-width: 420px; overflow-wrap: anywhere; }
 .ri-preview-table td p { margin: 4px 0; }
-.ri-list .hc-table { min-width: 1380px; table-layout: auto; }
-.ri-list .hc-table td:has(a[href*="/restored-items/"]), .ri-list .hc-table th[wire\:key="th-item"] { min-width: 300px; width: 26%; max-width: 440px; }
-.ri-list .hc-table td:has(a[href*="/restored-items/"]) .row-link, .ri-list .hc-table td:has(a[href*="/restored-items/"]) span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.6; }
 @media (max-width: 800px) { .ri-entry-core { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
     .ri-entry-core, .ri-detail-grid, .ri-dispose-grid, .ri-dispose-material { grid-template-columns: minmax(0, 1fr); }
@@ -41,8 +37,17 @@
     .ri-entry-row { padding: 14px; }
     .ri-entry-actions { align-items: stretch; }
     .ri-entry-actions .hc-btn { flex: 1 1 180px; }
-    .ri-list .hc-table { min-width: 0; }
     .ri-preview-table { min-width: 0; }
     .ri-preview-table td:first-child { min-width: 0; max-width: none; }
-    .ri-list .hc-table td:has(a[href*="/restored-items/"]) { min-width: 0; max-width: none; width: auto; }
 }
+/* X17.3.2 the read-only source preview: the frame and the sizes of the lists (modules/lists.css); its cells hold several lines */
+.ri-preview .hc-table-wrap { overflow-x: auto; }
+.ri-preview .ri-preview-table :is(th, td, td a, .hc-hint), .ri-preview :is(.ri-preview-bar *, .hc-alert, .hc-pagination *) { font-size: max(.95rem, 14.4px); }
+.ri-preview .ri-preview-table th { height: 46px; background: var(--surface); color: var(--ink-2); font-weight: 600; }
+.ri-preview .ri-preview-table td { color: var(--ink); }
+.ri-preview .ri-preview-table td a { color: var(--ink); font-weight: 600; }
+.ri-preview-bar > a { align-self: center; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.ri-preview .hc-pagination { padding: 10px 16px; }
+@media (max-width: 640px) { .ri-preview :is(.hc-input, .hc-select, .hc-btn) { min-height: 44px; } }
+/* the list: the name of a material stays readable beside the many quantity columns */
+@media (min-width: 641px) { .ri-list .hc-l-table td.is-title { min-width: 17rem; } }

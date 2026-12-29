@@ -27,6 +27,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class LegalQueue
 {
+    /** X17.3.2: what each column of the list is ordered by (App\Support\RowOrder). */
+    public const ORDERS = ['project' => ['project'], 'beneficiary' => ['beneficiary'], 'city' => ['city'], 'career' => ['career'], 'date' => ['scheduled_on', 'time', 'scheduled_on']];
+
     public const KINDS = ['contract', 'inspection', 'hold', 'clearance', 'booking'];
 
     /** Activity kinds that put a row in the queue. */

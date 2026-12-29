@@ -8,6 +8,7 @@ use App\Services\AccountAccess;
 use App\Services\Queues\LegalQueue;
 use App\Services\Queues\LogisticsQueue;
 use App\Services\Reports\TableExport;
+use App\Support\RowOrder;
 use App\Support\TableTools\ExportSnapshot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,12 +52,12 @@ final class QueueController
         $chosen = $chosen === [] ? $cities : $chosen;
 
         if ($which === 'legal') {
-            $rows = $legal->rows($account, $chosen, $filters);
+            $rows = RowOrder::apply($legal->rows($account, $chosen, $filters), (string) ($filters['sort'] ?? ''), LegalQueue::ORDERS);
             $headings = array_map(fn ($k) => __('queues.'.$k), ['project', 'beneficiary', 'career', 'city', 'kind', 'date', 'time', 'state', 'printed', 'done', 'note']);
             $lines = array_map(fn ($r) => [$r['project'], $r['beneficiary'], $r['career'], $r['city'], __('queues.legal.kinds.'.$r['kind']), $r['scheduled_on'], $r['time'],
                 __('queues.legal.status.'.$r['status']), trim(($r['printed_at'] ?? '').' '.($r['printed_by'] ?? '')), trim(($r['done_on'] ?? '').' '.($r['done_by'] ?? '')), $r['note']], $rows);
         } else {
-            $rows = $logistics->rows($account, $chosen, $filters);
+            $rows = RowOrder::apply($logistics->rows($account, $chosen, $filters), (string) ($filters['sort'] ?? ''), LogisticsQueue::ORDERS);
             $headings = array_map(fn ($k) => __('queues.'.$k), ['project', 'beneficiary', 'career', 'city', 'state', 'logistics.tick1', 'logistics.tick2', 'logistics.final_amount', 'logistics.hold_amount', 'logistics.currency']);
             $headings[] = __('funding.tranche');
             $lines = array_map(fn ($r) => [$r['project'], $r['beneficiary'], $r['career'], $r['city'], __('queues.logistics.status.'.$r['status']),

@@ -1,8 +1,9 @@
 <x-layouts.hc :title="__('restored.preview_title')">
     <x-hc.back :to="route('restored.index', ['locale' => app()->getLocale()])" :label="__('restored.title')"/>
-    <div class="hc-page-head"><h1>{{ __('restored.preview_title') }}</h1></div>
+    <div class="hc-l ri-preview">
+    <x-list.title :title="__('restored.preview_title')" :count="trans_choice('restored.count', $rows->total(), ['count' => number_format($rows->total())])"/>
     <x-hc.alert type="info">{{ __('restored.preview_hint') }}</x-hc.alert>
-    <x-hc.card :flush="true" class="hc-data-card ri-preview">
+    <section class="hc-l-card">
         <form method="get" class="ri-preview-bar">
             <x-hc.field :label="__('hc.search')" for="preview-q"><input id="preview-q" class="hc-input" name="q" value="{{ $search }}" maxlength="200"></x-hc.field>
             <x-hc.field :label="__('restored.columns.city')" for="preview-city"><select id="preview-city" class="hc-select" name="city"><option value="">{{ __('hc.list_bar.all_cities') }}</option>@foreach($cities as $option)<option value="{{ $option->id }}" @selected($city === (int) $option->id)>{{ app()->isLocale('en') ? ($option->name_en ?: $option->name_ar) : $option->name_ar }}</option>@endforeach</select></x-hc.field>
@@ -24,5 +25,6 @@
             @empty<tr><td colspan="6"><x-hc.empty :title="__('restored.none')">{{ __('restored.preview_empty') }}</x-hc.empty></td></tr>@endforelse
         </tbody></table></div>
         <div class="hc-pagination"><span>{{ __('hc.results', ['count' => number_format($rows->total())]) }}</span><div>@if($rows->previousPageUrl())<a class="hc-btn hc-btn-secondary" href="{{ $rows->previousPageUrl() }}">{{ __('hc.previous') }}</a>@endif @if($rows->nextPageUrl())<a class="hc-btn hc-btn-secondary" href="{{ $rows->nextPageUrl() }}">{{ __('hc.next') }}</a>@endif</div></div>
-    </x-hc.card>
+    </section>
+    </div>
 </x-layouts.hc>

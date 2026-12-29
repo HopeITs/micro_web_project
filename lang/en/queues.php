@@ -2,6 +2,7 @@
 
 // X13.4 the lawyer's queue and the logistics queue.
 return [
+    'open' => 'Open the details and papers', 'count' => '{0} no rows|{1} 1 row|[2,*] :count rows',
     'project' => 'Project', 'beneficiary' => 'Beneficiary', 'career' => 'Profession', 'city' => 'City', 'kind' => 'Kind', 'date' => 'Date', 'time' => 'Time',
     'state' => 'State', 'printed' => 'Printed', 'done' => 'Done', 'note' => 'Note', 'actions' => 'Actions',
     'search' => 'Project number, beneficiary or profession', 'none' => 'No rows', 'add' => 'Add a row', 'save' => 'Save', 'delete' => 'Delete',
@@ -17,7 +18,7 @@ return [
     'errors' => ['kind' => 'Choose the kind of row.', 'project' => 'This project was not found in your cities.', 'which_city' => 'The number exists in several cities: add the city code, e.g. ALP-444.',
         'date' => 'The date is not valid.', 'open_row' => 'This project already has an open row in the queue.'],
     'legal' => [
-        'page_intro' => 'What the lawyer must do for each project: a contract signing, a check, a hold, a clearance or a booking. A row appears by itself when the activity is planned in the agenda.',
+        'all_title' => 'The whole lawyer\'s queue', 'noun' => 'Lawyer\'s queue',
         'intro' => 'Printing is not doing: mark the row done after the appointment.',
         'none_hint' => 'Planning a "Contract signing", "Lawyer check" or "Hold" in the agenda adds a row here.',
         'kinds' => ['contract' => 'Contract signing', 'inspection' => 'Check', 'hold' => 'Hold', 'clearance' => 'Clearance', 'booking' => 'Booking'],
@@ -32,6 +33,7 @@ return [
         'needs_record' => 'It cannot be done before :record is recorded. Record it from "Review and edit the data" in the "Print the paper" window.',
     ],
     'logistics' => [
+        'all_title' => 'The whole logistics queue', 'noun' => 'Logistics queue',
         'page_intro' => 'The purchases of each project after the disbursement order: the first tick is logistics (bought and handed over), the second the city manager, who gives the final decision (final amount and hold amount). A row is done after both.',
         'intro' => 'A row appears by itself when a "Disbursement order" or "Handover protocol" is planned in the agenda, or a disbursement request is saved.',
         'none_hint' => 'No open purchases.',

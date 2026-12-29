@@ -2,8 +2,10 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Models\WebAccount;
+use App\Services\AccountAccess;
 use App\Services\Finance\ExecutiveFilesList as ExecutiveFilesQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -18,10 +20,12 @@ use Livewire\WithPagination;
  * file, on the shared one-row list bar: tabs by the state of the file (expired, expiring within 30 days, valid, incomplete) with counts,
  * search by project number / beneficiary / file number, cities, multi-choice filters, sortable columns and one Excel export of everything
  * the search, tab, cities and filters match. The search may hold a name, so it stays out of the URL. National number and mobile are never read.
+ * X17.3.2: drawn in the new list look (<x-list.plain>). A file that ended or ends soon has one button, for who may write executive files there.
  * No registered dataset has an executive file as its row, so the list keeps its own query (HasPlainListBar).
  */
 class ExecutiveFilesList extends Component
 {
+    use FiltersInColumns;
     use HasPlainListBar;
     use WithPagination;
 
@@ -89,6 +93,16 @@ class ExecutiveFilesList extends Component
         $this->resetPage();
     }
 
+    /** The order of the phone's list and of the column menus: `expiry` ascending, `-expiry` descending, '' the usual order. */
+    public function sortTo(string $choice): void
+    {
+        $key = ltrim($choice, '-');
+        $known = isset(ExecutiveFilesQuery::SORTS[$key]);
+        $this->sort = $known ? $key : 'number';
+        $this->dir = $known ? (str_starts_with($choice, '-') ? 'desc' : 'asc') : '';
+        $this->resetPage();
+    }
+
     public function clearFilters(): void
     {
         $this->reset('search', 'cities', 'tab', 'impound', 'year', 'askNote');
@@ -111,6 +125,12 @@ class ExecutiveFilesList extends Component
             'impound' => ['label' => __('executive_list.impound'), 'options' => $service->impoundOptions($cities)],
             'year' => ['label' => __('executive_list.expiry_year'), 'options' => $service->yearOptions($service->all($cities, $this->search))],
         ];
+    }
+
+    /** The year of the expiry is chosen in the menu of the expiry date. */
+    protected function pickOf(string $column): string
+    {
+        return $column === 'expiry' ? 'year' : $column;
     }
 
     protected function plainGet(string $key): array
@@ -167,6 +187,8 @@ class ExecutiveFilesList extends Component
         return view('livewire.executive-files-list', [
             'rows' => $paged,
             'listBar' => $bar,
+            'picks' => ['impound' => $this->columnPick('impound'), 'expiry' => $this->columnPick('year')],
+            'manages' => app(AccountAccess::class)->citiesWithAll($account, ['executive_files.manage', 'executive_files.view', 'applications.view'])->pluck('id')->map(fn ($id) => (int) $id)->all(),
             'direction' => $this->dir ?: ExecutiveFilesQuery::SORTS[$this->sort],
             'perPageChoices' => ExecutiveFilesQuery::PER_PAGE,
         ]);

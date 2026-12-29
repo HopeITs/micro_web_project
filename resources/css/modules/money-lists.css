@@ -1,0 +1,50 @@
+/* X17.3.2 the money, legal and logistics lists (waivers, funding tranches, the two queues, executive files) inside the list frame of modules/lists.css:
+ * a cell of two lines, the one button of a row, and the windows a row opens. */
+.hc-l .hc-l-table.mo-table.mo-table[data-smart] > tbody > tr:not(.hc-l-empty) > td { height: 44px; padding-block: 1px; padding-inline: 6px; line-height: 1.3; }
+.mo-table .hc-l-col-btn { width: max-content; max-width: 9.5rem; white-space: normal; }
+/* the name of a row opens its window: a button that reads like the links of the other lists */
+.mo-table button.row-link { max-width: 100%; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.mo-one, .mo-sub { display: block; overflow: hidden; max-width: 13.5rem; text-overflow: ellipsis; white-space: nowrap; }
+.mo-sub { color: var(--ink-2); font-size: max(.9rem, 14.4px); }
+.mo-table td.num > .mo-one, .mo-table td.num > .mo-sub:not(.mo-by) { max-width: none; }
+.mo-table:is(.is-funding, .is-exec) .hc-l-col-btn { width: auto; }
+.mo-table.is-funding :is(.mo-one, .mo-sub) { max-width: 11rem; }
+/* a long state takes two lines, so the button of the row stays in sight */
+.mo-table .hc-l-state { width: max-content; max-width: 9.5rem; white-space: normal; line-height: 1.25; }
+.mo-table .mo-by { max-width: 7.5rem; }
+.mo-date { white-space: nowrap; }
+.mo-table > tbody > tr > td.mo-act { width: 1%; text-align: end; white-space: nowrap; }
+.mo-act .hc-btn { width: max-content; max-width: 9.5rem; min-height: 36px; padding: 2px 12px; line-height: 1.2; white-space: normal; }
+.mo-notes { display: grid; gap: 4px; }
+.mo-page { display: grid; gap: 12px; min-width: 0; }
+/* no second button beside the red one: no empty gap either */
+.mo-page .hc-l-own:not(:has(*)) { display: none; }
+.mo-page > .hc-alert { max-width: 1240px; }
+
+/* the window of a row */
+.mo-window .hc-drawer-body { font-size: 1rem; }
+.mo-window .hc-drawer-body :is(.hc-label, .hc-hint, .hc-error, .muted, .hc-btn, .hc-input, .hc-select, .hc-textarea, .hc-alert, .hc-fin-preview p, .hc-fin-preview li, small) { font-size: max(.95rem, 14.4px); }
+.mo-window .hc-btn { font-size: max(.95rem, 14.4px); }
+.mo-window .req { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); }
+.mo-window .hc-fin-sections { padding: 16px 18px; }
+.mo-window .hc-agenda-decision > p { margin: 0; }
+.mo-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.mo-facts dt { color: var(--ink-2); }
+.mo-facts dd { margin: 0; overflow-wrap: anywhere; }
+.mo-facts a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.mo-send { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.mo-send > .hc-field { flex: 1 1 220px; min-width: 0; }
+
+@media (max-width: 640px) {
+    .hc-l .hc-l-table.mo-table.mo-table[data-smart] > tbody > tr:not(.hc-l-empty) > td { height: auto; padding-block: 0; }
+    .hc-l .hc-l-table.mo-table.mo-table[data-smart] > tbody > tr:not(.hc-l-empty) > td:not(.is-state) { padding-inline: 0; }
+    .hc-l .hc-l-table.mo-table.mo-table[data-smart] > tbody > tr:not(.hc-l-empty) > td.is-state { padding-inline: 10px 0; }
+    .mo-table :is(.is-title, .is-state) > .mo-sub { display: none; }
+    .mo-table .mo-one { max-width: 100%; }
+    /* the card has the red edge already */
+    .mo-table.mo-table > tbody > tr.is-late > td.is-title { box-shadow: none; }
+    /* the whole card opens the window */
+    button.hc-l-sub { width: 100%; min-height: 0; padding: 0; border: 0; background: none; font-family: inherit; text-align: start; cursor: pointer; }
+    button.hc-l-sub::after { content: ''; position: absolute; inset: 0; }
+    .mo-window .hc-btn, .mo-window :is(.hc-input, .hc-select) { min-height: 44px; }
+}

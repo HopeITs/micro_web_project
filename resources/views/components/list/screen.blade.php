@@ -6,25 +6,29 @@
 
     bar: listBar(); screen: listScreen(); add: addButton() or null; analyze: the address of the statistics of the same source, or null;
     notes: lines under the conditions; tabs-label: what the tabs are; link, link-title and late: see <x-list.table>.
-    Excel, and with it the tick boxes, show only for who may export; «احفظ» and «المحفوظة» open the saved views of the list.
+    pick-actions: more actions on the picked rows (see <x-list.selection-bar>), only those the account may use. Slots: actions (the page's main
+    button when it is not `add`), own and menu (more buttons of a wide screen; the same on a phone, role="menuitem"), foot (lines under the pager).
+    Excel shows only for who may export, the tick boxes for who may do something with picked rows; «احفظ» and «المحفوظة» open the saved views of the list.
 --}}
-@props(['rows', 'table', 'bar', 'picker', 'screen', 'add' => null, 'analyze' => null, 'notes' => [], 'tabsLabel' => null, 'link' => null, 'linkTitle' => null, 'late' => null, 'error' => null])
+@props(['rows', 'table', 'bar', 'picker', 'screen', 'add' => null, 'analyze' => null, 'notes' => [], 'tabsLabel' => null, 'link' => null, 'linkTitle' => null, 'late' => null, 'error' => null, 'pickActions' => []])
 @php
     $chips = $screen['chips'];
     $total = $rows->total();
     $excel = $bar['can_export'];
+    $ticks = $excel || $pickActions !== [];
     $orders = array_filter($table['columns'], fn ($c) => $c['sortable']);
     $orderKind = fn ($field) => $field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type);
     $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
     $views = $bar['filter_bar']['views'];
 @endphp
-<x-list.frame :total="$total" :picks="$excel" :tabs-label="$tabsLabel" data-list-screen>
+<x-list.frame :total="$total" :picks="$ticks" :tabs-label="$tabsLabel" data-list-screen>
     <x-slot:head>
         <x-list.title :title="$screen['title']" :count="$screen['count']">
             <div class="hc-l-acts" role="group" aria-label="{{ __('lists.actions') }}">
                 @if($add)
                     <livewire:project-picker :target="$add['target']" :capability="$add['capability']" :label="$add['label']" key="list-add"/>
                 @endif
+                {{ $actions ?? '' }}
                 <div class="hc-l-own hc-l-desk" x-show="n() === 0">
                     @if($analyze)
                         <a class="hc-l-btn" href="{{ $analyze['url'] }}" title="{{ __('smart.analyze_hint') }}" data-analyze="{{ $analyze['source'] }}"><x-hc.icon name="chart" :size="18"/>{{ __('smart.analyze') }}</a>
@@ -33,12 +37,15 @@
                         <button type="button" class="hc-l-btn" wire:click="exportTable('xlsx')" wire:loading.attr="disabled" wire:target="exportTable" title="{{ __('hc.export_hint') }}" data-export="xlsx"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
                     @endif
                     <button type="button" class="hc-l-btn" x-on:click="savedOpen = true" aria-haspopup="dialog" data-open="save"><x-hc.icon name="pin" :size="18"/>{{ __('lists.save') }}</button>
+                    {{ $own ?? '' }}
                 </div>
                 <div class="hc-l-more" x-show="n() === 0" x-on:click.outside="moreOpen = false" x-on:keydown.escape.stop="moreOpen = false; $refs.more.focus()">
                     <button type="button" class="hc-l-btn is-icon" x-ref="more" x-on:click="moreOpen = ! moreOpen" aria-haspopup="menu" :aria-expanded="moreOpen ? 'true' : 'false'" aria-label="{{ __('lists.more_actions') }}" title="{{ __('lists.more_actions') }}" data-open="more"><span aria-hidden="true">⋮</span></button>
                     <div class="hc-l-menu is-more" x-show="moreOpen" x-cloak role="menu" x-on:click="moreOpen = false">
-                        @if($excel)
+                        @if($ticks)
                             <button type="button" role="menuitem" class="hc-l-phone" x-on:click="selecting = true" data-select-rows><x-hc.icon name="check" :size="18"/>{{ __('lists.select') }}</button>
+                        @endif
+                        @if($excel)
                             <button type="button" role="menuitem" class="hc-l-phone" wire:click="exportTable('xlsx')"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
                         @endif
                         @if($analyze)
@@ -46,6 +53,7 @@
                         @endif
                         <button type="button" role="menuitem" class="hc-l-phone" x-on:click="setTimeout(() => $root.querySelector('.hc-column-picker > button').click())"><x-hc.icon name="table" :size="18"/>{{ __('lists.columns') }}</button>
                         <button type="button" role="menuitem" x-on:click="savedOpen = true" aria-haspopup="dialog" data-open="saved"><x-hc.icon name="layers" :size="18"/>{{ __('lists.saved') }}</button>
+                        {{ $menu ?? '' }}
                     </div>
                 </div>
             </div>
@@ -87,11 +95,11 @@
         </x-slot:tabs>
     @endif
 
-    @if($excel)
-        <x-list.selection-bar :actions="[['key' => 'excel', 'icon' => 'download', 'label' => __('lists.excel_picked'), 'short' => __('lists.excel'), 'click' => 'exportTable(\'xlsx\')']]"/>
+    @if($ticks)
+        <x-list.selection-bar :actions="[...($excel ? [['key' => 'excel', 'icon' => 'download', 'label' => __('lists.excel_picked'), 'short' => __('lists.excel'), 'click' => 'exportTable(\'xlsx\')']] : []), ...$pickActions]"/>
     @endif
     {{-- The table stays when nothing matches, so the menus of its columns stay in reach. --}}
-    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$excel" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late"/>
+    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$ticks" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late"/>
 
     <x-slot:foot>
         <div class="hc-l-totals" role="group" aria-label="{{ __('lists.totals') }}">
@@ -114,6 +122,7 @@
                 </nav>
             @endif
         </div>
+        {{ $foot ?? '' }}
     </x-slot:foot>
 
     <x-slot:windows>

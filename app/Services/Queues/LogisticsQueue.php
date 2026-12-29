@@ -105,7 +105,7 @@ final class LogisticsQueue
 
     /**
      * @param  list<int>  $cities
-     * @param  array{tab?: string, q?: string}  $filters
+     * @param  array{tab?: string, q?: string, ids?: list<int>}  $filters
      * @return list<array<string, mixed>>
      */
     public function rows(WebAccount $account, array $cities, array $filters = []): array
@@ -123,6 +123,7 @@ final class LogisticsQueue
             ->leftJoin('funding_tranches as ft', 'ft.id', '=', 'i.funding_tranche_id')->leftJoin('donors as fd', 'fd.id', '=', 'ft.donor_id')
             ->leftJoin('web_accounts as lb', 'lb.id', '=', 'i.logistics_done_by_account_id')->leftJoin('web_accounts as tb', 'tb.id', '=', 'i.team_done_by_account_id')
             ->whereNull('i.deleted_at')->whereIn('i.city_id', $cities)
+            ->when(isset($filters['ids']), fn ($w) => $w->whereIn('i.id', array_map('intval', $filters['ids'])))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $number = ProjectNumberAllocator::parse($q);
@@ -180,6 +181,16 @@ final class LogisticsQueue
             details: [['field' => 'logistics', 'before' => null, 'after' => now()->toDateString()]]);
     }
 
+    /** Takes the first tick back (X17.3.6, undo of the action on several rows), while the city manager has not given the second. */
+    public function untickLogistics(WebAccount $account, int $id): void
+    {
+        $row = $this->row($account, $id, 'logistics_queue.manage');
+        abort_if($row->logistics_done_on === null || $row->team_done_on !== null, 422);
+        DB::table('logistics_queue_items')->where('id', $id)->update(['logistics_done_on' => null, 'logistics_done_by_account_id' => null, 'updated_at' => now()]);
+        $this->audit->record($account->id, 'logistics_queue.unticked', 'succeeded', (int) $row->city_id, subjectType: 'application_entity', subjectId: (int) $row->project_id,
+            details: [['field' => 'logistics', 'before' => substr((string) $row->logistics_done_on, 0, 10), 'after' => null]]);
+    }
+
     /**
      * The second tick: the city manager writes the final amount and the hold amount and chooses the funding tranche; the row is then done.
      * The tranche must be the city's, in the same currency, with enough balance (refused otherwise). Without a tranche the tick is refused: if the city
@@ -212,6 +223,9 @@ final class LogisticsQueue
         $tranche === 0 && throw ValidationException::withMessages(['team.tranche' => __('funding.errors.tranche_needed')]);
 
         $result = DB::transaction(function () use ($row, $id, $account, $final, $hold, $currency, $tranche) {
+            // The first tick may have been taken back, or the second given, since the row was read.
+            $now = DB::table('logistics_queue_items')->where('id', $id)->lockForUpdate()->first(['logistics_done_on', 'team_done_on']);
+            abort_if($now === null || $now->logistics_done_on === null || $now->team_done_on !== null, 422);
             $fit = null;
             if ($tranche > 0) {
                 // Two ticks at once must not both pass the balance check.

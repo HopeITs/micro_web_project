@@ -501,6 +501,33 @@ final class FollowPath
         MySteps::forget((int) $account->id);
     }
 
+    /**
+     * Puts a step back as it was before set() (X17.3.6: the undo of an action). Without an earlier answer the step waits again.
+     *
+     * @param  ?array<string, mixed>  $was  its row before, or null when it had none
+     */
+    public function putBack(WebAccount $account, int $projectId, int $stepId, ?array $was): void
+    {
+        if ($was === null) {
+            $this->set($account, $projectId, $stepId, 'open');
+
+            return;
+        }
+        $project = $this->lifecycle->project($account, $projectId);
+        $city = (int) $project->city_id;
+        $step = $this->steps()->firstWhere('id', $stepId) ?? abort(404);
+        if (! $this->canView($account, $city) || ! $this->canTick($account, $project, $step)) {
+            $this->audit->record($account->id, 'access.denied', 'denied', $city);
+            abort(403);
+        }
+        DB::table('project_follow_steps')->where('project_id', $projectId)->where('follow_step_id', $stepId)
+            ->update(array_intersect_key($was, array_flip(['status', 'done_on', 'done_by_account_id', 'source', 'note', 'deleted_at'])) + ['updated_at' => now()]);
+        $label = fn (string $s) => $step->name_ar.' — '.__('follow.status.'.$s, [], 'ar');
+        $this->audit->record($account->id, 'follow.step_set', 'succeeded', $city, subjectType: 'application_entity', subjectId: $projectId,
+            details: [['field' => 'follow_step', 'before' => $label('done'), 'after' => $label($was['deleted_at'] === null ? (string) $was['status'] : 'open')]]);
+        MySteps::forget((int) $account->id);
+    }
+
     /** Names the responsible volunteer (or clears it). */
     public function assign(WebAccount $account, int $projectId, ?int $accountId): void
     {

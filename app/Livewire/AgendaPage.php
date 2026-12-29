@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ActsOnRows;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
 use App\Services\Agenda\ActivityProof;
 use App\Services\Agenda\Agenda;
+use App\Services\Queues\LegalQueue;
+use App\Services\Queues\LogisticsQueue;
 use App\Support\AccountLabel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -23,10 +26,12 @@ use Livewire\WithPagination;
  * The team agenda page (X13.2): a month calendar, the sheet of the chosen day and the form to add or change an activity. Tabs: the
  * account's own activities or the whole team's; filters by kind, status, inside/outside and volunteer; one Excel file of the month.
  * X17.3.4: drawn as a list (<x-list.plain>); the month is a calendar with the chosen day under it, or one list of all its activities.
+ * X17.3.6: "done" on several activities at once, with undo (ActsOnRows).
  * Every rule (who sees, who changes, the link to the follow-up path) is in App\Services\Agenda\Agenda.
  */
 class AgendaPage extends Component
 {
+    use ActsOnRows;
     use ExportsPrivately;
     use HasPlainListBar;
     use WithPagination;
@@ -414,6 +419,101 @@ class AgendaPage extends Component
         $this->decision = null;
     }
 
+    // ---------------------------------------------------------------- "done" on several activities (X17.3.6)
+
+    protected function rowActions(): array
+    {
+        return app(Agenda::class)->canAdd(auth()->user()) ? ['done' => ['label' => __('agenda.mark_done'), 'short' => __('agenda.mark_done'), 'icon' => 'check']] : [];
+    }
+
+    protected function actedTable(): string
+    {
+        return 'activities';
+    }
+
+    protected function pickScope(): string
+    {
+        return (string) json_encode([$this->filters(), $this->look, $this->look === 'cal' ? $this->day : null]);
+    }
+
+    protected function pickableIds(): array
+    {
+        $rows = $this->monthRows()[$this->tab === 'mine' ? 'mine' : 'all'];
+
+        return array_column($this->look === 'cal' ? array_filter($rows, fn ($r) => $r['on_date'] === $this->day) : $rows, 'id');
+    }
+
+    protected function rowsToAct(array $ids): array
+    {
+        return array_column(app(Agenda::class)->many(auth()->user(), $ids), null, 'id');
+    }
+
+    protected function actedName(array $row): string
+    {
+        return $row['kind'].' '.($row['project'] ?? $row['on_date']);
+    }
+
+    /**
+     * Left to their own button: a committee (it needs its decision), an activity without its complete record, and the kinds that carry a row of
+     * the lawyer's or the logistics queue with them, because taking "done" back would open a second row there.
+     */
+    protected function misfits(string $action, array $rows): array
+    {
+        $agenda = app(Agenda::class);
+        $proofs = app(ActivityProof::class);
+        $kinds = $agenda->kinds()->keyBy('id');
+        $proven = $proofs->proven(array_values(array_unique(array_filter(array_column($rows, 'project_id')))));
+        $out = [];
+        foreach ($rows as $id => $r) {
+            $kind = $kinds[$r['kind_id']] ?? null;
+            $proof = $kind === null || $r['project_id'] === null ? null : $proofs->proofOf($kind);
+            $why = match (true) {
+                ! $r['can_edit'] => __('row_actions.left.no_right'),
+                $kind === null, ! in_array($r['stored_status'], Agenda::OPEN, true), $r['by_step'] => __('row_actions.left.state'),
+                $r['project_id'] !== null && $agenda->committee($r['kind_id']) !== null => __('row_actions.left.committee'),
+                $r['project_id'] !== null && (isset(LegalQueue::FROM_ACTIVITY[$kind->name_ar]) || in_array($kind->name_ar, LogisticsQueue::FROM_ACTIVITY, true)) => __('row_actions.left.queue'),
+                $proof !== null && ! isset($proven[$proof][$r['project_id']]) => __('row_actions.left.record', ['record' => __('agenda.proof.labels.'.$proof)]),
+                default => null,
+            };
+            $why === null || $out[$id] = $why;
+        }
+
+        return $out;
+    }
+
+    protected function actOnRow(string $action, int $id): array
+    {
+        // Read again: it may have changed since the rows were ticked.
+        $row = app(Agenda::class)->find(auth()->user(), $id) ?? abort(404);
+        $why = $this->misfits($action, [$id => $row])[$id] ?? null;
+        $why === null || throw ValidationException::withMessages(['picked' => $why]);
+        $this->saveStatus($row, 'done');
+
+        return ['status' => $row['stored_status']];
+    }
+
+    protected function undoOnRow(string $action, int $id, array $was): void
+    {
+        $this->saveStatus(app(Agenda::class)->find(auth()->user(), $id) ?? abort(404), $was['status']);
+    }
+
+    /** The same save as the form, with another status: the step of the path follows. */
+    private function saveStatus(array $row, string $status): void
+    {
+        app(Agenda::class)->save(auth()->user(), ['status' => $status, 'team' => array_column($row['team'], 'id')]
+            + array_intersect_key($row, array_flip(['kind_id', 'on_date', 'starts_at', 'ends_at', 'project_id', 'city_id', 'place', 'result', 'note'])), $row['id']);
+    }
+
+    /** @return array{all: list<array<string, mixed>>, mine: list<array<string, mixed>>} the activities of the month with the conditions */
+    private function monthRows(): array
+    {
+        $account = auth()->user();
+        $first = $this->month.'-01';
+        $all = app(Agenda::class)->between($account, $first, Carbon::createFromFormat('Y-m-d', $first)->endOfMonth()->toDateString(), $this->filters());
+
+        return ['all' => $all, 'mine' => array_values(array_filter($all, fn ($r) => in_array((int) $account->id, array_column($r['team'], 'id'), true)))];
+    }
+
     // ---------------------------------------------------------------- list bar and export
 
     /** @return array<string, mixed> */
@@ -495,10 +595,8 @@ class AgendaPage extends Component
     {
         $account = auth()->user();
         $first = $this->month.'-01';
-        $last = Carbon::createFromFormat('Y-m-d', $first)->endOfMonth()->toDateString();
-        $filters = $this->filters();
-        $all = $agenda->between($account, $first, $last, $filters);
-        $mine = array_values(array_filter($all, fn ($r) => in_array((int) $account->id, array_column($r['team'], 'id'), true)));
+        $this->keepPicked();
+        ['all' => $all, 'mine' => $mine] = $this->monthRows();
         $rows = $this->tab === 'mine' ? $mine : $all;
         $byDay = [];
         foreach ($rows as $r) {
@@ -537,7 +635,7 @@ class AgendaPage extends Component
         }
 
         return view('livewire.agenda-page', [
-            'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $shown, 'total' => count($rows), 'listBar' => $listBar,
+            'pickActions' => $this->rowActions(), 'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $shown, 'total' => count($rows), 'listBar' => $listBar,
             'monthName' => Carbon::createFromFormat('Y-m-d', $first)->locale(app()->getLocale() === 'ar' ? 'ar_SY' : 'en')->translatedFormat('F Y'),
             'kinds' => $agenda->kinds(), 'canAdd' => $agenda->canAdd($account), 'counts' => $counts,
             'manageCities' => app(AccountAccess::class)->cities($account, 'tasks.manage')->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all(),

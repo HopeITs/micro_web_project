@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ActsOnRows;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\FiltersInColumns;
+use App\Livewire\Concerns\HasCalendar;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\OrdersRows;
 use App\Livewire\Concerns\PicksProject;
 use App\Services\AccountAccess;
+use App\Services\Agenda\ActivityProof;
 use App\Services\Papers\PaperSettings;
 use App\Services\Queues\FundingTranches;
 use App\Services\Queues\LegalQueue;
@@ -24,11 +27,14 @@ use Livewire\Component;
  * the project's facts, the signing lawyer of the city (or a warning that there is none), the page where the papers' data is corrected,
  * and the papers themselves. Every change is said on the page (safety notices, owner 15 Dec 2026).
  * X17.3.2: drawn in the new list look (<x-list.plain>): a row carries only its next step; the window has every action of the row.
+ * X17.3.6: "done" (legal) and the first tick (logistics) on several rows with undo (ActsOnRows); the lawyer's queue also on a calendar (HasCalendar).
  */
 class QueuePage extends Component
 {
+    use ActsOnRows;
     use ExportsPrivately;
     use FiltersInColumns;
+    use HasCalendar;
     use HasPlainListBar;
     use OrdersRows;
     use PicksProject;
@@ -103,7 +109,7 @@ class QueuePage extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('q', 'cities', 'kind', 'askNote');
+        $this->reset('q', 'cities', 'kind', 'askNote', 'calDay');
         $this->tab = 'open';
     }
 
@@ -209,6 +215,96 @@ class QueuePage extends Component
         $this->printing = null;
     }
 
+    // ---------------------------------------------------------------- one action on several rows (X17.3.6)
+
+    protected function rowActions(): array
+    {
+        if ($this->queue === 'legal') {
+            return ['done' => ['label' => __('queues.legal.done'), 'short' => __('queues.legal.done'), 'icon' => 'check', 'confirm' => __('queues.legal.done_many')]];
+        }
+
+        return app(AccountAccess::class)->cities(auth()->user(), 'logistics_queue.manage')->isEmpty() ? []
+            : ['tick1' => ['label' => __('queues.logistics.tick1_do'), 'short' => __('queues.logistics.tick1_do'), 'icon' => 'check', 'confirm' => __('queues.logistics.tick1_many')]];
+    }
+
+    protected function actedTable(): string
+    {
+        return $this->queue === 'legal' ? 'legal_queue_items' : 'logistics_queue_items';
+    }
+
+    protected function pickScope(): string
+    {
+        return (string) json_encode([$this->queue, $this->tab, trim($this->q), array_map('intval', $this->cities), $this->kind, $this->look, $this->calMonth, $this->calDay]);
+    }
+
+    protected function pickableIds(): array
+    {
+        $rows = $this->service()->rows(auth()->user(), array_map('intval', $this->cities), $this->filters());
+
+        return array_column($this->withCalendar() ? $this->onDay($rows)[1] : $rows, 'id');
+    }
+
+    protected function rowsToAct(array $ids): array
+    {
+        return array_column($this->service()->rows(auth()->user(), [], ['tab' => 'all', 'ids' => $ids]), null, 'id');
+    }
+
+    protected function actedName(array $row): string
+    {
+        return $row['project'];
+    }
+
+    protected function misfits(string $action, array $rows): array
+    {
+        $proven = $action === 'done' ? app(ActivityProof::class)->proven(array_values(array_unique(array_column($rows, 'project_id')))) : [];
+        $out = [];
+        foreach ($rows as $id => $r) {
+            $record = $action === 'done' ? LegalQueue::RECORDS[$r['kind']] ?? null : null;
+            $why = match (true) {
+                $action === 'tick1' && ! $r['can_logistics'] => __('row_actions.left.no_right'),
+                $action === 'done' ? $r['status'] === 'done' : $r['status'] !== 'logistics' => __('row_actions.left.state'),
+                $record !== null && ! isset($proven[$record][$r['project_id']]) => __('row_actions.left.record', ['record' => __('agenda.proof.labels.'.$record)]),
+                default => null,
+            };
+            $why === null || $out[$id] = $why;
+        }
+
+        return $out;
+    }
+
+    protected function actOnRow(string $action, int $id): array
+    {
+        if ($action === 'done') {
+            return app(LegalQueue::class)->doneToUndo(auth()->user(), $id);
+        }
+        app(LogisticsQueue::class)->tickLogistics(auth()->user(), $id);
+
+        return [];
+    }
+
+    protected function undoOnRow(string $action, int $id, array $was): void
+    {
+        $action === 'done' ? app(LegalQueue::class)->reopen(auth()->user(), $id, $was) : app(LogisticsQueue::class)->untickLogistics(auth()->user(), $id);
+    }
+
+    // ---------------------------------------------------------------- the calendar of the lawyer's queue (X17.3.6)
+
+    /** The logistics queue has no date of its own. */
+    private function withCalendar(): bool
+    {
+        return $this->queue === 'legal' && $this->onCalendar();
+    }
+
+    /** @return array{0: array<string, mixed>, 1: list<array<string, mixed>>} the calendar of the rows, and those of its day */
+    private function onDay(array $rows): array
+    {
+        $byDay = collect($rows)->filter(fn ($r) => str_starts_with((string) $r['scheduled_on'], $this->calendarMonth()))->groupBy('scheduled_on')->map(fn ($day) => $day->sortBy(fn ($r) => $r['time'] ?? '99:99')->values());
+        $calendar = $this->calendar($byDay->map(fn ($day, $date) => ['count' => $day->count(), 'chips' => $day->take(3)->map(fn ($r) => ['time' => $r['time'], 'text' => __('queues.legal.kinds.'.$r['kind']),
+            'class' => $r['status'] === 'done' ? 'is-done' : ''])->all()])->all());
+
+        return [$calendar, ($byDay[$calendar['day']] ?? collect())->all()];
+    }
+
     // ---------------------------------------------------------------- list bar and export
 
     protected function orders(): array
@@ -282,6 +378,8 @@ class QueuePage extends Component
         $cityMenu = $cityList->mapWithKeys(fn ($c) => [(int) $c->id => ($en && $c->name_en ? $c->name_en : $c->name_ar).' · '.$c->code])->all();
         $listBar = $this->plainBar($tabs, count($rows), $this->q, __('queues.search'), $cityMenu, $this->cities, $this->canExportTable());
 
+        $this->keepPicked();
+        [$calendar, $shown] = $this->withCalendar() ? $this->onDay($rows) : [null, $rows];
         $print = $this->printing === null ? null : collect($all)->firstWhere('id', $this->printing);
         $window = null;
         if ($print !== null) {
@@ -300,7 +398,7 @@ class QueuePage extends Component
             }
         }
 
-        return view('livewire.queue-page', ['rows' => $rows, 'kindPick' => $this->columnPick('kind'), 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
+        return view('livewire.queue-page', ['rows' => $rows, 'shown' => $calendar === null || $this->sort === '' ? $shown : $this->ordered($shown), 'calendar' => $calendar, 'undated' => $calendar === null ? 0 : count(array_filter($rows, fn ($r) => $r['scheduled_on'] === null)), 'pickActions' => $this->rowActions(), 'kindPick' => $this->columnPick('kind'), 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
             'ticked' => $ticked = $this->ticking === null ? null : collect($all)->firstWhere('id', $this->ticking),
             'trancheOptions' => $ticked === null ? [] : app(FundingTranches::class)->options((int) $ticked['city_id'], $this->team['currency']),
             'noLawyer' => $this->queue === 'legal' ? $cityList->filter(fn ($c) => PaperSettings::signatory((int) $c->id, 'legal_representative') === null)

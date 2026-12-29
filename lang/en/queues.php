@@ -30,9 +30,13 @@ return [
         'no_signatory' => 'No valid legal representative for this city: the name stays blank on the paper.', 'settings' => 'Paper settings',
         'no_paper' => 'This kind has no paper.', 'print_not_done' => 'After the signing or the appointment, come back and mark the row done.',
         'added_auto' => 'A row was added to the lawyer\'s queue automatically.', 'result' => '(done from the lawyer\'s queue)',
+        'undo_changed' => 'its agenda activity or its step was changed after it was done',
+        'done_many' => 'Mark the selected rows done? Their agenda activities and the steps of their projects are marked too. You can undo it afterwards.',
         'needs_record' => 'It cannot be done before :record is recorded. Record it from "Review and edit the data" in the "Print the paper" window.',
     ],
+    'calendar' => ['count' => '{0} no rows this month|{1} 1 row this month|[2,*] :count rows this month', 'no_date' => 'Without a date: :n, see the list', 'none_day' => 'No rows on this day.'],
     'logistics' => [
+        'tick1_many' => 'Confirm that the purchases of the selected projects were bought and handed over? You can undo it afterwards.',
         'all_title' => 'The whole logistics queue', 'noun' => 'Logistics queue',
         'page_intro' => 'The purchases of each project after the disbursement order: the first tick is logistics (bought and handed over), the second the city manager, who gives the final decision (final amount and hold amount). A row is done after both.',
         'intro' => 'A row appears by itself when a "Disbursement order" or "Handover protocol" is planned in the agenda, or a disbursement request is saved.',

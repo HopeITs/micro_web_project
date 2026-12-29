@@ -15,6 +15,7 @@ return [
     'sort' => 'Sort by', 'sorts' => ['head' => 'Head\'s name', 'number' => 'Family book number', 'members' => 'Most members', 'residents' => 'Most at home', 'working' => 'Most working', 'children' => 'Most children', 'newest' => 'Newest first'],
     'quick' => 'Quick filters', 'quicks' => ['children' => 'With children', 'projects' => 'With projects', 'noprojects' => 'Without projects'],
     'tiles' => ['households' => 'All households', 'attention' => 'Need attention', 'shared' => 'Shared family book', 'noworker' => 'Nobody working'],
+    'all_title' => 'All families', 'count' => '{0} no families|{1} 1 family|[2,*] :count families',
     'results' => ':count households', 'no_results_hint' => 'Try part of any member\'s name, the last digits of the national number, or clear the filters.',
     'shared_badge' => 'Shared by :count', 'incomplete' => 'Missing data: :count', 'no_head_short' => 'No head', 'counts_differ' => 'Stored counts differ', 'no_projects' => 'No projects', 'projects_total' => 'Projects: :count',
     'several_title' => 'This book holds :count separate households', 'several_text' => 'Each beneficiary has a household of their own, shown separately.',

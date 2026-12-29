@@ -15,6 +15,7 @@ return [
     'sort' => 'الترتيب', 'sorts' => ['head' => 'اسم المعيل', 'number' => 'رقم دفتر العائلة', 'members' => 'الأكثر أفراداً', 'residents' => 'الأكثر مقيمين', 'working' => 'الأكثر عاملين', 'children' => 'الأكثر أطفالاً', 'newest' => 'الأحدث تسجيلاً'],
     'quick' => 'تصفية سريعة', 'quicks' => ['children' => 'فيها أطفال', 'projects' => 'لها مشاريع', 'noprojects' => 'بلا مشاريع'],
     'tiles' => ['households' => 'كل الأسر', 'attention' => 'تحتاج متابعة', 'shared' => 'دفتر عائلة مشترك', 'noworker' => 'بلا أي عامل'],
+    'all_title' => 'كل العائلات', 'count' => 'لا أسر|أسرة واحدة|أسرتان|:count أسر|:count أسرة|:count أسرة',
     'results' => ':count أسرة', 'no_results_hint' => 'جرّب جزءاً من اسم أي فرد، أو آخر أرقام الرقم الوطني، أو أزل التصفية.',
     'shared_badge' => 'مشترك بين :count', 'incomplete' => 'بيانات ناقصة: :count', 'no_head_short' => 'بلا معيل', 'counts_differ' => 'الأعداد المخزّنة مختلفة', 'no_projects' => 'لا مشاريع', 'projects_total' => 'عدد المشاريع: :count',
     'several_title' => 'هذا الدفتر يضم :count أسر منفصلة', 'several_text' => 'لكل مستفيد أسرته، وتظهر كل أسرة على حدة.',

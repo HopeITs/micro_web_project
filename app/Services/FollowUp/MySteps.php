@@ -7,6 +7,10 @@ namespace App\Services\FollowUp;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountAccess;
+use App\Services\Agenda\ActivityProof;
+use App\Services\Attachments\AttachmentService;
+use App\Services\Lifecycle\LifecycleService;
+use App\Services\Website\StoryService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Lang;
 
@@ -145,6 +149,83 @@ final class MySteps
         $rows = $this->board->inTab($files, $tab);
 
         return $step === null ? $rows : array_values(array_filter($rows, fn (array $row) => $row['at']['id'] === $step));
+    }
+
+    // ---------------------------------------------------------------- the project page
+
+    /**
+     * The phases of one project with the signs of its steps (FollowBoard::cells), counted as on the follow-up page. `now`: the project
+     * stands here; `later`: every step waits for the acceptance.
+     *
+     * @return array<string, array{cells: array<int, array<string, mixed>>, done: int, total: int, now: bool, later: bool}>
+     */
+    public function phases(WebAccount $account, object $project, array $path): array
+    {
+        $at = FollowPath::standsAt($path);
+        $now = $at['phase'] ?? ($path['state'] === LifecycleService::ON_HOLD ? 'study' : null);
+        $row = ['project' => $project, 'city_id' => (int) $project->city_id, 'steps' => $path['steps'], 'at' => $at ?? ['id' => null]];
+        $out = [];
+        foreach (FollowBoard::PHASES as $phase) {
+            $cells = array_column($this->board->cells($account, $row, $phase), null, 'id');
+            $count = array_count_values(array_column($cells, 'mark'));
+            $total = count($cells) - ($count['skip'] ?? 0);
+            $out[$phase] = ['cells' => $cells, 'done' => $count['done'] ?? 0, 'total' => $total, 'now' => $phase === $now, 'later' => $total > 0 && ($count['later'] ?? 0) === $total];
+        }
+
+        return $out;
+    }
+
+    /** The phase whose steps show first: where the project stands, else the last one that applies. */
+    public static function shown(array $phases): string
+    {
+        $applies = array_keys(array_filter($phases, fn (array $p) => $p['total'] > 0 && ! $p['later']));
+
+        return array_key_first(array_filter($phases, fn (array $p) => $p['now'])) ?? end($applies) ?: 'study';
+    }
+
+    /**
+     * Where a step of the project page leads: to its work for an account that may carry it out now (`do`; without `href` the step is
+     * pressed on the page: its window, or a tick), else to the place of its record for an account that may open it, else nowhere. The
+     * project page itself needs `applications.view`.
+     *
+     * @return ?array{do: bool, href: ?string}
+     */
+    public function target(WebAccount $account, object $project, array $step, ?string $state): ?array
+    {
+        $city = (int) $project->city_id;
+        $proof = (string) $step['proof'];
+        $open = $step['applies'] === 'yes' && $step['status'] === 'open';
+        if (in_array($proof, FollowPath::SET_ELSEWHERE, true)) {
+            $can = $this->path->canAssign($account, $city);
+
+            return $proof === 'decision' ? ['do' => $open && $can, 'href' => '#lifecycle'] : ($can ? ['do' => $open, 'href' => '#follow-path'] : null);
+        }
+        $do = $open && ! in_array($proof, self::WEBSITE, true) && $this->path->canTick($account, $project, (object) $step);
+        if ($do && ($step['ask'] || $proof === 'manual' || in_array($proof, ActivityProof::INLINE, true))) {
+            return ['do' => true, 'href' => null];
+        }
+        $href = $this->recordPage($account, $project, $proof, $state);
+
+        return $href === null ? null : ['do' => $do, 'href' => $href];
+    }
+
+    /** The page (or the tab of the project page) that holds the record of a step, when the account may open it: the rules of ProjectWorkspace. */
+    private function recordPage(WebAccount $account, object $project, string $proof, ?string $state): ?string
+    {
+        $city = (int) $project->city_id;
+        $may = fn (string $capability) => $this->access->check($account, $city, $capability);
+        $opens = match (true) {
+            in_array($proof, ActivityProof::INLINE, true), $proof === 'checklist_print' => $may('assessments.view'),
+            in_array($proof, ['price_quote', 'equipment_receipt'], true) => $may('purchasing.view'),
+            in_array($proof, ['contract', 'disbursement'], true) => $may('finance.view'),
+            str_starts_with($proof, 'attachment_') => app(AttachmentService::class)->canSee($account, $city),
+            str_starts_with($proof, 'website_') => app(StoryService::class)->offered($account, (int) $project->id, $city, $state),
+            default => $proof !== 'manual' && ($may('visits.view') || $may('me_visits.view')),
+        };
+        $link = $opens ? app(ActivityProof::class)->link($proof, (int) $project->id) : null;
+
+        // Attachments and the story are tabs of this page.
+        return $link !== null && str_contains($link, '#') ? strstr($link, '#') : $link;
     }
 
     // ---------------------------------------------------------------- the number beside the menu item

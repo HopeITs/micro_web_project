@@ -9,15 +9,18 @@ const fold = (text) => String(text ?? '').toLowerCase().normalize('NFKD')
 const PAPERS_KEY = 'mp.project.papers.recent';
 
 document.addEventListener('alpine:init', () => {
-    // Tabs of the project page. The chosen tab is the address's #fragment, so a reload, a shared link or "back" keeps it; a link to
-    // something inside a tab (#tasks, #lifecycle, #installments) opens that tab and scrolls to it.
+    // Tabs of the project file. The chosen tab is the address's #fragment, so a reload, a shared link or "back" keeps it; a link to
+    // something inside a tab (#progress, #follow-path, #lifecycle, #installments) opens that tab and scrolls to it.
     window.Alpine.data('projectTabs', (tabs) => ({
-        tab: null,
+        tab: 'overview',
         tabs,
         onHash: null,
         onClick: null,
         init() {
-            this.onHash = () => this.go(window.location.hash);
+            this.onHash = () => {
+                if (window.location.hash === '') this.tab = 'overview';
+                else this.go(window.location.hash);
+            };
             this.onClick = (event) => {
                 const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
                 if (link && this.go(link.getAttribute('href'))) event.preventDefault();
@@ -33,10 +36,9 @@ document.addEventListener('alpine:init', () => {
         remember(hash) {
             window.history.replaceState(window.history.state, '', `#${hash}`);
         },
-        // A second click on the open card closes its panel.
         open(name) {
-            this.tab = this.tab === name ? null : name;
-            this.remember(this.tab ?? '');
+            this.tab = name;
+            this.remember(name);
         },
         // Returns false for a fragment that is not part of the tabs, so the browser handles it.
         go(hash) {
@@ -45,19 +47,20 @@ document.addEventListener('alpine:init', () => {
             let target = null;
             if (this.tabs.includes(name)) {
                 this.tab = name;
-                target = document.querySelector('.hc-pj-body');
+                target = this.$root.querySelector('[role="tablist"]');
             } else {
                 target = document.getElementById(name);
                 const panel = target?.closest('[data-tab-panel]');
-                if (!panel) {
-                    if (name === 'lifecycle') target?.querySelector('details')?.setAttribute('open', '');
-                    return false;
-                }
+                if (!panel) return false;
                 this.tab = panel.dataset.tabPanel;
                 if (name === 'lifecycle') target.querySelector('details')?.setAttribute('open', '');
             }
             this.remember(name);
-            this.$nextTick(() => target?.scrollIntoView({ block: 'start' }));
+            this.$nextTick(() => {
+                target?.scrollIntoView({ block: 'start' });
+                // The volunteer is chosen at the head of the steps card.
+                if (name === 'follow-path') document.getElementById('fp-responsible')?.focus({ preventScroll: true });
+            });
             return true;
         },
         key(event) {

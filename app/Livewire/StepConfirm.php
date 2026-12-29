@@ -55,13 +55,19 @@ class StepConfirm extends Component
     {
         session()->put(self::LATER, array_values(array_unique([...session(self::LATER, []), $this->projectId.':'.$step])));
         $this->notice = __('follow.ask.left');
+        // The next step of the project page takes its button back.
+        $this->dispatch('project-progress');
+    }
+
+    /** Whether the question was put off until the next sign-in. */
+    public static function later(int $project, int $step): bool
+    {
+        return in_array($project.':'.$step, session(self::LATER, []), true);
     }
 
     public function render(FollowPath $path): View
     {
-        $later = session(self::LATER, []);
-
         return view('livewire.step-confirm', ['steps' => array_values(array_filter($path->waiting(auth()->user(), $this->projectId, $this->cityId),
-            fn ($s) => ! in_array($this->projectId.':'.$s['id'], $later, true)))]);
+            fn ($s) => ! self::later($this->projectId, $s['id'])))]);
     }
 }

@@ -10,6 +10,7 @@ use App\Services\AccountAccess;
 use App\Services\Applications\ApplicationService;
 use App\Services\Applications\ProjectAnnexService;
 use App\Services\Attachments\AttachmentService;
+use App\Services\Lifecycle\LifecycleService;
 use App\Services\Lifecycle\StageChecklist;
 use App\Services\Papers\ProjectPaper;
 use App\Services\People\PeopleService;
@@ -82,11 +83,11 @@ final class ProjectWorkspace
         $files = $this->files($project);
         $papers = $this->papers((int) $project->id, $flags);
 
-        $tabs = array_keys(array_filter(['attachments' => $files !== null, 'papers' => $papers !== []]));
         $status = $this->status($project);
-        if (app(StoryService::class)->offered($account, (int) $project->id, (int) $project->city_id, $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en)) {
-            $tabs[] = 'story';
-        }
+        $state = $project->projectStateHistory->firstWhere('is_current', true)?->projectState?->name_en;
+        $tabs = array_keys(array_filter(['overview' => true, 'state' => $status !== null || $views, 'attachments' => $files !== null, 'papers' => $papers !== [],
+            'story' => app(StoryService::class)->offered($account, (int) $project->id, (int) $project->city_id, $state)]));
+        $pays = $flags['finance'] && $this->can('finance.manage');
 
         return $flags + [
             'status' => $status,
@@ -94,10 +95,13 @@ final class ProjectWorkspace
             'applicant' => $applicant,
             'money' => $money,
             'loan' => $loan,
+            // Who may write on the finance page, and whether a loan may be recorded there in this state.
+            'pays' => $pays,
+            'lends' => $pays && in_array($state, [LifecycleService::ACCEPTED, LifecycleService::FINANCED], true),
             'files' => $files,
             'papers' => $papers,
             'modules' => $this->modules($project, $flags, $loan),
-            'attention' => $this->attention($project, $flags, $applicant, $loan, $files),
+            'attention' => $this->attention($applicant, $files),
             'tabs' => $tabs,
         ];
     }
@@ -237,10 +241,12 @@ final class ProjectWorkspace
             'amount' => $amount,
             'currency' => (string) $loan->currency,
             'paid' => $paid,
+            'left' => $amount - $paid,
             'percent' => $amount > 0 ? (int) min(100, round($paid / $amount * 100)) : 0,
             'rows' => $rows->all(),
             'overdue' => $late->count(),
             'overdueAmount' => (float) $late->sum('amount'),
+            'overdueSince' => $late->min('due'),
             'nextDue' => $rows->filter(fn ($r) => ! $r['paid'] && $r['due'] !== null && $r['due'] >= $today)->min('due'),
         ];
     }
@@ -261,17 +267,16 @@ final class ProjectWorkspace
     {
         $id = (int) $project->id;
         $live = fn (string $table) => DB::table($table)->where('project_id', $id)->whereNull('deleted_at');
-        $tile = fn (string $key, string $icon, string $label, string $url, array $lines = [], array $more = []) => $more + [
-            'key' => $key, 'icon' => $icon, 'label' => $label, 'url' => $url, 'lines' => array_values(array_filter($lines)), 'percent' => null, 'alert' => false,
+        $tile = fn (string $key, string $icon, string $label, string $url, array $lines = [], bool $alert = false) => [
+            'key' => $key, 'icon' => $icon, 'label' => $label, 'url' => $url, 'lines' => array_values(array_filter($lines)), 'alert' => $alert,
         ];
         $modules = [];
 
         if ($flags['finance']) {
-            $modules[] = $tile('finance', 'wallet', __('finance.open'), $this->url('finance.show', ['project' => $id]), $loan === null ? [__('hc.no_loan')] : [
-                __('project_page.tile.loan', ['money' => self::money($loan['amount'], $loan['currency'])]),
-                __('project_page.tile.paid', ['percent' => $loan['percent']]),
-                $loan['nextDue'] ? __('project_page.tile.next_due', ['date' => $loan['nextDue']]) : null,
-            ], ['percent' => $loan['percent'] ?? null, 'alert' => ($loan['overdue'] ?? 0) > 0]);
+            $modules[] = $tile('finance', 'wallet', __('finance.open'), $this->url('finance.show', ['project' => $id]), [
+                // The amounts stand in the loan card only (projects/partials/loan-amounts).
+                ($loan['nextDue'] ?? null) ? __('project_page.tile.next_due', ['date' => $loan['nextDue']]) : null,
+            ], ($loan['overdue'] ?? 0) > 0);
         }
         if ($flags['visits']) {
             // Each kind is counted only for those who may read it.
@@ -390,32 +395,26 @@ final class ProjectWorkspace
     }
 
     /**
-     * What is missing or late, from the saved data only. An action is offered only where the account may act.
+     * What is missing, from the saved data only (what is late stands in the loan card). An action is offered only where the account may act.
      *
-     * @return list<array{key: string, tone: string, text: string, url: ?string, action: ?string}>
+     * @return list<array{key: string, text: string, url: ?string, action: ?string}>
      */
-    private function attention(Project $project, array $flags, ?array $applicant, ?array $loan, ?array $files): array
+    private function attention(?array $applicant, ?array $files): array
     {
         $items = [];
-        $item = function (string $key, string $tone, string $text, ?string $url = null, ?string $action = null) use (&$items) {
-            $items[] = ['key' => $key, 'tone' => $tone, 'text' => $text, 'url' => $url, 'action' => $url === null ? null : __('project_page.attention.actions.'.$action)];
+        $item = function (string $key, string $text, ?string $url = null, ?string $action = null) use (&$items) {
+            $items[] = ['key' => $key, 'text' => $text, 'url' => $url, 'action' => $url === null ? null : __('project_page.attention.actions.'.$action)];
         };
 
-        if ($loan !== null && $loan['overdue'] > 0) {
-            $item('overdue', 'danger',
-                trans_choice('project_page.attention.overdue', $loan['overdue'], ['count' => $loan['overdue'], 'money' => self::money($loan['overdueAmount'], $loan['currency'])]),
-                $flags['finance'] ? $this->url('finance.show', ['project' => $project->id]) : '#installments',
-                $flags['finance'] ? 'finance' : 'installments');
-        }
         // A missing number is reported only to those who may see it.
         if (($applicant['contact'] ?? false) && $applicant['national'] === '') {
-            $item('national', 'warn', __('project_page.attention.national'), $applicant['editUrl'], 'person');
+            $item('national', __('project_page.attention.national'), $applicant['editUrl'], 'person');
         }
         if (($applicant['contact'] ?? false) && $applicant['mobile'] === '') {
-            $item('mobile', 'warn', __('project_page.attention.mobile'), $applicant['editUrl'], 'person');
+            $item('mobile', __('project_page.attention.mobile'), $applicant['editUrl'], 'person');
         }
         if ($files !== null && $files['visible'] + $files['hidden'] === 0) {
-            $item('attachments', 'warn', __('project_page.attention.attachments'), $files['canUpload'] ? '#attachments' : null, 'attachments');
+            $item('attachments', __('project_page.attention.attachments'), $files['canUpload'] ? '#attachments' : null, 'attachments');
         }
 
         return $items;

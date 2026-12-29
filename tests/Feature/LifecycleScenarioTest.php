@@ -231,7 +231,11 @@ class LifecycleScenarioTest extends TestCase
         Livewire::test(ProjectNextStep::class, ['projectId' => $accepted->id])->assertSee(__('lifecycle.next.loan', [], 'ar'))->assertSee(__('admin.bundles.financial', [], 'ar'))
             ->assertDontSee('role.financial');
 
+        // A rejected file waits until its applicant is told (X17.5, as on the follow-up page); once told nothing is next.
         $rejected = $this->project('Rejected');
+        $told = DB::table('follow_steps')->where('proof', 'notified')->first(['id', 'name_ar']);
+        Livewire::test(ProjectNextStep::class, ['projectId' => $rejected->id])->assertSee(__('hc.next_step', [], 'ar'))->assertSee($told->name_ar);
+        DB::table('project_follow_steps')->updateOrInsert(['project_id' => $rejected->id, 'follow_step_id' => $told->id], ['city_id' => $rejected->city_id, 'status' => 'done', 'source' => 'manual', 'done_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
         Livewire::test(ProjectNextStep::class, ['projectId' => $rejected->id])->assertDontSee(__('hc.next_step', [], 'ar'));
     }
 

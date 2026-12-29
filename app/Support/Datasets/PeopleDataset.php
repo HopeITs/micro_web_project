@@ -49,6 +49,12 @@ final class PeopleDataset extends Dataset
         return ['city' => ['city', true]];
     }
 
+    /** fm, f and pe on their ids; own, pa and le on the person they are grouped by. */
+    protected function optionalJoins(): array
+    {
+        return ['own', 'fm', 'f', 'pa', 'le', 'pe'];
+    }
+
     public function query(): Builder
     {
         $own = DB::table('family_members as x')->whereNull('x.deleted_at')->groupBy('x.person_id')

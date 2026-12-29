@@ -76,18 +76,6 @@ final class FullExtract
         return array_values($context->active() ? array_intersect($ids, $context->cityIds()) : $ids);
     }
 
-    /** @return int|null rows the extract would hold now (null for the application forms, counted when downloaded) */
-    public function size(WebAccount $account, string $key): ?int
-    {
-        $dataset = self::dataset($key);
-        if ($dataset === null) {
-            return null;
-        }
-        $cities = $this->cities($account, $dataset);
-
-        return $cities === [] ? 0 : (int) $dataset->query()->whereIn($dataset->cityColumn(), $cities)->toBase()->count();
-    }
-
     public function download(WebAccount $account, string $key, string $format): StreamedResponse
     {
         abort_unless(in_array($key, self::KEYS, true), 404);
@@ -110,7 +98,7 @@ final class FullExtract
         $columns = array_keys($dataset->columns());
         $fields = array_map(fn ($c) => $dataset->field($c), $columns);
         $query = $dataset->query()->whereIn($dataset->cityColumn(), $cities);
-        $count = (int) (clone $query)->toBase()->count();
+        $count = $dataset->countRows($query->toBase());
         $sensitive = array_values(array_map(fn ($f) => $f->key, array_filter($fields, fn ($f) => $f->sensitive)));
         $this->audit->record($account->id, $dataset->key().'.exported', 'succeeded', decision: implode('/', array_filter([
             'export:'.$dataset->key(), 'extract:full', 'format:'.$format, 'rows:'.$count, 'cols:'.implode('.', $columns),

@@ -18,6 +18,12 @@ final class MeVisitsSearchDataset extends SearchTypeDataset
         return 'me-visits';
     }
 
+    /** pe on its id. */
+    protected function optionalJoins(): array
+    {
+        return [...parent::optionalJoins(), 'pe'];
+    }
+
     public function query(): Builder
     {
         return $this->withProject(MeVisit::query(), 'me_visits.project_id')

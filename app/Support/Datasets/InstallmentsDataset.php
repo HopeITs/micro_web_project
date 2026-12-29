@@ -62,6 +62,12 @@ final class InstallmentsDataset extends Dataset
         return ['city' => ['cities', true], 'group' => ['group', false], 'currency' => ['currency', false]];
     }
 
+    /** g, pb and pe on their ids, ap on the project it is grouped by; not cs (two current states of a project would be two rows). */
+    protected function optionalJoins(): array
+    {
+        return ['g', 'ap', 'pb', 'pe'];
+    }
+
     public function query(): Builder
     {
         $applicant = DB::table('project_applicants as pa')->join('people as pp', 'pp.id', '=', 'pa.person_id')->whereNull('pa.deleted_at')

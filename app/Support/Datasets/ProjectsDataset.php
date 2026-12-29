@@ -56,6 +56,12 @@ final class ProjectsDataset extends Dataset
         return ['city' => ['city', true]];
     }
 
+    /** p and st on their ids, ap on the project it is grouped by; not cs (two current states of a project would be two rows). */
+    protected function optionalJoins(): array
+    {
+        return ['ap', 'p', 'st'];
+    }
+
     public function query(): Builder
     {
         $current = DB::table('project_state_history')->select('project_id', 'project_state_id', 'changed_on')->where('is_current', true)->whereNull('deleted_at');

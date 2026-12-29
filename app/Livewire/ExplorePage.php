@@ -46,6 +46,7 @@ use App\Support\Sections;
 use App\Support\SmartSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -1231,14 +1232,17 @@ class ExplorePage extends Component
     {
         $account = $this->account();
         $extracts = app(FullExtract::class);
+        $dataset = $this->dataset();
+        // The whole source: the count of the list when nothing narrows it.
+        $rows = fn (array $cities) => $cities === [] ? 0 : $this->rowsOf($dataset->query()->whereIn($dataset->cityColumn(), $cities));
         $key = self::FULL_EXTRACTS[$this->source] ?? null;
         $all = null;
         if ($key !== null) {
             if ($extracts->allowed($account, $key)) {
-                $all = ['extract' => $key, 'rows' => (int) $extracts->size($account, $key)];
+                $all = ['extract' => $key, 'rows' => $rows($extracts->cities($account, $dataset))];
             }
-        } elseif (app(WorkspaceListExport::class)->allowed($account, $this->dataset())) {
-            $all = ['extract' => null, 'rows' => app(WorkspaceListExport::class)->size($account, $this->dataset())];
+        } elseif (($cities = app(WorkspaceListExport::class)->cities($account, $dataset)) !== []) {
+            $all = ['extract' => null, 'rows' => $rows($cities)];
         }
         $seen = match (true) {
             $this->show === 'list' => $this->canExportTable() ? 'list' : null,
@@ -1325,36 +1329,53 @@ class ExplorePage extends Component
         ];
     }
 
-    /** @return array{count: int, money: list<array{field: string, label: string, currency: string, total: float}>} */
-    private function kpis(?int $count = null): array
+    /** @var array<string, int> the counts of this drawing by their exact statement and values (render() empties it) */
+    private array $counted = [];
+
+    /** How many rows the query holds; a statement the drawing already counted is not counted again. */
+    private function rowsOf(Builder $query): int
+    {
+        $base = $query->toBase()->reorder();
+
+        return $this->counted[$this->statement($base)] ??= $this->dataset()->countRows($base);
+    }
+
+    private function statement(QueryBuilder $query): string
+    {
+        return $query->toSql().json_encode($query->getBindings());
+    }
+
+    /** The count and, for a source with amounts, every sum in the same one query, by currency. @return array{count: int, money: list<array{field: string, label: string, currency: string, total: float}>} */
+    private function kpis(): array
     {
         $dataset = $this->dataset();
-        $count ??= (int) $this->filteredQuery()->toBase()->reorder()->count();
-        $money = [];
         $currency = $dataset->currencyField() === null ? null : $dataset->field($dataset->currencyField());
-        if ($currency !== null && $count > 0) {
-            foreach ($dataset->measurable() as $field) {
-                if ($field->type !== 'money' || ($dataset->kpiMoney() !== null && ! in_array($field->key, $dataset->kpiMoney(), true))) {
-                    continue;
-                }
-                $rows = $this->filteredQuery()->toBase()->reorder()
-                    ->select(DB::raw("{$currency->sql} as kpi_cur"))->selectRaw("SUM({$field->sql}) as kpi_sum")
-                    ->groupBy('kpi_cur')->orderBy('kpi_cur')->get();
-                foreach ($rows as $row) {
-                    if ($row->kpi_cur !== null) {
-                        $money[] = ['field' => $field->key, 'label' => $field->label(), 'currency' => (string) $row->kpi_cur, 'total' => (float) $row->kpi_sum];
-                    }
-                }
+        $fields = $currency === null ? [] : array_values(array_filter($dataset->measurable(),
+            fn ($f) => $f->type === 'money' && ($dataset->kpiMoney() === null || in_array($f->key, $dataset->kpiMoney(), true))));
+        if ($fields === []) {
+            return ['count' => $this->rowsOf($this->filteredQuery()), 'money' => []];
+        }
+        $base = $this->filteredQuery()->toBase()->reorder();
+        $sums = (clone $base)->select(DB::raw("{$currency->sql} as kpi_cur"))->selectRaw('COUNT(*) as kpi_rows')->groupBy('kpi_cur')->orderBy('kpi_cur');
+        foreach ($fields as $i => $field) {
+            $sums->selectRaw("SUM({$field->sql}) as kpi_sum{$i}");
+        }
+        $rows = $dataset->lean($sums)->get();
+        $count = $this->counted[$this->statement($base)] = (int) $rows->sum('kpi_rows');
+        $money = [];
+        foreach ($fields as $i => $field) {
+            foreach ($rows->whereNotNull('kpi_cur') as $row) {
+                $money[] = ['field' => $field->key, 'label' => $field->label(), 'currency' => (string) $row->kpi_cur, 'total' => (float) $row->{"kpi_sum{$i}"}];
             }
         }
 
         return ['count' => $count, 'money' => $money];
     }
 
-    /** @return array{reach: ?array, kpis: array} the numbers of figures(); $count when the page of rows already knows it */
-    private function totals(?int $count = null): array
+    /** @return array{reach: ?array, kpis: array} the numbers of figures() */
+    private function totals(): array
     {
-        return ['reach' => $this->source === 'projects' ? app(ReachCounter::class)->count($this->filteredQuery()) : null, 'kpis' => $this->kpis($count)];
+        return ['reach' => $this->source === 'projects' ? app(ReachCounter::class)->count($this->filteredQuery()) : null, 'kpis' => $this->kpis()];
     }
 
     /**
@@ -1751,15 +1772,16 @@ class ExplorePage extends Component
             $this->audit($spec);
         }
         $rows = null;
+        $this->counted = [];
+        $totals = $this->isSummary() ? ['reach' => null, 'kpis' => $this->kpis()] : $this->totals();
         if ($this->show === 'list') {
             $query = $this->tableQuery();
             if ($dataset->currencyField() !== null) {
                 $query->addSelect(DB::raw($dataset->field($dataset->currencyField())->sql.' as row_currency')); // whatever the columns: it heads the amounts
             }
-            $rows = $query->toBase()->paginate($this->perPage());
+            $rows = $query->toBase()->paginate($this->perPage(), total: $totals['kpis']['count']);
         }
         $filterBar = $this->filterBar();
-        $totals = $this->isSummary() ? ['reach' => null, 'kpis' => $this->kpis()] : $this->totals($rows?->total());
         $list = $this->isSummary() ? null : $this->listParts($filterBar['chips'], (int) $rows?->total(), $totals);
         $downloads = $this->isSummary() ? null : $this->downloads($rows?->total());
         $cityChips = $this->cityChips();
@@ -1816,7 +1838,7 @@ class ExplorePage extends Component
             'stageTotal' => $this->source === 'projects' && ! $this->isSummary() ? (function () {
                 $q = $this->filteredQuery('state')->toBase()->reorder();
 
-                return (int) CountCache::remember('total', $q, fn () => $q->count());
+                return (int) CountCache::remember('total', $q, fn () => $this->dataset()->countRows($q));
             })() : 0,
             'columnFilters' => $this->show === 'list' ? $this->columnFilters() : [],
             'reportMenu' => $this->reportMenu(),

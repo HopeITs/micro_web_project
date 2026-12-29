@@ -49,6 +49,12 @@ final class DetailRowsDataset extends SearchTypeDataset
         return DetailSearch::DEFINITIONS[$this->type][1];
     }
 
+    /** rl on its id; not fm (a person may sit in several families). */
+    protected function optionalJoins(): array
+    {
+        return [...parent::optionalJoins(), 'rl'];
+    }
+
     public function query(): Builder
     {
         $t = $this->table();

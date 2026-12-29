@@ -21,6 +21,12 @@ final class AttachmentsSearchDataset extends SearchTypeDataset
         return 'attachments';
     }
 
+    /** aty on its id. */
+    protected function optionalJoins(): array
+    {
+        return [...parent::optionalJoins(), 'aty'];
+    }
+
     public function query(): Builder
     {
         $query = $this->withProject(Attachment::query(), 'attachments.project_id')

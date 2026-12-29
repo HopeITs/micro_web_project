@@ -83,6 +83,76 @@ abstract class Dataset
     /** @return list<Field> */
     abstract protected function define(): array;
 
+    // ---------------------------------------------------------------- counts and sums without the joins they do not read (X17.2.6)
+
+    /**
+     * Aliases of query()'s LEFT joins that can never change the number of rows: joined on a primary or unique key, or on the column a
+     * derived table is grouped by. A join that may meet two rows (the current state: nothing in the schema keeps it single) is never named.
+     *
+     * @return list<string>
+     */
+    protected function optionalJoins(): array
+    {
+        return [];
+    }
+
+    /**
+     * The same rows without the optional joins nothing reads, for a query whose select is only counts, sums and groupings. A join stays
+     * when its alias appears anywhere else in the statement (a select, condition, search word, group, order or another join), when it is not a LEFT
+     * join, when a selected `*` could read it, or when the values bound to the joins cannot be told apart.
+     */
+    public function lean(QueryBuilder $query): QueryBuilder
+    {
+        $joins = array_values($query->joins ?? []);
+        $grammar = $query->getGrammar();
+        $select = array_map(fn ($c) => (string) ($c instanceof Expression ? $c->getValue($grammar) : $c), $query->columns ?? ['*']);
+        if ($joins === [] || $this->optionalJoins() === [] || $query->unions !== null || preg_grep('/^\s*\*|[.,]\s*\*/', $select) !== []) {
+            return $query;
+        }
+        $with = function (QueryBuilder $base, array $joins): string {
+            $copy = clone $base;
+            $copy->joins = $joins === [] ? null : $joins;
+
+            return $copy->toSql();
+        };
+        $marks = array_map(fn ($join) => substr_count($with($query->newQuery()->from('x'), [$join]), '?'), $joins);
+        $bound = $query->bindings['join'];
+        if (array_sum($marks) !== count($bound)) {
+            return $query;
+        }
+        $values = [];
+        foreach ($marks as $i => $n) {
+            $values[$i] = array_splice($bound, 0, $n);
+        }
+        do {
+            $dropped = false;
+            foreach ($joins as $i => $join) {
+                $table = (string) ($join->table instanceof Expression ? $join->table->getValue($grammar) : $join->table);
+                $alias = preg_match('/\sas\s+[`"]?(\w+)[`"]?\s*\z/i', $table, $m) === 1 ? $m[1] : null;
+                $others = array_diff_key($joins, [$i => true]);
+                if ($join->type === 'left' && in_array($alias, $this->optionalJoins(), true) && preg_match('/\b'.$alias.'\b/i', $with($query, $others)) === 0) {
+                    $joins = $others;
+                    $dropped = true;
+                }
+            }
+        } while ($dropped); // a join only another dropped join read can go too
+        $lean = clone $query;
+        $lean->joins = $joins === [] ? null : array_values($joins);
+        $lean->bindings['join'] = array_merge(...array_values(array_intersect_key($values, $joins)));
+
+        return $lean;
+    }
+
+    /** How many rows the query holds, counted without the joins that cannot change it. */
+    public function countRows(QueryBuilder $query): int
+    {
+        if ($query->groups !== null || $query->distinct || $query->unions !== null || $query->limit !== null || $query->offset !== null) {
+            return (int) $query->count();
+        }
+
+        return (int) $this->lean((clone $query)->reorder()->select(DB::raw('COUNT(*) as n')))->value('n');
+    }
+
     /** Free-text search on the base query (see SearchTerms for the OR / AND rules). */
     abstract public function search(Builder $query, string $text): Builder;
 

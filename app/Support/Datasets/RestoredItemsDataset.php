@@ -65,6 +65,12 @@ final class RestoredItemsDataset extends SearchTypeDataset
             : [];
     }
 
+    /** Both on their ids. */
+    protected function optionalJoins(): array
+    {
+        return [...parent::optionalJoins(), 'origin_project', 'origin_city'];
+    }
+
     public function query(): Builder
     {
         $ids = $this->permittedCityIds();

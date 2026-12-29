@@ -41,6 +41,12 @@ final class MeetingsSearchDataset extends SearchTypeDataset
         return null;
     }
 
+    /** All on their ids. */
+    protected function optionalJoins(): array
+    {
+        return ['cr', 'ps', 'pc'];
+    }
+
     public function query(): Builder
     {
         return ProfessionMeeting::query()->join('cities as ci', 'ci.id', '=', 'profession_meetings.city_id')

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Finance;
 
+use App\Models\LoanInstallment;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
@@ -48,7 +49,7 @@ final class PaymentScheduleService
         $permitted = $audit ? $this->opened($account) : $this->permitted($account, false);
         $ids = $this->selected($filters, $permitted);
         $query = $this->listBuilder($ids, $filters);
-        $totals = (clone $query)->reorder()->toBase()->select(DB::raw('l.currency as currency, COUNT(*) as installments, SUM(loan_installments.amount) as total'))->groupBy('l.currency')->orderBy('l.currency')->get()
+        $totals = (new InstallmentsDataset)->lean($query->toBase()->reorder()->select(DB::raw('l.currency as currency, COUNT(*) as installments, SUM(loan_installments.amount) as total'))->groupBy('l.currency')->orderBy('l.currency'))->get()
             ->map(fn ($row) => (object) ['currency' => $row->currency, 'installments' => (int) $row->installments, 'total' => Money::canonical($row->total) ?? '0']);
 
         return [
@@ -145,13 +146,21 @@ final class PaymentScheduleService
     }
 
     /** The instalments of the cities with the view, year and month applied (no select, no order). */
-    private function listBuilder(array $cityIds, array $filters, bool $relax = true): EloquentBuilder
+    private function listBuilder(array $cityIds, array $filters): EloquentBuilder
     {
         $view = in_array($filters['view'] ?? 'due', self::VIEWS, true) ? ($filters['view'] ?? 'due') : 'due';
         $query = $this->base($cityIds, $filters);
-        if ($relax && $view === 'due' && self::narrowed($filters)) {
+        if ($view === 'due' && self::narrowed($filters)) {
             $view = 'all';
         }
+        $this->narrow($query, $view, $filters);
+
+        return $query;
+    }
+
+    /** The view with the chosen year and month (of the date column that goes with the view the filters ask for). */
+    private function narrow(EloquentBuilder $query, string $view, array $filters): void
+    {
         $dateColumn = $this->dateColumn($filters);
         $this->view($query, $view);
         if (! empty($filters['year'])) {
@@ -163,8 +172,27 @@ final class PaymentScheduleService
             $expression = DB::connection()->getDriverName() === 'sqlite' ? "CAST(strftime('%m', {$dateColumn}) AS INTEGER)" : "MONTH({$dateColumn})";
             $query->whereRaw($expression.' = ?', [(int) $filters['month']]);
         }
+    }
 
-        return $query;
+    /**
+     * How many rows of the query each view holds, all in one query: a view's conditions stand inside its own COUNT(CASE WHEN ...).
+     *
+     * @param  list<string>  $views
+     * @return array<string, int>
+     */
+    private function countViews(EloquentBuilder $query, array $views, array $filters): array
+    {
+        $counts = $query->toBase()->reorder()->select([]);
+        foreach ($views as $view) {
+            $conditions = LoanInstallment::query()->withoutGlobalScopes();
+            $this->narrow($conditions, $view, ['view' => $view] + $filters);
+            $base = $conditions->toBase();
+            $sql = $base->wheres === [] ? '1 = 1' : preg_replace('/\Awhere /', '', $base->getGrammar()->compileWheres($base));
+            $counts->selectRaw("COUNT(CASE WHEN {$sql} THEN 1 END) as v_{$view}", $base->getBindings());
+        }
+        $row = (new InstallmentsDataset)->lean($counts)->first();
+
+        return array_combine($views, array_map(fn (string $view) => (int) $row->{'v_'.$view}, $views));
     }
 
     /**
@@ -185,12 +213,7 @@ final class PaymentScheduleService
      */
     public function viewCounts(array $cityIds, array $filters): array
     {
-        $out = [];
-        foreach (['all', 'due', 'overdue', 'month', 'paid_month'] as $view) {
-            $out[$view] = $this->listBuilder($cityIds, ['view' => $view] + $filters, relax: false)->count();
-        }
-
-        return $out;
+        return $this->countViews($this->base($cityIds, $filters), ['all', 'due', 'overdue', 'month', 'paid_month'], $filters);
     }
 
     /** @return array{0: Builder, 1: string} */
@@ -222,15 +245,9 @@ final class PaymentScheduleService
     /** Counts of the three tiles, under the city, group and currency filters (not the year/month ones). */
     private function tiles(array $cityIds, array $filters): array
     {
-        $out = [];
-        unset($filters['spec'], $filters['search']); // the tiles count under the city, group and currency filters only
-        foreach (['overdue', 'month', 'paid_month'] as $view) {
-            $query = $this->base($cityIds, $filters);
-            $this->view($query, $view);
-            $out[$view] = $query->count();
-        }
+        unset($filters['spec'], $filters['search'], $filters['year'], $filters['month']); // the tiles count under the city, group and currency filters only
 
-        return $out;
+        return $this->countViews($this->base($cityIds, $filters), ['overdue', 'month', 'paid_month'], $filters);
     }
 
     /**

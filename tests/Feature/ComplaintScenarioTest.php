@@ -113,4 +113,22 @@ class ComplaintScenarioTest extends TestCase
         $this->actingAs($account);
         Livewire::test(ComplaintsPage::class)->call('openAdd')->call('pickProjectResult', $foreign)->assertHasErrors('projectPick');
     }
+
+    /** X17.3.3: the list in the new look: a title, the order in the column name, and one button for the next step of whoever has it. */
+    public function test_the_list_in_the_new_look_shows_the_next_step_only_to_who_has_it(): void
+    {
+        $this->actingAs($this->account('role.data-entry'));
+        Livewire::test(ComplaintsPage::class)->call('openAdd')->set('add.city', (string) $this->city())->set('add.body', 'المحل بلا كهرباء')->set('add.area', 'العزيزية')->call('saveAdd')->assertHasNoErrors();
+        $id = (int) DB::table('complaints')->value('id');
+        $html = $this->get('/ar/complaints')->assertOk()->assertSee('data-list-plain', false)->assertSee(__('complaints.intro', [], 'ar'))->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $page = Livewire::test(ComplaintsPage::class)->assertSee(trans_choice('complaints.count', 1, ['count' => 1]))->assertSee('المحل بلا كهرباء')->assertDontSeeHtml('data-row-action=');
+        $page->call('sortTo', '-date')->assertSet('sortKey', 'date')->assertSet('sortDir', 'desc')->assertSeeHtml('aria-sort="descending"')->call('sortTo', 'mobile')->assertSet('sortKey', '');
+        $page->set('q', 'لا يوجد هنا')->assertSeeHtml(e("\$set('q', '')"))->assertSee(__('complaints.none'))->set('q', '')->assertDontSeeHtml(e("\$set('q', '')"));
+
+        $this->actingAs($this->account('role.logistics'));
+        Livewire::test(ComplaintsPage::class)->assertSeeHtml('data-row-action="reply"')->call('view', $id)->set('reply.outcome', 'solved')->call('saveReply')->assertHasNoErrors()->assertDontSeeHtml('data-row-action="confirm"');
+        $this->actingAs($this->account('role.administrator'));
+        Livewire::test(ComplaintsPage::class)->assertSeeHtml('data-row-action="confirm"')->call('view', $id)->call('confirm')->assertHasNoErrors()->call('selectTab', 'all')->assertDontSeeHtml('data-row-action=');
+    }
 }

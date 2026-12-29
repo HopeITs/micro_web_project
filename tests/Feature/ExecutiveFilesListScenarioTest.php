@@ -221,7 +221,7 @@ class ExecutiveFilesListScenarioTest extends TestCase
         // The menu of the expiry date holds the years, the filter the panel calls "year".
         $year = now()->subMonths(18)->format('Y');
         $list->call('togglePick', 'year', $year)->assertSet('year', [$year])->assertSee("removeFilter('year')");
-        $list->call('setColumnFilter', 'expiry', '')->assertSet('year', []);
+        $list->call('setColumnFilter', 'year', '')->assertSet('year', []);
 
         $this->actingAs(WebAccount::where('username', 'role.financial')->firstOrFail());
         Livewire::test(ExecutiveFilesList::class)->assertDontSeeHtml('data-renew')->assertSee('4 ملفات');

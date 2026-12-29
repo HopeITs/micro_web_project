@@ -96,9 +96,9 @@ class PaperLibraryList extends Component
     private const COLUMN_FILTERS = ['paper' => 'group', 'files' => 'variant'];
 
     /** "Remove this column's condition" in the menu of a column name. */
-    public function setColumnFilter(string $column, string $value = ''): void
+    public function setColumnFilter(string $field, string $value = ''): void
     {
-        $value === '' && isset(self::COLUMN_FILTERS[$column]) && $this->removeFilter(self::COLUMN_FILTERS[$column]);
+        $value === '' && in_array($field, self::COLUMN_FILTERS, true) && $this->removeFilter($field);
     }
 
     public function render(PaperLibrary $library): View

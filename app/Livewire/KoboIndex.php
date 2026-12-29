@@ -19,6 +19,7 @@ use Livewire\WithPagination;
  * The Kobo page (M4.14, read and review only): submissions, results, review queues and visitor names; both lists search and sort. On the shared
  * list bar (X7 T10c): the four parts are the tabs with counts; search, cities and the drawer (forms, visit types, statuses, dates, last visit only)
  * serve the two data tabs; one Excel button exports the beneficiaries' answers. The old addresses (?status=, ?type=, ?form=) become lists once.
+ * X17.3.3: drawn in the new list look (<x-list.plain>); the queries, the numbers and the rights are unchanged.
  */
 class KoboIndex extends Component
 {
@@ -240,10 +241,13 @@ class KoboIndex extends Component
             default => $data['visitors']['mappings']->count(),
         };
 
-        return view('livewire.kobo-index', $data + ['listBar' => $this->plainBar([
-            'total' => $total, 'search' => $this->search, 'tabs' => $tabs, 'cities' => $this->plainCityMenu($cityOptions), 'with_search' => $this->data(), 'with_filters' => $this->data(),
-            'placeholder' => $this->tab === 'results' ? __($this->mode === 'answers' ? 'tables.kobo_answers_placeholder' : 'tables.kobo_counts_placeholder') : __('kobo.search_placeholder'),
-            'can_export' => $data['canExport'] && $this->tab === 'results' && $this->mode === 'answers',
-        ])]);
+        $manage = $access->cities($account, 'visits.manage')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return view('livewire.kobo-index', $data + ['menus' => ['date' => $this->columnFilter('date'), 'form' => $this->columnFilter('forms'), 'status' => $this->columnFilter('statuses')],
+            'manageCities' => $manage, 'canAdd' => $manage !== [], 'listBar' => $this->plainBar([
+                'total' => $total, 'search' => $this->search, 'tabs' => $tabs, 'cities' => $this->plainCityMenu($cityOptions), 'with_search' => $this->data(), 'with_filters' => $this->data(),
+                'placeholder' => $this->tab === 'results' ? __($this->mode === 'answers' ? 'tables.kobo_answers_placeholder' : 'tables.kobo_counts_placeholder') : __('kobo.search_placeholder'),
+                'can_export' => $data['canExport'] && $this->tab === 'results' && $this->mode === 'answers',
+            ])]);
     }
 }

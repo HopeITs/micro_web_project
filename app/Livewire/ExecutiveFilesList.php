@@ -127,12 +127,6 @@ class ExecutiveFilesList extends Component
         ];
     }
 
-    /** The year of the expiry is chosen in the menu of the expiry date. */
-    protected function pickOf(string $column): string
-    {
-        return $column === 'expiry' ? 'year' : $column;
-    }
-
     protected function plainGet(string $key): array
     {
         return array_map('strval', $key === 'impound' ? $this->impound : $this->year);

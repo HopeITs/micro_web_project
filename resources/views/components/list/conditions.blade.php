@@ -2,13 +2,13 @@
     X17.2 the row under the title: the view switch (slot `lead`), one chip per condition, "+ condition", "clear all", the small search
     (slot `search`) and the columns (slot `tail`). On a phone only the switch, "Conditions N" and the order (slot `sort`) stay; the chips
     are in the panel. Every chip: ['key', 'label', 'summary', 'remove' => a wire:click expression, 'edit' => a wire expression or null].
-    add: false for a list with nothing to choose from (only its search).
+    :add="false" for a list with nothing to choose: no "+ condition" (a phone keeps its button while there is a search to type).
     Pressing a chip or "+ condition" opens the panel of the frame (panelOpen); its focus returns to the control that opened it.
 --}}
 @props(['chips' => [], 'clear' => 'clearFilters', 'add' => true])
 <div class="hc-l-bar">
     {{ $lead ?? '' }}
-    <button type="button" class="hc-l-btn hc-l-phone" x-on:click="panelOpen = true" aria-haspopup="dialog" data-open="filters-phone"><x-hc.icon name="filter" :size="18"/>{{ $chips === [] ? __('lists.conditions') : __('lists.conditions_n', ['count' => count($chips)]) }}</button>
+    @if($add || $chips !== [] || isset($search))<button type="button" class="hc-l-btn hc-l-phone" x-on:click="panelOpen = true" aria-haspopup="dialog" data-open="filters-phone"><x-hc.icon name="filter" :size="18"/>{{ $chips === [] ? __('lists.conditions') : __('lists.conditions_n', ['count' => count($chips)]) }}</button>@endif
     {{ $sort ?? '' }}
     <div class="hc-l-chips" role="group" aria-label="{{ __('lists.conditions') }}">
         @foreach($chips as $chip)

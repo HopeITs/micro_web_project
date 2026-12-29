@@ -355,4 +355,26 @@ class SpecialCaseScenarioTest extends TestCase
         $pages = array_column(app(GlobalSearch::class)->search(WebAccount::where('username', 'role.monitoring')->firstOrFail(), 'الحالات الخاصة')['pages'], 'url');
         $this->assertContains(route('special-cases.index', ['locale' => app()->getLocale()]), $pages);
     }
+
+    /** X17.3.3: the list in the new look: title and count, chips, filters and order from the column names, saved views, the add button only with its right. */
+    public function test_the_list_in_the_new_look_says_its_conditions_and_filters_from_the_column_names(): void
+    {
+        $this->as('role.data-entry');
+        $html = $this->get('/ar/special-cases')->assertOk()->assertSee('data-list-plain', false)->assertSee(__('special_cases.list.all_title', [], 'ar'))->assertSee(__('special_cases.list.add', [], 'ar'))->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $page = Livewire::test(SpecialCaseList::class);
+        $total = $page->viewData('rows')->total();
+        $page->assertSee(trans_choice('special_cases.list.count', $total, ['count' => number_format($total)]))->assertSeeHtml('data-open="saved"')->assertSeeHtml('#case-');
+        $type = (string) $this->type('Interview');
+        $page->call('toggleColumnValue', 'case_type', $type)->assertDontSee(__('special_cases.list.all_title'))->assertSeeHtml(e("removeFilter('case_type')"))->assertSeeHtml('hc-filter-bar');
+        $this->assertSame(DB::table('special_cases')->where('special_case_type_id', $type)->count(), $page->viewData('rows')->total());
+        $this->assertSame([$type], array_map('strval', $page->viewData('menus')['type']['selected']));
+        $page->call('removeFilter', 'case_type')->assertSee(__('special_cases.list.all_title'))->assertDontSeeHtml(e("removeFilter('case_type')"));
+        $page->call('sortTo', '-beneficiary')->assertSet('sortKey', 'beneficiary')->assertSet('sortDir', 'desc')->assertSeeHtml('aria-sort="descending"');
+
+        $this->as('role.national_viewer');
+        $this->get('/ar/special-cases')->assertOk()->assertDontSee(__('special_cases.list.add', [], 'ar'));
+        $this->as('role.financial');
+        $this->get('/ar/special-cases')->assertForbidden();
+    }
 }

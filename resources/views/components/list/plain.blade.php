@@ -9,10 +9,10 @@
     bar: plainBar(); its chips, cities, tabs, search and Excel right are drawn here. The title is a sentence made of them; count: the words of the number.
     columns: key => ['label' => , 'kind' => text | number | date | list | null, 'filter' => an entry as in <x-list.column-menu>, or left out]; no kind: no order.
     sort, dir: the column the rows are ordered by; the component answers sortTo('key' | '-key' | ''). toggle: the call that ticks a value of a column filter.
-    search-model: the name of the search property (null: no search). rows: a paginator, or null for a list without pages (then give total).
+    search-model: the name of the search property ('': no search). rows: a paginator, or null for a list without pages (then give total).
     conditions: false for a list with no search and no filter: no row of conditions and no panel.
     Slots: actions, own (more buttons of a wide screen), menu (the same on a phone, role="menuitem"), lead (a <th> before the columns), last (a <th> after them, for the next action),
-    above (inside the card, before the table: a calendar), tools (beside the search: columns), notes (lines under the conditions), empty, filters (the panel's sections; left out: <x-hc.plain-filters>), totals, foot, windows.
+    views (a switch before the chips, as `hc-ss-modes`), above (inside the card, before the table: a calendar), tools (beside the search: columns), notes (lines under the conditions), empty, filters (the panel's sections; left out: <x-hc.plain-filters>), totals, foot, windows.
     tab-in-title: false when the page's own title already says which tab is open.
     Leave the default slot out of a list that is not a table and give `body` instead (cards, a board): the card then holds only that.
 --}}
@@ -30,12 +30,13 @@
     $chips = [
         ...($words !== '' && $searchModel ? [['key' => 'search', 'label' => __('lists.search_chip'), 'summary' => $words, 'remove' => "\$set('{$searchModel}', '')", 'edit' => '']] : []),
         ...($cities !== [] ? [['key' => 'city', 'label' => __('hc.city'), 'summary' => implode($comma, $cities), 'remove' => "\$set('cities', [])", 'edit' => '']] : []),
-        ...array_map(fn ($c) => [...$c, 'remove' => "removeFilter('{$c['key']}')", 'edit' => ''], $bar['chips']),
+        ...array_map(fn ($c) => [...$c, 'remove' => "removeFilter('{$c['key']}')", 'edit' => $c['edit'] ?? ''], $bar['chips']),
     ];
     $orders = array_filter($columns, fn ($c) => ($c['kind'] ?? null) !== null && ($c['sortable'] ?? true));
     $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
     $id = $bar['id'];
-    $choices = isset($filters) || count($bar['cities']) > 1 || (method_exists($this, 'plainFilterSections') && $this->plainFilterSections() !== []);
+    $sections = isset($filters) || ! method_exists($this, 'plainFilterSections') ? [] : $this->plainFilterSections();
+    $adds = isset($filters) || $sections !== [] || count($bar['cities']) > 1;
     $ask = method_exists($this, 'askSearch') ? '$wire.askSearch()' : '';
 @endphp
 <x-list.frame :total="$total" :picks="false" :tabs-label="$tabsLabel" {{ $attributes->merge(['data-list-plain' => true]) }}>
@@ -61,8 +62,10 @@
             </div>
         </x-list.title>
 
+        {{-- Nothing to choose (no filters, one city, no search): no "+ condition" and no panel button. --}}
         @if($conditions)
-        <x-list.conditions :chips="$chips" :add="$choices">
+        <x-list.conditions :chips="$chips" :add="$adds">
+            @isset($views)<x-slot:lead>{{ $views }}</x-slot:lead> @endisset
             @if($orders !== [])
                 <x-slot:sort>
                     <label class="hc-l-btn hc-l-order hc-l-phone"><span aria-hidden="true">⇅</span><span class="sr-only">{{ __('lists.sort') }}</span>
@@ -184,7 +187,7 @@
                                 @endforeach
                             </fieldset>
                         @endif
-                        @isset($filters){{ $filters }}@elseif(method_exists($this, 'plainFilterSections'))<x-hc.plain-filters :filters="$this->plainFilterSections()"/>@endisset
+                        @isset($filters){{ $filters }}@elseif($sections !== [])<x-hc.plain-filters :filters="$sections"/>@endisset
                     </div>
                 </div>
                 <footer>

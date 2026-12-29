@@ -120,10 +120,9 @@ class AttachmentsIndex extends Component
     }
 
     /** "Remove this column's condition" in the menu of a column name. */
-    public function setColumnFilter(string $column, string $value = ''): void
+    public function setColumnFilter(string $field, string $value = ''): void
     {
-        $field = self::COLUMN_FILTERS[$column] ?? null;
-        if ($value !== '' || $field === null) {
+        if ($value !== '' || ! in_array($field, self::COLUMN_FILTERS, true)) {
             return;
         }
         if ($field === 'city') {

@@ -1,7 +1,5 @@
 <x-layouts.hc :title="__('visits.schedule.title')">
-    <div class="hc-page-head"><div><h1>{{ __('visits.schedule.title') }}</h1><p>{{ __('visits.schedule.intro') }}</p></div>
-        @include('smart-search.analyze-button', ['ds' => 'search_visit_dates'])
-    </div>
+    {{-- X17.3.3: the heading and the buttons are the list's own (the sentence of its conditions). --}}
     <x-hc.visits-hub/>
     <livewire:visit-schedule />
 </x-layouts.hc>

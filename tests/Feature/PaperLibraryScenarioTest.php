@@ -96,7 +96,7 @@ class PaperLibraryScenarioTest extends TestCase
 
         $list = Livewire::test(PaperLibraryList::class)->assertSee(__('papers.all_title'))->assertSee(trans_choice('papers.count', 33, ['count' => 33]))->assertSeeHtml('data-column="files"');
         $list->call('togglePick', 'variant', 'non_syrian')->assertSeeHtml('data-chip="variant"')->assertDontSee(__('papers.all_title'));
-        $list->call('setColumnFilter', 'files')->assertSet('variants', [])->assertDontSeeHtml('data-chip=')->assertSee(__('papers.all_title'));
+        $list->call('setColumnFilter', 'variant')->assertSet('variants', [])->assertDontSeeHtml('data-chip=')->assertSee(__('papers.all_title'));
 
         // The form that adds a paper stays with who may manage them.
         $this->assertStringContainsString('pap-manage', $html);

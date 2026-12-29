@@ -14,15 +14,9 @@ trait FiltersInColumns
         return $options === [] ? null : ['field' => $key, 'kind' => 'multi', 'options' => $options, 'selected' => $chosen, 'value' => implode(',', $chosen)];
     }
 
-    /** "Remove this column's condition": $column is the filter the column holds (columnPick() names it). */
-    public function setColumnFilter(string $column, string $value): void
+    /** "Remove this column's condition": $field is the filter the column holds (columnPick() names it). */
+    public function setColumnFilter(string $field, string $value = ''): void
     {
-        $value === '' && $this->removeFilter($this->pickOf($column));
-    }
-
-    /** The filter of a column when the two have different names. */
-    protected function pickOf(string $column): string
-    {
-        return $column;
+        $value === '' && $this->removeFilter($field);
     }
 }

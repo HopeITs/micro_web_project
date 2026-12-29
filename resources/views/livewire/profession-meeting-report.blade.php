@@ -1,47 +1,59 @@
+{{--
+    X17.3.3: the statistics of the profession meetings in the new look (<x-list.plain> with its own body, as there is no table of rows): the title says
+    which meetings are counted, the years, professions, cities and dates are conditions, and every part of the page stays where it was. Charts are grey,
+    the biggest value black; the numbers under each chart are unchanged.
+--}}
 @php
     $locale = app()->getLocale();
+    $exports = [];
+    foreach (['excel' => 'meetings.report.export', 'pdf' => 'meetings.report.print'] as $format => $exportRoute) {
+        $exportQuestion = $format === 'pdf' ? $reportQuestion : $chartQuestion;
+        foreach (['export_question' => $exportQuestion ? ['question' => $exportQuestion->number] : null, 'export_full_report' => []] as $label => $selection) {
+            if ($selection !== null) {
+                $exports[$format][$label] = route($exportRoute, ['locale' => $locale] + $selection + $exportQuery);
+            }
+        }
+    }
+    $total = (int) $totals->meetings;
 @endphp
 <div class="hc-meeting-report">
-    <x-hc.back :to="route('meetings.index', ['locale' => $locale])" :label="__('field.meeting.back')"/>
-    <div class="hc-page-head"><div><h1>{{ __('field.meeting.report') }}</h1><p>{{ __('field.meeting.report_intro') }}</p></div></div>
-    @include('partials.section-tabs', ['section' => 'meetings', 'current' => 'statistics'])
-
-    <x-hc.card :flush="true" class="hc-data-card" style="margin-block-end:16px">
-        <x-hc.list-bar :bar="$listBar" :export="false">
-            <x-slot:drawer>
-                <x-hc.plain-filters :filters="$this->plainFilterSections()"/>
-                <div class="hc-meeting-report-period">
-                    <label class="hc-field"><span class="hc-label">{{ __('field.meeting.report_date_from') }}</span>
-                        <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="from"></label>
-                    <label class="hc-field"><span class="hc-label">{{ __('field.meeting.report_date_to') }}</span>
-                        <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="to"></label>
+<x-hc.back :to="route('meetings.index', ['locale' => $locale])" :label="__('field.meeting.back')"/>
+@include('partials.section-tabs', ['section' => 'meetings', 'current' => 'statistics'])
+<x-list.plain :bar="$listBar" :all="__('field.meeting.report_all_title')" :noun="__('field.meeting.report_noun')" :count="trans_choice('field.meeting.count_meetings', $total, ['count' => number_format($total)])"
+    :total="$total" :columns="[]" search-model="" class="mon-report">
+    <x-slot:own>
+        @if($permitted->count() > 1)
+            <button type="button" class="hc-l-btn" wire:click="$toggle('compare')" aria-pressed="{{ $compare ? 'true' : 'false' }}" data-compare>{{ __('field.meeting.compare_cities') }}</button>
+        @endif
+        @foreach($exports as $format => $links)
+            <div class="hc-l-more" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.stop="if (open) { open = false; $refs.trigger.focus() }">
+                <button type="button" class="hc-l-btn" x-ref="trigger" aria-haspopup="menu" aria-controls="meeting-export-{{ $format }}" x-bind:aria-expanded="open" x-on:click="open = !open"><x-hc.icon :name="$format === 'pdf' ? 'file' : 'download'" :size="18"/>{{ __('field.meeting.'.($format === 'pdf' ? 'export_pdf' : 'export')) }}</button>
+                <div class="hc-l-menu is-more" id="meeting-export-{{ $format }}" x-show="open" x-cloak role="menu">
+                    @foreach($links as $label => $href)
+                        <a role="menuitem" href="{{ $href }}" @if($format === 'pdf') target="_blank" rel="noopener" @else download @endif x-on:click="open = false">{{ __('field.meeting.'.$label) }}</a>
+                    @endforeach
                 </div>
-            </x-slot:drawer>
-            <x-slot:actions>
-                @if($permitted->count() > 1)
-                    <button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" wire:click="$toggle('compare')" aria-pressed="{{ $compare ? 'true' : 'false' }}" data-compare>{{ __('field.meeting.compare_cities') }}</button>
-                @endif
-            @foreach(['excel' => 'meetings.report.export', 'pdf' => 'meetings.report.print'] as $format => $exportRoute)
-                @php
-                    $exportQuestion = $format === 'pdf' ? $reportQuestion : $chartQuestion;
-                @endphp
-                <div class="hc-filter-add" x-data="{ open: false }" x-on:click.outside="open = false"
-                    x-on:keydown.escape.stop="if (open) { open = false; $refs.trigger.focus() }">
-                    <x-hc.button type="button" variant="secondary" size="sm" :icon="$format === 'pdf' ? 'file' : 'download'" x-ref="trigger"
-                        aria-controls="meeting-export-{{ $format }}" x-bind:aria-expanded="open" x-on:click="open = !open">{{ __('field.meeting.'.($format === 'pdf' ? 'export_pdf' : 'export')) }}</x-hc.button>
-                    <div class="hc-dropdown" id="meeting-export-{{ $format }}" x-show="open" x-cloak>
-                        @foreach(['export_question' => $exportQuestion ? ['question' => $exportQuestion->number] : null, 'export_full_report' => []] as $label => $selection)
-                            @continue($selection === null)
-                            <a href="{{ route($exportRoute, ['locale' => $locale] + $selection + $exportQuery) }}"
-                                @if($format === 'pdf') target="_blank" rel="noopener" @else download @endif
-                                x-on:click="open = false">{{ __('field.meeting.'.$label) }}</a>
-                        @endforeach
-                    </div>
-                </div>
+            </div>
+        @endforeach
+    </x-slot:own>
+    <x-slot:menu>
+        @if($permitted->count() > 1)<button type="button" role="menuitem" wire:click="$toggle('compare')"><x-hc.icon name="chart" :size="18"/>{{ __('field.meeting.compare_cities') }}@if($compare)<x-hc.icon name="check" :size="18"/>@endif</button>@endif
+        @foreach($exports as $format => $links)
+            @foreach($links as $label => $href)
+                <a role="menuitem" href="{{ $href }}" @if($format === 'pdf') target="_blank" rel="noopener" @else download @endif><x-hc.icon :name="$format === 'pdf' ? 'file' : 'download'" :size="18"/>{{ $format === 'pdf' ? 'PDF' : 'Excel' }}: {{ __('field.meeting.'.$label) }}</a>
             @endforeach
-            </x-slot:actions>
-        </x-hc.list-bar>
-    </x-hc.card>
+        @endforeach
+    </x-slot:menu>
+    <x-slot:filters>
+        <x-hc.plain-filters :filters="$this->plainFilterSections()"/>
+        <div class="hc-meeting-report-period">
+            <label class="hc-field"><span class="hc-label">{{ __('field.meeting.report_date_from') }}</span>
+                <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="from"></label>
+            <label class="hc-field"><span class="hc-label">{{ __('field.meeting.report_date_to') }}</span>
+                <input type="date" class="hc-input hc-meeting-report-date" wire:model.live="to"></label>
+        </div>
+    </x-slot:filters>
+    <x-slot:body>
     @php
         $sections = array_values(array_filter([
             ['id' => 'report-summary', 'title' => __('field.meeting.nav_summary'), 'count' => (int) $totals->meetings],
@@ -53,7 +65,7 @@
         ]));
     @endphp
     {{-- The page is long: its sections in a list that follows the reader (side rail on desktop, a row of chips under the header on phones). --}}
-    <div class="hc-guided hc-meeting-report-guided">
+    <div class="hc-guided hc-meeting-report-guided mon-body" wire:loading.class="is-busy">
     <aside class="hc-guided-rail" aria-label="{{ __('field.meeting.nav_title') }}"
         x-data="{ active: 'report-summary', init() { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) this.active = e.target.id }), { rootMargin: '-25% 0px -65% 0px' }); this.$root.parentElement.querySelectorAll('.hc-meeting-report-part').forEach(s => io.observe(s));
                 this.$watch('active', id => { const list = this.$el.querySelector('.hc-guided-steps'); if (list.scrollWidth > list.clientWidth) list.querySelector('[href=\'#' + id + '\']')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }) },
@@ -67,18 +79,18 @@
         </ol>
     </aside>
     <div class="hc-guided-form">
-    <section id="report-summary" class="hc-meeting-report-part" aria-label="{{ __('field.meeting.nav_summary') }}">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:12px;margin-block-end:16px">
-        <x-hc.stat :label="__('field.meeting.stat_meetings')" :value="number_format($totals->meetings)"/>
-        <x-hc.stat :label="__('field.meeting.invited')" :value="number_format($totals->invited)"/>
-        <x-hc.stat :label="__('field.meeting.attendance')" :value="number_format($totals->attending)"/>
-        <x-hc.stat :label="__('field.meeting.absent')" :value="number_format($totals->absent)"/>
+    <section id="report-summary" class="mon-part hc-meeting-report-part" aria-label="{{ __('field.meeting.nav_summary') }}">
+    <div class="mon-figures">
+        <p><span>{{ __('field.meeting.stat_meetings') }}</span> <b class="num">{{ number_format($totals->meetings) }}</b></p>
+        <p><span>{{ __('field.meeting.invited') }}</span> <b class="num">{{ number_format($totals->invited) }}</b></p>
+        <p><span>{{ __('field.meeting.attendance') }}</span> <b class="num">{{ number_format($totals->attending) }}</b></p>
+        <p><span>{{ __('field.meeting.absent') }}</span> <b class="num">{{ number_format($totals->absent) }}</b></p>
     </div>
-    @if($drafts > 0)<x-hc.alert type="info" style="margin-block-end:16px">{{ __('field.meeting.drafts_note', ['count' => $drafts]) }}</x-hc.alert>@endif
+    @if($drafts > 0)<x-hc.alert type="info">{{ __('field.meeting.drafts_note', ['count' => $drafts]) }}</x-hc.alert>@endif
     </section>
     @if($compare && $permitted->count() > 1)
-        <x-hc.card id="report-compare" class="hc-meeting-compare hc-meeting-report-part" style="margin-block-end:16px">
-            <h2 class="hc-h2">{{ $comparison ? __('field.meeting.compare_title', ['a' => $comparison['cities'][0]->name, 'b' => $comparison['cities'][1]->name]) : __('field.meeting.compare_cities') }}</h2>
+        <section id="report-compare" class="mon-part hc-meeting-compare hc-meeting-report-part">
+            <h2>{{ $comparison ? __('field.meeting.compare_title', ['a' => $comparison['cities'][0]->name, 'b' => $comparison['cities'][1]->name]) : __('field.meeting.compare_cities') }}</h2>
             <div class="hc-meeting-compare-pair">
                 @foreach([0, 1] as $side)
                     <label class="hc-field" wire:key="compare-side-{{ $side }}">
@@ -114,11 +126,11 @@
                     </tbody>
                 </table></div>
         @endif
-        </x-hc.card>
+        </section>
     @endif
 
-    <x-hc.card id="report-questions" class="hc-meeting-chart-card hc-meeting-report-part" style="margin-block-end:16px">
-        <h2 class="hc-h2">{{ __('field.meeting.question_results') }}</h2>
+    <section id="report-questions" class="mon-part hc-meeting-chart-card hc-meeting-report-part">
+        <h2>{{ __('field.meeting.question_results') }}</h2>
         @if($reportQuestion)
             <label class="hc-field">
                 <span>{{ __('field.meeting.chart_question') }}</span>
@@ -181,6 +193,9 @@
                     $shareLabel = $chartUsesShares ? __('field.meeting.chart_'.$chartMetric.'_share') : null;
                     $labels = $chartRows->pluck('label')->all();
                     $datasets = [['label' => $shareLabel ?? $countLabel, 'data' => $chartRows->pluck($chartUsesShares ? 'share' : 'count')->all()]];
+                    // Bars: the biggest value black, the others grey. A line or a ring keeps its own series colours.
+                    $most = $chartRows->max('count');
+                    $blackest = $chartType === 'bar' ? $chartRows->map(fn ($row) => $row['count'] === $most ? 'ink' : null)->all() : [];
                 @endphp
                 <p class="hc-hint">{{ __('field.meeting.chart_'.$chartMetric.'_basis') }}</p>
                 @php
@@ -191,7 +206,7 @@
                     :data-keys="$writtenKeys !== null ? json_encode($writtenKeys) : null"
                     x-on:hc-chart-pick="const box = document.getElementById('meeting-written-answers'); if (box) { box.open = true; box.scrollIntoView({ block: 'start', behavior: 'smooth' }) }"
                     :data-height="$chartHorizontal ? max(180, 70 + $chartRows->count() * 42) : 320"
-                    :labels="$labels" :title="$chartQuestion->label" :datasets="$datasets" :percent="$chartUsesShares"/>
+                    :labels="$labels" :title="$chartQuestion->label" :datasets="$datasets" :percent="$chartUsesShares" :colors="$blackest"/>
                 <div class="hc-table-wrap">
                     <table class="hc-table hc-meeting-count-table">
                         <thead><tr><th scope="col">{{ __('field.meeting.option') }}</th>
@@ -241,9 +256,9 @@
         @else
             <p class="hc-hint">{{ __('field.meeting.chart_no_questions') }}</p>
         @endif
-    </x-hc.card>
+    </section>
 
-    <x-hc.card id="report-careers" class="hc-meeting-report-part" style="margin-block-end:16px"><h2 class="hc-h2">{{ __('field.meeting.per_career') }}</h2>
+    <section id="report-careers" class="mon-part hc-meeting-report-part"><h2>{{ __('field.meeting.per_career') }}</h2>
         @if($perCareer->isEmpty())<p class="muted">{{ __('field.meeting.report_none') }}</p>@else
         <div class="hc-table-wrap"><table class="hc-table hc-meeting-count-table"><thead><tr>
             <th scope="col">{{ __('field.meeting.career') }}</th>
@@ -251,14 +266,14 @@
             <th scope="col">{{ __('field.meeting.stat_total_attendance') }}</th>
         </tr></thead>
             <tbody>@foreach($perCareer as $r)<tr><td>{{ $r->label }}</td><td><span class="num">{{ $r->meetings }}</span></td><td><span class="num">{{ $r->attending }}</span></td></tr>@endforeach</tbody></table></div>@endif
-    </x-hc.card>
+    </section>
 
     @php
         $interestsUrl = route('meetings.report.interests', ['locale' => $locale] + $exportQuery);
     @endphp
-    <x-hc.card id="report-interests" class="hc-meeting-report-section hc-meeting-report-part" style="margin-block-end:16px">
+    <section id="report-interests" class="mon-part hc-meeting-report-section hc-meeting-report-part">
         <div x-data="{ picked: [], url() { const u = new URL(@js($interestsUrl)); this.picked.forEach((k) => u.searchParams.append('people[]', k)); return u.toString() } }">
-        <h2 class="hc-h2">{{ __('field.meeting.interests') }}</h2><p class="muted">{{ __('field.meeting.interests_hint') }}</p>
+        <h2>{{ __('field.meeting.interests') }}</h2><p class="muted">{{ __('field.meeting.interests_hint') }}</p>
         @if($interests !== [])
             <div class="hc-meeting-interest-export">
                 <a class="hc-btn hc-btn-secondary" x-bind:href="url()" href="{{ $interestsUrl }}" download><x-hc.icon name="download" :size="16"/>
@@ -289,15 +304,17 @@
             </section>
         @empty<p class="muted">{{ __('field.meeting.report_none') }}</p>@endforelse
         </div>
-    </x-hc.card>
+    </section>
 
-    <x-hc.card id="report-answers" class="hc-meeting-report-section hc-meeting-report-part"><h2 class="hc-h2">{{ __('field.meeting.answers') }}</h2>
+    <section id="report-answers" class="mon-part hc-meeting-report-section hc-meeting-report-part"><h2>{{ __('field.meeting.answers') }}</h2>
         @foreach($questions as $q)
             <details><summary><strong>{{ $q->number }}. {{ $q->label }}</strong></summary>
                 <div class="hc-table-wrap"><table class="hc-table"><thead><tr><th>{{ __('field.meeting.option') }}</th><th>{{ __('field.meeting.stat_meetings') }}</th>@if($q->counted)<th>{{ __('field.meeting.persons') }}</th>@endif</tr></thead>
                     <tbody>@foreach($q->options as $o)<tr><td>{{ $o->label }}</td><td><span class="num">{{ $o->meetings }}</span></td>@if($q->counted)<td><span class="num">{{ $o->persons }}</span></td>@endif</tr>@endforeach</tbody></table></div></details>
         @endforeach
-    </x-hc.card>
+    </section>
     </div>
     </div>
+    </x-slot:body>
+</x-list.plain>
 </div>

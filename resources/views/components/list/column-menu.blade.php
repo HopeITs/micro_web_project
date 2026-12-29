@@ -1,12 +1,11 @@
 {{--
     X17.2 a column name that opens its own menu: the order, the values (or words, numbers, a range) and "remove". $col: an entry of dataTable();
-    $filter: the column's entry of columnFilters() (kind multi | text | date | range, value '' when none, options, selected, words, from, to) or null. Calls sortTo(), $toggle(field, value), setColumnFilter(), setFilterRange(),
+    $filter: the column's entry of columnFilters() (kind multi | text | date | range, value '' when none, options, selected, words, from, to; `field` when the filter is not named like the column) or null. Calls sortTo(), $toggle(field, value), setColumnFilter(), setFilterRange(),
     setFilterPreset(). A list without a registered dataset gives `kind` (text | number | date | list) in $col instead of `field`. Escape or a press outside closes it and the focus returns to the name.
 --}}
 @props(['col', 'filter' => null, 'toggle' => 'toggleFilterValue', 'unit' => null])
 @php
     $field = $col['field'] ?? null;
-    $k = \Illuminate\Support\Js::from($col['key']);
     $fk = \Illuminate\Support\Js::from($filter['field'] ?? $col['key']);
     $kind = $col['kind'] ?? ($field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type));
     $type = $field->type ?? $kind;
@@ -44,7 +43,7 @@
                     </div>
                 @else
                     @if($filter['kind'] === 'text')
-                        <form x-on:submit.prevent="$wire.setColumnFilter({{ $k }}, $refs.words.value); close()">
+                        <form x-on:submit.prevent="$wire.setColumnFilter({{ $fk }}, $refs.words.value); close()">
                             <label class="hc-l-menu-title" for="{{ $id }}-w">{{ $type === 'number' ? __('lists.numbers') : __('lists.contains') }}</label>
                             <input id="{{ $id }}-w" x-ref="words" class="hc-input" type="text" value="{{ $filter['words'] }}" autocomplete="off">
                             <button type="submit" class="hc-l-apply">{{ __('lists.apply') }}</button>
@@ -64,7 +63,7 @@
                     @endif
                 @endif
                 @if($on)
-                    <button type="button" class="is-clear" wire:click="setColumnFilter({{ $k }}, '')" x-on:click="close()" data-clear-column="{{ $col['key'] }}"><x-hc.icon name="x" :size="16"/>{{ __('lists.clear_column') }}</button>
+                    <button type="button" class="is-clear" wire:click="setColumnFilter({{ $fk }}, '')" x-on:click="close()" data-clear-column="{{ $col['key'] }}"><x-hc.icon name="x" :size="16"/>{{ __('lists.clear_column') }}</button>
                 @endif
             </div>
         @endif

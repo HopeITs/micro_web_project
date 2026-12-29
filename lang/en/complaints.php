@@ -2,6 +2,7 @@
 
 // X13.6 complaints: entered by the team, answered by logistics, confirmed by the project manager.
 return [
+    'all_title' => 'All complaints', 'noun' => 'Complaints', 'count' => '{0} no complaints|{1} 1 complaint|[2,*] :count complaints', 'answer_it' => 'Answer', 'confirm_it' => 'Confirm',
     'page_intro' => 'Field complaints per city: the team enters them, logistics answers, and the project manager confirms the answer, which closes them.',
     'intro' => 'A new complaint reaches the city\'s logistics, the M&E team and the project manager as a notice. An answer of "will be solved" keeps it open until a later answer settles it.',
     'search' => 'Complaint text, area or project number', 'none' => 'No complaints', 'none_hint' => 'Add the first complaint when one arrives.',

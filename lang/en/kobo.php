@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'all_titles' => ['submissions' => 'All visit forms', 'results' => 'Results of all forms', 'reviews' => 'Forms to review', 'visitors' => 'Kobo visitor names'],
+    'nouns' => ['submissions' => 'Visit forms', 'results' => 'Results of the forms', 'reviews' => 'Forms to review', 'visitors' => 'Kobo visitor names'],
+    'counts' => ['submissions' => '{0} no forms|{1} 1 form|[2,*] :count forms', 'reviews' => '{0} nothing to review|{1} 1 case|[2,*] :count cases', 'visitors' => '{0} no names|{1} 1 name|[2,*] :count names'],
     'title' => 'Visits', 'intro' => 'Project visits on the Kobo forms: answers, results, review queues and visitor names.',
     'read_only' => 'Visits are entered, edited and deleted here (the "New visit" button). Visits the desktop downloaded from Kobo earlier stay read and review only.',
     'tabs' => ['submissions' => 'Submissions', 'results' => 'Results', 'reviews' => 'Review', 'visitors' => 'Visitors'],
@@ -28,7 +31,7 @@ return [
     'mappings' => 'Kobo name mappings (:count)', 'mappings_hint' => 'The Kobo user name and the name shown for the visitor.',
     'display_name' => 'Display name', 'account' => 'Account', 'ignored' => 'Ignored',
     'unlinked' => 'Visitors without an account (:count)', 'unlinked_hint' => 'Visitor names on Kobo visits that have no website account.',
-    'saved' => 'Visit saved.', 'deleted' => 'Visit deleted.', 'new_visit' => 'New visit', 'edit' => 'Open / edit',
+    'saved' => 'Visit saved.', 'deleted' => 'Visit deleted.', 'new_visit' => 'New visit', 'open' => 'Open the visit', 'edit' => 'Open / edit',
     'origin' => ['web' => 'Entered on the website', 'kobo' => 'From Kobo'],
     'draft' => ['found' => 'A draft saved on this device was found (:at). Restore it?', 'lost' => 'The connection was lost. Your answers are kept on this device; when it is back press "Send draft".', 'restore' => 'Restore the draft', 'send' => 'Send draft', 'discard' => 'Discard the draft'],
     'visit' => [

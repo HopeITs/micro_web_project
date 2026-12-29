@@ -406,7 +406,7 @@ class AttachmentScenarioTest extends TestCase
         $rent = (string) $this->type('Rent');
         $list->call('toggleColumnValue', 'types', $rent)->assertSet('types', [$rent])->assertSeeHtml('data-chip="types"')->assertDontSee('أ.pdf')->assertDontSee(__('attachments.all_title'));
         $list->call('toggleColumnValue', 'types', '999999')->assertSet('types', [$rent]);
-        $list->call('setColumnFilter', 'type')->assertSet('types', [])->assertDontSeeHtml('data-chip=')->assertSee('أ.pdf')->assertSee(__('attachments.all_title'));
+        $list->call('setColumnFilter', 'types')->assertSet('types', [])->assertDontSeeHtml('data-chip=')->assertSee('أ.pdf')->assertSee(__('attachments.all_title'));
         $list->call('toggleColumnValue', 'city', (string) $this->city('LAT'))->assertDontSee('أ.pdf')->call('clearFilters')->assertSee('أ.pdf');
 
         // A role without these categories has no row and so no button.

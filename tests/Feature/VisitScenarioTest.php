@@ -429,7 +429,7 @@ class VisitScenarioTest extends TestCase
         $this->as('role.data-entry');
         $project = $this->project();
         $city = (int) $project->city_id;
-        $this->get('/ar/visits/schedule')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('hc-filters-grid', false);
+        $this->get('/ar/visits/schedule')->assertOk()->assertSee('data-list-plain', false)->assertDontSee('hc-filters-grid', false);
         $page = Livewire::test(VisitSchedule::class)->set('cities', [$city]);
         $bar = $page->viewData('listBar');
         $tabs = collect($bar['tabs'])->keyBy('key');
@@ -475,7 +475,7 @@ class VisitScenarioTest extends TestCase
         $city = (int) $project->city_id;
         $this->opening($project)->assertHasNoErrors();
         $this->meForm($project, $this->beneficiary($project))->call('save')->assertHasNoErrors();
-        $this->get('/ar/visits/results')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('hc-filters-grid', false);
+        $this->get('/ar/visits/results')->assertOk()->assertSee('data-list-plain', false)->assertDontSee('hc-filters-grid', false);
 
         $page = Livewire::test(VisitResults::class)->set('view', 'answers')->set('cities', [$city]);
         $families = $page->viewData('families');
@@ -526,7 +526,7 @@ class VisitScenarioTest extends TestCase
         $this->opening($project)->assertHasNoErrors();
         $this->meForm($project, $this->beneficiary($project))->call('save')->assertHasNoErrors();
         $this->as('role.administrator');
-        $this->get('/ar/visits/statistics')->assertOk()->assertSee('data-list-bar', false)->assertDontSee('hc-filters-grid', false);
+        $this->get('/ar/visits/statistics')->assertOk()->assertSee('data-list-plain', false)->assertDontSee('hc-filters-grid', false);
 
         $page = Livewire::test(VisitorStatistics::class)->set('from', '2026-01-01')->set('to', now()->toDateString())->set('cities', [(int) $project->city_id]);
         $tabs = collect($page->viewData('listBar')['tabs'])->keyBy('key');
@@ -619,5 +619,46 @@ class VisitScenarioTest extends TestCase
         Livewire::test(VisitSchedule::class)->set('q', 'qqzzx')->call('askSearch')->assertSet('years', [])->assertSet('q', 'qqzzx')->assertSee(__('hc.list_bar.ask_nothing'));
         // The statistics grid has no search box, so it has no ask.
         Livewire::test(VisitorStatistics::class)->assertDontSeeHtml('data-ask="search"');
+    }
+
+    /** X17.3.3: the schedule in the new list look: a title that says the conditions, the order in the column name, one button at the end of a row, money only with its right. */
+    public function test_the_schedule_in_the_new_look_names_its_conditions_and_shows_the_row_button_only_to_who_may_change_it(): void
+    {
+        $project = $this->project();
+        $this->as('role.administrator');
+        app(ProjectNotices::class)->generateVisitSchedule($project, '2026-01-10', null);
+        $page = Livewire::test(VisitSchedule::class);
+        $total = $page->viewData('rows')->total();
+        $this->assertGreaterThan(0, $total);
+        $page->assertSee(__('visits.schedule.all_title'))->assertSee(trans_choice('visits.schedule.count', $total, ['count' => number_format($total)]))
+            ->assertSeeHtml('data-row-action=')->assertSee(__('visits.schedule.columns.next_due'))->assertSeeHtml('sortTo(');
+        $this->assertSame(1, substr_count($this->get('/ar/visits/schedule')->getContent(), '<h1'));
+        $page->call('toggleFilterValue', 'months', '3')->assertDontSee(__('visits.schedule.all_title'))->assertSeeHtml(e("removeFilter('months')"))
+            ->call('removeFilter', 'months')->assertSee(__('visits.schedule.all_title'))->assertDontSeeHtml(e("removeFilter('months')"));
+        // The filters inside the column names write the same conditions as the panel.
+        $page->call('setColumnFilter', 'project_area', 'X')->call('clearFilters');
+        $this->assertSame($total, $page->viewData('rows')->total());
+
+        // Monitoring changes visits but never sees the next instalment (owner, decision 7); a reader has no button; a refused role stays refused.
+        $this->as('role.monitoring');
+        Livewire::test(VisitSchedule::class)->assertSeeHtml('data-row-action=')->assertDontSee(__('visits.schedule.columns.next_due'));
+        $this->as('role.national_viewer');
+        Livewire::test(VisitSchedule::class)->assertOk()->assertDontSeeHtml('data-row-action=');
+        $this->as('role.legal');
+        foreach (['schedule', 'results', 'statistics'] as $path) {
+            $this->get('/ar/visits/'.$path)->assertForbidden();
+        }
+    }
+
+    public function test_the_results_and_statistics_in_the_new_look_say_what_they_count(): void
+    {
+        $project = $this->project();
+        $this->as('role.data-entry');
+        $this->opening($project)->assertHasNoErrors();
+        $this->as('role.administrator');
+        $results = Livewire::test(VisitResults::class)->call('selectTab', 'opening')->assertSee(__('visits.results.nouns.opening'))->assertSeeHtml('data-list-plain');
+        $results->set('view', 'answers')->call('sortTo', '-date')->assertSet('sortKey', 'date')->assertSet('sortDir', 'desc')->assertSeeHtml('aria-sort="descending"');
+        $stats = Livewire::test(VisitorStatistics::class)->set('from', '2020-01-01')->set('to', now()->toDateString())->assertSee(__('visits.statistics.noun'))->assertSeeHtml('<tfoot');
+        $stats->call('sortTo', 'nonsense')->assertSet('sortKey', '');
     }
 }

@@ -19,6 +19,7 @@ use Livewire\WithPagination;
  * shared list bar (X7 T10c). Tabs: the visit family (all M&E visits, openings, closings) with counts; the drawer holds the multi-choice filters
  * (M&E visit numbers, project kind, dates, types, categories, sub-categories, careers, last visit only). The project kind picks the questionnaire,
  * so it keeps exactly one value. The old addresses (?visit=M3, ?type=, ?category=, ?subcategory=, ?career=) become the equivalent lists once.
+ * X17.3.3: drawn in the new list look (<x-list.plain>); the query, the numbers and the rights are unchanged.
  */
 class VisitResults extends Component
 {
@@ -255,7 +256,9 @@ class VisitResults extends Component
         $data = $results->report(auth()->user(), $filters);
         $tabs = array_map(fn ($family) => $this->plainTab($family, __('visits.results.families.'.$family), (int) $data['families'][$family], $this->visit === $family), VisitResultsService::FAMILIES);
 
-        return view('livewire.visit-results', $data + ['filters' => $filters, 'listBar' => $this->plainBar([
+        $menus = ['date' => $this->columnFilter('date'), 'visit_number' => $this->columnFilter('numbers')];
+
+        return view('livewire.visit-results', $data + ['filters' => $filters, 'menus' => $menus, 'listBar' => $this->plainBar([
             'total' => $data['total'], 'search' => $this->q, 'placeholder' => __('tables.results_placeholder'), 'tabs' => $tabs,
             'cities' => $this->plainCityMenu($data['cityOptions']), 'can_export' => $data['canExport'],
         ])]);

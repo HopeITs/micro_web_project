@@ -24,6 +24,7 @@ use Livewire\WithPagination;
 /**
  * The profession meetings list (X7 T7b) on the standard layout: search box, the shared filter bar over MeetingsSearchDataset, city chips,
  * the count and Clear, then the table. Which cities an account sees stays the service's rule (`profession_meetings.view` per city).
+ * X17.3.3: drawn in the new list look (<x-list.plain>); the query, the filters, the saved views and the rights are unchanged.
  */
 class ProfessionMeetingList extends Component
 {
@@ -46,6 +47,9 @@ class ProfessionMeetingList extends Component
 
     #[Url]
     public string $dir = 'asc';
+
+    /** The address asked for a new meeting (?new=1): the menu of its cities is open when the page opens. */
+    public bool $openNew = false;
 
     private ?MeetingsSearchDataset $datasetInstance = null;
 
@@ -71,6 +75,7 @@ class ProfessionMeetingList extends Component
         $year = filter_var($query['year'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
         $career = filter_var($query['career'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $state = $query['state'] ?? null;
+        $this->openNew = request()->boolean('new');
         if ($year !== false) {
             $this->filters['meeting_date'] = ['op' => 'between', 'values' => [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)]];
         }
@@ -161,6 +166,16 @@ class ProfessionMeetingList extends Component
             [$next, $nextDir] = TableSort::next($current, $dir, $key);
             [$this->sort, $this->dir] = [(string) $next, $nextDir];
         }
+        $this->resetPage();
+    }
+
+    /** The order chosen in a column's menu or on a phone: "key", "-key" (descending) or "" (the usual order). */
+    public function sortTo(string $choice): void
+    {
+        $key = ltrim($choice, '-');
+        $known = in_array($key, ProfessionMeetingService::SORT_KEYS, true);
+        $this->sort = $known ? $key : '';
+        $this->dir = $known && str_starts_with($choice, '-') ? 'desc' : 'asc';
         $this->resetPage();
     }
 
@@ -278,6 +293,8 @@ class ProfessionMeetingList extends Component
         return view('livewire.profession-meeting-list', [
             'rows' => $rows, 'sort' => $sort, 'dir' => $dir,
             'listBar' => $this->listBar($rows->total()),
+            'creatable' => $this->access()['creatable'],
+            'menus' => $this->columnMenusFor(self::EXPORT_SORT),
         ]);
     }
 }

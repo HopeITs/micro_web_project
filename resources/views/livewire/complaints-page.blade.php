@@ -1,53 +1,50 @@
+{{--
+    X17.3.3: the complaints in the new list look (<x-list.plain>). The text of a complaint opens its window (text, answers, answer form); one button at
+    the end of a row for whoever has the next step on it: answer it, or confirm the answer.
+--}}
 @php
-    $tone = ['new' => 'warn', 'answered' => 'info', 'closed' => 'ok', 'confirmed' => 'ok'];
+    $look = ['new' => ['icon' => 'flag', 'tone' => null], 'answered' => ['icon' => 'clock', 'tone' => null], 'confirmed' => ['icon' => 'check', 'tone' => 'ok'], 'closed' => ['icon' => 'check', 'tone' => 'ok']];
+    $state = fn (string $s) => ['text' => __('complaints.status.'.$s)] + ($look[$s] ?? ['tone' => null]);
+    $columns = ['body' => ['label' => __('complaints.text'), 'kind' => 'text'], 'project' => ['label' => __('complaints.project'), 'kind' => 'text'], 'city' => ['label' => __('complaints.city'), 'kind' => 'text'],
+        'area' => ['label' => __('complaints.area'), 'kind' => 'text'], 'date' => ['label' => __('complaints.date'), 'kind' => 'date'], 'status' => ['label' => __('complaints.state'), 'kind' => 'text']];
+    $total = count($rows);
+    $acts = array_filter($steps) !== [];
 @endphp
-<div data-complaints>
-    @include('partials.filters-style')
-    @if($notice !== '')<x-hc.alert type="success" role="status" data-complaints-notice>{{ $notice }}</x-hc.alert>@endif
-    @if($errors->has('confirm'))<x-hc.alert type="danger" data-complaints-error>{{ $errors->first('confirm') }}</x-hc.alert>@endif
+<x-list.plain :bar="$listBar" :all="__('complaints.all_title')" :noun="__('complaints.noun')" :count="trans_choice('complaints.count', $total, ['count' => number_format($total)])"
+    :total="$total" :columns="$columns" :sort="$sortKey" :dir="$sortDir" search-model="q" :hint="__('complaints.search')" table="mon-table" class="mon-complaints" data-complaints
+    :empty-title="__('complaints.none')" :empty-text="__('complaints.none_hint')" empty-icon="clipboard">
+    <x-slot:actions>
+        @if($canAdd)<x-hc.button size="sm" icon="plus" wire:click="openAdd" data-complaint-add><span>{{ __('complaints.add') }}</span></x-hc.button>@endif
+    </x-slot:actions>
+    <x-slot:notes>
+        @if($notice !== '')<x-hc.alert type="success" role="status" data-complaints-notice>{{ $notice }}</x-hc.alert>@endif
+        @if($errors->has('confirm'))<x-hc.alert type="danger" data-complaints-error>{{ $errors->first('confirm') }}</x-hc.alert>@endif
+    </x-slot:notes>
+    @if($acts)
+        <x-slot:last><th scope="col" class="mon-end"><span class="sr-only">{{ __('queues.actions') }}</span></th></x-slot:last>
+    @endif
 
-    <x-hc.card :flush="true">
-        <x-hc.list-bar :bar="$listBar" search-model="q" :export="true">
-            <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
-        </x-hc.list-bar>
-        <div class="hc-agenda-head">
-            <span class="muted">{{ __('complaints.intro') }}</span>
-            @if($canAdd)<x-hc.button size="sm" icon="plus" wire:click="openAdd" data-complaint-add>{{ __('complaints.add') }}</x-hc.button>@endif
-        </div>
+    <tbody>
+    @foreach($rows as $i => $r)
+        <tr wire:key="c-{{ $r['id'] }}" data-complaint-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}">
+            <td class="is-title mon-body-cell">
+                <button type="button" class="row-link mon-open" wire:click="view({{ $r['id'] }})" title="{{ __('complaints.open') }}" data-complaint-open><span>{{ \Illuminate\Support\Str::limit($r['body'], 120) }}</span></button>
+                <x-list.phone-card :words="[$r['project'] ?? '', $r['city'], $r['date']]"/>
+            </td>
+            <td class="mon-nowrap" data-label="{{ __('complaints.project') }}">@if($r['project'])<bdi class="num">{{ $r['project'] }}</bdi>@else<span class="hc-l-none">—</span>@endif</td>
+            <td class="mon-nowrap" data-label="{{ __('complaints.city') }}">{{ $r['city'] }}</td>
+            <td data-label="{{ __('complaints.area') }}">{{ $r['area'] ?? '—' }}</td>
+            <td class="mon-nowrap" data-label="{{ __('complaints.date') }}"><span class="ltr num">{{ $r['date'] }}</span></td>
+            <td class="is-state"><span class="mon-line"><x-list.row-state :cell="$state($r['status'])"/></span>@if($r['latest'])<small class="mon-sub">{{ __('complaints.outcomes.'.$r['latest']) }}</small>@endif</td>
+            @if($acts)
+                <td class="mon-end">@if($steps[$i] !== null)<button type="button" class="hc-l-btn" wire:click="view({{ $r['id'] }})" data-row-action="{{ $steps[$i] }}">{{ __($steps[$i] === 'reply' ? 'complaints.answer_it' : 'complaints.confirm_it') }}</button>@endif</td>
+            @endif
+        </tr>
+    @endforeach
+    </tbody>
 
-        <div class="hc-table-wrap" wire:loading.class="opacity-60">
-        @if($rows === [])
-            <x-hc.empty :title="__('complaints.none')" icon="clipboard">{{ __('complaints.none_hint') }}</x-hc.empty>
-        @else
-            <table class="hc-table" data-smart="off">
-                <thead><tr>
-                    <th scope="col">{{ __('complaints.date') }}</th>
-                    <th scope="col">{{ __('complaints.city') }}</th>
-                    <th scope="col">{{ __('complaints.project') }}</th>
-                    <th scope="col">{{ __('complaints.area') }}</th>
-                    <th scope="col">{{ __('complaints.text') }}</th>
-                    <th scope="col">{{ __('complaints.state') }}</th>
-                    <th scope="col"><span class="sr-only">{{ __('queues.actions') }}</span></th>
-                </tr></thead>
-                <tbody>
-                @foreach($rows as $r)
-                    <tr wire:key="c-{{ $r['id'] }}" data-complaint-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}">
-                        <td data-label="{{ __('complaints.date') }}"><span class="ltr num">{{ $r['date'] }}</span></td>
-                        <td data-label="{{ __('complaints.city') }}">{{ $r['city'] }}</td>
-                        <td data-label="{{ __('complaints.project') }}">@if($r['project'])<bdi class="num"><strong>{{ $r['project'] }}</strong></bdi>@else<span class="muted">—</span>@endif</td>
-                        <td data-label="{{ __('complaints.area') }}">{{ $r['area'] ?? '—' }}</td>
-                        <td data-label="{{ __('complaints.text') }}">{{ \Illuminate\Support\Str::limit($r['body'], 120) }}</td>
-                        <td data-label="{{ __('complaints.state') }}"><x-hc.badge :tone="$tone[$r['status']] ?? 'info'">{{ __('complaints.status.'.$r['status']) }}</x-hc.badge>
-                            @if($r['latest'])<div class="muted">{{ __('complaints.outcomes.'.$r['latest']) }}</div>@endif</td>
-                        <td class="hc-queue-actions"><x-hc.button size="sm" variant="secondary" wire:click="view({{ $r['id'] }})" data-complaint-open>{{ __('complaints.open') }}</x-hc.button></td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        @endif
-        </div>
-    </x-hc.card>
-
+    <x-slot:foot><p class="hc-l-note">{{ __('complaints.intro') }}</p></x-slot:foot>
+    <x-slot:windows>
     @if($adding)
         <x-hc.drawer id="complaint-add" :title="__('complaints.add')" close="closeWindows">
             <form wire:submit="saveAdd" class="hc-agenda-decision" data-complaint-form>
@@ -72,8 +69,8 @@
     @if($open !== null)
         <x-hc.drawer id="complaint-view" :title="__('complaints.complaint').' · '.$open['date']" close="closeWindows">
             <div class="hc-agenda-decision" data-complaint-view="{{ $open['id'] }}">
-                <p><x-hc.badge :tone="$tone[$open['status']] ?? 'info'">{{ __('complaints.status.'.$open['status']) }}</x-hc.badge>
-                    {{ $open['city'] }}@if($open['project']) · <bdi class="num"><strong>{{ $open['project'] }}</strong></bdi>@endif @if($open['area']) · {{ $open['area'] }}@endif</p>
+                <p><x-list.row-state :cell="$state($open['status'])"/>
+                    · {{ $open['city'] }}@if($open['project']) · <bdi class="num"><strong>{{ $open['project'] }}</strong></bdi>@endif @if($open['area']) · {{ $open['area'] }}@endif</p>
                 <p style="white-space:pre-line">{{ $open['body'] }}</p>
                 <p class="muted">{{ __('complaints.entered_by', ['name' => $open['by']]) }}</p>
                 @foreach($open['replies'] as $rp)
@@ -102,4 +99,5 @@
             </div>
         </x-hc.drawer>
     @endif
-</div>
+    </x-slot:windows>
+</x-list.plain>

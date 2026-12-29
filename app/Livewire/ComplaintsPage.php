@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\PicksProject;
 use App\Services\AccountAccess;
 use App\Services\Complaints\Complaints;
@@ -18,11 +19,14 @@ use Livewire\Component;
 /**
  * X13.6 complaints on the shared list bar. The team adds one (area, text, date, and a project when it is about one, chosen by the shared
  * project picker); the logistician answers; the project manager confirms and it is closed. Every change is said on the page.
+ * X17.3.3: drawn in the new list look (<x-list.plain>): the order from the column name, and one button at the end of a row for whoever has the
+ * next step on it (answer or confirm); the rights are the service's, asked once per city.
  */
 class ComplaintsPage extends Component
 {
     use ExportsPrivately;
     use HasPlainListBar;
+    use HasTableSort;
     use PicksProject;
 
     public string $q = '';
@@ -46,6 +50,9 @@ class ComplaintsPage extends Component
 
     /** @var array{outcome: string, body: string} */
     public array $reply = ['outcome' => 'solved', 'body' => ''];
+
+    /** @var array<string, bool> rights already asked in this request */
+    private array $rights = [];
 
     private const TABS = ['open', 'new', 'answered', 'closed', 'all'];
 
@@ -174,6 +181,36 @@ class ComplaintsPage extends Component
         $this->exportList('xlsx');
     }
 
+    protected function sortableKeys(): array
+    {
+        return ['date', 'city', 'project', 'area', 'body', 'status'];
+    }
+
+    /** The rows in the chosen order; the service's own order (newest first) when none is chosen. @param list<array<string, mixed>> $rows */
+    private function ordered(array $rows): array
+    {
+        ['sort' => $key, 'dir' => $dir] = $this->sortFilters();
+        if ($key === null) {
+            return $rows;
+        }
+        $states = array_flip(['new', 'answered', 'confirmed', 'closed']);
+        $value = fn (array $r) => $key === 'status' ? ($states[$r['status']] ?? 9) : mb_strtolower((string) ($r[$key] ?? ''));
+
+        return collect($rows)->sortBy($value, $key === 'project' ? SORT_NATURAL : SORT_REGULAR, $dir === 'desc')->values()->all();
+    }
+
+    /** What the account may do next on a complaint: 'reply', 'confirm' or null (the same conditions as in the window). */
+    private function nextStep(array $r): ?string
+    {
+        $may = fn (string $capability) => $this->rights[$r['city_id'].$capability] ??= $this->service()->can(auth()->user(), (int) $r['city_id'], $capability);
+
+        return match (true) {
+            $r['status'] === 'answered' && ! in_array($r['latest'], [null, 'will_solve'], true) && $may('complaints.confirm') => 'confirm',
+            $r['status'] !== 'closed' && $may('complaints.reply') => 'reply',
+            default => null,
+        };
+    }
+
     protected function plainFilters(): array
     {
         return [];
@@ -193,7 +230,7 @@ class ComplaintsPage extends Component
         $match = fn (array $r, string $t) => match ($t) {
             'open' => $r['status'] !== 'closed', 'all' => true, default => $r['status'] === $t,
         };
-        $rows = array_values(array_filter($all, fn ($r) => $match($r, $this->tab)));
+        $rows = $this->ordered(array_values(array_filter($all, fn ($r) => $match($r, $this->tab))));
         $tabs = array_map(fn ($t) => ['key' => $t, 'label' => __('complaints.tabs.'.$t), 'count' => count(array_filter($all, fn ($r) => $match($r, $t))), 'active' => $t === $this->tab,
             'tone' => $t === 'new' ? 'warn' : null], self::TABS);
         $en = app()->isLocale('en');
@@ -202,7 +239,7 @@ class ComplaintsPage extends Component
         $entryMenu = array_intersect_key($cityMenu, array_flip($this->service()->entryCities($account)->pluck('id')->map(fn ($i) => (int) $i)->all()));
         $open = $this->viewing === null ? null : collect($all)->firstWhere('id', $this->viewing);
 
-        return view('livewire.complaints-page', ['rows' => $rows, 'listBar' => $listBar, 'entryMenu' => $entryMenu, 'open' => $open,
+        return view('livewire.complaints-page', ['rows' => $rows, 'steps' => array_map(fn ($r) => $this->nextStep($r), $rows), 'listBar' => $listBar, 'entryMenu' => $entryMenu, 'open' => $open,
             'projectResults' => $this->adding ? $this->projectResults() : [], 'canAdd' => $entryMenu !== [],
             'canReply' => $open !== null && $this->service()->can($account, (int) $open['city_id'], 'complaints.reply') && $open['status'] !== 'closed',
             'canConfirm' => $open !== null && $this->service()->can($account, (int) $open['city_id'], 'complaints.confirm') && $open['status'] === 'answered' && ! in_array($open['latest'], [null, 'will_solve'], true)]);

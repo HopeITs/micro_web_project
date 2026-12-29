@@ -502,4 +502,28 @@ class ProfessionMeetingScenarioTest extends TestCase
 
         return $sheets;
     }
+
+    /** X17.3.3: the meetings and their statistics in the new look: title and count, chips, filters and order from the column names, the new meeting only with its right. */
+    public function test_the_list_and_the_statistics_in_the_new_look_say_their_conditions(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
+        $html = $this->get('/ar/profession-meetings?new=1')->assertOk()->assertSee('data-list-plain', false)->assertSee(__('field.meeting.all_title', [], 'ar'))->assertSee(__('field.meeting.new', [], 'ar'))->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $page = Livewire::test(ProfessionMeetingList::class)->assertSee(trans_choice('field.meeting.count_meetings', 1, ['count' => 1]))->assertSeeHtml('data-meeting-link');
+        $page->call('sortTo', '-date')->assertSet('sort', 'date')->assertSet('dir', 'desc')->assertSeeHtml('aria-sort="descending"')->call('sortTo', 'nonsense')->assertSet('sort', '');
+        $page->call('toggleColumnValue', 'record_state', 'draft')->assertDontSee(__('field.meeting.all_title'))->assertSee(__('field.meeting.empty'));
+        $page->call('removeFilter', 'record_state')->assertSee(__('field.meeting.all_title'));
+
+        $report = Livewire::test(ProfessionMeetingReport::class)->assertSee(__('field.meeting.report_all_title'))->assertSeeHtml('meeting-export-pdf')->assertSeeHtml('meeting-export-excel');
+        $report->call('togglePick', 'years', (string) substr((string) DB::table('profession_meetings')->value('meeting_date'), 0, 4))->assertDontSee(__('field.meeting.report_all_title'))->assertSeeHtml(e("removeFilter('years')"))
+            ->call('removeFilter', 'years')->assertSee(__('field.meeting.report_all_title'));
+        $this->assertSame(1, substr_count($this->get('/ar/profession-meetings/report')->getContent(), '<h1'));
+
+        $this->as('role.national_viewer');
+        $this->get('/ar/profession-meetings')->assertOk()->assertDontSee(__('field.meeting.new', [], 'ar'));
+        $this->as('role.financial');
+        $this->get('/ar/profession-meetings/report')->assertForbidden();
+    }
 }

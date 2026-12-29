@@ -630,11 +630,11 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.1.7 Five changes of the Stitch proposal approved by the owner on 29 December (1, 2, 3, 10 and the stage 1 part of 11): button names the work, late work on top, today's activities, chart of funded projects in greys with the figures under it, "waiting now" and "for how long" columns, signs of one size, wide buttons on the phone | built on the same branch, checked locally on synthetic data (29 Dec): ten roles, Arabic and English, 375 to 1440 px, light and dark; **online 29 Dec (`e9aa3f1`)**, checked there as manager; other roles not checked online. The chart was in the approved mockup but had not been built in X17.1.4 |
 | **Stage 2, lists and statistics: projects and money** | |
 | X17.2.0 One condition builder for lists, statistics and reports | built on branch `claude/x17-stage2-lists-5d1da4`. The two commits of `claude/search-reports-improvement-8b86ec` were read and their code taken over by hand (branch not merged): a list and its statistics then hold the same conditions, so a number opens its own list even with "or" or a condition on related records; `/people` leads to the people source of the one screen; the detail tabs that repeated conditions are gone and still open by choosing the source |
-| X17.2.1 One meaning of "funded" everywhere, with its explanation; message to the team | to do |
-| X17.2.2 The list screen: "I want to see", few conditions, title as a sentence, filters from the column name | to do |
-| X17.2.3 Requests with its data sources; people and families | to do |
-| X17.2.4 Loans and instalments, purchases; paid / left / overdue for finance and the manager only, exports too | to do |
-| X17.2.5 Statistics and chart on the same conditions; every number opens its list | to do |
+| X17.2.1 One meaning of "funded" everywhere, with its explanation; message to the team | built on branch `x17-go-all` (29 Dec), local checks on invented data; **not online, waits for the owner's approval**; message to the team still to write |
+| X17.2.2 The list screen: "I want to see", few conditions, title as a sentence, filters from the column name | built on branch `x17-go-all` (29 Dec), local checks on invented data; **not online, waits for the owner's approval** |
+| X17.2.3 Requests with its data sources; people and families | built on branch `x17-go-all` (29 Dec), local checks on invented data; **not online, waits for the owner's approval** for requests and their data sources; the families list is still to do |
+| X17.2.4 Loans and instalments, purchases; paid / left / overdue for finance and the manager only, exports too | the money rule is built on branch `x17-go-all` (29 Dec), local checks on invented data; **not online, waits for the owner's approval**; the lists of loans, instalments and purchases still to move to the new list pieces. Finance page left as it is (owner, 29 Dec) |
+| X17.2.5 Statistics and chart on the same conditions; every number opens its list | built on branch `x17-go-all` (29 Dec), local checks on invented data; **not online, waits for the owner's approval**. Every grouping (642 runs) worked on the local MariaDB copy, read-only |
 | X17.2.6 Numbers equal to those before (except "funded"), speed on the real data, deploy, online check | to do |
 | **Stage 3, the other lists and the search box** | |
 | X17.3.1 Requests group: Checklist, strength, map, papers, attachments, national number | to do |
@@ -649,7 +649,7 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.4.2 One report document; Excel, Word, PowerPoint, PDF; saved reports still open | to do |
 | X17.4.3 Checks, deploy, online check | to do |
 | **Stage 5, record pages and forms** | |
-| X17.5.1 Project file with its path and links to its rows | to do |
+| X17.5.1 Project file with its path and links to its rows | built on branch `x17-go-all` (29 Dec), local checks on invented data; **not online, waits for the owner's approval**; built before stages 3 and 4 |
 | X17.5.2 Application, person, family | to do |
 | X17.5.3 Checklist, strength, visits, Kobo, special cases, meetings | to do |
 | X17.5.4 Finance, purchases, executive file, restored items, data of the papers | to do |

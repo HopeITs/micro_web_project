@@ -139,6 +139,12 @@ Answered on 28 December 2026:
 5. Column filters open from the column name; the always visible row of boxes goes (replaces that part of the list standard of 4 December 2026).
 6. Building on the site: approved ("نعم"), with the instructions: write the stages in the task board; keep the present look on a branch of its own; miss no screen; keep the data and the databases; check screen sizes and colours; start stage 1 in its own session.
 
+Answered on 29 December 2026:
+
+7. The next instalment column of the visit schedule stays hidden from monitoring.
+8. The project finance page and the finance paper stay as they are: legal and the national viewer (`finance.view` only) still read paid, left and the instalments there. This is the exception to point 3.
+9. The loan amount shows on the project file to everyone who sees the project, without `finance.view`; paid, left and late stay with finance and the manager.
+
 ## Rules for every stage
 
 - **Data and database.** No migration and no data command belongs to X17. Saved rows, saved views, desk arrangements and pins stay. A stage that seems to need a schema change stops and asks the owner. Permissions, city scope, exports and calculations stay on the present engine. The two exceptions are decisions of the owner: the meaning of "funded", and paid / left / overdue only for finance and the manager (screens, statistics, reports and exports).

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\Papers\PaperLibrary;
 use Illuminate\Contracts\View\View;
@@ -17,6 +18,7 @@ use Livewire\Component;
  */
 class PaperLibraryList extends Component
 {
+    use EasesSearching;
     use HasPlainListBar;
 
     #[Url(as: 'q', except: '')]
@@ -74,6 +76,32 @@ class PaperLibraryList extends Component
         return Lang::has('papers.groups.'.$group) ? __('papers.groups.'.$group) : $group;
     }
 
+    protected function lastProperties(): array
+    {
+        return ['search', 'cities', 'variants', 'groups'];
+    }
+
+    protected function countMatching(): int
+    {
+        return count($this->index()['papers']);
+    }
+
+    /** The tabs set the kind. */
+    protected function tabCondition(): ?string
+    {
+        return 'group';
+    }
+
+    /** The papers under the conditions as they are now. */
+    private function index(): array
+    {
+        $library = app(PaperLibrary::class);
+        $account = auth()->user();
+        $codes = $library->cities($account)->whereIn('id', array_map('intval', $this->cities))->pluck('code')->all();
+
+        return $library->index($account, ['city' => $codes, 'variant' => $this->variants, 'group' => $this->groups, 'q' => $this->search]);
+    }
+
     protected function plainFilters(): array
     {
         return [
@@ -103,10 +131,8 @@ class PaperLibraryList extends Component
 
     public function render(PaperLibrary $library): View
     {
-        $account = auth()->user();
-        $permitted = $library->cities($account);
-        $codes = $permitted->whereIn('id', array_map('intval', $this->cities))->pluck('code')->all();
-        $data = $library->index($account, ['city' => $codes, 'variant' => $this->variants, 'group' => $this->groups, 'q' => $this->search]);
+        $permitted = $library->cities(auth()->user());
+        $data = $this->index();
         $en = app()->isLocale('en');
         $cityOptions = $permitted->mapWithKeys(fn ($c) => [(string) $c->id => $en ? $c->name_en : $c->name_ar])->all();
         $chosenCities = array_values(array_intersect(array_keys($cityOptions), $this->cities));

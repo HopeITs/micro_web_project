@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Livewire\Concerns\ActsOnRows;
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasCalendar;
@@ -32,6 +33,7 @@ use Livewire\Component;
 class QueuePage extends Component
 {
     use ActsOnRows;
+    use EasesSearching;
     use ExportsPrivately;
     use FiltersInColumns;
     use HasCalendar;
@@ -317,6 +319,31 @@ class QueuePage extends Component
         return ['queue' => $this->queue, 'tab' => $this->tab, 'q' => $this->q, 'cities' => $this->cities, 'kind' => $this->kind, 'sort' => $this->sort];
     }
 
+    protected function lastProperties(): array
+    {
+        return ['q', 'cities', 'tab', 'kind'];
+    }
+
+    protected function countMatching(): int
+    {
+        $rows = $this->service()->rows(auth()->user(), array_map('intval', $this->cities), ['tab' => 'all'] + $this->filters());
+
+        return count(array_filter($rows, fn (array $r) => $this->inTab($r, $this->tab)));
+    }
+
+    /** The two queues are two lists. */
+    protected function lastName(): string
+    {
+        return self::class.':'.$this->queue;
+    }
+
+    private function inTab(array $row, string $tab): bool
+    {
+        return match ($tab) {
+            'open' => $row['status'] !== 'done', 'all' => true, default => $row['status'] === $tab,
+        };
+    }
+
     protected function exportTarget(): array
     {
         return ['queues', 'queues.export'];
@@ -363,12 +390,8 @@ class QueuePage extends Component
         $account = auth()->user();
         $service = $this->service();
         $all = $service->rows($account, array_map('intval', $this->cities), ['tab' => 'all'] + $this->filters());
-        $rows = $this->ordered(array_values(array_filter($all, fn ($r) => match ($this->tab) {
-            'open' => $r['status'] !== 'done', 'all' => true, default => $r['status'] === $this->tab,
-        })));
-        $count = fn (string $t) => count(array_filter($all, fn ($r) => match ($t) {
-            'open' => $r['status'] !== 'done', 'all' => true, default => $r['status'] === $t
-        }));
+        $rows = $this->ordered(array_values(array_filter($all, fn ($r) => $this->inTab($r, $this->tab))));
+        $count = fn (string $t) => count(array_filter($all, fn ($r) => $this->inTab($r, $t)));
         $tabs = array_map(fn ($t) => ['key' => $t, 'label' => __('queues.tabs.'.$t), 'count' => $count($t), 'active' => $t === $this->tab,
             'tone' => match ($t) {
                 'done' => 'ok', 'open', 'logistics', 'team' => 'warn', default => null

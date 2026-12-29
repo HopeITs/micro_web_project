@@ -21,6 +21,7 @@ use Livewire\Attributes\Renderless;
  */
 trait HasListScreen
 {
+    use EasesSearching;
     use HasDatasetColumns {
         exportTable as private exportShownRows;
     }
@@ -91,6 +92,8 @@ trait HasListScreen
             'title' => ListTitle::make($this->dataset(), $filters, $bar['chips'], $this->search, $said, count($said)),
             'count' => ListTitle::count($this->dataset(), $rows->total()),
             'chips' => $chips,
+            // On a calendar the rows are those of one day: an empty day does not mean an empty list.
+            'without' => $rows->total() === 0 && ! (method_exists($this, 'onCalendar') && $this->onCalendar()) ? $this->withoutOne($chips, $bar['tabs']) : [],
             'filters' => $this->columnMenus(),
             'card' => $this->card(),
             'currency' => in_array('currency', $this->visibleColumns(), true) ? null : 'row_currency', // the column says it already
@@ -105,6 +108,42 @@ trait HasListScreen
 
         return $account instanceof WebAccount && app(AccountAccess::class)->citiesWithAll($account, [$capability, ...$reads])->isNotEmpty()
             ? ['target' => $route, 'capability' => $capability, 'label' => $label] : null;
+    }
+
+    protected function lastProperties(): array
+    {
+        return array_values(array_diff($this->exportStateProperties(), ['tableSort']));
+    }
+
+    protected function countMatching(): int
+    {
+        return $this->dataset()->countRows($this->exportQuery()->toBase()->reorder());
+    }
+
+    protected function cleanLast(): void
+    {
+        $this->cleanKeptFilters();
+    }
+
+    protected function lastCities(): array
+    {
+        return $this->listBarCities();
+    }
+
+    protected function lastWords(): array
+    {
+        return $this->filterWords();
+    }
+
+    /** @return list<string> the search, the cities and the filters as they are now, in words */
+    protected function filterWords(): array
+    {
+        $cities = array_map(fn ($name) => explode(' · ', $name)[0], array_intersect_key($this->listBarCities(), array_flip($this->cities)));
+        $chips = $this->filterChips($this->offeredFields(), [...$this->filters, ...$this->textFilters]);
+
+        return [...(trim($this->search) === '' ? [] : [__('lists.search_chip').': '.$this->search]),
+            ...($cities === [] ? [] : [__('hc.city').': '.implode(app()->isLocale('en') ? ', ' : '، ', $cities)]),
+            ...array_map(fn (array $c) => $c['label'].': '.$c['summary'], $chips)];
     }
 
     /** @return Collection<int, object> one line per currency: currency, installments (rows) and sum_<field>; currencies are never added together */

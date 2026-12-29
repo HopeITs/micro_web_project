@@ -27,12 +27,12 @@
                     @if($r['note'])<span class="mo-sub" title="{{ $r['note'] }}">{{ $r['note'] }}</span>@endif
                     <x-list.phone-card :words="[$one($num($r['balance']).' '.$r['currency']), $r['donor']]" click="edit({{ $r['id'] }})"/>
                 </td>
-                <td data-label="{{ $columns['donor']['label'] }}"><span class="mo-one" title="{{ $r['donor'] }}">{{ $r['donor'] }}</span>@if($r['group'])<span class="mo-sub" title="{{ $r['group'] }}">{{ $r['group'] }}</span>@endif</td>
+                <td data-label="{{ $columns['donor']['label'] }}"><x-list.value :filter="$picks['donor']" :value="$r['donor_id']"><span class="mo-one" title="{{ $r['donor'] }}">{{ $r['donor'] }}</span></x-list.value>@if($r['group'])<span class="mo-sub" title="{{ $r['group'] }}">{{ $r['group'] }}</span>@endif</td>
                 <td data-label="{{ $columns['city']['label'] }}">{{ $r['city'] }}</td>
                 <td class="num" data-label="{{ $columns['amount']['label'] }}">{{ $num($r['amount']) }}</td>
                 <td class="num" data-label="{{ $columns['committed']['label'] }}"><span class="mo-one">{{ $num($r['spent']) }}</span><span class="mo-sub">{{ __('funding.projects', ['n' => $r['projects']]) }}</span></td>
                 <td class="num" data-label="{{ $columns['balance']['label'] }}"><strong data-balance>{{ $num($r['balance']) }}</strong></td>
-                <td data-label="{{ $columns['currency']['label'] }}">{{ $r['currency'] }}</td>
+                <td data-label="{{ $columns['currency']['label'] }}"><x-list.value :filter="$picks['currency']" :value="$r['currency']">{{ $r['currency'] }}</x-list.value></td>
                 <td data-label="{{ $columns['to']['label'] }}"><span class="mo-one num">{{ $r['from'] ?? '…' }}</span><span class="mo-sub num">{{ __('funding.until', ['date' => $r['to'] ?? '…']) }}</span></td>
                 <td class="is-state" data-label="{{ $columns['state']['label'] }}"><x-list.row-state :cell="['text' => __('funding.status.'.$r['status']), 'tone' => $r['status'] === 'expired' ? 'danger' : null, 'icon' => $icons[$r['status']]]"/></td>
                 <td class="mo-act"><x-hc.button size="sm" variant="secondary" wire:click="edit({{ $r['id'] }})" data-funding-edit>{{ __('funding.edit') }}</x-hc.button></td>

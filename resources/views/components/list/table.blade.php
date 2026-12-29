@@ -5,9 +5,9 @@
     rows: a paginator of dataset rows (each has `id`); table: HasDatasetColumns::dataTable(); filters: columnFilters() (kind multi | text |
     date | range); currency: the alias of the row's currency, selected on every row; narrowed: whether any condition is on (the words of an empty list); toggle: the method that ticks a value of a multi filter.
     Optional: link (fn (row) => address) with link-title puts a link on the project number, or on the first filled column when it is hidden,
-    for a source whose cells have none; empty: the words of an empty table that is one day of the list; late (fn (row) => bool) draws a red edge on a late row; card.units (the alias of the row's currency) writes it beside an amount on a phone card.
+    for a source whose cells have none; empty: the words of an empty table that is one day of the list; without: what an empty list offers (<x-list.without>); late (fn (row) => bool) draws a red edge on a late row; card.units (the alias of the row's currency) writes it beside an amount on a phone card.
 --}}
-@props(['rows', 'table', 'filters' => [], 'selectable' => true, 'currency' => null, 'card', 'toggle' => 'toggleFilterValue', 'narrowed' => true, 'link' => null, 'linkTitle' => null, 'late' => null, 'empty' => null])
+@props(['rows', 'table', 'filters' => [], 'selectable' => true, 'currency' => null, 'card', 'toggle' => 'toggleFilterValue', 'narrowed' => true, 'link' => null, 'linkTitle' => null, 'late' => null, 'empty' => null, 'without' => []])
 @php
     $units = $currency === null ? [] : collect($rows->items())->pluck($currency)->filter()->unique()->values()->all();
     $unitOf = fn (?string $code) => match ($code) { 'SYP', 'SP' => __('lists.syp'), null => '', default => $code };
@@ -28,7 +28,7 @@
     </tr></thead>
     <tbody>
     @if(count($rows) === 0)
-        <tr class="hc-l-empty"><td class="full" colspan="{{ $span }}"><x-hc.empty :title="$empty ?? ($narrowed ? __('lists.none') : __('lists.nothing_yet'))">{{ $narrowed && $empty === null ? __('lists.none_hint') : '' }}</x-hc.empty></td></tr>
+        <tr class="hc-l-empty"><td class="full" colspan="{{ $span }}"><x-hc.empty :title="$empty ?? ($narrowed ? __('lists.none') : __('lists.nothing_yet'))">{{ $narrowed && $empty === null ? __('lists.none_hint') : '' }}</x-hc.empty>@if($empty === null) <x-list.without :without="$without"/> @endif</td></tr>
     @endif
     @foreach($rows as $row)
         @php
@@ -49,16 +49,21 @@
                 <td class="hc-l-tick"><label><input type="checkbox" x-effect="$el.checked = isOn(@js($id))" x-on:change="flip(@js($id), $el)" aria-label="{{ __('lists.pick_row', ['name' => $name !== '' ? $name : $id]) }}" data-pick></label></td>
             @endif
             @foreach($byKey as $key => $col)
-                @php($cell = $cells[$key])
+                @php
+                    $cell = $cells[$key];
+                    // A coded value is a condition of its column; not the one that opens the row, and never a number of a person.
+                    $choice = $key === $card['title'] || $cell['href'] || $cell['text'] === '' || $col['field']->sensitive || $col['field']->contact || ! $col['field']->hasOptions() ? null : ($row->{$col['field']->alias()} ?? null);
+                    $choice = $choice !== null && $col['field']->type === 'bool' ? ($choice ? '1' : '0') : $choice;
+                @endphp
                 <td data-label="{{ $col['label'] }}" @class(['num' => $col['field']->numeric(), 'is-long' => mb_strlen($cell['text']) > 14, 'is-title' => $key === $card['title'], 'is-state' => $key === $card['state'], 'is-rest' => $key !== $card['title'] && $key !== $card['state'] && ! in_array($key, $card['sub'], true), 'is-sub' => in_array($key, $card['sub'], true)])>
                     @if($cell['text'] === '')
                         <span class="hc-l-none"><span aria-hidden="true">—</span><span class="sr-only">{{ __('hc.not_set') }}</span></span>
                     @elseif($cell['badge'])
-                        <x-list.row-state :cell="$cell"/>
+                        <x-list.value :filter="$filters[$key] ?? null" :value="$choice"><x-list.row-state :cell="$cell"/></x-list.value>
                     @elseif($cell['href'])
                         <a class="row-link" href="{{ $cell['href'] }}" @if($linkTitle) title="{{ $linkTitle }}" @endif><span @class([$cell['class'], 'ltr' => $cell['ltr']]) @if($cell['ltr']) dir="ltr" @endif>{{ $cell['text'] }}</span></a>
                     @else
-                        <span @class(['hc-l-text', $cell['class'], 'ltr' => $cell['ltr']]) @if($cell['ltr']) dir="ltr" @endif>{{ $cell['text'] }}</span>@if($col['field']->type === 'money' && count($units) > 1) <small class="hc-l-unit">{{ $unitOf((string) $row->{$currency}) }}</small>@endif
+                        <x-list.value :filter="$filters[$key] ?? null" :value="$choice"><span @class(['hc-l-text', $cell['class'], 'ltr' => $cell['ltr']]) @if($cell['ltr']) dir="ltr" @endif>{{ $cell['text'] }}</span></x-list.value>@if($col['field']->type === 'money' && count($units) > 1) <small class="hc-l-unit">{{ $unitOf((string) $row->{$currency}) }}</small>@endif
                     @endif
                     @if($key === $card['title'])<x-list.phone-card :words="array_map($said, $card['sub'])" :href="$href"/>@endif
                 </td>
@@ -68,3 +73,4 @@
     </tbody>
 </table>
 </div>
+<x-list.value-menu/>

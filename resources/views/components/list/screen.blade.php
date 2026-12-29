@@ -85,6 +85,7 @@
         </x-list.conditions>
 
         @if($bar['ask_note'] !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $bar['ask_note'] }}</p>@endif
+        <x-list.last/>
         @foreach($notes as $note)<p class="hc-l-note" data-list-note>{{ $note }}</p>@endforeach
         @if($error)<x-hc.alert type="warning">{{ $error }}</x-hc.alert>@endif
     </x-slot:head>
@@ -102,7 +103,7 @@
         <x-list.selection-bar :actions="[...($excel ? [['key' => 'excel', 'icon' => 'download', 'label' => __('lists.excel_picked'), 'short' => __('lists.excel'), 'click' => 'exportTable(\'xlsx\')']] : []), ...$pickActions]"/>
     @endif
     {{-- The table stays when nothing matches, so the menus of its columns stay in reach. --}}
-    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$ticks" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late" :empty="$empty"/>
+    <x-list.table :rows="$rows" :table="$table" :filters="$screen['filters']" toggle="toggleColumnValue" :selectable="$ticks" :currency="$screen['currency']" :card="$screen['card']" :narrowed="$chips !== []" :link="$link" :link-title="$linkTitle" :late="$late" :empty="$empty" :without="$screen['without']"/>
 
     <x-slot:foot>
         @if($ticks || count($screen['figures']) > 1)

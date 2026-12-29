@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Livewire\Concerns\ActsOnRows;
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Services\AccountAccess;
@@ -32,6 +33,7 @@ use Livewire\WithPagination;
 class AgendaPage extends Component
 {
     use ActsOnRows;
+    use EasesSearching;
     use ExportsPrivately;
     use HasPlainListBar;
     use WithPagination;
@@ -522,6 +524,16 @@ class AgendaPage extends Component
         return ['tab' => $this->tab, 'month' => $this->month, 'q' => mb_substr($this->q, 0, 100), 'cities' => array_map('intval', $this->cities),
             'kind' => array_values(array_map('strval', $this->kind)), 'status' => array_values(array_map('strval', $this->status)),
             'place' => array_values(array_map('strval', $this->place)), 'assignee' => array_values(array_map('strval', $this->assignee))];
+    }
+
+    protected function lastProperties(): array
+    {
+        return ['q', 'cities', 'kind', 'status', 'place', 'assignee'];
+    }
+
+    protected function countMatching(): int
+    {
+        return count($this->monthRows()[$this->tab === 'mine' ? 'mine' : 'all']);
     }
 
     protected function exportTarget(): array

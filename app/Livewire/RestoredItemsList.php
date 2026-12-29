@@ -150,6 +150,17 @@ class RestoredItemsList extends Component
         return 'status';
     }
 
+    /** The materials of one project are opened from its file; they are not a condition to come back to. */
+    protected function worthRemembering(): bool
+    {
+        return $this->project === null;
+    }
+
+    protected function lastWords(): array
+    {
+        return [...($this->status === '' ? [] : [__('restored.states.'.$this->status)]), ...$this->filterWords()];
+    }
+
     protected function listTabs(): array
     {
         $sql = array_map(fn ($state) => 'COALESCE(SUM(CASE WHEN '.RestoredItemsDataset::quantitySql($state).' > 0 THEN 1 ELSE 0 END), 0) as '.$state.'_count', RestoredItemsDataset::STATES);
@@ -241,7 +252,8 @@ class RestoredItemsList extends Component
         $screen = $this->listScreen($rows, $bar, null, $said);
         unset($screen['card']['units']);
 
-        return [...$screen, 'count' => trans_choice('restored.count', $rows->total(), ['count' => number_format($rows->total())]), 'chips' => [...$chips, ...$screen['chips']], 'currency' => null];
+        return [...$screen, 'count' => trans_choice('restored.count', $rows->total(), ['count' => number_format($rows->total())]), 'chips' => $chips = [...$chips, ...$screen['chips']],
+            'without' => $rows->total() === 0 ? $this->withoutOne($chips, $bar['tabs']) : [], 'currency' => null];
     }
 
     public function render(): View

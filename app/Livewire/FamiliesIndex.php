@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
@@ -26,6 +27,7 @@ use Livewire\WithPagination;
  */
 class FamiliesIndex extends Component
 {
+    use EasesSearching;
     use HasPlainListBar;
     use WithPagination;
 
@@ -129,6 +131,23 @@ class FamiliesIndex extends Component
     }
 
     // ---------------------------------------------------------------- the drawer filters (HasPlainListBar)
+
+    protected function lastProperties(): array
+    {
+        return ['search', 'cities', 'quick', 'size', 'extras'];
+    }
+
+    protected function countMatching(): int
+    {
+        $families = app(FamilyService::class);
+
+        return $families->countHouseholds($families->cityIds(auth()->user(), $this->cities), $this->filters());
+    }
+
+    protected function lastWords(): array
+    {
+        return [...($this->quick === '' ? [] : [__('families.tiles.'.$this->quick)]), ...$this->plainWords()];
+    }
 
     protected function plainFilters(): array
     {

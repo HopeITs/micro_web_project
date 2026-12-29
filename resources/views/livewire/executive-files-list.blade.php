@@ -32,7 +32,7 @@
             </td>
             <td data-label="{{ $columns['city']['label'] }}">{{ $en ? $row->city_en : $row->city_ar }}</td>
             <td data-label="{{ $columns['file']['label'] }}">@if($row->file_number)<span class="ltr" dir="ltr">{{ $row->file_number }}</span>@else{!! $none !!}@endif</td>
-            <td data-label="{{ $columns['impound']['label'] }}">@if($row->impound_type !== '')<span class="hc-l-text">{{ $row->impound_type }}</span>@else{!! $none !!}@endif</td>
+            <td data-label="{{ $columns['impound']['label'] }}">@if($row->impound_type !== '')<x-list.value :filter="$picks['impound']" :value="$row->impound_type"><span class="hc-l-text">{{ $row->impound_type }}</span></x-list.value>@else{!! $none !!}@endif</td>
             @foreach(['begin' => $row->begin_on, 'current' => $row->current_on] as $key => $day)
                 <td data-label="{{ $columns[$key]['label'] }}">@if($day)<span class="ltr num mo-date">{{ $day }}</span>@else{!! $none !!}@endif</td>
             @endforeach

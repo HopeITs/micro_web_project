@@ -2,7 +2,7 @@
  * from the tokens. Only `hc-l-*` classes, so the pages that do not use the frame keep their look. Phones (640px and less) draw the same table as cards. */
 .hc-l { display: grid; gap: 12px; max-width: 1240px; min-width: 0; font-size: 1rem; }
 .hc-l > *, .hc-l-card > * { min-width: 0; }
-.hc-l :is(button, a, input, select, summary, label):focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; box-shadow: none; }
+.hc-l :is(button, a, input, select, summary, label, .hc-l-val):focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; box-shadow: none; }
 .hc-l .num { font-variant-numeric: tabular-nums; }
 
 /* ---- the title and the page's buttons */
@@ -140,6 +140,20 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
 .hc-l-menu .hc-l-apply { justify-content: center; margin-block-start: 6px; background: var(--surface-3); font-weight: 600; }
 .hc-l-range .hc-l-apply { grid-column: 1 / -1; margin: 0; }
 
+/* ---- a value of a cell that is a condition of its column: the hand shows it over the row, the words of the empty list and of the last visit */
+.hc-l-val { display: inline-block; max-width: 100%; border-block-end: 1px dotted transparent; vertical-align: middle; }
+.hc-l-without { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 14px 22px; }
+.hc-empty:has(+ .hc-l-without) { padding-block-end: 14px; }
+.hc-l-without .hc-l-btn { max-width: 100%; height: auto; }
+.hc-l-without .hc-l-btn > span { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+.hc-l-without b { flex: none; font-weight: 600; }
+.hc-l-last > span { overflow-wrap: anywhere; }
+@media (min-width: 641px) {
+    .hc-l-val { cursor: pointer; }
+    .hc-l-table > tbody > tr:hover .hc-l-val { border-color: var(--field); }
+    .hc-l-val:is(:hover, :focus-visible, [aria-expanded="true"]) { border-block-end-style: solid !important; }
+}
+
 /* ---- under the table */
 .hc-l-totals { display: grid; gap: 4px; padding-block-start: 4px; }
 .hc-l-totals p { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 32px; margin: 0; color: var(--ink-2); font-size: max(.95rem, 14.4px); }
@@ -221,7 +235,7 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
     body.has-list-pick .hc-bottombar { visibility: hidden; }
 }
 @media print {
-    .hc-l-acts, .hc-l-bar, .hc-l-tabs, .hc-l-pick, .hc-l-tick, .hc-l-explain, .hc-l-want, .hc-l .hc-pagination, .hc-l .hc-calc, .hc-l-menu { display: none !important; }
+    .hc-l-acts, .hc-l-bar, .hc-l-tabs, .hc-l-pick, .hc-l-tick, .hc-l-explain, .hc-l-want, .hc-l .hc-pagination, .hc-l .hc-calc, .hc-l-menu, .hc-l-without, .hc-l-last { display: none !important; }
     .hc-l-card { border: 0; }
     .hc-l-table > thead > tr > th { position: static !important; }
 }

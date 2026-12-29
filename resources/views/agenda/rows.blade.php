@@ -30,7 +30,7 @@
             </td>
             <td data-label="{{ __('agenda.team') }}"><span class="hc-l-text" title="{{ $team }}">{{ $team }}</span></td>
             <td data-label="{{ __('agenda.where') }}"><span class="hc-l-text">{{ $r['place'] ?: '—' }}</span></td>
-            <td class="is-state" data-label="{{ __('agenda.status_label') }}"><x-list.row-state :cell="$state"/></td>
+            <td class="is-state" data-label="{{ __('agenda.status_label') }}"><x-list.value :filter="$late ? null : $columns['status']['filter']" :value="$r['status']"><x-list.row-state :cell="$state"/></x-list.value></td>
             <td class="ag-c-next">@if($doable)<button type="button" class="hc-l-btn" wire:click="markDone({{ $r['id'] }})" wire:loading.attr="disabled" wire:target="markDone({{ $r['id'] }})" data-done="{{ $r['id'] }}" aria-label="{{ __('agenda.mark_done') }}: {{ $r['kind'] }} {{ $r['project'] }}">{{ __('agenda.mark_done') }}</button>@endif</td>
         </tr>
         <tr class="ag-more" id="{{ $open }}" x-show="open" x-cloak>

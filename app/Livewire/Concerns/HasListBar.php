@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\DB;
  */
 trait HasListBar
 {
+    use PicksCellValues;
+
     /** What the last question was not understood as (shown under the bar); cleared when the search changes. */
     public string $askNote = '';
 
@@ -272,7 +274,7 @@ trait HasListBar
                 $selected = $op === 'in' ? $values : [];
                 $entry = [...$entry, 'kind' => 'multi', 'options' => array_map('strval', $field->options()), 'selected' => $selected,
                     'value' => $filter === null ? '' : (count($selected) === 1 ? $selected[0] : '__multi'),
-                    'summary' => $filter === null ? '' : $this->summary($field, $filter)];
+                    'summary' => $filter === null ? '' : $this->summary($field, $filter), 'hide' => $this->canHideValues($filter)];
             } elseif ($field->type === 'text' || $field->type === 'number') {
                 $simple = in_array($op, ['contains', 'in'], true);
                 $entry['value'] = $filter === null ? '' : ($simple ? implode(', ', $values) : $this->summary($field, $filter));

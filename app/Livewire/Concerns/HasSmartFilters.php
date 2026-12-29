@@ -7,6 +7,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Ask\AskService;
+use App\Support\ContactAccess;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\Field;
 use App\Support\Datasets\QuerySpec;
@@ -242,17 +243,41 @@ trait HasSmartFilters
         return $counts;
     }
 
-    /** Everything <x-hc.filter-bar> draws. */
-    public function filterBar(): array
+    /**
+     * The filters in force in words, one chip each.
+     *
+     * @return list<array{key: string, label: string, summary: string}>
+     */
+    private function filterChips(array $offered, array $active): array
     {
-        $offered = $this->offeredFields();
-        $active = [...$this->sanitizeFilters($this->filters, false), ...$this->sanitizeFilters($this->textFilters, true)];
         $chips = [];
         foreach ($active as $key => $filter) {
             if (isset($offered[$key])) {
                 $chips[] = ['key' => $key, 'label' => $offered[$key]->label(), 'summary' => $this->summary($offered[$key], $filter)];
             }
         }
+
+        return $chips;
+    }
+
+    /** X17.3.6: filters kept outside the address, checked again: a field, an option or a number the account may not see (any more) goes. */
+    private function cleanKeptFilters(): void
+    {
+        $kept = [];
+        foreach ($this->filters as $key => $filter) {
+            $kept[] = ['field' => $key, ...$filter];
+        }
+        $this->filters = $this->checkedViewFilters(['filters' => $kept])[0];
+        $contacts = ContactAccess::cities() !== [];
+        $this->textFilters = array_filter($this->sanitizeFilters($this->textFilters, true), fn (string $key) => $contacts || ! $this->dataset()->field($key)->contact, ARRAY_FILTER_USE_KEY);
+    }
+
+    /** Everything <x-hc.filter-bar> draws. */
+    public function filterBar(): array
+    {
+        $offered = $this->offeredFields();
+        $active = [...$this->sanitizeFilters($this->filters, false), ...$this->sanitizeFilters($this->textFilters, true)];
+        $chips = $this->filterChips($offered, $active);
 
         // X17.2: rows picked in a list (never offered as a filter): a chip that can only be removed.
         if (isset($active[Dataset::ROW])) {

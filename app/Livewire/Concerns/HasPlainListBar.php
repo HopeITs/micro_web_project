@@ -45,6 +45,56 @@ trait HasPlainListBar
         $this->plainReset();
     }
 
+    /**
+     * X17.3.6: a value in a cell is a condition of its column (<x-list.value>): 'only' this value, 'all' takes the column's condition off. These
+     * lists have no "not", so nothing else is offered.
+     */
+    public function pickCellValue(string $key, string $value, string $how = 'only'): void
+    {
+        if ($key === 'city' && isset($this->askMenu['cities'][$value])) {
+            $this->cities = [];
+            $how === 'only' && $this->toggleCity((int) $value);
+        } elseif (array_key_exists($value, $this->plainFilters()[$key]['options'] ?? [])) {
+            $how === 'only' && $this->plainSet($key, [$value]);
+            $how === 'all' && $this->plainSet($key, []);
+        }
+        $this->plainReset();
+    }
+
+    // What EasesSearching needs from a list that uses it.
+
+    protected function cleanLast(): void
+    {
+        foreach ($this->plainFilters() as $key => $filter) {
+            $this->plainSet($key, array_values(array_filter($this->plainGet($key), fn ($v) => array_key_exists($v, $filter['options']))));
+        }
+    }
+
+    /** The city menu as last drawn; plainBar() keeps it. */
+    protected function lastCities(): array
+    {
+        return $this->askMenu['cities'];
+    }
+
+    protected function lastWords(): array
+    {
+        $open = property_exists($this, 'tab') ? ($this->askMenu['tabs'][$this->tab]['label'] ?? null) : null;
+
+        return [...($open === null ? [] : [$open]), ...$this->plainWords()];
+    }
+
+    /** @return list<string> the search, the cities and the filters as they are now, in words */
+    protected function plainWords(): array
+    {
+        $comma = app()->isLocale('en') ? ', ' : '، ';
+        $words = trim($this->{$this->askSearchProperty()});
+        $cities = array_map(fn ($name) => explode(' · ', $name)[0], array_intersect_key($this->askMenu['cities'], array_flip($this->cities)));
+
+        return [...($words === '' ? [] : [__('lists.search_chip').': '.$words]),
+            ...($cities === [] ? [] : [__('hc.city').': '.implode($comma, $cities)]),
+            ...array_map(fn (array $c) => $c['label'].': '.$c['summary'], $this->plainChips())];
+    }
+
     public function removeFilter(string $key): void
     {
         if (isset($this->plainFilters()[$key])) {

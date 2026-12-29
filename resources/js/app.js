@@ -444,13 +444,24 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('commandPalette', () => ({
         open: false,
         active: -1,
+        awake: false,
+        waiting: false, // Enter was pressed before the answer to the typed words arrived
+        from: null,
         recent: readRecent(),
         show() {
+            if (!this.open) this.from = document.activeElement;
             this.open = true;
-            this.active = -1;
+            this.mark(-1);
+            // The box reads nothing until it is opened once on this page.
+            if (!this.awake) { this.awake = true; this.$wire.wake(); }
             this.$nextTick(() => { this.$refs.input.focus(); this.$refs.input.select(); });
         },
-        hide() { this.open = false; },
+        hide() {
+            this.open = false;
+            this.waiting = false;
+            // The trap of the window starts after the field took the focus, so it cannot give it back to where it was.
+            setTimeout(() => { if (!this.open && this.from?.isConnected) this.from.focus(); }, 60);
+        },
         globalKey(event) {
             const typing = event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]');
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -465,18 +476,33 @@ document.addEventListener('alpine:init', () => {
         move(step) {
             const items = this.items();
             if (!items.length) return;
-            this.active = (this.active + step + items.length) % items.length;
-            items.forEach((item, i) => {
-                item.classList.toggle('is-active', i === this.active);
-                item.setAttribute('aria-selected', i === this.active ? 'true' : 'false');
-            });
+            this.mark(this.active < 0 && step < 0 ? items.length - 1 : (this.active + step + items.length) % items.length);
             items[this.active].scrollIntoView({ block: 'nearest' });
         },
-        choose() {
-            const items = this.items();
-            const target = items[this.active] || items[0];
-            if (target) target.click();
+        mark(index) {
+            this.active = index;
+            this.items().forEach((item, i) => {
+                item.classList.toggle('is-active', i === index);
+                item.setAttribute('aria-selected', i === index ? 'true' : 'false');
+                if (i === index) this.$refs.input.setAttribute('aria-activedescendant', item.id);
+            });
+            if (index < 0) this.$refs.input.removeAttribute('aria-activedescendant');
         },
+        // The answers on screen may still be those of the words before: then Enter waits for its own.
+        current() { return this.$refs.list.querySelector('[data-cmdk-for]')?.dataset.cmdkFor === this.$refs.input.value; },
+        arrived() {
+            this.mark(-1);
+            // After the new entries are bound, or a press on one of them would reach nothing.
+            setTimeout(() => { if (this.waiting && this.current()) { this.waiting = false; this.choose(); } }, 30);
+        },
+        // The entry chosen with the arrows, else the best answer. Without one nothing opens by itself: the first entry is marked, a second Enter opens it.
+        choose() {
+            if (!this.current()) { this.waiting = true; return; }
+            const items = this.items();
+            const target = items[this.active] || items.find((item) => item.hasAttribute('data-best'));
+            if (target) target.click(); else if (this.$refs.input.value.trim()) this.move(1);
+        },
+        fill(text) { this.$refs.input.value = text; this.$refs.input.dispatchEvent(new Event('input', { bubbles: true })); this.$refs.input.focus(); },
         remember(item) {
             const list = [item, ...readRecent().filter((r) => r.url !== item.url)].slice(0, 5);
             try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (_) {}

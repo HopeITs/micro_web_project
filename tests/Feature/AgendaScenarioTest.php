@@ -405,4 +405,44 @@ class AgendaScenarioTest extends TestCase
         $this->get($page->effects['redirect'])->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $this->get('/en/agenda')->assertOk()->assertSee('Team agenda');
     }
+
+    public function test_the_page_is_a_list_with_a_sentence_and_the_month_as_calendar_or_list(): void
+    {
+        $manager = $this->account('role.administrator');
+        $volunteer = $this->account('role.data-entry');
+        $this->actingAs($volunteer);
+        $city = (int) DB::table('cities')->where('code', 'ALP')->value('id');
+        $agenda = app(Agenda::class);
+        $month = now()->startOfMonth();
+        $save = fn (string $kind, int $day, string $place, string $status) => $agenda->save($volunteer, ['kind_id' => $this->kind($kind), 'on_date' => $month->copy()->addDays($day)->toDateString(),
+            'starts_at' => '09:00', 'ends_at' => '10:00', 'city_id' => $city, 'team' => [$volunteer->id], 'place' => $place, 'status' => $status]);
+        $save('اجتماع', 3, 'قاعة أولى', 'scheduled');
+        $save('اجتماع', 9, 'قاعة ثانية', 'canceled');
+        $id = (int) DB::table('activities')->where('place', 'قاعة أولى')->value('id');
+        $name = $month->copy()->locale('ar_SY')->translatedFormat('F Y');
+
+        // The title is a sentence with the number of activities; the old heading is gone.
+        $html = $this->get('/ar/agenda')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $page = Livewire::test(AgendaPage::class)->assertSee(__('agenda.heading.mine', ['month' => $name]))->assertSee(trans_choice('agenda.count_words', 2, ['count' => 2]));
+
+        // A condition is a chip and joins the sentence; taking the chip off brings the rows back.
+        $page->call('togglePick', 'status', 'canceled')->assertSee(__('agenda.status_label').': '.__('agenda.status.canceled'))->assertSee(trans_choice('agenda.count_words', 1, ['count' => 1]))
+            ->assertSee('removeFilter(&#039;status&#039;)', false)->call('removeFilter', 'status')->assertSee(trans_choice('agenda.count_words', 2, ['count' => 2]));
+
+        // The month as a list, ordered from the column names; an unknown order is ignored.
+        $places = fn () => array_column($page->viewData('dayRows')->items(), 'place');
+        $page->call('show', 'list');
+        $this->assertSame(['قاعة أولى', 'قاعة ثانية'], $places());
+        $page->call('sortTo', '-when');
+        $this->assertSame(['قاعة ثانية', 'قاعة أولى'], $places());
+        $page->call('sortTo', 'nonsense')->assertSet('sort', 'when')->call('setColumnFilter', 'kind', '');
+
+        // The one button of a row is for those who may change it, and only while it is open.
+        $page->assertSee('data-done="'.$id.'"', false);
+        $this->assertSame(1, substr_count($page->html(), 'data-done="'));
+        $this->actingAs($this->account('role.national_viewer'));
+        Livewire::test(AgendaPage::class)->call('selectTab', 'team')->call('show', 'list')->assertSee('قاعة أولى')
+            ->assertDontSee('data-done=', false)->assertDontSee('data-edit=', false)->assertDontSee('data-agenda-add', false);
+    }
 }

@@ -1,0 +1,22 @@
+/* X17.3.5 the one search box (resources/views/livewire/command-palette.blade.php): `hc-box` on the window whose base (`hc-cmdk`) the project picker also
+ * uses, so only the box itself takes these. It opens over the header's own search field. */
+.hc-box { inset-block-start: 9px; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); border-radius: 14px; }
+.hc-box .hc-cmdk-field { padding: 6px 8px 6px 14px; padding-inline: 14px 8px; }
+.hc-box .hc-cmdk-input:focus-visible { outline: none; box-shadow: none; } /* the caret shows it; the window holds the focus */
+.hc-box .hc-cmdk-field:focus-within { border-block-end-color: var(--ink); }
+.hc-box .hc-cmdk-label, .hc-box .hc-cmdk-text small, .hc-box .hc-cmdk-foot, .hc-box kbd { font-size: max(.9rem, 14.4px); letter-spacing: 0; }
+.hc-box .hc-cmdk-text small { color: var(--ink-2); }
+.hc-box .hc-cmdk-item { width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+.hc-box .hc-cmdk-item[data-best] { background: var(--surface-2); }
+.hc-box .hc-cmdk-item:is(:hover, .is-active) { background: var(--surface-3); }
+.hc-box .hc-cmdk-item.is-active { box-shadow: inset 0 0 0 2px var(--ink); }
+.hc-box .hc-cmdk-text strong { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.hc-box-end { flex: 0 1 auto; max-width: 11em; color: var(--ink-2); font-size: max(.92rem, 14.4px); text-align: end; }
+.hc-box .hc-cmdk-text .hc-box-unknown { display: flex; align-items: flex-start; gap: 6px; color: var(--danger); }
+.hc-box-unknown svg { flex: none; margin-block-start: 3px; }
+.hc-box-note { margin: 0; padding: 16px; color: var(--ink-2); }
+@media (max-width: 640px) {
+    .hc-box { inset-block-start: 0; width: 100vw; max-height: 100dvh; border: 0; border-radius: 0; }
+    .hc-box .hc-box-enter { display: none; }
+    .hc-box .hc-cmdk-field .hc-icon-btn { width: 44px; height: 44px; }
+}

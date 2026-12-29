@@ -11,21 +11,31 @@ use App\Services\Agenda\ActivityProof;
 use App\Services\Agenda\Agenda;
 use App\Support\AccountLabel;
 use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 /**
  * The team agenda page (X13.2): a month calendar, the sheet of the chosen day and the form to add or change an activity. Tabs: the
  * account's own activities or the whole team's; filters by kind, status, inside/outside and volunteer; one Excel file of the month.
+ * X17.3.4: drawn as a list (<x-list.plain>); the month is a calendar with the chosen day under it, or one list of all its activities.
  * Every rule (who sees, who changes, the link to the follow-up path) is in App\Services\Agenda\Agenda.
  */
 class AgendaPage extends Component
 {
     use ExportsPrivately;
     use HasPlainListBar;
+    use WithPagination;
+
+    /** Rows of one page of the month's list. */
+    private const PER_PAGE = 50;
+
+    /** The columns the list may be ordered by. */
+    private const SORTS = ['when', 'kind', 'project', 'assignee', 'where', 'status'];
 
     #[Url]
     public string $month = '';
@@ -35,6 +45,16 @@ class AgendaPage extends Component
 
     #[Url]
     public string $tab = 'mine';
+
+    /** The month as a calendar with the sheet of one day, or as one list. */
+    #[Url(except: 'cal')]
+    public string $look = 'cal';
+
+    #[Url(except: 'when')]
+    public string $sort = 'when';
+
+    #[Url(except: 'asc')]
+    public string $dir = 'asc';
 
     public string $q = '';
 
@@ -86,6 +106,9 @@ class AgendaPage extends Component
         $this->month = preg_match('/\A\d{4}-(0[1-9]|1[0-2])\z/', $this->month) === 1 ? $this->month : now()->format('Y-m');
         $this->day = $this->validDay($this->day) ? $this->day : (now()->format('Y-m') === $this->month ? now()->toDateString() : $this->month.'-01');
         in_array($this->tab, ['mine', 'team'], true) || $this->tab = 'mine';
+        in_array($this->look, ['cal', 'list'], true) || $this->look = 'cal';
+        in_array($this->sort, self::SORTS, true) || $this->sort = 'when';
+        in_array($this->dir, ['asc', 'desc'], true) || $this->dir = 'asc';
         // After the day is known: from the project page's "add activity": the form opens with that project and its next activity.
         $for = request()->integer('project');
         if ($for > 0 && app(Agenda::class)->canAdd(auth()->user())) {
@@ -103,12 +126,42 @@ class AgendaPage extends Component
         $month = Carbon::createFromFormat('Y-m-d', $this->month.'-01')->addMonths($by > 0 ? 1 : -1);
         $this->month = $month->format('Y-m');
         $this->day = $month->format('Y-m-d');
+        $this->resetPage();
     }
 
     public function today(): void
     {
         $this->month = now()->format('Y-m');
         $this->day = now()->toDateString();
+        $this->resetPage();
+    }
+
+    public function show(string $look): void
+    {
+        in_array($look, ['cal', 'list'], true) && $this->look = $look;
+        $this->resetPage();
+    }
+
+    /** The order chosen in a column name or on a phone: `kind` ascending, `-kind` descending, '' by date and time. */
+    public function sortTo(string $value): void
+    {
+        $key = ltrim($value, '-');
+        if ($value === '' || in_array($key, self::SORTS, true)) {
+            $this->sort = $value === '' ? 'when' : $key;
+            $this->dir = str_starts_with($value, '-') ? 'desc' : 'asc';
+            $this->resetPage();
+        }
+    }
+
+    /** "Remove" in the menu of a column name. */
+    public function setColumnFilter(string $key, string $value = ''): void
+    {
+        $value === '' && $this->removeFilter($key);
+    }
+
+    public function updated(string $property): void
+    {
+        in_array($property, ['q', 'cities'], true) && $this->resetPage();
     }
 
     public function pickDay(string $day): void
@@ -119,17 +172,20 @@ class AgendaPage extends Component
     public function selectTab(string $key): void
     {
         in_array($key, ['mine', 'team'], true) && $this->tab = $key;
+        $this->resetPage();
     }
 
     public function toggleCity(int $city): void
     {
         $chosen = array_map('intval', $this->cities);
         $this->cities = in_array($city, $chosen, true) ? array_values(array_diff($chosen, [$city])) : [...$chosen, $city];
+        $this->resetPage();
     }
 
     public function clearFilters(): void
     {
         $this->reset(['q', 'cities', 'kind', 'status', 'place', 'assignee']);
+        $this->resetPage();
     }
 
     // ---------------------------------------------------------------- the form
@@ -418,6 +474,23 @@ class AgendaPage extends Component
         $this->{$key} = $values;
     }
 
+    /** @param  list<array<string, mixed>>  $rows  in the order of their date and time */
+    private function ordered(array $rows): array
+    {
+        $words = fn (array $r): string => match ($this->sort) {
+            'kind' => $r['kind'],
+            'project' => (string) $r['project'],
+            'assignee' => implode(' ', array_column($r['team'], 'name')),
+            'where' => (string) $r['place'],
+            'status' => (string) array_search($r['status'], Agenda::STATUSES, true),
+            default => $r['on_date'].' '.($r['starts_at'] ?? '99:99'),
+        };
+        // An activity without the value stays last either way.
+        [$with, $without] = collect($rows)->partition(fn ($r) => $words($r) !== '');
+
+        return [...$with->sortBy($words, SORT_NATURAL | SORT_FLAG_CASE, $this->dir === 'desc')->values()->all(), ...$without->values()->all()];
+    }
+
     public function render(Agenda $agenda): View
     {
         $account = auth()->user();
@@ -456,9 +529,15 @@ class AgendaPage extends Component
             $proofWindow = app(ActivityProof::class)->window($account, $proofRow, (string) $this->proofWin['proof']) + ['activity' => $proofRow];
         }
         $counts = array_count_values(array_column($rows, 'status'));
+        if ($this->look === 'list') {
+            $page = min(max(1, $this->getPage()), max(1, (int) ceil(count($rows) / self::PER_PAGE)));
+            $shown = new LengthAwarePaginator(array_slice($this->ordered($rows), ($page - 1) * self::PER_PAGE, self::PER_PAGE), count($rows), self::PER_PAGE, $page);
+        } else {
+            $shown = $this->ordered($byDay[$this->day] ?? []);
+        }
 
         return view('livewire.agenda-page', [
-            'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $byDay[$this->day] ?? [], 'listBar' => $listBar,
+            'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $shown, 'total' => count($rows), 'listBar' => $listBar,
             'monthName' => Carbon::createFromFormat('Y-m-d', $first)->locale(app()->getLocale() === 'ar' ? 'ar_SY' : 'en')->translatedFormat('F Y'),
             'kinds' => $agenda->kinds(), 'canAdd' => $agenda->canAdd($account), 'counts' => $counts,
             'manageCities' => app(AccountAccess::class)->cities($account, 'tasks.manage')->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all(),

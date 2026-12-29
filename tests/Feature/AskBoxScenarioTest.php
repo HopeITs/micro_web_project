@@ -234,7 +234,8 @@ class AskBoxScenarioTest extends TestCase
     {
         $this->role('role.administrator');
         $term = 'المشاريع الممولة في حلب';
-        $palette = Livewire::test(CommandPalette::class)->set('term', $term)->assertSee(__('ask.palette_show'));
+        $palette = Livewire::test(CommandPalette::class)->set('term', $term)->assertSee('wire:click="openAsk"', false)->assertSee(__('hc.cmdk_question'));
+        $this->assertSame(0, AiQuery::count(), 'Typing records nothing; choosing the answer does.');
         $palette->call('openAsk');
         $url = $palette->effects['redirect'];
         $this->assertStringContainsString('projects', $url);
@@ -244,8 +245,8 @@ class AskBoxScenarioTest extends TestCase
         $this->assertSame(1, AiQuery::count());
 
         // Plain searches and nonsense are not offered a list.
-        Livewire::test(CommandPalette::class)->set('term', 'DAM-1001')->assertDontSee(__('ask.palette_show'));
-        Livewire::test(CommandPalette::class)->set('term', 'blorp zxqv wibble')->assertDontSee(__('ask.palette_show'));
+        Livewire::test(CommandPalette::class)->set('term', 'DAM-1001')->assertDontSee('wire:click="openAsk"', false);
+        Livewire::test(CommandPalette::class)->set('term', 'blorp zxqv wibble')->assertDontSee('wire:click="openAsk"', false);
     }
 
     public function test_every_suggested_example_is_understood_completely_in_both_languages(): void

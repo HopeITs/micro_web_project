@@ -29,6 +29,8 @@ class PageQueryBudgetTest extends TestCase
             'person' => ['people/1', 108],
             'families' => ['families', 30],
             'notifications' => ['notifications', 60],
+            'agenda' => ['agenda', 60],
+            'plan' => ['plan', 60],
             'reports' => ['reports/documents', 20],
         ];
     }

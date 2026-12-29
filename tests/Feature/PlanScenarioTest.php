@@ -99,4 +99,16 @@ class PlanScenarioTest extends TestCase
         $this->actingAs($this->account('role.guest'));
         $this->get('/ar/plan')->assertForbidden();
     }
+
+    public function test_the_title_says_the_month_and_the_cities(): void
+    {
+        $this->actingAs($this->account('role.administrator'));
+        $month = now()->locale('ar_SY')->translatedFormat('F Y');
+        $html = $this->get('/ar/plan')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        Livewire::test(PlanPage::class)->assertSee(__('plan.heading.plan', ['month' => $month, 'where' => __('plan.in_all')]))->assertDontSee('data-edit-targets', false)
+            ->call('toggleCity', $this->city)->assertSee(__('plan.heading.plan', ['month' => $month, 'where' => __('plan.in', ['cities' => DB::table('cities')->where('id', $this->city)->value('name_ar')])]))
+            ->assertSee('data-edit-targets', false)
+            ->call('selectTab', 'report')->assertSee(__('plan.heading.report', ['month' => $month, 'where' => __('plan.in', ['cities' => DB::table('cities')->where('id', $this->city)->value('name_ar')])]));
+    }
 }

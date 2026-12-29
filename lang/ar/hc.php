@@ -60,7 +60,10 @@ return [
     'path_now' => 'الآن', 'path_stopped' => 'متوقف', 'path_state_done' => 'مكتملة', 'path_state_now' => 'المرحلة الحالية', 'path_state_todo' => 'لم تبدأ', 'path_state_stopped' => 'توقف الطلب هنا', 'path_state_paused' => 'متوقف مؤقتاً', 'path_state_withdrawn' => 'انسحب المستفيد هنا', 'path_state_complete' => 'اكتمل المسار',
     'next_step' => 'الخطوة التالية', 'waiting_on' => 'بانتظار: :who', 'quick_filters' => 'فلاتر سريعة',
     // F3 Ctrl+K search
-    'cmdk_trigger' => 'اكتب اسماً أو رقم مشروع أو اسم صفحة', 'cmdk_title' => 'البحث السريع', 'cmdk_placeholder' => 'اسم، رقم وطني، رقم مشروع مثل DAM-1001، أو صفحة…',
+    'cmdk_trigger' => 'اكتب اسماً أو رقم مشروع أو سؤالاً أو اسم صفحة', 'cmdk_title' => 'البحث', 'cmdk_placeholder' => 'اسم، رقم مشروع، سؤال بكلماتك، أو اسم صفحة',
+    'cmdk_all' => 'اعرض كل من يطابق «:term»', 'cmdk_table' => 'إحصاء: :title', 'cmdk_by' => 'حسب :field', 'cmdk_question' => 'فهمت من كلماتك',
+    'cmdk_unknown' => 'لم أفهم: :words. النتيجة لا تأخذها بالحسبان.', 'cmdk_nothing' => 'لم أجد «:term»', 'cmdk_in_projects' => 'ابحث عنها في قائمة الطلبات', 'cmdk_in_people' => 'ابحث عنها في قائمة الأشخاص',
+    'cmdk_examples' => 'جرّب مثلاً', 'cmdk_loading' => 'لحظة…', 'cmdk_new_words' => 'جديد جديدة إضافة أضف سجل تسجيل',
     'cmdk_recent' => 'فتحتها مؤخراً', 'cmdk_commands' => 'إجراءات', 'cmdk_projects' => 'المشاريع', 'cmdk_people' => 'الأشخاص', 'cmdk_pages' => 'الصفحات',
     'picker_placeholder' => 'رقم المشروع (مثل DAM-1041) أو اسم المستفيد', 'picker_choose' => 'اختر المشروع', 'picker_hint' => 'اكتب رقم المشروع أو جزءاً من اسم المستفيد أو اسم المشروع.', 'picker_none' => 'لا يوجد مشروع مطابق في المدن التي تملك فيها صلاحية الإضافة.',
     'cmdk_none_title' => 'لا توجد نتائج', 'cmdk_none' => 'جرّب جزءاً من الاسم، أو الرقم الوطني، أو رقم المشروع.', 'cmdk_move' => 'للتنقل', 'cmdk_open' => 'للفتح', 'cmdk_close' => 'للإغلاق',

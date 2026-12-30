@@ -9,6 +9,7 @@ use App\Support\ArabicSearch;
 use App\Support\CityContext;
 use App\Support\ContactAccess;
 use App\Support\Datasets\SearchTerms;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -348,6 +349,9 @@ final class FamilyService
         $cityNames = DB::table('cities')->get(['id', 'name_ar', 'name_en'])->keyBy('id');
         $en = app()->isLocale('en');
         foreach ($query->lazy(500) as $h) {
+            if (! PickedRows::has($filters, $h->family_id.'-'.$h->head_id)) {
+                continue;
+            }
             $city = $cityNames[$h->city_id] ?? null;
             yield [
                 $h->head_id > 0 && $h->first_name !== null ? PeopleService::fullName($h) : '', $city === null ? '' : ($en ? $city->name_en : $city->name_ar),

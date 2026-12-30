@@ -20,7 +20,6 @@
     ]));
     $orders = array_filter($table['columns'], fn ($c) => $c['sortable']);
     $orderKind = fn ($field) => $field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type);
-    $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
 @endphp
 <x-list.frame :total="$total" :data-file-order="$fileOrder">
     <x-slot:head>
@@ -41,9 +40,6 @@
                         @if($reportMenu['target'] !== null)
                             <button type="button" class="hc-l-btn" wire:click="addToReport({{ $reportMenu['target']['id'] }})" data-add-target>{{ __('data.add_to_target', ['name' => $reportMenu['target']['name']]) }}</button>
                         @endif
-                    @endif
-                    @if($canExcel)
-                        <button type="button" class="hc-l-btn" wire:click="exportTable('xlsx')" wire:loading.attr="disabled" wire:target="exportTable" title="{{ __('data.download_seen') }}" data-export="list"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
                     @endif
                     <button type="button" class="hc-l-btn" x-on:click="saveOpen = true" aria-haspopup="dialog" data-open="save"><x-hc.icon name="pin" :size="18"/>{{ __('lists.save') }}</button>
                 </div>
@@ -73,7 +69,7 @@
 
         @include('smart-search.funded-line', ['funded' => $list['funded']])
 
-        <x-list.conditions :chips="$chips">
+        <x-list.conditions :chips="$chips" :excel="$canExcel" :excel-title="__('data.download_seen')">
             <x-slot:lead>@include('smart-search.switch', ['current' => 'records'])</x-slot:lead>
             <x-slot:sort>
                 <label class="hc-l-btn hc-l-order hc-l-phone"><span aria-hidden="true">⇅</span><span class="sr-only">{{ __('lists.sort') }}</span>
@@ -86,17 +82,11 @@
                     </select>
                 </label>
             </x-slot:sort>
-            <x-slot:search>
-                {{-- Typing searches the list; Enter reads the words as conditions. A column pasted from Excel becomes commas (any of them). --}}
-                <form class="hc-l-search" role="search" x-on:submit.prevent="$wire.askSearch()">
-                    <x-hc.icon name="search" :size="18"/>
-                    <label class="sr-only" for="q">{{ __('lists.search_here') }}</label>
-                    <input id="q" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('lists.search_here') }}" title="{{ $canAsk ? __('lists.search_hint') : __('hc.search_multi_hint') }}" maxlength="1000" autocomplete="off" x-on:paste="{{ $paste }}" data-ask="search">
-                </form>
-            </x-slot:search>
+            <x-slot:search><x-list.search id="q" :can="$canAsk" :note="__('hc.search_multi_hint')"/></x-slot:search>
             <x-slot:tail><x-hc.column-picker :picker="$columnPicker" :export="false"/></x-slot:tail>
         </x-list.conditions>
 
+        <x-list.ask-hint :dataset="$canAsk ? $source : null" :words="$this->search"/>
         @if($list['read'] !== '')<p class="hc-l-note" role="status" data-ask-read>{{ __('lists.read_as') }} {{ $list['read'] }}</p>@endif
         @if($askNote !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $askNote }}</p>@endif
         <x-list.last/>
@@ -113,7 +103,7 @@
                 <button type="button" class="hc-l-tab" wire:key="stage-all" wire:click="removeFilter('state')" aria-pressed="{{ isset($this->filters['state']) ? 'false' : 'true' }}">{{ __('data.stage_all') }} <b>{{ number_format($stageTotal) }}</b></button>
                 @foreach($stageTiles as $tile)
                     @continue($tile['count'] === 0 && ! $tile['active'])
-                    <button type="button" class="hc-l-tab" wire:key="stage-{{ $tile['key'] }}" wire:click="toggleStage('{{ $tile['key'] }}')" aria-pressed="{{ $tile['active'] ? 'true' : 'false' }}" data-stage="{{ $tile['key'] }}">{{ __('hc.path_group_'.$tile['key']) }} <b>{{ number_format($tile['count']) }}</b></button>
+                    <button type="button" class="hc-l-tab" wire:key="stage-{{ $tile['key'] }}" wire:click="toggleStage('{{ $tile['key'] }}')" aria-pressed="{{ $tile['active'] ? 'true' : 'false' }}" data-stage="{{ $tile['key'] }}"><i class="hc-l-tab-dot hc-tone-{{ \App\Support\ProjectStatus::groupTone($tile['key']) }}" aria-hidden="true"></i>{{ __('hc.path_group_'.$tile['key']) }} <b>{{ number_format($tile['count']) }}</b></button>
                 @endforeach
             @else
                 <button type="button" class="hc-l-tab" wire:key="has-all" wire:click="selectProjectTab('all')" aria-pressed="{{ isset($this->filters['has_projects']) ? 'false' : 'true' }}">{{ __('data.stage_all') }} <b>{{ number_format(array_sum(array_column($projectTabs, 'count'))) }}</b></button>

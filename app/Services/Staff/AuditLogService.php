@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\ProjectNumberAllocator;
 use App\Support\ContactAccess;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSort;
 use Carbon\CarbonImmutable;
 use Generator;
@@ -103,7 +104,7 @@ final class AuditLogService
     public function webExport(WebAccount $account, array $filters): Generator
     {
         [$ids] = $this->scope($account, $filters, 'reports.exported');
-        $query = $this->webQuery($ids, $filters);
+        $query = PickedRows::narrow($this->webQuery($ids, $filters), 'e.id', $filters);
         // A sorted screen gives a file in the same order; otherwise newest first, read by id.
         $sorted = $this->webSort($query, $filters);
 
@@ -372,7 +373,7 @@ final class AuditLogService
     public function desktopExport(WebAccount $account, array $filters): Generator
     {
         [$ids] = $this->scope($account, $filters, 'reports.exported');
-        $query = $this->desktopQuery($ids, $filters);
+        $query = PickedRows::narrow($this->desktopQuery($ids, $filters), 'd.id', $filters);
 
         return (function () use ($query) {
             foreach ($query->lazyByIdDesc(2000, 'd.id', 'id') as $row) {
@@ -426,7 +427,7 @@ final class AuditLogService
     private function desktopLine(object $row): array
     {
         return [
-            'legacy_id' => $row->legacy_id !== null ? (int) $row->legacy_id : null,
+            'id' => (int) $row->id, 'legacy_id' => $row->legacy_id !== null ? (int) $row->legacy_id : null,
             'time' => $row->logged_at !== null ? substr((string) $row->logged_at, 0, 19) : null,
             'user' => $row->user_name, 'city' => app()->isLocale('ar') ? $row->city_ar : $row->city_en,
             'table' => $row->on_table, 'text' => $row->log_type,

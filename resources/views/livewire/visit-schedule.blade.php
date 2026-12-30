@@ -19,7 +19,8 @@
     $analyzeUrl = \App\Support\SmartSearch::analyzeUrl(auth()->user(), 'search_visit_dates');
     $row = $editing === null ? null : $rows->getCollection()->firstWhere('id', $editing);
 @endphp
-<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('visits.schedule.all_title')" :noun="__('visits.schedule.noun')" :count="trans_choice('visits.schedule.count', $rows->total(), ['count' => number_format($rows->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :data-file-order="$fileOrder" :bar="$listBar" :all="__('visits.schedule.all_title')" :noun="__('visits.schedule.noun')" :count="trans_choice('visits.schedule.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sortKey" :dir="$sortDir" toggle="toggleFilterValue" search-model="q" :hint="__('visits.schedule.q_hint')" table="mon-table" class="mon-schedule"
     :empty-title="__('visits.schedule.none')" :empty-text="__('visits.schedule.none_hint')" empty-icon="calendar">
     <x-slot:own>@include('smart-search.analyze-button', ['ds' => 'search_visit_dates'])</x-slot:own>
@@ -44,7 +45,8 @@
             $note = implode(' · ', array_filter([$r->note, $r->change_reason]));
             $act = $visit && ! $r->seen && $r->status !== 'done' ? 'reschedule' : 'note';
         @endphp
-        <tr wire:key="notice-{{ $r->id }}" @class(['is-late' => $late]) x-data="{ all: false }" :class="{ 'is-all': all }">
+        <tr wire:key="notice-{{ $r->id }}" @class(['is-late' => $late]) x-data="{ all: false }" data-row="{{ $r->id }}" :class="{ 'is-all': all, 'is-picked': isOn('{{ $r->id }}') }">
+            @if($picks)<x-list.tick :id="$r->id" :name="$title"/>@endif
             <td class="is-title">
                 @if($r->project_id)<a class="row-link" href="{{ route('visits.hub', ['locale' => $locale, 'project' => $r->project_id]) }}" title="{{ __('visits.schedule.open_project') }}: {{ $title }}"><span>{{ $title }}</span></a>@else<span class="hc-l-text">{{ $title }}</span>@endif
                 <x-list.phone-all :words="[$r->display_number, $r->body, $r->notice_date]" :name="$title"/>

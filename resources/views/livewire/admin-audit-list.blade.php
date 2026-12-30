@@ -6,7 +6,8 @@
         'account' => ['label' => __('audit.col.account'), 'kind' => 'text'], 'record' => ['label' => __('audit.col.record')], 'city' => ['label' => __('audit.col.city'), 'kind' => 'text'],
         'kind' => ['label' => __('audit.col.kind'), 'filter' => $this->columnPick('kind')]];
 @endphp
-<x-list.plain :bar="$listBar" :all="__('audit.title')" :noun="__('audit.title')" :count="trans_choice('audit.count', $rows->total(), ['count' => number_format($rows->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :bar="$listBar" :all="__('audit.title')" :noun="__('audit.title')" :count="trans_choice('audit.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sort" :dir="$dir" :hint="__('audit.actor')" table="mon-table adm-log" class="adm-list"
     :empty-title="__('audit.none')" :empty-text="__('hc.no_results_hint')" empty-icon="clipboard">
     <x-slot:filters>
@@ -20,7 +21,8 @@
                 'tone' => $row['kind'] === 'denied' || $row['outcome'] === 'failed' ? 'danger' : null,
                 'icon' => ['change' => 'edit', 'view' => 'eye', 'security' => 'shield', 'denied' => 'x'][$row['kind']]];
         @endphp
-        <tr wire:key="event-{{ $row['id'] }}" x-data="{ all: false }" :class="{ 'is-all': all }">
+        <tr wire:key="event-{{ $row['id'] }}" x-data="{ all: false }" data-row="{{ $row['id'] }}" :class="{ 'is-all': all, 'is-picked': isOn('{{ $row['id'] }}') }">
+            @if($picks)<x-list.tick :id="$row['id']" :name="$row['label']"/>@endif
             <td class="is-title adm-what"><span class="adm-act" title="{{ $row['event'] }}">{{ $row['label'] }}</span>
                 @if($row['decision'] && $row['kind'] === 'security')<bdi class="adm-code" dir="ltr">{{ $row['decision'] }}</bdi>@endif
                 <x-list.phone-all :words="[$row['actor'] ?? '', $row['time']]" :name="$row['label']"/>

@@ -20,7 +20,6 @@
     };
     $drawnAs = $showChart && $chartType !== 'hbar' ? $chartType : 'bar';
     $id = $this->getId();
-    $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
 @endphp
 <x-list.frame :total="$total" :picks="false" class="hc-pivot" data-pivot="{{ $id }}"
      x-effect="const u = new URL($wire.address || location.href, location.href); history.replaceState(history.state, '', u.pathname + u.search)">
@@ -34,9 +33,6 @@
                         @if($reportMenu['target'] !== null)
                             <button type="button" class="hc-l-btn" wire:click="addToReport({{ $reportMenu['target']['id'] }})" data-add-target>{{ __('data.add_to_target', ['name' => $reportMenu['target']['name']]) }}</button>
                         @endif
-                    @endif
-                    @if($canExport)
-                        <button type="button" class="hc-l-btn" wire:click="exportPivot('xlsx')" wire:loading.attr="disabled" wire:target="exportPivot" title="{{ __('hc.export_xlsx') }}" data-export="pivot"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
                     @endif
                     <button type="button" class="hc-l-btn" x-on:click="saveOpen = true" aria-haspopup="dialog" data-open="save"><x-hc.icon name="pin" :size="18"/>{{ __('lists.save') }}</button>
                 </div>
@@ -69,16 +65,13 @@
 
         <x-list.conditions :chips="$chips">
             <x-slot:lead>@include('smart-search.switch', ['current' => 'summary'])</x-slot:lead>
-            <x-slot:search>
-                {{-- Typing searches the rows counted; Enter reads the words as conditions, as on the list. --}}
-                <form class="hc-l-search" role="search" x-on:submit.prevent="$wire.askSearch()">
-                    <x-hc.icon name="search" :size="18"/>
-                    <label class="sr-only" for="q">{{ __('lists.search_here') }}</label>
-                    <input id="q" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('lists.search_here') }}" title="{{ __('lists.search_hint') }}" maxlength="1000" autocomplete="off" x-on:paste="{{ $paste }}" data-ask="search">
-                </form>
-            </x-slot:search>
+            <x-slot:search><x-list.search id="q" :note="__('hc.search_multi_hint')"/></x-slot:search>
+            @if($canExport)
+                <x-slot:tail><button type="button" class="hc-l-btn hc-l-desk" wire:click="exportPivot('xlsx')" wire:loading.attr="disabled" wire:target="exportPivot" title="{{ __('hc.export_xlsx') }}" data-export="pivot"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button></x-slot:tail>
+            @endif
         </x-list.conditions>
 
+        <x-list.ask-hint :dataset="$this->source" :words="$this->search"/>
         @if($askNote !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $askNote }}</p>@endif
         @if($error)<x-hc.alert type="warning">{{ $error }}</x-hc.alert>@endif
         <p class="hc-l-note" role="status" aria-live="polite" x-data="{ said: '', t: null }" x-on:basket-added.window="said = $event.detail.text; clearTimeout(t); t = setTimeout(() => said = '', 6000)" x-show="said !== ''" x-cloak>

@@ -29,8 +29,7 @@
 
     <x-list.plain :bar="$listBar" search-model="q" :all="__('queues.'.$queue.'.all_title')" :noun="__('queues.'.$queue.'.noun')" :count="trans_choice('queues.count', count($rows), ['count' => number_format(count($rows))])" :total="count($rows)"
         :columns="$columns" :sort="ltrim($sort, '-')" :dir="str_starts_with($sort, '-') ? 'desc' : 'asc'" table="mo-table" empty-icon="clipboard" :empty-title="__('queues.none')" :empty-text="__('queues.'.$queue.'.none_hint')"
-        :row-actions="$pickActions" :pick-total="count($shown)">
-        @if($pickActions !== [])<x-slot:lead><x-list.tick/></x-slot:lead> @endif
+        :picks="$listBar['can_export']" :row-actions="$pickActions" :pick-total="count($shown)">
         @if($legal)
             <x-slot:above>
                 <x-list.calendar :look="$calendar === null ? 'list' : 'cal'" :month="$calendar['month'] ?? ''" :weeks="$calendar['weeks'] ?? []" :days="$calendar['days'] ?? []" :day="$calendar['day'] ?? ''">
@@ -50,15 +49,15 @@
         <x-slot:last><th scope="col"><span class="sr-only">{{ __('queues.actions') }}</span></th></x-slot:last>
 
         <tbody>
-        @if($shown === [])<tr class="hc-l-empty"><td colspan="{{ count($columns) + 1 + ($pickActions === [] ? 0 : 1) }}"><p class="hc-l-none ag-none">{{ __('queues.calendar.none_day') }}</p></td></tr>@endif
+        @if($shown === [])<tr class="hc-l-empty"><td colspan="{{ count($columns) + 1 + ($ticks ? 1 : 0) }}"><p class="hc-l-none ag-none">{{ __('queues.calendar.none_day') }}</p></td></tr>@endif
         @foreach($shown as $r)
             @php
                 $kind = $legal ? __('queues.legal.kinds.'.$r['kind']) : '';
                 $about = $legal ? implode(' · ', array_filter([$r['auto'] ? __('queues.from_agenda') : null, $r['note']])) : '';
                 $when = ! $legal ? '' : ($r['done_on'] ? $r['done_on'].' · '.$r['done_by'] : ($r['printed_at'] ? __('queues.legal.printed_by', ['at' => $r['printed_at'], 'by' => $r['printed_by']]) : ''));
             @endphp
-            <tr wire:key="q-{{ $r['id'] }}" data-queue-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}" @if($pickActions !== []) data-row="{{ $r['id'] }}" :class="isOn('{{ $r['id'] }}') && 'is-picked'" @endif>
-                @if($pickActions !== [])<x-list.tick :id="$r['id']" :name="$r['project']"/>@endif
+            <tr wire:key="q-{{ $r['id'] }}" data-queue-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}" @if($ticks) data-row="{{ $r['id'] }}" :class="isOn('{{ $r['id'] }}') && 'is-picked'" @endif>
+                @if($ticks)<x-list.tick :id="$r['id']" :name="$r['project']"/>@endif
                 <td data-label="{{ $columns['project']['label'] }}"><a class="row-link hc-pnum" href="{{ route('projects.show', ['locale' => $locale, 'project' => $r['project_id']]) }}">{{ $r['project'] }}</a></td>
                 <td class="is-title" data-label="{{ $columns['beneficiary']['label'] }}">
                     <button type="button" class="row-link" wire:click="openPrint({{ $r['id'] }})" title="{{ __('queues.open') }}" aria-haspopup="dialog" data-queue-open><span>{{ $r['beneficiary'] ?? $r['project'] }}</span></button>

@@ -11,6 +11,7 @@ use App\Services\Agenda\ActivityProof;
 use App\Services\Applications\ApplicationService;
 use App\Services\ProjectNumberAllocator;
 use App\Support\AccountLabel;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -124,6 +125,7 @@ final class LogisticsQueue
             ->leftJoin('web_accounts as lb', 'lb.id', '=', 'i.logistics_done_by_account_id')->leftJoin('web_accounts as tb', 'tb.id', '=', 'i.team_done_by_account_id')
             ->whereNull('i.deleted_at')->whereIn('i.city_id', $cities)
             ->when(isset($filters['ids']), fn ($w) => $w->whereIn('i.id', array_map('intval', $filters['ids'])))
+            ->tap(fn ($w) => PickedRows::narrow($w, 'i.id', $filters))
             ->when(isset($filters['project']), fn ($w) => $w->where('i.project_id', (int) $filters['project']))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';

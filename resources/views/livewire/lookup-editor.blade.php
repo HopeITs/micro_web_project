@@ -116,7 +116,7 @@
                             <td>{{ $word($row, $field, $spec) }}</td>
                         @endforeach
                         <td class="num">{{ $used ? __('lookups.used_count', ['count' => number_format($used)]) : __('lookups.unused') }}</td>
-                        <td><span class="hc-l-state"><x-hc.icon :name="$row->is_active ? 'eye' : 'eye-off'" :size="18"/><span>{{ $row->is_active ? __('lookups.active') : __('lookups.hidden') }}</span></span></td>
+                        <td><span class="hc-l-state is-chip hc-tone-{{ $row->is_active ? 'ok' : 'draft' }}"><x-hc.icon :name="$row->is_active ? 'eye' : 'eye-off'" :size="18"/><span>{{ $row->is_active ? __('lookups.active') : __('lookups.hidden') }}</span></span></td>
                         @if($editable)
                         <td class="st-end"><button type="button" class="hc-l-btn" wire:click="startEdit({{ $row->id }})">{{ __('lookups.edit') }}</button></td>
                         @endif

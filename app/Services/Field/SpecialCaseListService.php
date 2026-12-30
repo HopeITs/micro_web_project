@@ -13,6 +13,7 @@ use App\Support\ArabicSearch;
 use App\Support\Datasets\InvalidQuerySpec;
 use App\Support\Datasets\QuerySpec;
 use App\Support\Datasets\SpecialCasesSearchDataset;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSort;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
@@ -242,7 +243,7 @@ final class SpecialCaseListService
         $permitted = $this->permitted($account, true);
         $cities = $this->ids($permitted, $filters);
         $this->audit->record($account->id, 'reports.exported', 'succeeded');
-        $query = $this->ordered($this->query($cities, $filters), $filters);
+        $query = PickedRows::narrow($this->ordered($this->query($cities, $filters), $filters), 's.id', $filters);
 
         return [self::headings(), (function () use ($query) {
             foreach ($query->lazy(500)->chunk(500) as $chunk) {

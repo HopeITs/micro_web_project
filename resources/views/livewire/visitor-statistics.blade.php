@@ -7,7 +7,8 @@
     }
     $columns['total'] = ['label' => __('visits.statistics.total'), 'kind' => 'number'];
 @endphp
-<x-list.plain :bar="$listBar" :all="__('visits.statistics.all_title')" :noun="__('visits.statistics.noun')" :count="trans_choice('visits.statistics.count', $rows->count(), ['count' => number_format($rows->count())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :bar="$listBar" :all="__('visits.statistics.all_title')" :noun="__('visits.statistics.noun')" :count="trans_choice('visits.statistics.count', $rows->count(), ['count' => number_format($rows->count())])"
     :total="$rows->count()" :columns="$columns" :sort="$sortKey" :dir="$sortDir" search-model="" table="mon-table mon-stats" class="mon-visitors"
     :empty-title="__('visits.statistics.none')" :empty-text="__('visits.schedule.none_hint')" empty-icon="users">
     <x-slot:notes>@error('from')<p class="hc-error" role="alert">{{ $message }}</p>@enderror</x-slot:notes>
@@ -15,7 +16,8 @@
 
     <tbody>
     @foreach($rows as $r)
-        <tr wire:key="v-{{ $r->name }}" x-data="{ all: false }" :class="{ 'is-all': all }">
+        <tr wire:key="v-{{ $r->name }}" x-data="{ all: false }" data-row="{{ $r->id }}" :class="{ 'is-all': all, 'is-picked': isOn('{{ $r->id }}') }">
+            @if($picks)<x-list.tick :id="$r->id" :name="$r->name"/>@endif
             <td class="is-title"><span class="hc-l-text mon-name">{{ $r->name }}</span>
                 {{-- On a phone: the stages he visited in, then every stage once the card is pressed. --}}
                 <x-list.phone-all :words="array_map(fn ($s) => $s.' '.$r->stages[$s], array_keys(array_filter($r->stages)))" :name="$r->name"/></td>
@@ -25,6 +27,7 @@
     @endforeach
     </tbody>
     <tfoot><tr>
+        @if($picks)<td class="hc-l-tick"></td>@endif
         <th scope="row">{{ __('visits.statistics.totals') }}</th>@foreach($stages as $s)<td class="num" data-label="{{ $s }}">{{ number_format($totals[$s]) }}</td>@endforeach<td class="num is-state"><strong>{{ number_format($totals['total']) }}</strong></td>
     </tr></tfoot>
 

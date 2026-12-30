@@ -10,7 +10,8 @@
     $total = count($rows);
     $acts = array_filter($steps) !== [];
 @endphp
-<x-list.plain :bar="$listBar" :all="__('complaints.all_title')" :noun="__('complaints.noun')" :count="trans_choice('complaints.count', $total, ['count' => number_format($total)])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :bar="$listBar" :all="__('complaints.all_title')" :noun="__('complaints.noun')" :count="trans_choice('complaints.count', $total, ['count' => number_format($total)])"
     :total="$total" :columns="$columns" :sort="$sortKey" :dir="$sortDir" search-model="q" :hint="__('complaints.search')" table="mon-table" class="mon-complaints" data-complaints
     :empty-title="__('complaints.none')" :empty-text="__('complaints.none_hint')" empty-icon="clipboard">
     <x-slot:actions>
@@ -26,7 +27,8 @@
 
     <tbody>
     @foreach($rows as $i => $r)
-        <tr wire:key="c-{{ $r['id'] }}" data-complaint-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}">
+        <tr wire:key="c-{{ $r['id'] }}" data-complaint-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}" data-row="{{ $r['id'] }}" :class="{ 'is-picked': isOn('{{ $r['id'] }}') }">
+            @if($picks)<x-list.tick :id="$r['id']" :name="\Illuminate\Support\Str::limit($r['body'], 60)"/>@endif
             <td class="is-title mon-body-cell">
                 <button type="button" class="row-link mon-open" wire:click="view({{ $r['id'] }})" title="{{ __('complaints.open') }}" data-complaint-open><span>{{ \Illuminate\Support\Str::limit($r['body'], 120) }}</span></button>
                 <x-list.phone-card :words="[$r['project'] ?? '', $r['city'], $r['date']]"/>

@@ -652,7 +652,7 @@ class AgendaPage extends Component
         return view('livewire.agenda-page', [
             'fileOrder' => app(FileOrder::class)->ofIds(array_column($this->ordered($this->look === 'list' ? $rows : $byDay[$this->day] ?? []), 'project_id')),
             'always' => $this->file !== null && $this->look === 'list',
-            'pickActions' => $this->rowActions(), 'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $shown, 'total' => count($rows), 'listBar' => $listBar,
+            'pickActions' => $acts = $this->rowActions(), 'ticks' => $acts !== [] || $listBar['can_export'], 'weeks' => Agenda::weeks($this->month), 'byDay' => $byDay, 'dayRows' => $shown, 'total' => count($rows), 'listBar' => $listBar,
             'monthName' => Carbon::createFromFormat('Y-m-d', $first)->locale(app()->getLocale() === 'ar' ? 'ar_SY' : 'en')->translatedFormat('F Y'),
             'kinds' => $agenda->kinds(), 'canAdd' => $agenda->canAdd($account), 'counts' => $counts,
             'manageCities' => app(AccountAccess::class)->cities($account, 'tasks.manage')->mapWithKeys(fn ($c) => [(int) $c->id => $en ? $c->name_en : $c->name_ar])->all(),

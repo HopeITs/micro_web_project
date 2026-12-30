@@ -14,12 +14,14 @@
     Slots: actions, own (more buttons of a wide screen), menu (the same on a phone, role="menuitem"), lead (a <th> before the columns), last (a <th> after them, for the next action),
     views (a switch before the chips, as `hc-ss-modes`), above (inside the card, before the table: a calendar), tools (beside the search: columns), notes (lines under the conditions), empty, filters (the panel's sections; left out: <x-hc.plain-filters>), totals, foot, windows.
     tab-in-title: false when the page's own title already says which tab is open.
-    row-actions: rowActions() of App\Livewire\Concerns\ActsOnRows: the rows get tick boxes (<x-list.tick> first in `lead` and in every row) and the bar
-    of the picked rows; pick-total: how many rows "select all" means, when it is not the whole list; what the action did is said above the list.
+    picks: the rows get tick boxes, for who may do something with the picked rows: their own Excel file (App\Livewire\Concerns\PicksForExcel) and pick-actions
+    (see <x-list.selection-bar>). Every row then starts with <x-list.tick :id :name/> and carries data-row and is-picked; the heading is drawn here.
+    row-actions: rowActions() of App\Livewire\Concerns\ActsOnRows: actions on several rows with undo; pick-total: how many rows "select all" means, when it is
+    not the whole list; what the action did is said above the list.
     Leave the default slot out of a list that is not a table and give `body` instead (cards, a board): the card then holds only that.
 --}}
 @props(['bar', 'all', 'noun', 'count', 'rows' => null, 'total' => null, 'columns' => [], 'sort' => '', 'dir' => 'asc', 'toggle' => 'togglePick', 'searchModel' => 'search',
-    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search', 'conditions' => true, 'tabInTitle' => true, 'rowActions' => [], 'pickTotal' => null])
+    'hint' => null, 'perPage' => [], 'table' => '', 'tabsLabel' => null, 'emptyTitle' => null, 'emptyText' => null, 'emptyIcon' => 'search', 'conditions' => true, 'tabInTitle' => true, 'picks' => false, 'pickActions' => [], 'rowActions' => [], 'pickTotal' => null])
 @php
     $total ??= $rows?->total() ?? 0;
     $comma = app()->isLocale('en') ? ', ' : '، ';
@@ -35,29 +37,28 @@
         ...array_map(fn ($c) => [...$c, 'remove' => "removeFilter('{$c['key']}')", 'edit' => $c['edit'] ?? ''], $bar['chips']),
     ];
     $orders = array_filter($columns, fn ($c) => ($c['kind'] ?? null) !== null && ($c['sortable'] ?? true));
-    $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
     $id = $bar['id'];
     $sections = isset($filters) || ! method_exists($this, 'plainFilterSections') ? [] : $this->plainFilterSections();
     $adds = isset($filters) || $sections !== [] || count($bar['cities']) > 1;
-    $ask = method_exists($this, 'askSearch') ? '$wire.askSearch()' : '';
+    // The rows can be ticked: for their own Excel file (picks), for an action on several rows (rowActions), or both.
+    $many = method_exists($this, 'actOnPicked');
+    $ticks = $picks || $rowActions !== [];
+    $pickActions = [...($picks && $bar['can_export'] ? [['key' => 'excel', 'icon' => 'download', 'label' => __('lists.excel_picked'), 'short' => __('lists.excel'), 'click' => "exportTable('xlsx')"]] : []), ...$pickActions];
 @endphp
-<x-list.frame :total="$rowActions !== [] && $pickTotal !== null ? $pickTotal : $total" :picks="$rowActions !== []" :pick-rows="$rowActions !== []" :pick-max="$rowActions !== [] ? 100 : \App\Support\Datasets\QuerySpec::MAX_VALUES" :tabs-label="$tabsLabel" {{ $attributes->merge(['data-list-plain' => true]) }}>
+<x-list.frame :total="$ticks && $pickTotal !== null ? $pickTotal : $total" :picks="$ticks" :pick-rows="$ticks && $many" :pick-sums="$rowActions !== []" :pick-max="$many ? 100 : \App\Support\Datasets\QuerySpec::MAX_VALUES" :tabs-label="$tabsLabel" {{ $attributes->merge(['data-list-plain' => true]) }}>
     <x-slot:head>
         @if($this->acted ?? null)<x-list.acted :acted="$this->acted"/>@endif
         <x-list.title :title="$title" :count="$count">
             <div class="hc-l-acts" role="group" aria-label="{{ __('lists.actions') }}">
                 {{ $actions ?? '' }}
                 <div class="hc-l-own hc-l-desk" x-show="n() === 0">
-                    @if($bar['can_export'])
-                        <button type="button" class="hc-l-btn" wire:click="exportTable('xlsx')" wire:loading.attr="disabled" wire:target="exportTable" data-export="xlsx"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
-                    @endif
                     {{ $own ?? '' }}
                 </div>
-                @if($bar['can_export'] || $rowActions !== [] || (isset($menu) && $menu->hasActualContent()))
+                @if($bar['can_export'] || $ticks || (isset($menu) && $menu->hasActualContent()))
                     <div class="hc-l-more hc-l-phone" x-on:click.outside="moreOpen = false" x-on:keydown.escape.stop="moreOpen = false; $refs.more.focus()">
                         <button type="button" class="hc-l-btn is-icon" x-ref="more" x-on:click="moreOpen = ! moreOpen" aria-haspopup="menu" :aria-expanded="moreOpen ? 'true' : 'false'" aria-label="{{ __('lists.more_actions') }}" title="{{ __('lists.more_actions') }}" data-open="more"><span aria-hidden="true">⋮</span></button>
                         <div class="hc-l-menu is-more" x-show="moreOpen" x-cloak role="menu" x-on:click="moreOpen = false">
-                            @if($rowActions !== [])<button type="button" role="menuitem" x-on:click="selecting = true" data-select-rows><x-hc.icon name="check" :size="18"/>{{ __('lists.select') }}</button>@endif
+                            @if($ticks)<button type="button" role="menuitem" x-on:click="selecting = true" data-select-rows><x-hc.icon name="check" :size="18"/>{{ __('lists.select') }}</button>@endif
                             @if($bar['can_export'])<button type="button" role="menuitem" wire:click="exportTable('xlsx')"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>@endif
                             {{ $menu ?? '' }}
                         </div>
@@ -68,7 +69,7 @@
 
         {{-- Nothing to choose (no filters, one city, no search): no "+ condition" and no panel button. --}}
         @if($conditions)
-        <x-list.conditions :chips="$chips" :add="$adds">
+        <x-list.conditions :chips="$chips" :add="$adds" :excel="$bar['can_export']">
             @isset($views)<x-slot:lead>{{ $views }}</x-slot:lead> @endisset
             @if($orders !== [])
                 <x-slot:sort>
@@ -84,19 +85,13 @@
                 </x-slot:sort>
             @endif
             @if($searchModel)
-                <x-slot:search>
-                    {{-- Typing searches the list; Enter reads the words as conditions. A column pasted from Excel becomes commas (any of them). --}}
-                    <form class="hc-l-search" role="search" x-on:submit.prevent="{{ $ask }}">
-                        <x-hc.icon name="search" :size="18"/>
-                        <label class="sr-only" for="{{ $id }}-q">{{ __('lists.search_here') }}</label>
-                        <input id="{{ $id }}-q" type="search" wire:model.live.debounce.300ms="{{ $searchModel }}" placeholder="{{ __('lists.search_here') }}" title="{{ $hint ?? $bar['placeholder'] ?? '' }}" maxlength="200" autocomplete="off" x-on:paste="{{ $paste }}" data-ask="search">
-                    </form>
-                </x-slot:search>
+                <x-slot:search><x-list.search :id="$id.'-q'" :model="$searchModel" :can="$bar['can_ask'] ?? false" :max="200" :note="$hint ?? $bar['placeholder'] ?? ''"/></x-slot:search>
             @endif
             @isset($tools)<x-slot:tail>{{ $tools }}</x-slot:tail> @endisset
         </x-list.conditions>
         @endif
 
+        <x-list.ask-hint :text="$bar['ask_hint'] ?? ''"/>
         @if(($this->askNote ?? '') !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $this->askNote }}</p>@endif
         <x-list.last/>
         {{ $notes ?? '' }}
@@ -105,13 +100,13 @@
     @if($bar['tabs'] !== [])
         <x-slot:tabs>
             @foreach($bar['tabs'] as $t)
-                <button type="button" class="hc-l-tab" wire:key="tab-{{ $t['key'] }}" wire:click="selectTab('{{ $t['key'] }}')" aria-pressed="{{ $t['active'] ? 'true' : 'false' }}" data-tab="{{ $t['key'] }}">{{ $t['label'] }} <b>{{ number_format($t['count']) }}</b></button>
+                <button type="button" class="hc-l-tab" wire:key="tab-{{ $t['key'] }}" wire:click="selectTab('{{ $t['key'] }}')" aria-pressed="{{ $t['active'] ? 'true' : 'false' }}" data-tab="{{ $t['key'] }}">@if($t['tone'] ?? null)<i class="hc-l-tab-dot hc-tone-{{ $t['tone'] }}" aria-hidden="true"></i>@endif{{ $t['label'] }} <b>{{ number_format($t['count']) }}</b></button>
             @endforeach
         </x-slot:tabs>
     @endif
 
     {{ $above ?? '' }}
-    @if($rowActions !== [])<x-list.selection-bar :row-actions="$rowActions" :max="100"/>@endif
+    @if($ticks)<x-list.selection-bar :actions="$pickActions" :row-actions="$many ? $rowActions : null" :max="$many ? 100 : \App\Support\Datasets\QuerySpec::MAX_VALUES"/>@endif
     @isset($body)
         {{ $body }}
     @else
@@ -119,6 +114,7 @@
             {{-- Server-side search, order and pages: the client-side table tools stay off. An empty list keeps its column names, so a filter can be taken off there. --}}
             <table class="hc-table hc-l-table {{ $table }}" data-smart="off">
                 <thead><tr>
+                    @if($ticks)<x-list.tick/>@endif
                     {{ $lead ?? '' }}
                     @foreach($columns as $key => $c)
                         @php $on = $sort === $key; @endphp
@@ -133,7 +129,7 @@
                     {{ $last ?? '' }}
                 </tr></thead>
                 @if($total === 0)
-                    <tbody><tr class="hc-l-empty"><td colspan="{{ count($columns) + (isset($lead) ? 1 : 0) + (isset($last) ? 1 : 0) }}">
+                    <tbody><tr class="hc-l-empty"><td colspan="{{ count($columns) + ($ticks ? 1 : 0) + (isset($lead) ? 1 : 0) + (isset($last) ? 1 : 0) }}">
                         @isset($empty){{ $empty }}@else<x-hc.empty :title="$emptyTitle ?? __('hc.no_results')" :icon="$emptyIcon">{{ $emptyText }}</x-hc.empty>@endisset
                         @if(method_exists($this, 'withoutOne'))<x-list.without :without="$this->withoutOne($chips, $bar['tabs'])"/>@endif
                     </td></tr></tbody>
@@ -179,11 +175,7 @@
                 <div class="hc-drawer-body">
                     <div class="hc-l-panel">
                         @if($searchModel)
-                            <form class="hc-l-search hc-l-phone" role="search" x-on:submit.prevent="{{ $ask === '' ? '' : $ask.'; ' }}panelOpen = false">
-                                <x-hc.icon name="search" :size="18"/>
-                                <label class="sr-only" for="{{ $id }}-qp">{{ __('lists.search_here') }}</label>
-                                <input id="{{ $id }}-qp" type="search" wire:model.live.debounce.300ms="{{ $searchModel }}" placeholder="{{ __('lists.search_here') }}" maxlength="200" autocomplete="off">
-                            </form>
+                            <x-list.search :id="$id.'-qp'" :model="$searchModel" :can="$bar['can_ask'] ?? false" :max="200" phone/>
                         @endif
                         @if(count($bar['cities']) > 1)
                             <fieldset class="hc-l-cities" data-cities>

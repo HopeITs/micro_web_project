@@ -20,7 +20,6 @@
     $ticks = $picks && ($excel || $pickActions !== []);
     $orders = array_filter($table['columns'], fn ($c) => $c['sortable']);
     $orderKind = fn ($field) => $field->hasOptions() ? 'list' : (in_array($field->type, ['number', 'money'], true) ? 'number' : $field->type);
-    $paste = "const t = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n]/.test(t)) { \$event.preventDefault(); \$el.setRangeText(t.split(/[\\r\\n]+/).map(s => s.trim()).filter(Boolean).join(', '), \$el.selectionStart, \$el.selectionEnd, 'end'); \$el.dispatchEvent(new Event('input', { bubbles: true })); }";
     $views = $bar['filter_bar']['views'];
 @endphp
 <x-list.frame :total="$total" :picks="$ticks" :tabs-label="$tabsLabel" data-list-screen>
@@ -34,9 +33,6 @@
                 <div class="hc-l-own hc-l-desk" x-show="n() === 0">
                     @if($analyze)
                         <a class="hc-l-btn" href="{{ $analyze['url'] }}" title="{{ __('smart.analyze_hint') }}" data-analyze="{{ $analyze['source'] }}"><x-hc.icon name="chart" :size="18"/>{{ __('smart.analyze') }}</a>
-                    @endif
-                    @if($excel)
-                        <button type="button" class="hc-l-btn" wire:click="exportTable('xlsx')" wire:loading.attr="disabled" wire:target="exportTable" title="{{ __('hc.export_hint') }}" data-export="xlsx"><x-hc.icon name="download" :size="18"/>{{ __('lists.excel') }}</button>
                     @endif
                     <button type="button" class="hc-l-btn" x-on:click="savedOpen = true" aria-haspopup="dialog" data-open="save"><x-hc.icon name="pin" :size="18"/>{{ __('lists.save') }}</button>
                     {{ $own ?? '' }}
@@ -61,7 +57,7 @@
             </div>
         </x-list.title>
 
-        <x-list.conditions :chips="$chips">
+        <x-list.conditions :chips="$chips" :excel="$excel" :excel-title="__('hc.export_hint')">
             <x-slot:sort>
                 <label class="hc-l-btn hc-l-order hc-l-phone"><span aria-hidden="true">⇅</span><span class="sr-only">{{ __('lists.sort') }}</span>
                     <select wire:change="sortTo($event.target.value)" wire:key="order-{{ $table['columns'][0]['key'] }}">
@@ -73,17 +69,11 @@
                     </select>
                 </label>
             </x-slot:sort>
-            <x-slot:search>
-                {{-- Typing searches the list; Enter reads the words as conditions. A column pasted from Excel becomes commas (any of them). --}}
-                <form class="hc-l-search" role="search" x-on:submit.prevent="$wire.askSearch()">
-                    <x-hc.icon name="search" :size="18"/>
-                    <label class="sr-only" for="q">{{ $bar['placeholder'] }}</label>
-                    <input id="q" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('lists.search_here') }}" title="{{ __('hc.search_multi_hint') }}@if($bar['can_ask']) {{ __('lists.search_hint') }}@endif" maxlength="1000" autocomplete="off" x-on:paste="{{ $paste }}" data-ask="search">
-                </form>
-            </x-slot:search>
+            <x-slot:search><x-list.search id="q" :can="$bar['can_ask']" :note="__('hc.search_multi_hint')"/></x-slot:search>
             <x-slot:tail><x-hc.column-picker :picker="$picker" :export="false"/></x-slot:tail>
         </x-list.conditions>
 
+        <x-list.ask-hint :dataset="$bar['can_ask'] ? $bar['ask_key'] : null" :words="$bar['search']"/>
         @if($bar['ask_note'] !== '')<p class="hc-l-note" role="status" data-ask-note>{{ $bar['ask_note'] }}</p>@endif
         <x-list.last/>
         @foreach($notes as $note)<p class="hc-l-note" data-list-note>{{ $note }}</p>@endforeach
@@ -93,7 +83,7 @@
     @if($bar['tabs'] !== [])
         <x-slot:tabs>
             @foreach($bar['tabs'] as $tab)
-                <button type="button" class="hc-l-tab" wire:key="tab-{{ $tab['key'] }}" wire:click="selectTab({{ \Illuminate\Support\Js::from($tab['key']) }})" aria-pressed="{{ $tab['active'] ? 'true' : 'false' }}" data-tab="{{ $tab['key'] }}">{{ $tab['label'] }} <b>{{ number_format($tab['count']) }}</b></button>
+                <button type="button" class="hc-l-tab" wire:key="tab-{{ $tab['key'] }}" wire:click="selectTab({{ \Illuminate\Support\Js::from($tab['key']) }})" aria-pressed="{{ $tab['active'] ? 'true' : 'false' }}" data-tab="{{ $tab['key'] }}">@if($tab['tone'] ?? null)<i class="hc-l-tab-dot hc-tone-{{ $tab['tone'] }}" aria-hidden="true"></i>@endif{{ $tab['label'] }} <b>{{ number_format($tab['count']) }}</b></button>
             @endforeach
         </x-slot:tabs>
     @endif

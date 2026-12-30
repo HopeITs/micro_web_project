@@ -363,8 +363,8 @@ Alpine.data('offlineVisits', () => ({
 
     // ------------------------------------------------------------ waiting list
 
-    /** A state is a grey icon and its word: recorded is green, refused is red (x-list.row-state). */
-    statusTone(s) { return { refused: 'hc-l-state is-late', accepted: 'hc-l-state is-done' }[s] ?? 'hc-l-state'; },
+    /** The chip of a state, with the hues of the lists (x-list.row-state): recorded is green, refused is red. */
+    statusTone(s) { return 'hc-l-state is-chip hc-tone-' + ({ refused: 'danger', accepted: 'ok' }[s] ?? 'wait'); },
     reasons(v) {
         if (v.status !== 'refused' || !v.result) return [];
         const out = [];

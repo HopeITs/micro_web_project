@@ -21,7 +21,7 @@ trait ExportsPrivately
     {
         abort_unless(in_array($format, TableExport::FORMATS, true), 422);
         [$list, $route] = $this->exportTarget();
-        $token = ExportSnapshot::put((int) auth()->id(), $list, $this->exportFilters());
+        $token = ExportSnapshot::put((int) auth()->id(), $list, (method_exists($this, 'pickedForFile') ? $this->pickedForFile() : []) + $this->exportFilters());
         $this->redirect(route($route, ['locale' => app()->getLocale(), ExportSnapshot::PARAMETER => $token, 'format' => $format]));
     }
 }

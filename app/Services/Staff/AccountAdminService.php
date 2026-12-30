@@ -11,6 +11,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\AccountPasswords;
 use App\Services\AccountProvisioner;
 use App\Support\InstitutionEmail;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -190,7 +191,7 @@ final class AccountAdminService
     {
         $managed = $this->managed($admin);
         $this->audit->record($admin->id, 'reports.exported', 'succeeded');
-        $query = $this->filtered($managed, $filters);
+        $query = PickedRows::narrow($this->filtered($managed, $filters), 'a.id', $filters);
         $this->sortQuery($query, $managed, $filters);
         $cities = $this->cities($admin)->keyBy('id');
         $ar = app()->isLocale('ar');

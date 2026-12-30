@@ -14,7 +14,8 @@
     $canAdd = app(\App\Services\AccountAccess::class)->cities(auth()->user(), 'special_cases.manage')->isNotEmpty();
     $bar = ['chips' => array_map(fn ($c) => [...$c, 'edit' => "\$wire.openFilter('{$c['key']}')"], $listBar['chips'])] + $listBar;
 @endphp
-<x-list.plain :data-file-order="$fileOrder" :bar="$bar" :all="__('special_cases.list.all_title')" :noun="__('special_cases.list.title')" :tab-in-title="false" :count="trans_choice('special_cases.list.count', $rows->total(), ['count' => number_format($rows->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :data-file-order="$fileOrder" :bar="$bar" :all="__('special_cases.list.all_title')" :noun="__('special_cases.list.title')" :tab-in-title="false" :count="trans_choice('special_cases.list.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sortKey" :dir="$sortDir" toggle="toggleColumnValue" :hint="__('special_cases.list.q_placeholder')" table="mon-table" class="mon-special" :tabs-label="__('special_cases.columns.type')"
     :empty-title="__('special_cases.list.none')" :empty-text="__('special_cases.list.none_hint')" empty-icon="clipboard">
     <x-slot:actions>
@@ -33,7 +34,8 @@
             $url = route('special-cases.project', ['locale' => $locale, 'project' => $links[$i]['project']]).'#case-'.$links[$i]['id'];
             $name = $cell('beneficiary') !== '' ? $cell('beneficiary') : $cell('number');
         @endphp
-        <tr wire:key="sc-{{ $links[$i]['id'] }}" x-data="{ all: false }" :class="{ 'is-all': all }">
+        <tr wire:key="sc-{{ $links[$i]['id'] }}" x-data="{ all: false }" data-row="{{ $links[$i]['id'] }}" :class="{ 'is-all': all, 'is-picked': isOn('{{ $links[$i]['id'] }}') }">
+            @if($picks)<x-list.tick :id="$links[$i]['id']" :name="$name"/>@endif
             @foreach($columns as $key => $c)
                 @if($key === 'beneficiary')
                     <td class="is-title"><a class="row-link" href="{{ $url }}"><span>{{ $name }}</span></a><x-list.phone-all :words="[$cell('number'), $cell('date')]" :name="$name"/></td>

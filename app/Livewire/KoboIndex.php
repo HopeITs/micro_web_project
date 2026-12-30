@@ -5,12 +5,14 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\HasVisitListBar;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\AccountAccess;
 use App\Services\Finance\Fields;
 use App\Services\Kobo\KoboReadService;
 use App\Services\Kobo\KoboResultsService;
 use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -27,6 +29,7 @@ class KoboIndex extends Component
     use ExportsPrivately;
     use HasTableSort;
     use HasVisitListBar;
+    use PicksForExcel;
     use WithPagination;
 
     public const TABS = ['submissions', 'results', 'reviews', 'visitors'];
@@ -136,6 +139,12 @@ class KoboIndex extends Component
     protected function exportFilters(): array
     {
         return $this->filters();
+    }
+
+    /** The ticks belong to the answers (one row per form); another tab or display drops them. */
+    protected function pickScope(): string
+    {
+        return (string) json_encode([$this->tab, $this->mode, Arr::except($this->filters(), ['sort', 'dir'])]);
     }
 
     /** The one Excel button: the beneficiaries' answers the filters match (every row, not only the first 300 shown), through a single-use token. */

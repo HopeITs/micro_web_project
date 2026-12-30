@@ -15,11 +15,7 @@
                 @if($want)
                     <div class="hc-l-want" data-want="panel"><span>{{ __('lists.want') }}</span> @include('explore.partials.sources', ['pages' => $pages])</div>
                 @endif
-                <form class="hc-l-search hc-l-phone" role="search" x-on:submit.prevent="$wire.askSearch(); panelOpen = false">
-                    <x-hc.icon name="search" :size="18"/>
-                    <label class="sr-only" for="q-panel">{{ __('lists.search_here') }}</label>
-                    <input id="q-panel" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('lists.search_here') }}" maxlength="1000" autocomplete="off">
-                </form>
+                <x-list.search id="q-panel" phone/>
                 @if(count($cities) > 1)
                     <fieldset class="hc-l-cities" data-cities>
                         <legend>{{ __('hc.cities') }}</legend>

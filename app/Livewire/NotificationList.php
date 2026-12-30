@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\Staff\NotificationInboxService;
 use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
@@ -22,6 +23,7 @@ class NotificationList extends Component
     use ExportsPrivately;
     use HasPlainListBar;
     use HasTableSort;
+    use PicksForExcel;
     use WithPagination;
 
     public string $search = '';
@@ -37,16 +39,12 @@ class NotificationList extends Component
     /** @var list<string> sender account ids */
     public array $senders = [];
 
-    /** @var list<string> notice ids ticked for "mark as seen" */
-    public array $selected = [];
-
     public ?string $notice = null;
 
     public function updated(string $property): void
     {
-        if ($property !== 'selected' && ! str_starts_with($property, 'selected.')) {
+        if ($property !== 'pickedAll' && $property !== 'picked' && ! str_starts_with($property, 'picked.')) {
             $this->resetPage();
-            $this->selected = [];
         }
     }
 
@@ -54,12 +52,11 @@ class NotificationList extends Component
     {
         $this->cities = in_array($id, array_map('intval', $this->cities), true) ? array_values(array_diff(array_map('intval', $this->cities), [$id])) : [...array_map('intval', $this->cities), $id];
         $this->resetPage();
-        $this->selected = [];
     }
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'cities', 'senders', 'selected');
+        $this->reset('search', 'cities', 'senders');
         $this->kind = [];
         $this->resetPage();
     }
@@ -68,25 +65,19 @@ class NotificationList extends Component
     public function selectTab(string $key): void
     {
         $this->kind = $key === 'all' || $this->plainGet('kind') === [$key] || ! in_array($key, NotificationInboxService::KINDS, true) ? [] : [$key];
-        $this->selected = [];
         $this->resetPage();
     }
 
     public function markSeen(NotificationInboxService $inbox): void
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $this->selected), fn ($id) => $id > 0)));
+        // "Select all" means every notice the list matches, up to SELECT_LIMIT, without those taken out.
+        $ids = $this->picking() ? $inbox->matchingIds(auth()->user(), $this->pickedForFile() + $this->filters() + $this->sortFilters()) : [];
         if ($ids === []) {
             return;
         }
         $this->notice = __('staff.notifications.marked', ['count' => $inbox->markSeen(auth()->user(), $ids)]);
-        $this->selected = [];
+        $this->clearPicked();
         $this->resetPage();
-    }
-
-    /** Ticks every notice the tab, search, cities and filters match, all pages (up to SELECT_LIMIT). */
-    public function selectAll(NotificationInboxService $inbox): void
-    {
-        $this->selected = array_map('strval', $inbox->matchingIds(auth()->user(), $this->filters() + $this->sortFilters()));
     }
 
     protected function sortableKeys(): array
@@ -118,7 +109,6 @@ class NotificationList extends Component
     protected function plainSet(string $key, array $values): void
     {
         $key === 'kind' ? $this->kind = $values : $this->senders = $values;
-        $this->selected = [];
     }
 
     /** @return array<string, mixed> */

@@ -7,6 +7,7 @@ use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasAuditRange;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\Staff\AuditLogService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
@@ -28,6 +29,7 @@ class AdminAuditList extends Component
         removeFilter as protected baseRemoveFilter;
     }
     use HasTableSort;
+    use PicksForExcel;
     use WithPagination;
 
     private const KINDS = ['change', 'view', 'security', 'denied'];

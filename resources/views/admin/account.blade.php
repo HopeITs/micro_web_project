@@ -18,7 +18,7 @@
 
         <x-form.head :title="$account->username">
             <x-slot:facts>
-                <li>@if($account->disabled_at)<span class="hc-l-state is-late"><x-hc.icon name="x" :size="18"/><span>{{ __('admin.disabled') }}</span></span>@else<span class="hc-l-state"><x-hc.icon name="check" :size="18"/><span>{{ __('admin.active') }}</span></span>@endif</li>
+                <li>@if($account->disabled_at)<span class="hc-l-state is-chip hc-tone-danger"><x-hc.icon name="x" :size="18"/><span>{{ __('admin.disabled') }}</span></span>@else<span class="hc-l-state is-chip hc-tone-ok"><x-hc.icon name="check" :size="18"/><span>{{ __('admin.active') }}</span></span>@endif</li>
                 <li>{{ __('admin.created') }} <span class="num">{{ substr((string) $account->created_at, 0, 10) }}</span></li>
                 <li>{{ $account->credential_legacy_user_id ? ($account->has_password ? __('admin.cred_web') : __('admin.cred_desktop')) : ($account->must_change ? __('admin.cred_one_time') : __('admin.cred_web')) }}</li>
             </x-slot:facts>
@@ -133,7 +133,7 @@
                     <td data-label="{{ __('admin.identity') }}"><bdi class="ltr">{{ $link->username }}</bdi> <span class="muted num">#{{ $link->legacy_user_id }}</span> @if($link->credential)<small class="adm-tag">{{ __('admin.credential_link') }}</small>@endif</td>
                     <td data-label="{{ __('admin.city') }}">{{ $cityName($link->city) }}</td>
                     <td data-label="{{ __('admin.staff_role') }}">{{ $roleName($link->role) }}</td>
-                    <td data-label="{{ __('admin.state') }}">@if($link->revoked_at)<span class="hc-l-state is-late"><x-hc.icon name="x" :size="18"/><span>{{ __('admin.link_revoked') }}</span></span>@elseif($link->user_disabled_at)<span class="hc-l-state"><x-hc.icon name="pause" :size="18"/><span>{{ __('admin.link_disabled') }}</span></span>@else<span class="hc-l-state"><x-hc.icon name="check" :size="18"/><span>{{ __('admin.link_active') }}</span></span>@endif</td>
+                    <td data-label="{{ __('admin.state') }}">@if($link->revoked_at)<span class="hc-l-state is-chip hc-tone-danger"><x-hc.icon name="x" :size="18"/><span>{{ __('admin.link_revoked') }}</span></span>@elseif($link->user_disabled_at)<span class="hc-l-state is-chip hc-tone-warn"><x-hc.icon name="pause" :size="18"/><span>{{ __('admin.link_disabled') }}</span></span>@else<span class="hc-l-state is-chip hc-tone-ok"><x-hc.icon name="check" :size="18"/><span>{{ __('admin.link_active') }}</span></span>@endif</td>
                     <td class="fm-wide">@unless($self || ($link->credential && ! $link->revoked_at))
                         <form method="POST" action="{{ route('admin.accounts.link-state', $base + ['link' => $link->id]) }}">@csrf<input type="hidden" name="revoked" value="{{ $link->revoked_at ? 0 : 1 }}">
                             <x-hc.button type="submit" variant="ghost" size="sm" :class="$link->revoked_at ? '' : 'fm-danger'">{{ $link->revoked_at ? __('admin.restore') : __('admin.revoke') }}</x-hc.button></form>

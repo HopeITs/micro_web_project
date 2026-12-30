@@ -10,7 +10,8 @@
         'children' => ['label' => __('families.children'), 'kind' => 'number'], 'projects' => ['label' => __('people.projects')]];
     $analyzeUrl = \App\Support\SmartSearch::analyzeUrl(auth()->user(), 'family_members');
 @endphp
-<x-list.plain :bar="$listBar" :all="__('families.all_title')" :noun="__('families.title')" :count="trans_choice('families.count', $households->total(), ['count' => number_format($households->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :bar="$listBar" :all="__('families.all_title')" :noun="__('families.title')" :count="trans_choice('families.count', $households->total(), ['count' => number_format($households->total())])"
     :rows="$households" :columns="$columns" :sort="$sort" :dir="$direction" :hint="__('families.search_placeholder').'. '.__('families.search_hint')" :per-page="\App\Services\People\FamilyService::PER_PAGE"
     table="fam-table" class="fam-index" empty-icon="users" :empty-text="__('families.no_results_hint')">
     <x-slot:actions>
@@ -38,7 +39,8 @@
                 $rowId = $h->family_id.'-'.$h->head_id;
             @endphp
             <tbody class="fam-group" wire:key="hh-{{ $rowId }}" x-data="{ open: false }" :class="{ 'is-open': open }">
-                <tr class="fam-row">
+                <tr class="fam-row" data-row="{{ $rowId }}" :class="{ 'is-picked': isOn('{{ $rowId }}') }">
+                    @if($picks)<x-list.tick :id="$rowId" :name="$name"/>@endif
                     <td class="fam-c-toggle">
                         <button type="button" class="hc-icon-btn" x-on:click="open = ! open" :aria-expanded="open ? 'true' : 'false'" aria-controls="fm-{{ $rowId }}" aria-label="{{ __('families.show_members') }}: {{ $h->head_name ?? $h->family_number }}"><x-hc.icon name="chevron" class="fam-chev"/></button>
                     </td>
@@ -79,7 +81,7 @@
                     </td>
                 </tr>
                 <tr class="fam-detail" id="fm-{{ $rowId }}" x-show="open" x-cloak>
-                    <td colspan="{{ count($columns) + 1 }}">
+                    <td colspan="{{ count($columns) + 1 + ($picks ? 1 : 0) }}">
                         {{-- What a phone card leaves out: the counts, the mobile and the path of the latest project. --}}
                         <p class="fam-facts-line">
                             @foreach($notes as $note)<span @class(['hc-l-state', 'is-late' => $note['late']])><x-hc.icon name="warning" :size="16"/><span>{{ $note['text'] }}</span></span>@endforeach

@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\AccessRoles;
 use App\Services\Staff\AccountAdminService;
 use Illuminate\Contracts\View\View;
@@ -25,6 +26,7 @@ class AdminAccountsList extends Component
     use FiltersInColumns;
     use HasPlainListBar;
     use HasTableSort;
+    use PicksForExcel;
     use WithPagination;
 
     #[Url(as: 'q', except: '')]

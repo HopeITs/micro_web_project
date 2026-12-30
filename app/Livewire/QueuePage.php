@@ -424,7 +424,7 @@ class QueuePage extends Component
             }
         }
 
-        return view('livewire.queue-page', ['rows' => $rows, 'fileOrder' => app(FileOrder::class)->ofIds(array_column($calendar === null ? $rows : $shown, 'project_id')), 'shown' => $calendar === null || $this->sort === '' ? $shown : $this->ordered($shown), 'calendar' => $calendar, 'undated' => $calendar === null ? 0 : count(array_filter($rows, fn ($r) => $r['scheduled_on'] === null)), 'pickActions' => $this->rowActions(), 'kindPick' => $this->columnPick('kind'), 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
+        return view('livewire.queue-page', ['rows' => $rows, 'fileOrder' => app(FileOrder::class)->ofIds(array_column($calendar === null ? $rows : $shown, 'project_id')), 'shown' => $calendar === null || $this->sort === '' ? $shown : $this->ordered($shown), 'calendar' => $calendar, 'undated' => $calendar === null ? 0 : count(array_filter($rows, fn ($r) => $r['scheduled_on'] === null)), 'pickActions' => $acts = $this->rowActions(), 'ticks' => $acts !== [] || $listBar['can_export'], 'kindPick' => $this->columnPick('kind'), 'projectResults' => $this->adding ? $this->projectResults() : [], 'listBar' => $listBar, 'window' => $window,
             'ticked' => $ticked = $this->ticking === null ? null : collect($all)->firstWhere('id', $this->ticking),
             'trancheOptions' => $ticked === null ? [] : app(FundingTranches::class)->options((int) $ticked['city_id'], $this->team['currency']),
             'noLawyer' => $this->queue === 'legal' ? $cityList->filter(fn ($c) => PaperSettings::signatory((int) $c->id, 'legal_representative') === null)

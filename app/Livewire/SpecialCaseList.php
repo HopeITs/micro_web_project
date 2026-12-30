@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
 use App\Livewire\Concerns\HasTableSort;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\AccountAccess;
 use App\Services\Field\SpecialCaseListService;
 use App\Services\Finance\Fields;
@@ -34,6 +35,7 @@ class SpecialCaseList extends Component
         loadViewFilters as smartLoadViewFilters;
     }
     use HasTableSort;
+    use PicksForExcel;
     use WithPagination;
 
     /**

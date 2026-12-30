@@ -14,6 +14,7 @@ use App\Services\FollowUp\FollowPath;
 use App\Services\Papers\DeedPaper;
 use App\Services\ProjectNumberAllocator;
 use App\Support\AccountLabel;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -73,6 +74,7 @@ final class LegalQueue
             ->leftJoin('web_accounts as pb', 'pb.id', '=', 'i.printed_by_account_id')->leftJoin('web_accounts as db', 'db.id', '=', 'i.done_by_account_id')
             ->whereNull('i.deleted_at')->whereIn('i.city_id', $cities)
             ->when(isset($filters['ids']), fn ($w) => $w->whereIn('i.id', array_map('intval', $filters['ids'])))
+            ->tap(fn ($w) => PickedRows::narrow($w, 'i.id', $filters))
             ->when(isset($filters['project']), fn ($w) => $w->where('i.project_id', (int) $filters['project']))
             ->when($kinds !== [], fn ($w) => $w->whereIn('i.kind', $kinds))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {

@@ -28,12 +28,6 @@
 .st-page .st-danger { color: var(--danger); }
 
 /* notices */
-.st-pickline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 48px; padding: 2px 14px; border-block-end: 1px solid var(--line); }
-.st-pickline label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
-.st-pickline .hc-l-btn { margin-inline-start: auto; }
-.st-pickline input, .st-tick input { width: 20px; height: 20px; accent-color: var(--ink); cursor: pointer; }
-.st-notes .st-tick { width: 44px; padding: 0 !important; }
-.st-tick label { display: grid; place-items: center; width: 44px; min-height: 44px; cursor: pointer; }
 .st-notes .hc-l-table td.st-body { min-width: 12rem; white-space: pre-line; overflow-wrap: anywhere; }
 .st-links { display: flex; gap: 12px; white-space: nowrap; }
 .st-links a, .st-link { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
@@ -49,7 +43,6 @@
     .st-notes .hc-l-table > tbody > tr:not(.hc-l-empty) { grid-template-columns: 44px minmax(0, 1fr); align-items: start; padding-inline-start: 4px; }
     /* over the 44px cell height app.css gives a plain table: a card takes the height of its words */
     .st-page .hc-l-table > tbody > tr > td { height: auto !important; }
-    .st-notes .hc-l-table > tbody > tr > td.st-tick { display: block; grid-area: 1 / 1; }
     .st-notes .hc-l-table > tbody > tr > td.is-title { grid-area: 1 / 2; }
     .st-phone { display: block; }
     .st-phone.st-links { display: flex; gap: 20px; }

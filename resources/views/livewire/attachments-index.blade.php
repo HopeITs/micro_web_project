@@ -8,7 +8,8 @@
         $columns[$key]['filter'] = $filter;
     }
 @endphp
-<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('attachments.all_title')" :noun="__('attachments.title')" :count="trans_choice('attachments.count', $rows->total(), ['count' => number_format($rows->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :data-file-order="$fileOrder" :bar="$listBar" :all="__('attachments.all_title')" :noun="__('attachments.title')" :count="trans_choice('attachments.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sortKey" :dir="$sortDir" toggle="toggleColumnValue" :tabs-label="__('attachments.category')" table="att-table" empty-icon="file" :empty-text="__('attachments.no_results_hint')">
     <x-slot:last><th scope="col"><span class="sr-only">{{ __('attachments.download') }}</span></th></x-slot:last>
 
@@ -21,7 +22,8 @@
             $ownerUrl = $r->project_id ? route('projects.show', ['locale' => $locale, 'project' => $r->project_id]).'#attachments' : route('people.show', ['locale' => $locale, 'person' => $r->person_id]).'#attachments';
             $owner = $r->project_id ? null : \App\Services\People\PeopleService::fullName($r);
         @endphp
-        <tr wire:key="a-{{ $r->id }}">
+        <tr wire:key="a-{{ $r->id }}" data-row="{{ $r->id }}" :class="{ 'is-picked': isOn('{{ $r->id }}') }">
+            @if($picks)<x-list.tick :id="$r->id" :name="$name"/>@endif
             <td class="is-title is-long" data-label="{{ __('attachments.name') }}">
                 @if($r->available)<a class="row-link" href="{{ $url }}" target="_blank" rel="noopener" title="{{ $name }}"><span dir="auto">{{ $name }}</span></a>
                 @else<span class="hc-l-text" dir="auto">{{ $name }}</span>@endif

@@ -10,7 +10,8 @@
 <div class="mo-page" data-funding>
     @if($notice !== '')<x-hc.alert type="success" role="status" data-funding-notice>{{ $notice }}</x-hc.alert>@endif
 
-    <x-list.plain :bar="$listBar" search-model="q" :all="__('funding.all_title')" :noun="__('hc.nav_funding')" :count="trans_choice('funding.count', count($rows), ['count' => number_format(count($rows))])" :total="count($rows)"
+    @php $ticks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$ticks" :bar="$listBar" search-model="q" :all="__('funding.all_title')" :noun="__('hc.nav_funding')" :count="trans_choice('funding.count', count($rows), ['count' => number_format(count($rows))])" :total="count($rows)"
         :columns="$columns" :sort="ltrim($sort, '-')" :dir="str_starts_with($sort, '-') ? 'desc' : 'asc'" table="mo-table is-funding" empty-icon="clipboard" :empty-title="__('funding.none')" :empty-text="__('funding.none_hint')">
         <x-slot:actions><x-hc.button size="sm" icon="plus" wire:click="add" data-funding-add><span>{{ __('funding.add') }}</span></x-hc.button></x-slot:actions>
         <x-slot:notes>
@@ -21,7 +22,8 @@
 
         <tbody>
         @foreach($rows as $r)
-            <tr wire:key="f-{{ $r['id'] }}" data-funding-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}" @class(['is-late' => $r['status'] === 'expired'])>
+            <tr wire:key="f-{{ $r['id'] }}" data-funding-row="{{ $r['id'] }}" data-status="{{ $r['status'] }}" @class(['is-late' => $r['status'] === 'expired']) data-row="{{ $r['id'] }}" :class="{ 'is-picked': isOn('{{ $r['id'] }}') }">
+                @if($ticks)<x-list.tick :id="$r['id']" :name="$r['number']"/>@endif
                 <td class="is-title" data-label="{{ $columns['number']['label'] }}">
                     <button type="button" class="row-link" wire:click="edit({{ $r['id'] }})"><span class="mo-one num">{{ $r['number'] }}</span></button>
                     @if($r['note'])<span class="mo-sub" title="{{ $r['note'] }}">{{ $r['note'] }}</span>@endif

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\AccountAuditTrail;
 use App\Services\Reports\TableExport;
 use App\Services\Strength\StrengthListQuery;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -34,6 +35,7 @@ final class StrengthExportController
         $rows = $list->narrow($list->all($cities, (string) ($state['search'] ?? ''), isset($state['file']) ? (int) $state['file'] : null), ['trade' => (array) ($state['trade'] ?? []),
             'neighbourhood' => (array) ($state['neighbourhood'] ?? []), 'currency' => (array) ($state['currency'] ?? [])]);
         $rows = $list->sorted($tab === '' ? $rows : $rows->where('status', $tab), (string) ($state['sort'] ?? 'number'), (string) ($state['dir'] ?? ''));
+        $rows = $rows->filter(fn ($r) => PickedRows::has($state, $r->id))->values();
         $audit->record($account->id, 'strength.exported', 'succeeded', decision: 'export:strength/format:xlsx/rows:'.$rows->count());
 
         // X9.12: the columns shown on the list, in their order (every column when none was handed over).

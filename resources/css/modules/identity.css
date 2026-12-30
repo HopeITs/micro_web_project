@@ -37,18 +37,18 @@
 }
 
 /* ---- tone -> hue */
-.hc-badge-draft, .hc-stage-tag.hc-tone-draft, .hc-stage-tab-dot.is-draft { --t: var(--c-draft); }
-.hc-badge-wait, .hc-stage-tag.hc-tone-wait, .hc-stage-tab-dot.is-wait { --t: var(--c-wait); }
-.hc-badge-review, .hc-stage-tag.hc-tone-review, .hc-stage-tab-dot.is-review { --t: var(--c-review); }
-.hc-badge-warn, .hc-stage-tag.hc-tone-warn, .hc-stage-tab-dot.is-warn { --t: var(--c-warn); }
-.hc-badge-accepted, .hc-stage-tag.hc-tone-accepted, .hc-stage-tab-dot.is-accepted { --t: var(--c-accepted); }
-.hc-badge-ok, .hc-stage-tag.hc-tone-ok, .hc-stage-tab-dot.is-ok { --t: var(--c-ok); }
-.hc-badge-done, .hc-stage-tag.hc-tone-done, .hc-stage-tab-dot.is-done { --t: var(--c-done); }
-.hc-badge-closed, .hc-stage-tag.hc-tone-closed, .hc-stage-tab-dot.is-closed { --t: var(--c-closed); }
-.hc-badge-danger, .hc-stage-tag.hc-tone-danger, .hc-stage-tab-dot.is-danger { --t: var(--c-danger); }
-.hc-badge-canceled, .hc-stage-tag.hc-tone-canceled, .hc-stage-tab-dot.is-canceled { --t: var(--c-canceled); }
-.hc-badge-withdrawn, .hc-stage-tag.hc-tone-withdrawn, .hc-stage-tab-dot.is-withdrawn { --t: var(--c-withdrawn); }
-.hc-badge-info, .hc-stage-tag.hc-tone-info, .hc-stage-tab-dot.is-info { --t: var(--c-info); }
+.hc-badge-draft, .hc-tone-draft, .hc-stage-tag.hc-tone-draft, .hc-stage-tab-dot.is-draft { --t: var(--c-draft); }
+.hc-badge-wait, .hc-tone-wait, .hc-stage-tag.hc-tone-wait, .hc-stage-tab-dot.is-wait { --t: var(--c-wait); }
+.hc-badge-review, .hc-tone-review, .hc-stage-tag.hc-tone-review, .hc-stage-tab-dot.is-review { --t: var(--c-review); }
+.hc-badge-warn, .hc-tone-warn, .hc-stage-tag.hc-tone-warn, .hc-stage-tab-dot.is-warn { --t: var(--c-warn); }
+.hc-badge-accepted, .hc-tone-accepted, .hc-stage-tag.hc-tone-accepted, .hc-stage-tab-dot.is-accepted { --t: var(--c-accepted); }
+.hc-badge-ok, .hc-tone-ok, .hc-stage-tag.hc-tone-ok, .hc-stage-tab-dot.is-ok { --t: var(--c-ok); }
+.hc-badge-done, .hc-tone-done, .hc-stage-tag.hc-tone-done, .hc-stage-tab-dot.is-done { --t: var(--c-done); }
+.hc-badge-closed, .hc-tone-closed, .hc-stage-tag.hc-tone-closed, .hc-stage-tab-dot.is-closed { --t: var(--c-closed); }
+.hc-badge-danger, .hc-tone-danger, .hc-stage-tag.hc-tone-danger, .hc-stage-tab-dot.is-danger { --t: var(--c-danger); }
+.hc-badge-canceled, .hc-tone-canceled, .hc-stage-tag.hc-tone-canceled, .hc-stage-tab-dot.is-canceled { --t: var(--c-canceled); }
+.hc-badge-withdrawn, .hc-tone-withdrawn, .hc-stage-tag.hc-tone-withdrawn, .hc-stage-tab-dot.is-withdrawn { --t: var(--c-withdrawn); }
+.hc-badge-info, .hc-tone-info, .hc-stage-tag.hc-tone-info, .hc-stage-tab-dot.is-info { --t: var(--c-info); }
 .hc-badge-brand { --t: #be1f24; }
 
 /* ---- chips: outline only, text in ink, icon in the hue */

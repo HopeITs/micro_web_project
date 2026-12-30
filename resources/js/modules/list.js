@@ -12,7 +12,7 @@ const stand = (menu, opener) => {
 const wide = window.matchMedia('(min-width: 641px)'); // a phone draws the rows as cards: their values are plain words
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('hcList', ({ max, picks = true, rows = false }) => ({
+    window.Alpine.data('hcList', ({ max, picks = true, rows = false, sums = true }) => ({
         max, // rows: an action on several rows (ActsOnRows): every tick is a row of its own, so "select all" asks for the rows
         panelOpen: false, moreOpen: false, downloadOpen: false, saveOpen: false, savedOpen: false,
         selecting: false, // the phone shows the tick boxes only after "select rows"
@@ -120,7 +120,7 @@ document.addEventListener('alpine:init', () => {
         // The totals of the picked rows come from the list's own query, a moment after the last tick.
         count() {
             clearTimeout(this.timer);
-            if (this.n() === 0) { this.figures = null; return; }
+            if (this.n() === 0 || !sums) { this.figures = null; return; }
             if (rows) this.figures = null; // an action must not keep the number of the rows ticked before
             const timer = this.timer = setTimeout(async () => { const got = await this.$wire.pickedFigures(); if (this.n() > 0 && timer === this.timer) this.figures = got; }, 250);
         },

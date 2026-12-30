@@ -6,6 +6,7 @@ use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\OnOneFile;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Finance\ExecutiveFilesList as ExecutiveFilesQuery;
@@ -32,6 +33,7 @@ class ExecutiveFilesList extends Component
     use FiltersInColumns;
     use HasPlainListBar;
     use OnOneFile;
+    use PicksForExcel;
     use WithPagination;
 
     public string $search = '';
@@ -175,10 +177,13 @@ class ExecutiveFilesList extends Component
         $account = auth()->user();
         abort_unless($format === 'xlsx' && $account instanceof WebAccount && $this->canExportTable(), 403);
         $token = Str::random(40);
-        Cache::put('executive-files-export:'.$token, ['account' => $account->id, 'state' => [
-            'search' => $this->search, 'file' => $this->file, 'cities' => $this->cities, 'tab' => $this->tab, 'impound' => $this->impound, 'year' => $this->year, 'sort' => $this->sort, 'dir' => $this->dir,
-        ]], now()->addMinutes(5));
+        Cache::put('executive-files-export:'.$token, ['account' => $account->id, 'state' => $this->pickedForFile() + $this->exportFilters()], now()->addMinutes(5));
         $this->redirect(route('executive.export', ['locale' => app()->getLocale(), 'token' => $token]));
+    }
+
+    protected function exportFilters(): array
+    {
+        return ['search' => $this->search, 'file' => $this->file, 'cities' => $this->cities, 'tab' => $this->tab, 'impound' => $this->impound, 'year' => $this->year, 'sort' => $this->sort, 'dir' => $this->dir];
     }
 
     public function render(ExecutiveFilesQuery $files): View

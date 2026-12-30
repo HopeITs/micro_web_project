@@ -52,7 +52,7 @@
                     <div>
                     @foreach($groups as $group)
                         <fieldset class="adm-group">
-                            <legend><bdi class="ltr">{{ $group->username }}</bdi> @if($group->identities->count() > 1)<span class="hc-l-state"><x-hc.icon name="copy" :size="16"/><span>{{ __('admin.duplicates', ['count' => $group->identities->count()]) }}</span></span>@endif</legend>
+                            <legend><bdi class="ltr">{{ $group->username }}</bdi> @if($group->identities->count() > 1)<span class="hc-l-state is-chip hc-tone-review"><x-hc.icon name="copy" :size="16"/><span>{{ __('admin.duplicates', ['count' => $group->identities->count()]) }}</span></span>@endif</legend>
                             @foreach($group->identities as $user)
                             <div class="adm-identity">
                                 <div class="hc-choice fm-tight"><label><input type="checkbox" name="identities[]" value="{{ $user->id }}" @checked(in_array($user->id, $oldIds, true))>{{ $cityName($user->city_name) }} · {{ $roleName($user->role) }} <span class="muted num">#{{ $user->legacy_user_id }}</span></label></div>

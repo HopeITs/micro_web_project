@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Lifecycle\LifecycleService;
 use App\Services\People\PeopleService;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Database\Query\Builder;
@@ -268,7 +269,7 @@ final class AttachmentService
             abort(403);
         }
         $this->audit->record($account->id, 'reports.exported', 'succeeded');
-        $query = $this->searchQuery($account, ['cities' => $cities] + $filters);
+        $query = PickedRows::narrow($this->searchQuery($account, ['cities' => $cities] + $filters), 'a.id', $filters);
         $en = app()->isLocale('en');
 
         return (function () use ($query, $en) {

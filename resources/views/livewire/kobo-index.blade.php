@@ -29,7 +29,8 @@
     $analyzeUrl = \App\Support\SmartSearch::analyzeUrl(auth()->user(), 'search_kobo');
     $offline = route('offline.visits', ['locale' => $locale]);
 @endphp
-<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('kobo.all_titles.'.$tab)" :noun="__('kobo.nouns.'.$tab)" :tab-in-title="false" :count="$count($tab === 'results' ? 'submissions' : $tab)"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :data-file-order="$fileOrder" :bar="$listBar" :all="__('kobo.all_titles.'.$tab)" :noun="__('kobo.nouns.'.$tab)" :tab-in-title="false" :count="$count($tab === 'results' ? 'submissions' : $tab)"
     :rows="$forms ? $submissions : null" :total="$total" :columns="$columns" :sort="$sortKey" :dir="$sortDir" toggle="toggleFilterValue" :search-model="$data ? 'search' : ''" :hint="$listBar['placeholder']"
     :table="$forms ? 'mon-table mon-forms' : 'mon-table mon-answers'" class="mon-kobo" :tabs-label="__('kobo.title')" :empty-title="__('kobo.none')" :empty-text="__('kobo.none_hint')" empty-icon="clipboard">
     <x-slot:actions>
@@ -112,7 +113,8 @@
     @elseif($answers)
         <tbody>
         @foreach(array_slice($results['rows'], 0, 300) as $r)
-            <tr wire:key="ka-{{ $r['id'] }}" x-data="{ all: false }" :class="{ 'is-all': all }">
+            <tr wire:key="ka-{{ $r['id'] }}" x-data="{ all: false }" data-row="{{ $r['id'] }}" :class="{ 'is-all': all, 'is-picked': isOn('{{ $r['id'] }}') }">
+                @if($picks)<x-list.tick :id="$r['id']" :name="$r['context']['person'] ?? ''"/>@endif
                 <td class="is-title"><span class="hc-l-text mon-name">{{ $r['context']['person'] ?? '—' }}</span><x-list.phone-all :words="[$r['context']['number'], $r['context']['date'] ?? '']" :name="$r['context']['person'] ?? ''"/></td>
                 <td class="is-rest" data-label="{{ __('kobo.context.number') }}"><a class="row-link ltr" href="{{ route('projects.show', ['locale' => $locale, 'project' => $r['project_id']]) }}">{{ $r['context']['number'] }}</a></td>
                 @foreach(['subcategory', 'career'] as $c)<td class="is-rest mon-words" data-label="{{ __('kobo.context.'.$c) }}">{{ $r['context'][$c] ?? '—' }}</td>@endforeach

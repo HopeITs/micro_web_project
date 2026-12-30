@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\HasVisitListBar;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\Field\VisitResultsService;
 use App\Services\Finance\Fields;
 use Illuminate\Contracts\View\View;
@@ -26,6 +27,7 @@ class VisitResults extends Component
     use ExportsPrivately;
     use HasTableSort;
     use HasVisitListBar;
+    use PicksForExcel;
     use WithPagination;
 
     /** Not kept in the address: it may be a person's name. */

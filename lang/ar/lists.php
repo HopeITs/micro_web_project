@@ -48,6 +48,7 @@ return [
     'add_condition_label' => 'أضف شرطاً',
     'clear_all' => 'امسح الكل',
     'search_here' => 'ابحث هنا',
+    'search_or_ask' => 'ابحث أو اسأل بكلماتك', 'apply_words' => 'اعرضها',
     'search_hint' => 'اكتب رقماً أو اسماً، أو اكتب شرطاً بكلماتك واضغط Enter',
     'search_chip' => 'البحث',
     'read_as' => 'فُهم من كلماتك:',

@@ -10,6 +10,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\ProjectNumberAllocator;
 use App\Services\Staff\NoticeService;
 use App\Support\AccountLabel;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -68,6 +69,7 @@ final class Complaints
         $rows = DB::table('complaints as m')->join('cities as c', 'c.id', '=', 'm.city_id')->leftJoin('projects as p', 'p.id', '=', 'm.project_id')
             ->whereNull('m.deleted_at')->whereIn('m.city_id', $cities)
             ->when(isset($filters['project']), fn ($w) => $w->where('m.project_id', (int) $filters['project']))
+            ->tap(fn ($w) => PickedRows::narrow($w, 'm.id', $filters))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $w->where('m.body', 'like', $like)->orWhere('m.area', 'like', $like);

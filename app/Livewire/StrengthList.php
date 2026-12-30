@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\OnOneFile;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Models\WebAccount;
 use App\Services\Strength\StrengthListQuery;
 use App\Support\FileOrder;
@@ -29,6 +30,7 @@ class StrengthList extends Component
     use EasesSearching;
     use HasPlainListBar;
     use OnOneFile;
+    use PicksForExcel;
     use WithPagination;
 
     public string $search = '';
@@ -302,11 +304,14 @@ class StrengthList extends Component
         $account = auth()->user();
         abort_unless($format === 'xlsx' && $account instanceof WebAccount && $this->canExportTable(), 403);
         $token = Str::random(40);
-        Cache::put('strength-export:'.$token, ['account' => $account->id, 'state' => [
-            'search' => $this->search, 'file' => $this->file, 'cities' => $this->cities, 'tab' => $this->tab, 'trade' => $this->trade, 'neighbourhood' => $this->neighbourhood,
-            'currency' => $this->currency, 'sort' => $this->sort, 'dir' => $this->dir, 'columns' => $this->visibleColumns(),
-        ]], now()->addMinutes(5));
+        Cache::put('strength-export:'.$token, ['account' => $account->id, 'state' => $this->pickedForFile() + $this->exportFilters()], now()->addMinutes(5));
         $this->redirect(route('strength.export', ['locale' => app()->getLocale(), 'token' => $token]));
+    }
+
+    protected function exportFilters(): array
+    {
+        return ['search' => $this->search, 'file' => $this->file, 'cities' => $this->cities, 'tab' => $this->tab, 'trade' => $this->trade, 'neighbourhood' => $this->neighbourhood,
+            'currency' => $this->currency, 'sort' => $this->sort, 'dir' => $this->dir, 'columns' => $this->visibleColumns()];
     }
 
     public function render(StrengthListQuery $list): View

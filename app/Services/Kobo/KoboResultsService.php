@@ -9,6 +9,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\People\PeopleService;
 use App\Services\ProjectNumberAllocator;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Support\Arr;
@@ -75,6 +76,7 @@ final class KoboResultsService
             ->leftJoin('people as pe', 'pe.id', '=', 'mr.person_id')
             ->leftJoin('project_subcategories as sc', 'sc.id', '=', 'p.project_subcategory_id')->leftJoin('careers as cr', 'cr.id', '=', 'p.career_id')
             ->whereNull('s.deleted_at')->where('s.is_deleted_in_kobo', false)->whereIn('s.sync_status', KoboReadService::STATUSES['imported'])->whereIn('s.city_id', $chosen);
+        PickedRows::narrow($query, 's.id', $filters);
         $forms = KoboReadService::many($filters, 'forms', 'form');
         $forms !== [] && $query->whereIn('s.form_uid', $forms);
         $date = DB::raw('COALESCE(mr.visit_date, v.visit_date, DATE(s.submitted_at))');

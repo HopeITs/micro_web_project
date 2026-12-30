@@ -296,7 +296,7 @@
                         <li>
                             <strong x-text="c.name"></strong>
                             <span class="hc-ov-sub num" x-text="fmt(t.projects_count, { count: c.projects ?? 0 })"></span>
-                            <span class="hc-l-state" :class="c.state !== 'fresh' && 'is-late'"><template x-if="c.state === 'fresh'"><x-hc.icon name="check" :size="18"/></template><template x-if="c.state !== 'fresh'"><x-hc.icon name="clock" :size="18"/></template><span x-text="fmt(c.state === 'fresh' ? t.pack_fresh : t.pack_stale, { date: packDate(c) })"></span></span>
+                            <span class="hc-l-state is-chip" :class="c.state === 'fresh' ? 'hc-tone-ok' : 'hc-tone-warn'"><template x-if="c.state === 'fresh'"><x-hc.icon name="check" :size="18"/></template><template x-if="c.state !== 'fresh'"><x-hc.icon name="clock" :size="18"/></template><span x-text="fmt(c.state === 'fresh' ? t.pack_fresh : t.pack_stale, { date: packDate(c) })"></span></span>
                         </li>
                     </template>
                 </ul>

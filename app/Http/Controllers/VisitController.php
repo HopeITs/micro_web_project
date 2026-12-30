@@ -13,6 +13,7 @@ use App\Services\Field\VisitScheduleService;
 use App\Services\Field\VisitService;
 use App\Services\Reports\TableExport;
 use App\Support\TableTools\ExportSnapshot;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -100,7 +101,8 @@ final class VisitController
 
     public function resultsExport(Request $request, string $locale, VisitResultsService $results, TableExport $export): StreamedResponse
     {
-        $filters = VisitResultsService::clean(ExportSnapshot::pull($request, 'visit-results') ?? $request->query());
+        $held = ExportSnapshot::pull($request, 'visit-results');
+        $filters = VisitResultsService::clean($held ?? $request->query()) + array_intersect_key($held ?? [], [PickedRows::KEY => 1]);
         [$headings, $rows] = $results->export($request->user(), $filters);
 
         return $export->stream(TableExport::format($request->query('format')), 'visit-results-'.now()->format('Ymd-His'), $headings, $rows, [], app()->isLocale('ar'));
@@ -116,7 +118,8 @@ final class VisitController
     public function statisticsExport(Request $request, string $locale, VisitorStatisticsService $statistics, TableExport $export): StreamedResponse
     {
         try {
-            $filters = VisitorStatisticsService::clean($request->query());
+            $held = ExportSnapshot::pull($request, 'visitor-statistics');
+            $filters = VisitorStatisticsService::clean($held ?? $request->query()) + array_intersect_key($held ?? [], [PickedRows::KEY => 1]);
         } catch (ValidationException) {
             abort(422);
         }

@@ -12,6 +12,7 @@ use App\Services\ProjectNumberAllocator;
 use App\Services\Staff\NoticeService;
 use App\Support\ContactAccess;
 use App\Support\MoneyAccess;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Carbon\CarbonImmutable;
@@ -305,9 +306,10 @@ final class VisitScheduleService
     /** Headings and rows of the Excel/CSV export (every row of the filters), audited before the first byte. */
     public function export(WebAccount $account, array $filters): array
     {
+        $picked = array_intersect_key($filters, [PickedRows::KEY => 1]);
         $filters = self::clean($filters);
         $permitted = $this->permitted($account, true);
-        $query = $this->ordered($this->query($permitted, $filters), $filters);
+        $query = PickedRows::narrow($this->ordered($this->query($permitted, $filters), $filters), 'n.id', $picked);
         $this->audit->record($account->id, 'reports.exported', 'succeeded');
         $en = app()->getLocale() === 'en';
 

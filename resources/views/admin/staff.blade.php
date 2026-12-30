@@ -27,7 +27,7 @@
                         <tbody>
                         @forelse($group['users'] as $u)
                             <tr>
-                                <td data-label="{{ __('admin.username') }}"><a class="row-link ltr adm-link" href="{{ route('admin.accounts.show', ['locale' => $locale, 'account' => $u->id]) }}">{{ $u->username }}</a> @if($u->disabled)<span class="hc-l-state is-late"><x-hc.icon name="x" :size="16"/><span>{{ __('admin.disabled') }}</span></span>@endif</td>
+                                <td data-label="{{ __('admin.username') }}"><a class="row-link ltr adm-link" href="{{ route('admin.accounts.show', ['locale' => $locale, 'account' => $u->id]) }}">{{ $u->username }}</a> @if($u->disabled)<span class="hc-l-state is-chip hc-tone-danger"><x-hc.icon name="x" :size="16"/><span>{{ __('admin.disabled') }}</span></span>@endif</td>
                                 <td data-label="{{ __('admin.staff_roles') }}">{{ collect($u->roles)->map(fn ($r) => __('admin.bundles.'.$r))->implode($en ? ', ' : '، ') ?: '—' }}</td>
                                 <td data-label="{{ __('admin.staff_tasks') }}" class="num">{{ $u->tasks }}</td>
                             </tr>
@@ -42,9 +42,9 @@
                         <tbody>
                         @forelse($group['desktop'] as $d)
                             <tr>
-                                <td data-label="{{ __('admin.staff_user') }}"><bdi class="ltr">{{ $d->username }}</bdi> <span class="muted num">#{{ $d->legacy_user_id }}</span> @foreach($d->flags as $f)<small class="adm-tag">{{ __('admin.flags.'.$f) }}</small>@endforeach @if($d->disabled)<span class="hc-l-state is-late"><x-hc.icon name="x" :size="16"/><span>{{ __('admin.disabled') }}</span></span>@endif</td>
+                                <td data-label="{{ __('admin.staff_user') }}"><bdi class="ltr">{{ $d->username }}</bdi> <span class="muted num">#{{ $d->legacy_user_id }}</span> @foreach($d->flags as $f)<small class="adm-tag">{{ __('admin.flags.'.$f) }}</small>@endforeach @if($d->disabled)<span class="hc-l-state is-chip hc-tone-danger"><x-hc.icon name="x" :size="16"/><span>{{ __('admin.disabled') }}</span></span>@endif</td>
                                 <td data-label="{{ __('admin.staff_role') }}">{{ $roleName($d->role) }}</td>
-                                <td data-label="{{ __('admin.staff_account') }}">@if($d->account_id)<a class="row-link ltr adm-link" href="{{ route('admin.accounts.show', ['locale' => $locale, 'account' => $d->account_id]) }}">{{ $d->account }}</a>@if($d->link_revoked) <span class="hc-l-state is-late"><x-hc.icon name="x" :size="16"/><span>{{ __('admin.link_revoked') }}</span></span>@endif @else<span class="muted">{{ __('admin.unlinked') }}</span>@endif</td>
+                                <td data-label="{{ __('admin.staff_account') }}">@if($d->account_id)<a class="row-link ltr adm-link" href="{{ route('admin.accounts.show', ['locale' => $locale, 'account' => $d->account_id]) }}">{{ $d->account }}</a>@if($d->link_revoked) <span class="hc-l-state is-chip hc-tone-danger"><x-hc.icon name="x" :size="16"/><span>{{ __('admin.link_revoked') }}</span></span>@endif @else<span class="muted">{{ __('admin.unlinked') }}</span>@endif</td>
                             </tr>
                         @empty<tr><td colspan="3" class="muted">{{ __('admin.staff_empty') }}</td></tr>@endforelse
                         </tbody>

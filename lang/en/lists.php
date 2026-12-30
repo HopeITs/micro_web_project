@@ -45,6 +45,7 @@ return [
     'add_condition_label' => 'Add a condition',
     'clear_all' => 'Clear all',
     'search_here' => 'Search here',
+    'search_or_ask' => 'Search, or ask in your words', 'apply_words' => 'Show them',
     'search_hint' => 'Type a number or a name, or write a condition in your words and press Enter',
     'search_chip' => 'Search',
     'read_as' => 'Read from your words:',

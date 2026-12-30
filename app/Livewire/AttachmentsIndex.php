@@ -7,6 +7,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\OnOneFile;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\AccountAccess;
 use App\Services\Attachments\AttachmentService;
 use App\Support\FileOrder;
@@ -27,6 +28,7 @@ class AttachmentsIndex extends Component
     use HasPlainListBar;
     use HasTableSort;
     use OnOneFile;
+    use PicksForExcel;
     use WithPagination;
 
     /** Kept out of the address: it may be a person's name. */

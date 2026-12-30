@@ -9,7 +9,8 @@
     $icons = ['expired' => 'clock', 'soon' => 'clock', 'valid' => 'check', 'incomplete' => 'warning'];
     $none = '<span class="hc-l-none">—</span>';
 @endphp
-<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('executive_list.all_title')" :noun="__('executive_list.title')" :count="trans_choice('executive_list.count', $rows->total(), ['count' => number_format($rows->total())])"
+@php $ticks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$ticks" :data-file-order="$fileOrder" :bar="$listBar" :all="__('executive_list.all_title')" :noun="__('executive_list.title')" :count="trans_choice('executive_list.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sort" :dir="$direction" :per-page="$perPageChoices" table="mo-table is-exec" empty-icon="clipboard" :empty-title="__('executive_list.none')" :empty-text="__('executive_list.none_hint')">
     <x-slot:actions>
         {{-- X7 T12c: add an executive file from the list: choose the project by number or beneficiary name (only cities where executive files can be written). --}}
@@ -24,7 +25,8 @@
     <tbody>
     @foreach($rows as $row)
         @php($url = route('executive.show', ['locale' => $locale, 'project' => $row->project_id]))
-        <tr wire:key="ef-{{ $row->id }}" @class(['is-late' => $row->status === 'expired'])>
+        <tr wire:key="ef-{{ $row->id }}" @class(['is-late' => $row->status === 'expired']) data-row="{{ $row->id }}" :class="{ 'is-picked': isOn('{{ $row->id }}') }">
+            @if($ticks)<x-list.tick :id="$row->id" :name="$row->number"/>@endif
             <td data-label="{{ $columns['number']['label'] }}"><a class="row-link hc-pnum" href="{{ $url }}">{{ $row->number }}</a></td>
             <td class="is-title" data-label="{{ $columns['beneficiary']['label'] }}">
                 @if($row->beneficiary !== '')<a class="row-link" href="{{ $url }}"><span>{{ $row->beneficiary }}</span></a>@else{!! $none !!}@endif

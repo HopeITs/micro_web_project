@@ -7,7 +7,8 @@
         'roles' => ['label' => __('admin.roles_col'), 'filter' => $this->columnPick('role')], 'identities' => ['label' => __('admin.identities'), 'kind' => 'number'],
         'created' => ['label' => __('admin.created'), 'kind' => 'date'], 'status' => ['label' => __('admin.status'), 'kind' => 'list', 'filter' => $this->columnPick('status')]];
 @endphp
-<x-list.plain :bar="$listBar" :all="__('admin.title')" :noun="__('admin.nav')" :count="trans_choice('admin.count', $rows->total(), ['count' => number_format($rows->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :bar="$listBar" :all="__('admin.title')" :noun="__('admin.nav')" :count="trans_choice('admin.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sort" :dir="$dir" :hint="__('admin.search_placeholder')" table="adm-accounts" class="adm-list"
     :empty-title="__('admin.none')" :empty-text="__('hc.no_results_hint')" empty-icon="users">
     <x-slot:actions>
@@ -24,7 +25,8 @@
                 'cities' => collect($items)->map(fn ($i) => $cityName($i->city))->implode($en ? ', ' : '، '),
             ]);
         @endphp
-        <tr wire:key="account-{{ $row->id }}">
+        <tr wire:key="account-{{ $row->id }}" data-row="{{ $row->id }}" :class="{ 'is-picked': isOn('{{ $row->id }}') }">
+            @if($picks)<x-list.tick :id="$row->id" :name="$row->username"/>@endif
             <td class="is-title"><a class="row-link" href="{{ $url }}"><span><bdi dir="ltr">{{ $row->username }}</bdi></span></a>@if($row->self)<span class="hc-l-unit">{{ __('admin.self_mark') }}</span>@endif
                 <x-list.phone-card :words="[$held->pluck('name')->implode($en ? ', ' : '، ') ?: __('admin.unassigned'), (string) $row->email]" :href="$url"/></td>
             <td data-label="{{ __('admin.email') }}"><bdi class="ltr adm-mail">{{ $row->email ?: '—' }}</bdi></td>

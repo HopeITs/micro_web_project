@@ -11,7 +11,8 @@
     $title = in_array('owner', $shown, true) ? 'owner' : (array_values(array_diff($shown, ['status']))[0] ?? $shown[0]);
     $custom = $shown !== \App\Services\Strength\StrengthListQuery::COLUMNS;
 @endphp
-<x-list.plain :data-file-order="$fileOrder" :bar="$listBar" :all="__('strength.list.all_title')" :noun="__('strength.list.noun')" :count="trans_choice('strength.list.count', $rows->total(), ['count' => number_format($rows->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :data-file-order="$fileOrder" :bar="$listBar" :all="__('strength.list.all_title')" :noun="__('strength.list.noun')" :count="trans_choice('strength.list.count', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sort" :dir="$direction" toggle="toggleColumnValue" :per-page="$perPageChoices" table="str-table {{ $custom ? 'is-all' : '' }}"
     :empty-title="__('strength.list.none')" :empty-text="__('strength.list.none_hint')" empty-icon="clipboard">
     <x-slot:tools><x-hc.column-picker :picker="$this->columnPicker()" :export="false"/></x-slot:tools>
@@ -32,7 +33,8 @@
                 }
             }
         @endphp
-        <tr wire:key="sl-{{ $row->id }}">
+        <tr wire:key="sl-{{ $row->id }}" data-row="{{ $row->id }}" :class="{ 'is-picked': isOn('{{ $row->id }}') }">
+            @if($picks)<x-list.tick :id="$row->id" :name="$row->number"/>@endif
             @foreach($shown as $key)
                 <td data-label="{{ $labels[$key] }}" @class(['num' => in_array($key, $numeric, true), 'is-title' => $key === $title, 'is-state' => $key === 'status' && $title !== 'status', 'is-long' => mb_strlen($cells[$key]) > 14,
                     'is-rest' => ! in_array($key, [$title, 'status', 'number', 'score', 'trade'], true)])>
@@ -41,7 +43,7 @@
                     @elseif($key === 'number')
                         <a class="row-link" href="{{ $url }}"><span class="hc-pnum">{{ $cells[$key] }}</span></a>
                     @elseif($key === 'status')
-                        <x-list.value :filter="$filters[$key]" :value="$row->status"><x-list.row-state :cell="['text' => $cells[$key], 'tone' => null, 'icon' => in_array($row->status, ['weak', 'rejected'], true) ? 'warning' : 'trend']"/></x-list.value>
+                        <x-list.value :filter="$filters[$key]" :value="$row->status"><x-list.row-state :cell="['text' => $cells[$key], 'tone' => ['excellent' => 'ok', 'good' => 'info', 'fair' => 'warn', 'weak' => 'warn', 'rejected' => 'danger'][$row->status] ?? null, 'icon' => in_array($row->status, ['weak', 'rejected'], true) ? 'warning' : 'trend']"/></x-list.value>
                     @elseif($key === 'updated')
                         {{-- The day, and the hour under it. --}}
                         <span class="num">{{ substr($cells[$key], 0, 10) }}</span> <span class="rq-more">{{ substr($cells[$key], 11) }}</span>

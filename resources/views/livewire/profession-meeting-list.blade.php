@@ -16,7 +16,8 @@
     }
     $bar = ['chips' => array_map(fn ($c) => [...$c, 'edit' => "\$wire.openFilter('{$c['key']}')"], $listBar['chips'])] + $listBar;
 @endphp
-<x-list.plain :bar="$bar" :all="__('field.meeting.all_title')" :noun="__('field.meeting.title')" :tab-in-title="false" :count="trans_choice('field.meeting.count_meetings', $rows->total(), ['count' => number_format($rows->total())])"
+@php $picks = $listBar['can_export']; @endphp
+<x-list.plain :picks="$picks" :bar="$bar" :all="__('field.meeting.all_title')" :noun="__('field.meeting.title')" :tab-in-title="false" :count="trans_choice('field.meeting.count_meetings', $rows->total(), ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :sort="$sort ?? ''" :dir="$dir" toggle="toggleColumnValue" :hint="__('tables.meetings_placeholder')" table="mon-table" class="mon-meetings"
     :empty-title="__('field.meeting.empty')" empty-icon="meeting">
     <x-slot:actions>
@@ -47,7 +48,8 @@
             $final = $r->record_state === 'final';
             $people = $r->attendance_count === null ? '' : $columns['attendance']['label'].' '.$r->attendance_count.($r->invited_count === null ? '' : ' / '.$r->invited_count);
         @endphp
-        <tr wire:key="meeting-{{ $r->id }}">
+        <tr wire:key="meeting-{{ $r->id }}" data-row="{{ $r->id }}" :class="{ 'is-picked': isOn('{{ $r->id }}') }">
+            @if($picks)<x-list.tick :id="$r->id" :name="$careers"/>@endif
             <td class="is-title mon-careers"><a class="row-link" href="{{ $url }}" title="{{ $careers }}" data-meeting-link><span>{{ $careers }}</span></a><x-list.phone-card :words="[$day, $r->city, $people]" :href="$url"/></td>
             <td class="mon-nowrap" data-label="{{ $columns['date']['label'] }}"><span class="num ltr">{{ $day ?: '—' }}</span></td>
             <td class="mon-nowrap" data-label="{{ $columns['city']['label'] }}">{{ $r->city }}</td>

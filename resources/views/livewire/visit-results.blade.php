@@ -20,7 +20,8 @@
     }
     $noun = __('visits.results.nouns.'.$family);
 @endphp
-<x-list.plain :bar="$listBar" :all="$noun" :noun="$noun" :tab-in-title="false" :count="trans_choice('visits.schedule.count', $total, ['count' => number_format($total)])"
+@php $picks = $listBar['can_export'] && ! $counting; @endphp
+<x-list.plain :picks="$picks" :bar="$listBar" :all="$noun" :noun="$noun" :tab-in-title="false" :count="trans_choice('visits.schedule.count', $total, ['count' => number_format($total)])"
     :rows="$counting ? null : $rows" :total="$total" :columns="$shown" :sort="$sortKey" :dir="$sortDir" toggle="toggleFilterValue" search-model="q" :hint="__('tables.results_placeholder')"
     :table="$counting ? 'mon-table mon-counts' : 'mon-table mon-answers'" class="mon-results" :empty-title="__('visits.results.none')" :empty-text="__('visits.schedule.none_hint')" empty-icon="chart">
     <x-slot:views>
@@ -47,7 +48,8 @@
     @else
         @php($keys = array_keys($shown))
         @foreach($rows as $i => $row)
-            <tr wire:key="r-{{ $rows->currentPage() }}-{{ $i }}" x-data="{ all: false }" :class="{ 'is-all': all }">
+            <tr wire:key="r-{{ $rows->currentPage() }}-{{ $i }}" x-data="{ all: false }" data-row="{{ $rowIds[$i] }}" :class="{ 'is-all': all, 'is-picked': isOn('{{ $rowIds[$i] }}') }">
+                @if($picks)<x-list.tick :id="$rowIds[$i]" :name="$row[2] ?? ''"/>@endif
                 @foreach($row as $j => $cell)
                     @if($keys[$j] === 'beneficiary')
                         <td class="is-title"><span class="hc-l-text mon-name">{{ $cell === '' ? '—' : $cell }}</span><x-list.phone-all :words="[$row[1] ?? '', $row[3] ?? '']" :name="$cell"/></td>

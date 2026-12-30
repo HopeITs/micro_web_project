@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\HasVisitListBar;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\Field\VisitScheduleService;
 use App\Support\FileOrder;
 use Illuminate\Contracts\View\View;
@@ -26,6 +27,7 @@ class VisitSchedule extends Component
     use ExportsPrivately;
     use HasTableSort;
     use HasVisitListBar;
+    use PicksForExcel;
     use WithPagination;
 
     /** @var list<int> */

@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\HasListBar;
 use App\Livewire\Concerns\HasSmartFilters;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\Field\ProfessionMeetingService;
@@ -33,6 +34,7 @@ class ProfessionMeetingList extends Component
         savableViewFilters as smartSavableViewFilters;
         loadViewFilters as smartLoadViewFilters;
     }
+    use PicksForExcel;
     use WithPagination;
 
     /** Place or profession names; can hold an attendee's name, so it stays out of the URL. */
@@ -253,9 +255,10 @@ class ProfessionMeetingList extends Component
         abort_unless(in_array($format, TableExport::FORMATS, true), 422);
         $account = auth()->user();
         abort_unless($account instanceof WebAccount && $this->canExportTable(), 403);
-        $state = [];
-        foreach (['search', 'cities', 'filters', 'textFilters', 'sort', 'dir'] as $property) {
-            $state[$property] = $this->{$property};
+        // The ticked rows travel as the hidden row filter among the text filters; a pick that cannot be read stops here.
+        $state = $this->onPicked(fn () => $this->exportFilters());
+        if ($state === null) {
+            return;
         }
         [$key, $dir] = TableSort::clean($this->sort, $this->dir, ProfessionMeetingService::SORT_KEYS);
         $token = Str::random(40);
@@ -282,6 +285,11 @@ class ProfessionMeetingList extends Component
     public function exportDataset(): Dataset
     {
         return $this->dataset();
+    }
+
+    protected function exportFilters(): array
+    {
+        return ['search' => $this->search, 'cities' => $this->cities, 'filters' => $this->filters, 'textFilters' => $this->textFilters, 'sort' => $this->sort, 'dir' => $this->dir];
     }
 
     public function render(ProfessionMeetingService $meetings): View

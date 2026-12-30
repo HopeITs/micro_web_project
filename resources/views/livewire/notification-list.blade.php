@@ -14,10 +14,9 @@
         $chosen = array_column(array_filter($section['options'], fn ($o) => $o['selected']), 'value');
         $columns[$column]['filter'] = ['field' => $section['key'], 'kind' => 'multi', 'value' => implode(',', $chosen), 'selected' => $chosen, 'options' => array_column($section['options'], 'label', 'value')];
     }
-    $all = min($rows->total(), \App\Services\Staff\NotificationInboxService::SELECT_LIMIT);
 @endphp
 <div class="st-page st-notes" data-file-order="{{ $fileOrder }}">
-<x-list.plain :bar="$listBar" :all="__('staff.notifications.all_title')" :noun="__('staff.notifications.title')" :count="__('staff.notifications.count', ['count' => number_format($rows->total())])"
+<x-list.plain picks :pick-actions="[['key' => 'seen', 'icon' => 'check', 'label' => __('staff.notifications.mark_seen'), 'short' => __('staff.notifications.mark_seen'), 'click' => 'markSeen']]" :bar="$listBar" :all="__('staff.notifications.all_title')" :noun="__('staff.notifications.title')" :count="__('staff.notifications.count', ['count' => number_format($rows->total())])"
     :rows="$rows" :columns="$columns" :tab-in-title="false" :sort="$sortKey" :dir="$sortDir" :hint="__('tables.notifications_placeholder')" :empty-title="__('staff.notifications.empty')" empty-icon="bell">
     <x-slot:actions>
         @if($canSend)<x-hc.button size="sm" icon="mail" :href="route('notifications.create', ['locale' => $locale])"><span>{{ __('staff.notifications.send_title') }}</span></x-hc.button>@endif
@@ -25,19 +24,6 @@
     <x-slot:notes>
         @if($notice)<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
     </x-slot:notes>
-    @if($rows->total() > 0)
-    <x-slot:above>
-        <div class="st-pickline" x-data>
-            <label>
-                <input type="checkbox" x-bind:checked="$wire.selected.length >= {{ $all }}" x-on:change="$event.target.checked ? $wire.selectAll() : ($wire.selected = [])">
-                {{ __('staff.notifications.select_all') }} <span class="muted num">({{ $all }})</span>
-            </label>
-            <span class="muted" x-cloak x-show="$wire.selected.length">{{ __('staff.notifications.selected') }} <span class="num" x-text="$wire.selected.length"></span></span>
-            <button type="button" class="hc-l-btn" wire:click="markSeen" x-cloak x-show="$wire.selected.length"><x-hc.icon name="check" :size="18"/>{{ __('staff.notifications.mark_seen') }}</button>
-        </div>
-    </x-slot:above>
-    @endif
-    <x-slot:lead><th scope="col" class="st-tick"><span class="sr-only">{{ __('staff.notifications.mark') }}</span></th></x-slot:lead>
     <x-slot:last><th scope="col"><span class="hc-l-th">{{ __('staff.notifications.open') }}</span></th></x-slot:last>
 
     <tbody>
@@ -54,8 +40,8 @@
             $date = substr((string) $row->notice_date, 0, 10);
             $kind = __('staff.notifications.kinds.'.$row->kind);
         @endphp
-        <tr wire:key="n-{{ $row->id }}">
-            <td class="st-tick"><label><input type="checkbox" wire:model="selected" value="{{ $row->id }}" aria-label="{{ __('staff.notifications.mark') }}: {{ $row->title ?: $row->body }}"></label></td>
+        <tr wire:key="n-{{ $row->id }}" data-row="{{ $row->id }}" :class="{ 'is-picked': isOn('{{ $row->id }}') }">
+            <x-list.tick :id="$row->id" :name="$row->title ?: $row->body"/>
             <td>@if($code)<a class="st-link num ltr" href="{{ $projectUrl }}">{{ $code }}</a>@else —@endif <span class="muted">{{ $city }}</span></td>
             <td>{{ $kind }}</td>
             <td class="is-title"><span class="hc-l-text">{{ $row->title ?: '—' }}</span>

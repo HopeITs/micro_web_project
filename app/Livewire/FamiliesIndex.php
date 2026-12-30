@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\EasesSearching;
 use App\Livewire\Concerns\HasPlainListBar;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\People\FamilyService;
@@ -29,6 +30,7 @@ class FamiliesIndex extends Component
 {
     use EasesSearching;
     use HasPlainListBar;
+    use PicksForExcel;
     use WithPagination;
 
     /** Never kept in the URL: it may be a national number or a name. */
@@ -194,15 +196,18 @@ class FamiliesIndex extends Component
         $account = auth()->user();
         abort_unless($format === 'xlsx' && $account instanceof WebAccount && $this->canExportTable(), 403);
         $token = Str::random(40);
-        Cache::put('families-export:'.$token, ['account' => $account->id, 'state' => [
-            'search' => $this->search, 'cities' => $this->cities, 'quick' => $this->quick, 'size' => (array) $this->size, 'extras' => $this->extras, 'sort' => $this->sort, 'dir' => $this->dir,
-        ]], now()->addMinutes(5));
+        Cache::put('families-export:'.$token, ['account' => $account->id, 'state' => $this->pickedForFile() + $this->exportFilters()], now()->addMinutes(5));
         $this->redirect(route('families.export', ['locale' => app()->getLocale(), 'token' => $token]));
     }
 
     private function filters(): array
     {
         return ['search' => $this->search, 'quick' => $this->quick, 'size' => (array) $this->size, 'extras' => $this->extras, 'sort' => $this->sort, 'dir' => $this->dir];
+    }
+
+    protected function exportFilters(): array
+    {
+        return ['cities' => $this->cities] + $this->filters();
     }
 
     public function render(FamilyService $families): View

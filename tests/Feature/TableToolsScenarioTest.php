@@ -316,8 +316,10 @@ class TableToolsScenarioTest extends TestCase
         $add = fn (?int $account, string $kind, string $date) => $this->notice(['city_id' => $city, 'account_id' => $account, 'kind' => $kind, 'notice_date' => $date, 'title' => $kind.$date, 'body' => 'x']);
         $add($me->id, 'message', '2026-01-05');
         $add($me->id, 'state', '2026-02-05');
-        Livewire::test(NotificationList::class)->assertSee(__('staff.notifications.select_all'))->call('selectAll')->assertCount('selected', 2)
-            ->call('selectTab', 'state')->assertCount('selected', 0)->call('selectAll')->assertCount('selected', 1);
+        // "Select all" is every notice the open tab matches: a change of the tab drops the ticks.
+        Livewire::test(NotificationList::class)->set('pickedAll', true)->call('selectTab', 'state')->assertSet('pickedAll', false)->set('pickedAll', true)->call('markSeen');
+        $this->assertSame(['state'], DB::table('web_notices')->where('seen', true)->pluck('kind')->all());
+        DB::table('web_notices')->update(['seen' => 0]);
 
         $add(null, 'visit', '2026-01-05');
         $add($me->id, 'payment', now()->addDays(30)->toDateString());

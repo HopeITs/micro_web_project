@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Staff\NoticeService;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -205,6 +206,7 @@ final class FundingTranches
         $today = now()->toDateString();
         $rows = DB::table('funding_tranches as t')->join('donors as d', 'd.id', '=', 't.donor_id')->join('cities as c', 'c.id', '=', 't.city_id')
             ->leftJoin('donor_groups as g', 'g.id', '=', 't.donor_group_id')->whereNull('t.deleted_at')->whereIn('t.city_id', $cities)
+            ->tap(fn ($w) => PickedRows::narrow($w, 't.id', $filters))
             ->when($q !== '', fn ($w) => $w->where(function ($w) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $w->where('t.tranche_number', 'like', $like)->orWhere('d.name_ar', 'like', $like)->orWhere('d.name_en', 'like', $like)->orWhere('g.name_ar', 'like', $like)->orWhere('t.note', 'like', $like);

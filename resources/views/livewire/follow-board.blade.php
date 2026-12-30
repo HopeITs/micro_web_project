@@ -69,6 +69,8 @@
                 </fieldset>
             </div>
         </div>
+        {{-- Excel is the last button of the bar, as on every list. --}}
+        @if($exportCount)<button type="button" class="hc-btn hc-btn-secondary hc-fw-excel" wire:click="exportTable('xlsx')" title="{{ __('follow.board.export_hint') }}" data-export="list"><x-hc.icon name="download" :size="16"/>{{ __('lists.excel') }}</button>@endif
     </div>
 
     @if($askNote !== '')<p class="hc-hint hc-fw-note" role="status">{{ $askNote }}</p>@endif
@@ -220,7 +222,7 @@
         </x-hc.card>
     @endif
 
-    @if(! $isMine || $exportCount)
+    @if(! $isMine)
         <div class="hc-fw-foot">
             @if(! $isMine)
                 <details wire:ignore.self><summary>{{ __('follow.board.legend.title') }}</summary>
@@ -236,7 +238,6 @@
                     </ul>
                 </details>
             @endif
-            @if($exportCount)<x-hc.button variant="ghost" icon="download" wire:click="exportTable('xlsx')" title="{{ __('follow.board.export_hint') }}" data-export="xlsx">{{ __('hc.export_xlsx') }} ({{ number_format($exportCount) }})</x-hc.button>@endif
         </div>
     @endif
     </div>

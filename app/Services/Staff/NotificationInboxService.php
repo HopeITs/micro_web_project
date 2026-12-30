@@ -11,6 +11,7 @@ use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
 use App\Services\ProjectNumberAllocator;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -92,7 +93,7 @@ final class NotificationInboxService
     {
         [, $ids] = $this->scope($account, $filters, null);
 
-        return $this->listed($account, $ids, $filters)->limit(self::SELECT_LIMIT)->pluck('n.id')->map(fn ($id) => (int) $id)->all();
+        return PickedRows::narrow($this->listed($account, $ids, $filters), 'n.id', $filters)->limit(self::SELECT_LIMIT)->pluck('n.id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**
@@ -123,7 +124,7 @@ final class NotificationInboxService
     public function exportRows(WebAccount $account, array $filters): \Generator
     {
         [, $ids] = $this->scope($account, $filters, 'reports.exported');
-        $query = $this->listed($account, $ids, $filters);
+        $query = PickedRows::narrow($this->listed($account, $ids, $filters), 'n.id', $filters);
 
         return (function () use ($query) {
             foreach ($query->lazy(500)->chunk(500) as $chunk) {

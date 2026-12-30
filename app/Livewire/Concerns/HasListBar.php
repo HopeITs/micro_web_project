@@ -98,6 +98,7 @@ trait HasListBar
             'search' => (string) $this->search,
             'placeholder' => $this->listBarPlaceholder(),
             'can_ask' => $key !== null && $account instanceof WebAccount && app(AskService::class)->allowed($account, $key),
+            'ask_key' => $key,
             'ask_note' => $this->askNote,
             'filter_bar' => [...$filterBar, 'ask' => null],
             'chips' => $filterBar['chips'],

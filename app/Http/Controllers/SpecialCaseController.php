@@ -8,6 +8,7 @@ use App\Services\Field\SpecialCaseListService;
 use App\Services\Field\SpecialCaseService;
 use App\Services\Reports\TableExport;
 use App\Support\TableTools\ExportSnapshot;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -39,7 +40,7 @@ final class SpecialCaseController
         // While the list is searched the filters arrive through a single-use token (the text stays out of the address).
         $held = ExportSnapshot::pull($request, 'special-cases');
         try {
-            $filters = SpecialCaseListService::clean($held ?? $request->query());
+            $filters = SpecialCaseListService::clean($held ?? $request->query()) + array_intersect_key($held ?? [], [PickedRows::KEY => 1]);
         } catch (ValidationException) {
             abort(422);
         }

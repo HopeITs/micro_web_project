@@ -8,6 +8,7 @@ use App\Models\WebAccount;
 use App\Services\AccountAccess;
 use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -90,9 +91,14 @@ final class VisitorStatisticsService
             $events = array_filter($events, fn ($stage) => in_array($stage, $filters['stages'], true));
             $assignments = array_filter(array_map(fn (array $visits) => array_intersect_key($visits, $events), $assignments));
         }
+        if (PickedRows::of($filters) !== null) {
+            // The ticked visitors, and the totals of the visits they took part in.
+            $assignments = array_filter($assignments, fn (int $visitor) => PickedRows::has($filters, $visitor), ARRAY_FILTER_USE_KEY);
+            $events = array_intersect_key($events, array_replace([], ...array_values($assignments)));
+        }
         $names = DB::table('web_accounts')->whereIn('id', array_keys($assignments) ?: [0])->pluck('username', 'id');
         $rows = collect($assignments)->map(function (array $visits, int $account) use ($events, $names) {
-            $row = ['name' => (string) ($names[$account] ?? '#'.$account), 'stages' => array_fill_keys(self::STAGES, 0), 'total' => count($visits)];
+            $row = ['id' => $account, 'name' => (string) ($names[$account] ?? '#'.$account), 'stages' => array_fill_keys(self::STAGES, 0), 'total' => count($visits)];
             foreach (array_keys($visits) as $event) {
                 isset($row['stages'][$events[$event]]) && $row['stages'][$events[$event]]++;
             }

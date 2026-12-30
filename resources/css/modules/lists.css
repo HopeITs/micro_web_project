@@ -33,7 +33,9 @@
 .hc-l-bar .hc-ss-modes .hc-chip { min-height: 34px; padding: 4px 12px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--ink-2); font-size: max(.95rem, 14.4px); font-weight: 500; }
 .hc-ss-modes .hc-chip > :is(.hc-l-desk, .hc-l-phone) { min-width: 0; padding: 0; background: none; color: inherit; font-size: inherit; }
 .hc-l-bar .hc-ss-modes .hc-chip[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: var(--shadow-sm); }
-.hc-l-chips { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+/* The conditions stand on a line of their own under the buttons, so adding one never moves a button (owner, 30 Dec 2026). */
+.hc-l-chips { display: flex; order: 9; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.hc-l-chips:not(:has(*)) { display: none; }
 .hc-l-chip { display: inline-flex; align-items: center; max-width: 100%; min-height: 40px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: max(.95rem, 14.4px); }
 .hc-l-chip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .hc-l-chip-main { min-width: 0; min-height: 40px; display: flex; align-items: center; padding-inline: 14px 4px !important; border-radius: 999px; }
@@ -41,11 +43,24 @@
 button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset: 4px; }
 .hc-l-chip-x { display: grid; place-items: center; flex: none; width: 34px; min-height: 40px; border-radius: 999px; }
 .hc-l-chip-x:hover { background: var(--surface-3); }
+.hc-l-tail .is-away { visibility: hidden; }
+.hc-l-bar > .hc-ss-modes { margin-inline-start: auto; }
+.hc-l-bar > .hc-ss-modes + .hc-l-tail { margin-inline-start: 0; }
 .hc-l-tail { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .hc-l-tail .hc-table-tools { padding: 0; }
 .hc-l-tail .hc-column-picker > button { min-height: 40px; padding: 6px 13px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: max(.95rem, 14.4px); font-weight: 500; }
 .hc-l-search { position: relative; display: flex; align-items: center; }
 .hc-l-search > svg { position: absolute; inset-inline-start: 11px; color: var(--ink-2); pointer-events: none; }
+.hc-l-find { flex: 0 1 340px; min-width: 240px; }
+.hc-l-find .hc-l-search input { width: 100%; }
+.hc-l-search.has-ask input { padding-inline-end: 88px; }
+.hc-l-ask { position: absolute; inset-inline-end: 4px; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 10px; border: 0; border-radius: 7px; background: var(--surface-3); color: var(--ink); font: inherit; font-size: max(.92rem, 14.4px); font-weight: 600; cursor: pointer; }
+.hc-l-ask svg { color: var(--c-review); }
+.hc-l-ask:hover { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.hc-l-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.hc-l-hint > svg { flex: none; color: var(--c-review); }
+.hc-l-hint b { color: var(--ink); }
+.hc-l-hint .hc-l-btn { min-height: 34px; padding-block: 3px; }
 .hc-l-search input { width: 200px; min-height: 40px; padding: 6px 12px; padding-inline-start: 38px; border: 1px solid var(--field); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: max(.95rem, 14.4px); }
 .hc-l-search input::placeholder { color: var(--muted); opacity: 1; }
 .hc-l-panel { display: grid; gap: 14px; padding: 16px 18px 0; }
@@ -114,6 +129,11 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
 .hc-l-state svg { flex: none; color: var(--muted); }
 .hc-l-state.is-done, .hc-l-state.is-done svg { color: var(--ok); }
 .hc-l-state.is-late, .hc-l-state.is-late svg { color: var(--danger); }
+/* the approved chip of a state: outline in its hue, icon in the hue, the word in ink (light and dark); a draft and a cancelled one are dashed */
+.hc-l-state.is-chip { gap: 6px; padding: 1px 10px; border: 2px solid var(--t); border-radius: 999px; color: var(--ink); font-size: max(.92rem, 14.4px); font-weight: 600; }
+.hc-l-state.is-chip svg { color: var(--t); }
+.hc-l-state.is-chip:is(.hc-tone-draft, .hc-tone-canceled) { border-style: dashed; }
+.hc-l-tab-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--t); }
 
 /* ---- a column name and its menu */
 .hc-l-col-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 2px 6px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-2); font: inherit; font-size: max(.95rem, 14.4px); font-weight: 600; text-align: start; cursor: pointer; }
@@ -179,7 +199,7 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
     .hc-l-acts > .hc-btn { width: 44px; padding: 0; justify-content: center; }
     .hc-l-acts > .hc-cmdk-root > .hc-btn { width: 44px; min-height: 44px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
     .hc-l-acts > .hc-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .hc-l-chips, .hc-l-tail .hc-l-search { display: none; }
+    .hc-l-chips, .hc-l-find { display: none; }
     .hc-l-tail { order: 2; flex-basis: 100%; height: 0; margin: 0; }
     .hc-l-tabs { scrollbar-width: none; }
     .hc-l .hc-per-page select { min-height: 44px; }
@@ -227,6 +247,7 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
     .is-selecting .hc-l-table > tbody > tr > td.is-state { grid-area: 1 / 3; }
     .hc-l-tick input { width: 22px; height: 22px; }
     .is-selecting .hc-l-bar { display: none; }
+    .is-selecting .hc-l-table > tbody > tr > td:is(.fam-c-toggle, .mon-toggle) { display: none; } /* the press picks the row; nothing opens meanwhile */
     .hc-l-pick { padding-inline: 14px 6px; border-block-end: 1px solid var(--line); background: var(--surface); color: var(--ink); }
     .hc-l-pick .hc-l-pick-acts { color: var(--surface); }
     .hc-l-pick .hc-l-pick-link { padding-inline: 8px; }

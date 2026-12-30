@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\AccountAuditTrail;
 use App\Services\Finance\ExecutiveFilesList;
 use App\Services\Reports\TableExport;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -33,6 +34,7 @@ final class ExecutiveFilesExportController
         $tab = in_array($state['tab'] ?? '', ExecutiveFilesList::STATUSES, true) ? (string) $state['tab'] : '';
         $rows = $files->narrow($files->all($cities, (string) ($state['search'] ?? ''), isset($state['file']) ? (int) $state['file'] : null), ['impound' => (array) ($state['impound'] ?? []), 'year' => (array) ($state['year'] ?? [])]);
         $rows = $files->sorted($tab === '' ? $rows : $rows->where('status', $tab), (string) ($state['sort'] ?? 'number'), (string) ($state['dir'] ?? ''));
+        $rows = $rows->filter(fn ($r) => PickedRows::has($state, $r->id))->values();
         $audit->record($account->id, 'executive_files.exported', 'succeeded', decision: 'export:executive_files/format:xlsx/rows:'.$rows->count());
 
         $en = app()->isLocale('en');

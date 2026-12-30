@@ -9,6 +9,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\People\FamilyService;
 use App\Services\People\PeopleService;
 use App\Services\Reports\TableExport;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -35,7 +36,7 @@ final class FamiliesExportController
             abort(403);
         }
         $filters = ['search' => (string) ($state['search'] ?? ''), 'quick' => (string) ($state['quick'] ?? ''), 'size' => (array) ($state['size'] ?? []), 'extras' => (array) ($state['extras'] ?? []),
-            'sort' => (string) ($state['sort'] ?? 'head'), 'dir' => (string) ($state['dir'] ?? '')];
+            'sort' => (string) ($state['sort'] ?? 'head'), 'dir' => (string) ($state['dir'] ?? '')] + array_intersect_key($state, [PickedRows::KEY => 1]);
         $withMobile = array_intersect($cities, $people->cityIds($account, 'people.manage')) !== [];
         $audit->record($account->id, 'families.exported', 'succeeded', decision: 'export:families/format:xlsx/rows:'.$families->countHouseholds($cities, $filters).($withMobile ? '/sensitive:mobile' : ''));
 

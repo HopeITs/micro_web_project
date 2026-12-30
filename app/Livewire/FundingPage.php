@@ -9,6 +9,7 @@ use App\Livewire\Concerns\ExportsPrivately;
 use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\OrdersRows;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\AccountAccess;
 use App\Services\Queues\FundingTranches;
 use Illuminate\Contracts\View\View;
@@ -27,6 +28,7 @@ class FundingPage extends Component
     use FiltersInColumns;
     use HasPlainListBar;
     use OrdersRows;
+    use PicksForExcel;
 
     public string $q = '';
 

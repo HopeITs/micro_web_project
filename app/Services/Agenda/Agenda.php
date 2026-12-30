@@ -13,6 +13,7 @@ use App\Services\ProjectNumberAllocator;
 use App\Services\Queues\LegalQueue;
 use App\Services\Queues\LogisticsQueue;
 use App\Support\AccountLabel;
+use App\Support\TableTools\PickedRows;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +84,7 @@ final class Agenda
             ->leftJoin('projects as p', 'p.id', '=', 'a.project_id')->leftJoin('cities as c', 'c.id', '=', 'p.city_id')
             ->whereNull('a.deleted_at')->whereIn('a.city_id', $cities)->whereBetween('a.on_date', [$from, $to])
             ->when(isset($filters['ids']), fn ($w) => $w->whereIn('a.id', array_map('intval', $filters['ids'])))
+            ->tap(fn ($w) => PickedRows::narrow($w, 'a.id', $filters))
             ->when(isset($filters['project']), fn ($w) => $w->where('a.project_id', (int) $filters['project']))
             ->when($kinds !== [], fn ($w) => $w->whereIn('a.activity_kind_id', $kinds))
             ->when($places !== [], fn ($w) => $w->whereIn('k.place', $places))

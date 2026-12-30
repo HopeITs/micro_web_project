@@ -54,6 +54,12 @@ trait PicksRows
         $this->pickedAll = false;
     }
 
+    /** @return array{picked?: array{ids: list<string>, all: bool}} the ticks as one more filter of a list's Excel (App\Support\TableTools\PickedRows) */
+    protected function pickedForFile(): array
+    {
+        return $this->picking() ? ['picked' => ['ids' => array_values(array_filter($this->picked, 'is_string')), 'all' => $this->pickedAll]] : [];
+    }
+
     protected function picking(): bool
     {
         return $this->pickedAll || $this->picked !== [];

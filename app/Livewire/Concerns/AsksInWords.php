@@ -54,7 +54,45 @@ trait AsksInWords
         }
         $this->askMenu = $menu;
 
-        return ['can_ask' => $hasSearch && ($hasFilters || $menu['tabs'] !== [] || count($menu['cities']) > 1), 'ask_note' => $this->askNote];
+        return ['can_ask' => $hasSearch && ($hasFilters || $menu['tabs'] !== [] || count($menu['cities']) > 1), 'ask_note' => $this->askNote,
+            'ask_hint' => $hasSearch ? $this->askHint() : ''];
+    }
+
+    /** What the words being typed would become, before they are applied (<x-list.ask-hint>); '' when nothing is understood. */
+    private function askHint(): string
+    {
+        $words = trim(mb_substr((string) $this->{$this->askSearchProperty()}, 0, PlainAsk::MAX_LENGTH));
+        if (mb_strlen($words) < 3 || preg_match('/\pL{2}/u', $words) !== 1) {
+            return '';
+        }
+        $filters = $this->askFilters();
+        $cities = count($this->askMenu['cities']) > 1 ? $this->askCityNames($this->askMenu['cities']) : [];
+        $read = app(PlainAsk::class)->read($words, $filters, array_map(fn ($t) => $t['label'], $this->askMenu['tabs']), $cities);
+
+        return $read['understood'] ? implode(app()->isLocale('en') ? ', ' : '، ', $this->askSaid($read, $filters)) : '';
+    }
+
+    /** @return list<string> what was read, in the list's own words */
+    private function askSaid(array $read, array $filters): array
+    {
+        $sep = app()->isLocale('en') ? ', ' : '، ';
+        $said = [];
+        foreach ($read['picks'] as $key => $values) {
+            $options = $filters[$key]['options'] ?? [];
+            $values = empty($filters[$key]['exclusive']) ? $values : array_slice($values, 0, 1);
+            $said[] = $filters[$key]['label'].': '.implode($sep, array_map(fn ($v) => (string) ($options[$v] ?? $v), $values));
+        }
+        foreach ($read['dates'] as $key => [$from, $to]) {
+            $said[] = $filters[$key]['label'].': '.($from !== '' && $to !== '' ? $from.' – '.$to : ($from !== '' ? '≥ '.$from : '≤ '.$to));
+        }
+        if ($read['tab'] !== null) {
+            $said[] = $this->askMenu['tabs'][$read['tab']]['label'];
+        }
+        if ($read['cities'] !== []) {
+            $said[] = __('hc.cities').': '.implode($sep, array_map(fn ($id) => $this->askMenu['cities'][$id] ?? $id, $read['cities']));
+        }
+
+        return $said;
     }
 
     public function askSearch(): void
@@ -76,24 +114,20 @@ trait AsksInWords
             return;
         }
 
-        $said = [];
+        $said = $this->askSaid($read, $filters);
         foreach ($read['picks'] as $key => $values) {
-            $options = $filters[$key]['options'] ?? [];
             if (! empty($filters[$key]['exclusive'])) {
                 $values = array_slice($values, 0, 1);
             }
             $this->askSetFilter($key, $values);
-            $said[] = $filters[$key]['label'].': '.implode($sep, array_map(fn ($v) => (string) ($options[$v] ?? $v), $values));
         }
         foreach ($read['dates'] as $key => [$from, $to]) {
             $this->askSetFilter($key, [$from, $to]);
-            $said[] = $filters[$key]['label'].': '.($from !== '' && $to !== '' ? $from.' – '.$to : ($from !== '' ? '≥ '.$from : '≤ '.$to));
         }
         if ($read['tab'] !== null) {
             if (! ($this->askMenu['tabs'][$read['tab']]['active'] ?? false)) {
                 $this->selectTab($read['tab']);
             }
-            $said[] = $this->askMenu['tabs'][$read['tab']]['label'];
         }
         if ($read['cities'] !== []) {
             $chosen = array_map('strval', (array) ($this->cities ?? []));
@@ -103,7 +137,6 @@ trait AsksInWords
             foreach (array_diff($read['cities'], $chosen) as $add) {
                 $this->toggleCity((int) $add);
             }
-            $said[] = __('hc.cities').': '.implode($sep, array_map(fn ($id) => $this->askMenu['cities'][$id] ?? $id, $read['cities']));
         }
 
         $this->{$prop} = $read['left'];

@@ -156,7 +156,7 @@ class AdminListBarScenarioTest extends TestCase
     public function test_papers_tabs_by_kind_and_multi_choice_versions(): void
     {
         $this->as('super.admin');
-        $list = Livewire::test(PaperLibraryList::class)->assertSeeHtml('data-tab="all"')->assertDontSeeHtml('data-export="xlsx"');
+        $list = Livewire::test(PaperLibraryList::class)->assertSeeHtml('data-tab="all"')->assertDontSeeHtml('data-export="list"');
         $this->assertStringContainsString('data-tab="legal"', $list->html());
         $all = substr_count($list->html(), 'class="paper-id"');
         $list->call('selectTab', 'legal');

@@ -10,6 +10,7 @@ use App\Services\AccountAuditTrail;
 use App\Services\Finance\Fields;
 use App\Services\Finance\Money;
 use App\Services\ProjectNumberAllocator;
+use App\Support\TableTools\PickedRows;
 use App\Support\TableTools\TableSearch;
 use App\Support\TableTools\TableSort;
 use Illuminate\Database\Query\Builder;
@@ -236,10 +237,11 @@ final class VisitResultsService
             return $out + ['counts' => $this->counts($cities, $filters)];
         }
         $rows = $this->ordered($this->filtered($cities, $filters), $filters)->select(['m.*', 'p.project_number', 'p.name as project_name'])->paginate(self::PER_PAGE);
+        $ids = $rows->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
         [$columns, $mapped] = $this->answers($rows->getCollection(), $filters);
         $rows->setCollection($mapped);
 
-        return $out + ['columns' => $columns, 'rows' => $rows];
+        return $out + ['columns' => $columns, 'rows' => $rows, 'rowIds' => $ids];
     }
 
     /**
@@ -367,7 +369,7 @@ final class VisitResultsService
 
             return [[__('visits.results.columns.question'), __('visits.results.columns.answer'), __('visits.results.columns.count')], $rows];
         }
-        $query = $this->ordered($this->filtered($cities, $filters), $filters)->select(['m.*', 'p.project_number', 'p.name as project_name']);
+        $query = PickedRows::narrow($this->ordered($this->filtered($cities, $filters), $filters), 'm.id', $filters)->select(['m.*', 'p.project_number', 'p.name as project_name']);
         [$columns] = $this->answers(collect(), $filters);
 
         return [$columns, (function () use ($query, $filters) {

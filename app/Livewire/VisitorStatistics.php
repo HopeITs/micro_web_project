@@ -4,8 +4,10 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\HasTableSort;
 use App\Livewire\Concerns\HasVisitListBar;
+use App\Livewire\Concerns\PicksForExcel;
 use App\Services\Field\VisitorStatisticsService;
 use App\Services\Finance\Fields;
+use App\Support\TableTools\ExportSnapshot;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,7 @@ class VisitorStatistics extends Component
 {
     use HasTableSort;
     use HasVisitListBar;
+    use PicksForExcel;
 
     #[Url]
     public string $from = '';
@@ -140,14 +143,20 @@ class VisitorStatistics extends Component
     public function exportTable(string $format): void
     {
         abort_unless(in_array($format, ['xlsx', 'csv'], true), 422);
-        $this->redirect(route('visits.statistics.export', ['locale' => app()->getLocale(), 'format' => $format] + array_filter(
-            ['from' => $this->from, 'to' => $this->to, 'types' => $this->types, 'stages' => $this->stages, 'cities' => $this->cities])));
+        // The ticked visitors go through the server-side token; the whole list keeps its plain address.
+        $filters = $this->picking() ? [ExportSnapshot::PARAMETER => ExportSnapshot::put((int) auth()->id(), 'visitor-statistics', $this->pickedForFile() + $this->exportFilters())] : array_filter($this->exportFilters());
+        $this->redirect(route('visits.statistics.export', ['locale' => app()->getLocale(), 'format' => $format] + $filters));
+    }
+
+    protected function exportFilters(): array
+    {
+        return ['from' => $this->from, 'to' => $this->to, 'types' => $this->types, 'stages' => $this->stages, 'cities' => $this->cities];
     }
 
     public function render(VisitorStatisticsService $statistics): View
     {
         $this->resetErrorBag();
-        $input = ['from' => $this->from, 'to' => $this->to, 'types' => $this->types, 'stages' => $this->stages, 'cities' => $this->cities];
+        $input = $this->exportFilters();
         try {
             $filters = VisitorStatisticsService::clean($input);
         } catch (ValidationException $e) {

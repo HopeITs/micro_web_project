@@ -225,7 +225,7 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
     .hc-l-table > tbody > tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 64px; padding: 7px 14px; border-block-end: 1px solid var(--line); }
     .hc-l-table > tbody > tr:last-child { border-block-end: 0; }
     .hc-l-table > tbody > tr.is-late { border-inline-start: 3px solid var(--danger); padding-inline-start: 11px; }
-    .hc-l-table > tbody > tr > td { display: none; height: auto; padding: 0; border: 0; background: none !important; }
+    .hc-l-table > tbody > tr > td { display: none; height: auto !important; padding: 0; border: 0; background: none !important; }
     .hc-l-table > tbody > tr > td.is-title { display: block; grid-area: 1 / 1; }
     .hc-l-table > tbody > tr > td.is-state { display: block; grid-area: 1 / 2; padding-inline-start: 10px; }
     .hc-l-table > tbody > tr.is-picked { background: var(--surface-3); }

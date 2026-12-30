@@ -535,8 +535,11 @@ final class Agenda
         });
 
         $kindName = (string) $kind->name_ar;
+        // A person takes "done" back although the record is complete: noted with the activity's id, so ActivityProof::sync() leaves it open.
+        $proof = $before !== null && $before['stored_status'] === 'done' && in_array($status, self::OPEN, true) && $projectId !== null ? app(ActivityProof::class)->proofOf($kind) : null;
+        $kept = $proof !== null && app(ActivityProof::class)->has($projectId, $proof) ? [['field' => ActivityProof::KEPT_OPEN, 'before' => null, 'after' => $id]] : [];
         $this->audit->record($account->id, 'agenda.saved', 'succeeded', $city, subjectType: $projectId === null ? null : 'application_entity', subjectId: $projectId,
-            details: [['field' => 'activity', 'before' => $before === null ? null : $before['kind'].' — '.$before['on_date'].' — '.__('agenda.status.'.$before['stored_status'], [], 'ar'),
+            details: [...$kept, ['field' => 'activity', 'before' => $before === null ? null : $before['kind'].' — '.$before['on_date'].' — '.__('agenda.status.'.$before['stored_status'], [], 'ar'),
                 'after' => $kindName.' — '.$date.' — '.__('agenda.status.'.$status, [], 'ar')]]);
 
         // Taken back from done: the tick or the "yes, it is done" this activity gave its step is taken back too.

@@ -644,6 +644,7 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.3.5 One search box: names, numbers, questions, screens | **online** since 30 Dec (`9cb8bff`), checked there as manager, reading only, scenario tests pass on SQLite and the screens were opened locally on invented data; not checked by the owner |
 | X17.3.6 The ten search helpers; several rows at once with permission, record rules and log per row | **online** since 30 Dec (`9cb8bff`), checked there as manager, reading only: search inside a column, last search, value menus, nearest result without a condition, files opened lately, next and previous in a file, its rows in the other screens, calendars, several rows with undo. The pages of a list read the Checklist marks at once (184 queries to 22). Not checked by the owner |
 | X17.3.7 Checks, deploy, online check | online and checked as manager (30 Dec); left: other roles online, printing, Excel, saving |
+| X17.3.8 After the deploy: an activity taken back from done stays open although its record is complete (noted in its audit line, no schema change); the restored items line of the project file has its number; the map count reads right for every number; a test that every word is in both languages | built on `x17-c-all` (30 Dec), 91 related tests pass; not online yet |
 | **Stage 4, reports** | |
 | X17.4.1 Reports page: ready questions, start from scratch, saved reports | to do |
 | X17.4.2 One report document; Excel, Word, PowerPoint, PDF; saved reports still open | to do |

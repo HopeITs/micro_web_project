@@ -16,6 +16,7 @@ use App\Services\Papers\ProjectPaper;
 use App\Services\People\PeopleService;
 use App\Services\Strength\StrengthScoring;
 use App\Services\Website\StoryService;
+use App\Support\Datasets\RestoredItemsDataset;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -343,7 +344,9 @@ final class ProjectWorkspace
                 [trans_choice('project_page.tile.purchases', $count, ['count' => $count])]);
         }
         if (app(AccountAccess::class)->check($this->account, (int) $project->city_id, 'restored.view')) {
-            $modules[] = $tile('restored', 'layers', __('restored.title'), $this->url('restored.project', ['project' => $id]), []);
+            $restored = RestoredItemsDataset::ofProject((new RestoredItemsDataset)->query(), $id)->count();
+            $modules[] = $tile('restored', 'layers', __('restored.title'), $this->url('restored.project', ['project' => $id]),
+                [trans_choice('project_page.tile.purchases', $restored, ['count' => $restored])]);
         }
         if ($kind = $this->annexes->kind($project)) {
             $answered = $flags['tracks'] ? $live($kind === 'agriculture' ? 'project_agriculture_answers' : 'project_rehabilitations')->exists() : null;

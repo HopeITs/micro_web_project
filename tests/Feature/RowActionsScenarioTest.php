@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\AgendaPage;
 use App\Livewire\Concerns\ActsOnRows;
 use App\Livewire\PaymentSchedule;
+use App\Livewire\PlanPage;
 use App\Livewire\QueuePage;
 use App\Models\WebAccount;
 use App\Services\Agenda\Agenda;
@@ -158,6 +159,15 @@ class RowActionsScenarioTest extends TestCase
         $page->call('undoActed');
         $this->assertSame('scheduled', DB::table('activities')->where('id', $visit)->value('status'));
         $this->assertSame('open', $this->stepStatus($project, 'زيارة المنزل'));
+        // Opening the agenda or the plan again does not mark it by itself; another activity with a complete record still is.
+        $other = $this->meeting($manager, more: ['kind_id' => $this->kind('زيارة منزل'), 'project_id' => $project]);
+        DB::table('activities')->where('id', $other)->update(['status' => 'scheduled']);
+        Livewire::test(AgendaPage::class);
+        Livewire::test(PlanPage::class);
+        $this->assertSame(['scheduled', 'done'], DB::table('activities')->whereIn('id', [$visit, $other])->orderBy('id')->pluck('status')->all());
+        // A person may still mark it done.
+        $this->pick(Livewire::test(AgendaPage::class)->call('show', 'list'), [$visit])->call('actOnPicked', 'done');
+        $this->assertSame('done', DB::table('activities')->where('id', $visit)->value('status'));
     }
 
     public function test_the_lawyer_marks_rows_done_and_takes_them_back_with_their_activity_and_step(): void

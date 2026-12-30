@@ -50,6 +50,9 @@ final class ActivityProof
     /** Proofs that are no record of their own (set elsewhere or by hand): no requirement. */
     private const NONE = ['manual', 'responsible', 'decision'];
 
+    /** The audit field that names an activity a person took back from done although its record is complete: it is not marked again by itself. */
+    public const KEPT_OPEN = 'activity_kept_open';
+
     public function __construct(private FollowPath $path, private ChecklistService $checklists, private AccountAccess $access, private AccountAuditTrail $audit) {}
 
     /** The record that proves an activity kind, or null when it has none (a meeting, a registration, the lawyer check). */
@@ -324,11 +327,13 @@ final class ActivityProof
         if ($open->isNotEmpty()) {
             $proofs = $this->proven($open->pluck('project_id')->unique()->map(fn ($i) => (int) $i)->values()->all());
             $projects = $numbers($open->pluck('project_id')->unique()->all());
-            foreach ($open as $a) {
-                $kind = $kinds[$a->activity_kind_id];
-                if (! isset($proofs[$kind->proof][(int) $a->project_id])) {
+            $complete = $open->filter(fn ($a) => isset($proofs[$kinds[$a->activity_kind_id]->proof][(int) $a->project_id]));
+            $kept = $this->keptOpen($complete);
+            foreach ($complete as $a) {
+                if (isset($kept[(int) $a->id])) {
                     continue;
                 }
+                $kind = $kinds[$a->activity_kind_id];
                 $why = __('agenda.proof.auto_done', ['record' => __('agenda.proof.labels.'.$kind->proof, [], 'ar')], 'ar');
                 DB::table('activities')->where('id', $a->id)->update(['status' => 'done', 'result' => trim(($a->result ? $a->result."\n" : '').$why), 'updated_at' => $now]);
                 $p = $projects[$a->project_id];
@@ -363,6 +368,25 @@ final class ActivityProof
         foreach (collect([...$out['done'], ...$out['created']])->groupBy('city') as $city => $rows) {
             $this->audit->record($account->id, 'agenda.synced', 'succeeded', (int) $city, details: $rows->map(fn ($r) => ['field' => 'activity',
                 'before' => in_array($r, $out['done'], true) ? __('agenda.status.scheduled', [], 'ar') : null, 'after' => $r['kind'].' — '.$r['project'].' — '.$r['date']])->values()->all());
+        }
+
+        return $out;
+    }
+
+    /** @return array<int, true> the activities a person took back from done although their record is complete (Agenda::save notes it in the audit log) */
+    private function keptOpen(Collection $activities): array
+    {
+        if ($activities->isEmpty()) {
+            return [];
+        }
+        $out = [];
+        foreach (DB::table('account_audit_events')->where('event_type', 'agenda.saved')->where('subject_type', 'application_entity')
+            ->whereIn('subject_id', $activities->pluck('project_id')->unique()->all())->where('details', 'like', '%'.self::KEPT_OPEN.'%')->pluck('details') as $details) {
+            foreach (json_decode((string) $details, true) ?? [] as $line) {
+                if (($line['field'] ?? null) === self::KEPT_OPEN) {
+                    $out[(int) $line['after']] = true;
+                }
+            }
         }
 
         return $out;

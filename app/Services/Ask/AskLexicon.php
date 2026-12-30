@@ -31,6 +31,25 @@ final class AskLexicon
         }
     }
 
+    /**
+     * Takes from another vocabulary only the phrases that have no meaning here yet. The name of a number field may also be a word without a meaning
+     * ("stop"): it is read only before a comparison. "اب" is August only beside "شهر" or a year, so it stays free for the father.
+     */
+    public function fill(self $other): void
+    {
+        $new = [];
+        foreach ($other->byFirst as $first => $entries) {
+            foreach ($entries as $entry) {
+                if (array_filter($this->byFirst[$first] ?? [], fn (array $had) => $had['tokens'] === $entry['tokens'] && $had['payload'] !== -8 && ! ($entry['kind'] === 'numfield' && $had['kind'] === 'stop')) === []) {
+                    $new[$first][] = $entry;
+                }
+            }
+        }
+        foreach ($new as $first => $entries) {
+            $this->byFirst[$first] = [...($this->byFirst[$first] ?? []), ...$entries];
+        }
+    }
+
     /** Whether any phrase of any kind starts with this (stemmed) word: such a word is never read by its skeleton. */
     public function knows(string $stem): bool
     {

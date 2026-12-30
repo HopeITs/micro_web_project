@@ -26,7 +26,7 @@ use InvalidArgumentException;
 final class LocalQueryParser
 {
     /** field key => lookup model whose names (Arabic and English) the question may use */
-    private const FAMILIES = [
+    public const FAMILIES = [
         'city' => City::class, 'state' => ProjectState::class, 'project_type' => ProjectType::class, 'fund_type' => FundType::class,
         'donor' => Donor::class, 'group' => DonorGroup::class, 'marital_status' => MaritalStatus::class, 'education' => EducationLevel::class,
     ];
@@ -148,6 +148,8 @@ final class LocalQueryParser
 
         if (AskSourceVocabulary::extends($dataset)) {
             AskSourceVocabulary::extend($dataset, $lex);
+        } else {
+            AskSourceVocabulary::complete($dataset, $lex, array_keys(self::FAMILIES));
         }
 
         return [$lex, $enIndex, $partial, $codes, $skeletons];

@@ -9,7 +9,8 @@ use App\Support\Datasets\DatasetRegistry;
  * The words of the further sources (every DatasetRegistry key outside the four main ones): their own lookup and enum values,
  * yes/no fields by name, date and number fields by name, and the nouns of the source. Arabic and English, read from the
  * field registry, so nothing is listed that the source cannot filter. Contact and sensitive fields are never read.
- * The four main datasets are not extended: their reading of a question stays as it was.
+ * The four main datasets (projects, people, installments, family members) get the same words through complete(): only phrases that mean nothing
+ * there yet, so every question they understood before is read as before (owner, 30 Dec 2026: every term and detail of every table).
  */
 final class AskSourceVocabulary
 {
@@ -62,39 +63,25 @@ final class AskSourceVocabulary
         return ! isset(DatasetRegistry::DATASETS[$dataset->key()]);
     }
 
+    /**
+     * The words of a main dataset that its own reading leaves out: the values of every other list (career, category, street, decision, ...), its yes/no,
+     * date and number fields by name. A phrase that has any meaning already is left alone.
+     *
+     * @param  list<string>  $known  the fields LocalQueryParser reads by itself
+     */
+    public static function complete(Dataset $dataset, AskLexicon $lex, array $known): void
+    {
+        $new = new AskLexicon;
+        self::fieldWords($dataset, $new, $lex, [...self::SKIP, ...$known, 'stage', 'sex', 'number', 'funded']);
+        $lex->fill($new);
+        if ($dataset->key() === 'people') {
+            $lex->addAll(['مشاريع', 'عدد المشاريع', 'projects', 'number of projects'], 'numfield', 'projects_count');
+        }
+    }
+
     public static function extend(Dataset $dataset, AskLexicon $lex): void
     {
-        $locale = app()->getLocale();
-        $labels = [];
-        try {
-            foreach (['ar', 'en'] as $loc) {
-                app()->setLocale($loc);
-                $labels[] = $dataset->label();
-                // a fresh instance: a field keeps the option names of the first language it was asked in
-                foreach (DatasetRegistry::find($dataset->key())->filterable() as $key => $field) {
-                    if ($field->contact || $field->sensitive || in_array($key, self::SKIP, true)) {
-                        continue;
-                    }
-                    $name = trim((string) preg_replace('/\s*\(.*?\)\s*/u', ' ', $field->label()));
-                    if ($field->type === 'lookup' || $field->type === 'enum') {
-                        $lex->add($name, 'fieldword', $key); // "حسب المهنة", "نوع الخسارة ..."
-                        foreach ($field->options() as $value => $label) {
-                            foreach (self::variants((string) $label) as $phrase) {
-                                self::value($lex, $phrase, $key, (string) $value);
-                            }
-                        }
-                    } elseif ($field->type === 'bool') {
-                        self::value($lex, $name, $key, '1');
-                    } elseif ($field->type === 'date') {
-                        $lex->add($name, 'datefield', $key);
-                    } elseif (($field->type === 'number' || $field->type === 'money') && $key !== 'number') {
-                        $lex->add($name, 'numfield', $key);
-                    }
-                }
-            }
-        } finally {
-            app()->setLocale($locale);
-        }
+        $labels = self::fieldWords($dataset, $lex, $lex, self::SKIP);
 
         foreach (self::NUMBER_WORDS as $key => $words) {
             if ($dataset->field($key) !== null) {
@@ -127,8 +114,52 @@ final class AskSourceVocabulary
         }
     }
 
+    /**
+     * The words the field registry gives: every value of a list, the names of the yes/no, date and number fields, in both languages.
+     *
+     * @param  AskLexicon  $words  where the words of the question language are looked up
+     * @param  list<string>  $skip  fields left out
+     * @return list<string> the names of the source
+     */
+    private static function fieldWords(Dataset $dataset, AskLexicon $lex, AskLexicon $words, array $skip): array
+    {
+        $locale = app()->getLocale();
+        $labels = [];
+        try {
+            foreach (['ar', 'en'] as $loc) {
+                app()->setLocale($loc);
+                $labels[] = $dataset->label();
+                // a fresh instance: a field keeps the option names of the first language it was asked in
+                foreach (DatasetRegistry::find($dataset->key())->filterable() as $key => $field) {
+                    if ($field->contact || $field->sensitive || in_array($key, $skip, true)) {
+                        continue;
+                    }
+                    $name = trim((string) preg_replace('/\s*\(.*?\)\s*/u', ' ', $field->label()));
+                    if ($field->type === 'lookup' || $field->type === 'enum') {
+                        $lex->add($name, 'fieldword', $key); // "حسب المهنة", "نوع الخسارة ..."
+                        foreach ($field->options() as $value => $label) {
+                            foreach (self::variants((string) $label) as $phrase) {
+                                self::value($lex, $phrase, $key, (string) $value, $words);
+                            }
+                        }
+                    } elseif ($field->type === 'bool') {
+                        self::value($lex, $name, $key, '1', $words);
+                    } elseif ($field->type === 'date') {
+                        $lex->add($name, 'datefield', $key);
+                    } elseif (($field->type === 'number' || $field->type === 'money') && $key !== 'number') {
+                        $lex->add($name, 'numfield', $key);
+                    }
+                }
+            }
+        } finally {
+            app()->setLocale($locale);
+        }
+
+        return $labels;
+    }
+
     /** One value of a field; a one-letter word, a number or a word of the question language is not taken as a value. */
-    private static function value(AskLexicon $lex, string $phrase, string $key, string $value): void
+    private static function value(AskLexicon $lex, string $phrase, string $key, string $value, AskLexicon $words): void
     {
         $tokens = AskText::tokenize($phrase);
         if ($tokens === [] || preg_match('/^[\d\s<>=\-.]+$/u', $phrase) === 1) {
@@ -138,8 +169,13 @@ final class AskSourceVocabulary
             if (mb_strlen($tokens[0]) < 2 || in_array(AskText::norm($tokens[0]), ['نعم', 'yes'], true)) {
                 return;
             }
+            if (AskText::norm($tokens[0]) === 'اب') { // the father; August only beside "شهر" or a year
+                $lex->add($phrase, 'entity', [$key, $value]);
+
+                return;
+            }
             $probe = [['alts' => [AskText::stem($tokens[0])]]];
-            if ($lex->matchAt($probe, 0, ['stop', 'sep', 'neg', 'with', 'gt', 'lt', 'ge', 'le', 'between', 'from', 'to', 'after', 'before', 'tunit', 'unit', 'mult', 'dual', 'last', 'next', 'rel', 'month', 'group', 'measure', 'pnum', 'pay']) !== null) {
+            if ($words->matchAt($probe, 0, ['stop', 'sep', 'neg', 'with', 'gt', 'lt', 'ge', 'le', 'between', 'from', 'to', 'after', 'before', 'tunit', 'unit', 'mult', 'dual', 'last', 'next', 'rel', 'month', 'group', 'measure', 'pnum', 'pay']) !== null) {
                 return;
             }
         }

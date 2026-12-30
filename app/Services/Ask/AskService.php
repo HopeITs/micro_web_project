@@ -38,6 +38,22 @@ final class AskService
         return $this->parser->parse($datasetKey, mb_substr(trim($question), 0, self::MAX_LENGTH), app()->getLocale(), $cities->pluck('id')->map(fn ($id) => (int) $id)->all());
     }
 
+    /** The conditions the words being typed would become, as one line ("الحالة: مؤجل"); '' when none is understood. Nothing is written. */
+    public function hint(WebAccount $account, string $datasetKey, string $words): string
+    {
+        $words = trim($words);
+        if (mb_strlen($words) < 3 || preg_match('/\pL{2}/u', $words) !== 1) {
+            return ''; // numbers and initials are a plain search
+        }
+        $result = $this->parse($account, $datasetKey, $words);
+        $dataset = DatasetRegistry::find($datasetKey);
+        if ($result === null || $dataset === null || $result->filters === []) {
+            return '';
+        }
+
+        return implode(app()->isLocale('en') ? ', ' : '، ', array_map(fn (array $c) => in_array($c['summary'], ['', $c['label']], true) ? $c['label'] : $c['label'].': '.$c['summary'], AskChips::for($dataset, $result->filters)));
+    }
+
     /**
      * Which list a typed question is about: the dataset a word names ("payments", "people"), else the readable one that understands the
      * most of it (projects first on a tie). Nothing is written.

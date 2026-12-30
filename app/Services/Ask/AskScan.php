@@ -329,7 +329,7 @@ final class AskScan
         if (isset($byField['fund_type']) && $this->lex->matchAt($this->t, $i + $len, ['gt', 'lt', 'ge', 'le', 'between']) !== null) {
             unset($byField['fund_type']); // "قرض أكثر من 1000": the word is the loan amount, not the fund type
         }
-        if ($this->extended && count($byField) > 1) {
+        if (count($byField) > 1 && ($this->extended || array_diff_key($byField, LocalQueryParser::FAMILIES) !== [])) {
             $byField = $this->oneField($i, $byField);
         }
         $done = 0;
@@ -709,7 +709,7 @@ final class AskScan
             && $this->t[$j + $unit['len']]['num'] >= 1 && $this->t[$j + $unit['len']]['num'] <= 12) {
             return $this->monthOperand($j + $unit['len'] + 1, (int) $this->t[$j + $unit['len']]['num'], $unit['len'] + 1);
         }
-        if (($dual = $this->lex->matchAt($this->t, $j, ['dual'])) !== null && $dual['payloads'][0][1] === 'project') {
+        if (($dual = $this->dualAt($j)) !== null && $dual['payloads'][0][1] === 'project') {
             return ['type' => 'num', 'len' => $dual['len'], 'value' => 2.0, 'unit' => 'project'];
         }
         if ($this->t[$j]['num'] !== null) {
@@ -936,7 +936,7 @@ final class AskScan
         if ($forced !== null) {
             $hints[$forced][] = [$from, 0];
         }
-        if ($this->extended) {
+        if ($this->extended || isset($this->numberAt[$from])) {
             return $this->sourceTarget($from, $hints);
         }
         if (! ($this->dataset->field('projects_count') !== null)) {
@@ -1210,10 +1210,16 @@ final class AskScan
         return null;
     }
 
+    /** "شهرين", "مشروعين": two of a thing. The comparison form drops the ending, so the word as typed decides ("مشروع" is not two projects). */
+    private function dualAt(int $j): ?array
+    {
+        return preg_match('/ين$/u', AskText::norm($this->t[$j]['raw'] ?? '')) === 1 ? $this->lex->matchAt($this->t, $j, ['dual']) : null;
+    }
+
     /** @return array{0: int, 1: ?string, 2: int} count, unit (day|week|month|year) and words used from $j */
     private function countUnit(int $j): array
     {
-        $dual = $this->lex->matchAt($this->t, $j, ['dual']);
+        $dual = $this->dualAt($j);
         if ($dual !== null && $dual['payloads'][0][1] !== 'project') {
             return [2, $dual['payloads'][0][1], $dual['len']];
         }

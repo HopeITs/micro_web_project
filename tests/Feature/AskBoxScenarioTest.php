@@ -267,6 +267,31 @@ class AskBoxScenarioTest extends TestCase
         }
     }
 
+    /** Owner, 30 Dec 2026: every term and detail of every table; a word that had a meaning keeps it. */
+    public function test_the_words_of_every_field_of_the_main_lists_are_understood(): void
+    {
+        $this->signIn($this->role('role.administrator'));
+        $ask = fn (string $dataset, string $question) => collect(app(AskService::class)->parse(auth()->user(), $dataset, $question)->filters)->keyBy('field');
+        $this->assertSame([$this->state('Delayed')], $ask('projects', 'مشاريع مؤجلة')['state']['values']);
+        $this->assertSame(['state', 'city'], $ask('projects', 'مشاريع مؤجلة بحلب')->keys()->all());
+        foreach (['مبلغ القرض أكثر من 5' => 'loan_amount', 'المستفيدون أكثر من 5' => 'beneficiaries', 'أشهر الانتظار أكثر من 5' => 'waiting_months', 'عمر المتقدم أكثر من 30' => 'owner_years',
+            'المبلغ المطلوب أكثر من 5' => 'requested_amount', 'أكثر من 1000 دولار' => 'requested_amount'] as $question => $field) {
+            $this->assertSame([$field], $ask('projects', $question)->keys()->reject('currency')->values()->all(), $question);
+        }
+        $this->assertSame('gt', $ask('installments', 'المبلغ المدفوع أكثر من 5')['paid_amount']['op']);
+        $this->assertSame('gt', $ask('people', 'المشاريع أكثر من 1')['projects_count']['op']);
+        $this->assertArrayHasKey('household_size', $ask('family_members', 'عدد أفراد العائلة أكثر من 5'));
+        $this->assertSame('not_in', $ask('family_members', 'لا يعمل')['works']['op']);
+
+        $career = DB::table('careers')->insertGetId(['name_ar' => 'تصليح الدراجات', 'name_en' => 'Bicycle repair', 'project_subcategory_id' => DB::table('project_subcategories')->value('id')]);
+        $this->assertSame([(string) $career], $ask('projects', 'مشاريع تصليح الدراجات')['career']['values']);
+        // "مشروع" is one project, "مشروعين" are two.
+        $this->assertTrue($ask('people', 'مشروع')->isEmpty());
+        $this->assertSame([2], array_map('intval', $ask('people', 'مشروعين')['projects_count']['values']));
+        // Never by a contact field, whatever the words are.
+        $this->assertTrue($ask('people', 'رقم الموبايل أكثر من 5')->keys()->intersect(['mobile', 'national_number'])->isEmpty());
+    }
+
     public function test_the_ask_texts_exist_in_both_languages(): void
     {
         $ar = require base_path('lang/ar/ask.php');

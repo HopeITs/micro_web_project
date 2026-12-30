@@ -661,4 +661,35 @@ class VisitScenarioTest extends TestCase
         $stats = Livewire::test(VisitorStatistics::class)->set('from', '2020-01-01')->set('to', now()->toDateString())->assertSee(__('visits.statistics.noun'))->assertSeeHtml('<tfoot');
         $stats->call('sortTo', 'nonsense')->assertSet('sortKey', '');
     }
+
+    /** X17.5: the visit forms in sections with one save bar; an account that may only read sees text, no boxes. */
+    public function test_the_visit_forms_are_in_sections_and_a_reader_reads_text(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $page = Livewire::test(VisitForm::class, ['projectId' => $project->id, 'kind' => 'O-op'])->assertSeeHtml('data-form-bar');
+        foreach (['step-visit', 'step-questions', 'step-office', 'step-visitors'] as $section) {
+            $page->assertSeeHtml('id="'.$section.'"');
+        }
+        foreach (['date', 'street_id', 'place_note', 'q.1.value', 'q.1.text', 'office.1.value', 'office_comments', 'indicators', 'visitors.0', 'visitors.3'] as $model) {
+            $page->assertSeeHtml('wire:model="'.$model.'"');
+        }
+        $this->opening($project)->assertHasNoErrors()->assertDispatched('form-saved');
+        Livewire::test(VisitForm::class, ['projectId' => $project->id, 'kind' => 'O-op'])->set('date', '')->call('save')->assertHasErrors('date')->assertDispatched('form-errors');
+
+        $beneficiary = $this->beneficiary($project);
+        $me = Livewire::test(MeVisitForm::class, ['projectId' => $project->id, 'personId' => $beneficiary, 'visitId' => null]);
+        foreach (['step-visit', 'step-s1', 'step-s2', 'step-result', 'step-visitors'] as $section) {
+            $me->assertSeeHtml('id="'.$section.'"');
+        }
+        foreach (['wire:model="number"', 'wire:model="date"', 'wire:model.blur="profit"', 'wire:model="answer_1"', 'wire:model="indicators"', 'wire:model="notes"', 'wire:model="visitors.0.account"', 'wire:model="visitors.0.mark"'] as $model) {
+            $me->assertSeeHtml($model);
+        }
+        $this->get('/ar/applications/'.$project->id.'/visits')->assertOk()->assertSee(__('visits.header.amount', [], 'ar'));
+
+        // The national viewer may read the visits of every city and change none.
+        $this->as('role.national_viewer');
+        Livewire::test(VisitForm::class, ['projectId' => $project->id, 'kind' => 'O-op'])->assertSee(__('visits.read_only'))->assertSee('افتُتح في الموعد')
+            ->assertSee('شارع جديد')->assertDontSeeHtml('wire:model')->assertDontSeeHtml('data-form-bar');
+    }
 }

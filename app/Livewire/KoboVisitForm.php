@@ -194,10 +194,12 @@ class KoboVisitForm extends Component
             $id = $this->service()->save(auth()->user(), $this->projectId, $this->submissionId, $input, $this->version);
         } catch (ValidationException $e) {
             $this->errors($e);
+            $this->dispatch('form-errors');
 
             return;
         }
         $this->dispatch('kobo-saved');
+        $this->dispatch('form-saved');
         if ($this->submissionId === null) {
             session()->flash('status', __('kobo.saved'));
             $this->skipRender();

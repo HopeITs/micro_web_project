@@ -1,0 +1,53 @@
+/* X17.5 the field screens in the pattern of forms.css: strength assessment and appendix, a project's visits, the visit, M&E and Kobo forms.
+ * Everything is under .fm, so the offline visit pages and the other screens do not change. Visits are filled on phones: 44px targets. */
+@media (pointer: coarse), (max-width: 600px) {
+    .fm :is(.hc-btn, .hc-btn-sm, .hc-input, .hc-select) { min-height: 44px; }
+}
+.fm p { margin: 0; }
+.fm .st-list li, .fm .st-levels li { font-size: max(.95rem, 14.4px); }
+/* one question: the words, the choices, then its note */
+.fm .fm-ques { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; margin: 0; padding-inline: 0; border-inline: 0; border-block-start: 0; }
+.fm .fm-ques > .fm-q-label { float: inline-start; inline-size: 100%; padding: 0; }
+.fm .fm-ques > legend + * { clear: both; }
+.fm .fm-ques .hc-hint { margin: 0; }
+.fm .fm-checks .hc-check, .fm .fm-ques .hc-choice label { min-height: 44px; line-height: 1.45; }
+.fm .fm-ques .hc-choice { gap: 8px; }
+.fm-after { display: flex; flex-wrap: wrap; gap: 8px; }
+.fm-geo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fm-geo .hc-input { flex: 1 1 180px; }
+.fm-repeat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.fm-repeat + .fm-repeat, .fm-repeat-row + .fm-repeat-row { padding-block-start: 14px; border-block-start: 1px solid var(--line); }
+.fm-repeat-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
+.fm-repeat-row > .fm-grid { justify-self: stretch; }
+
+/* a list of visits: the words, then the state and the one action at the end */
+.fm-visit-person + .fm-visit-person { border-block-start: 1px solid var(--line); padding-block-start: 14px; }
+.fm-visit-person > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.fm .fm-lines li { min-height: 52px; flex-wrap: nowrap; }
+.fm .fm-lines li:last-child { border-block-end: 0; }
+.fm .fm-lines li > div { min-width: 0; overflow-wrap: anywhere; }
+.fm .fm-lines .fm-line-acts { flex: none; align-items: center; justify-content: flex-end; }
+@media (max-width: 720px) { .fm .fm-lines li { min-height: 64px; } }
+
+/* ---- strength: the live score under the list of steps on a wide screen, after the form on a narrower one */
+.st-side { display: contents; }
+.fm .st-score { order: 3; padding: 16px; }
+@media (min-width: 1100px) {
+    .st-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+    .st-side .fm-steps { position: static; max-height: none; }
+}
+.st-state { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: auto; align-self: center; color: var(--ink-2); font-weight: 600; }
+.st-state.is-excellent { color: var(--ok); }
+.st-state.is-rejected { color: var(--danger); }
+.fm .st-meter span { background: var(--ink-2); }
+.fm .st-meter.is-ok span { background: var(--ok); }
+.fm .st-meter.is-danger span { background: var(--danger); }
+.fm .st-meter.is-provisional span { background: var(--line-strong); }
+.fm .hc-choice.st-choice { margin-block-start: 0; }
+.fm .st-choice label { border-radius: var(--radius-sm); font-size: max(.95rem, 14.4px); }
+.fm .st-score h2 { font-size: 1rem; }
+.fm .st-axes dd small, .fm .st-similar, .fm .st-total .of { font-size: max(.9rem, 14.4px); }
+
+/* ---- the appendix: blocks divided by lines, not cards inside a card */
+.fm .st-axis { padding: 0 0 12px; border: 0; border-block-end: 1px solid var(--line); border-radius: 0; background: none; }
+.fm .st-axis .st-list, .fm .st-axis .st-axis-note { font-size: max(.92rem, 14.4px); }

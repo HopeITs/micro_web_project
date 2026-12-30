@@ -1,5 +1,8 @@
+{{--
+    M4.14b one Kobo visit in the look of X17.5: the basics, the parts of the form and the visitors as a list with one open at a time and one
+    save bar. Questions, order, conditions and the device draft are unchanged; without the capability every answer is text.
+--}}
 @php
-    $en = app()->getLocale() === 'en';
     $h = $form['header'];
     $manage = $form['canManage'];
     $f = $form['form'];
@@ -9,40 +12,95 @@
     $category = fn ($c) => trans()->has('kobo.categories.'.$c) ? __('kobo.categories.'.$c) : $c;
     $blocked = $form['blocked'];
     $stageNote = $f && ! $opening && ($f->visit_type === 'final' || $f->fixed_stage !== null || in_array($f->visit_category, ['agriculture', 'livestock'], true));
+    $visitorName = fn ($id) => (string) (collect($form['visitorOptions'])->first(fn ($o) => (string) $o->id === (string) $id)?->name ?? '—');
+    $editing = $f && $spec && ! $blocked;
+
+    // The parts of the form, in its own order; a part whose questions are all hidden by the answers is left out.
+    $parts = [];
+    $steps = [];
+    if ($editing) {
+        $runs = [];
+        foreach ($spec['fields'] as $field) {
+            if (in_array($field['role'], \App\Services\Kobo\KoboAutofill::ROLES, true)) {
+                continue;
+            }
+            if ($runs === [] || $runs[array_key_last($runs)]['section'] !== $field['section']) {
+                $runs[] = ['section' => $field['section'], 'fields' => []];
+            }
+            $runs[array_key_last($runs)]['fields'][] = $field;
+        }
+        $step = fn (string $key, string $title, int $filled, array $missing, int $bad) => ['key' => $key, 'anchor' => $key, 'title' => $title, 'filled' => $filled, 'total' => 0, 'missing' => $manage ? $missing : [], 'errors' => $bad];
+        $has = fn ($value) => is_array($value) ? $value !== [] : trim((string) $value) !== '';
+        $count = fn (array $keys) => collect($errors->keys())->filter(fn ($e) => in_array($e, $keys, true))->count();
+        $prefix = 'k'.substr(md5((string) $spec['uid']), 0, 6).'-';
+        $steps[] = $step($prefix.'basics', __('kobo.visit.basics'), (int) ($date !== '') + (int) ($person !== ''), $date === '' ? [__('visits.fields.date')] : [], $count(['date', 'person']));
+        $shown = [];
+        foreach ($runs as $number => $run) {
+            $items = [];
+            $filled = 0;
+            $missing = [];
+            $keys = [];
+            $check = function (array $field, mixed $value, string $key) use (&$filled, &$missing, &$keys, $spec, $has) {
+                $keys[] = $key;
+                if ($has($value)) {
+                    $filled++;
+                } elseif ((\App\Services\Kobo\KoboRules::for($spec['uid'], $field['path'])['required'] ?? false) && $field['kind'] !== 'geopoint') {
+                    $missing[] = $field['label'];
+                }
+            };
+            foreach ($run['fields'] as $field) {
+                if ($field['group'] !== null) {
+                    if (isset($shown[$field['group']]) || isset($hidden['groups'][$spec['groups'][$field['group']]])) {
+                        continue;
+                    }
+                    $shown[$field['group']] = true;
+                    $g = $spec['groups'][$field['group']];
+                    $groupFields = array_values(array_filter($spec['fields'], fn ($x) => $x['group'] === $field['group']));
+                    foreach (($r[$g] ?? []) as $row => $values) {
+                        foreach ($groupFields as $gf) {
+                            isset($hidden['rows'][$g][$row][$gf['index']]) || $check($gf, $values[$gf['index']] ?? '', 'r.'.$g.'.'.$row.'.'.$gf['index']);
+                        }
+                    }
+                    $items[] = ['field' => $field, 'group' => $g, 'fields' => $groupFields];
+                } elseif (! isset($hidden['flat'][$field['index']])) {
+                    $fixed = ($form['auto'][$field['index']]['locked'] ?? false);
+                    $check($field, $fixed ? '1' : ($a[$field['index']] ?? ''), 'a.'.$field['index']);
+                    $items[] = ['field' => $field, 'group' => null];
+                }
+            }
+            if ($items !== []) {
+                $key = $prefix.$number;
+                $title = $run['section'] ?: __('kobo.visit.other_section');
+                $parts[$key] = ['title' => $title, 'items' => $items];
+                $steps[] = $step($key, $title, $filled, $missing, $count($keys));
+            }
+        }
+        $steps[] = $step($prefix.'visitors', __('visits.fields.visitors'), count(array_filter($visitors)), $visitors[0] === '' ? [__('visits.fields.visitor', ['n' => 1])] : [], collect($errors->keys())->filter(fn ($e) => str_starts_with($e, 'visitors'))->count());
+    }
 @endphp
-<div class="hc-grid">
+<div x-data="formPage()" class="fm-form">
     <div id="kobo-draft" wire:ignore hidden class="hc-alert hc-alert-info" role="status" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
         <span data-draft-text></span>
-        <span style="display:flex;gap:8px"><button type="button" class="hc-btn hc-btn-primary hc-btn-sm" data-draft-act="primary"></button><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" data-draft-act="offline" hidden>{{ __('offline.page.continue_offline') }}</button><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" data-draft-act="discard">{{ __('kobo.draft.discard') }}</button></span>
+        <span class="fm-after"><button type="button" class="hc-btn hc-btn-secondary hc-btn-sm" data-draft-act="primary"></button><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" data-draft-act="offline" hidden>{{ __('offline.page.continue_offline') }}</button><button type="button" class="hc-btn hc-btn-ghost hc-btn-sm" data-draft-act="discard">{{ __('kobo.draft.discard') }}</button></span>
     </div>
-    @if($notice !== '')<x-hc.alert type="success">{{ $notice }}</x-hc.alert>@endif
     @foreach(['version', 'visit', 'form', 'person', 'visitors', 'date', 'r'] as $key)
         @error($key)<x-hc.alert type="danger">{{ $message }}</x-hc.alert>@enderror
     @endforeach
     @error('a')<x-hc.alert type="danger">{{ $message }}</x-hc.alert>@enderror
-    @if($form['locked'])<x-hc.alert type="info">{{ __('kobo.visit.synced_locked') }}</x-hc.alert>
-    @elseif(! $manage && $f)<x-hc.alert type="info">{{ __('visits.read_only') }}</x-hc.alert>@endif
-
-    <x-hc.card>
-        <dl class="hc-dl">
-            <div><dt>{{ __('visits.header.number') }}</dt><dd class="ltr num">{{ $h['number'] }}</dd></div>
-            <div><dt>{{ __('visits.header.beneficiary') }}</dt><dd>{{ $h['beneficiary'] ?: '—' }}</dd></div>
-            <div><dt>{{ __('visits.header.project') }}</dt><dd>{{ $h['name'] ?: '—' }}</dd></div>
-            <div><dt>{{ __('visits.header.phone') }}</dt><dd class="ltr">{{ $h['phone'] ?: '—' }}</dd></div>
-            <div><dt>{{ __('visits.header.amount') }}</dt><dd class="num">{{ $h['amount'] ?? __('visits.header.no_loan') }}</dd></div>
-            <div><dt>{{ __('visits.header.loan_date') }}</dt><dd class="num">{{ $h['loan_date'] ?: '—' }}</dd></div>
-        </dl>
-        @if($submission)<p class="hc-hint" style="margin:12px 0 0">{{ __('kobo.submitted', ['by' => $submission->submitted_by ?: '—', 'at' => substr((string) $submission->submitted_at, 0, 16)]) }} @if($form['synced'])· {{ __('kobo.visit.from_kobo') }}@else · {{ __('kobo.visit.from_web') }}@endif</p>@endif
-    </x-hc.card>
+    @if($form['locked'])<p class="fm-note"><x-hc.icon name="eye" :size="17"/> {{ __('kobo.visit.synced_locked') }}</p>
+    @elseif(! $manage && $f)<p class="fm-note"><x-hc.icon name="eye" :size="17"/> {{ __('visits.read_only') }}</p>@endif
+    @if($submission)<p class="hc-hint">{{ __('kobo.submitted', ['by' => $submission->submitted_by ?: '—', 'at' => substr((string) $submission->submitted_at, 0, 16)]) }} @if($form['synced'])· {{ __('kobo.visit.from_kobo') }}@else · {{ __('kobo.visit.from_web') }}@endif</p>@endif
 
     @if($blocked)
         <x-hc.alert type="danger"><strong>{{ __('kobo.visit.blocked_title') }}</strong> {{ __('kobo.errors.'.$blocked) }}</x-hc.alert>
     @elseif(! $submission)
-        <x-hc.card :title="__('kobo.visit.choose_form')">
+        <section class="hc-card fm-section" aria-labelledby="kv-choose">
+            <h2 id="kv-choose">{{ __('kobo.visit.choose_form') }}</h2>
             @if($form['forms'] === [])
                 <x-hc.empty :title="__('kobo.visit.no_forms')">{{ __('kobo.visit.no_forms_hint') }}</x-hc.empty>
             @else
-                <x-hc.field :label="__('kobo.form')" for="kv-form">
+                {{-- Choosing a form saves nothing by itself. --}}
+                <x-hc.field :label="__('kobo.form')" for="kv-form" data-form-skip>
                     <select class="hc-select" id="kv-form" wire:model.live="formUid">
                         <option value="">—</option>
                         @foreach($form['forms'] as $option)
@@ -50,92 +108,94 @@
                         @endforeach
                     </select>
                 </x-hc.field>
-                <p class="hc-hint" style="margin:8px 0 0">{{ __('kobo.visit.choose_hint') }}</p>
+                <p class="hc-hint">{{ __('kobo.visit.choose_hint') }}</p>
             @endif
-        </x-hc.card>
+        </section>
     @else
-        <x-hc.card>
-            <p style="margin:0"><strong>{{ $submission->form_name ?: $f?->form_name }}</strong>
-                @if($f)<span class="muted"> · {{ __('kobo.types.'.$f->visit_type) }} · {{ $category($f->visit_category) }}</span>@endif</p>
-        </x-hc.card>
+        <p><strong>{{ $submission->form_name ?: $f?->form_name }}</strong>
+            @if($f)<span class="muted"> · {{ __('kobo.types.'.$f->visit_type) }} · {{ $category($f->visit_category) }}</span>@endif</p>
     @endif
 
-    @if($f && $spec && ! $blocked)
+    @if($editing)
     @if($warning)<x-hc.alert type="danger">{{ $warning }}</x-hc.alert>@endif
-    <form wire:submit="save" class="hc-grid">
-        <x-hc.card :title="__('kobo.visit.basics')">
-            <div class="hc-form-grid">
-                <x-hc.field :label="__('visits.fields.date')" for="kv-date" :error="$errors->first('date')" required>
-                    <input class="hc-input num ltr" type="date" id="kv-date" @if($submission || $opening) wire:model="date" @else wire:model.live="date" @endif @if($h['loan_date']) min="{{ $h['loan_date'] }}" @endif max="{{ now()->toDateString() }}" @disabled(! $manage)>
-                </x-hc.field>
+    <div class="fm-body">
+    <x-form.steps :steps="$steps" :label="__('forms.page.sections')"/>
+    <form wire:submit="save" class="fm-main">
+        @if($errors->any())<x-form.errors :count="count($errors->all())"/>@endif
+
+        <x-form.section :id="$prefix.'basics'" :title="__('kobo.visit.basics')" first wire:key="{{ $prefix }}basics">
+            <div class="fm-grid">
+                <x-form.field :label="__('visits.fields.date')" for="kv-date" size="s" :error="$errors->first('date')" required :read="! $manage" :value="$date">
+                    <input class="hc-input num ltr" type="date" id="kv-date" @if($submission || $opening) wire:model="date" @else wire:model.live="date" @endif @if($h['loan_date']) min="{{ $h['loan_date'] }}" @endif max="{{ now()->toDateString() }}">
+                </x-form.field>
                 @if(! $opening)
-                    @if($submission)
-                        <div class="hc-field"><span class="hc-label">{{ __('kobo.visit.person') }}</span><p style="margin:0">{{ $form['people']->firstWhere('id', (int) $person)->name ?? '—' }}</p></div>
-                    @else
-                        <x-hc.field :label="__('kobo.visit.person')" for="kv-person" :error="$errors->first('person')" required>
-                            <select class="hc-select" id="kv-person" wire:model.live="person">
-                                @foreach($form['people'] as $p)<option value="{{ $p->id }}">{{ $p->name }}@if(! $p->beneficiary) · {{ $p->role ?: __('visits.me.partner') }}@endif</option>@endforeach
-                            </select>
-                        </x-hc.field>
-                    @endif
+                    <x-form.field :label="__('kobo.visit.person')" for="kv-person" size="m" :error="$errors->first('person')" :required="! $submission" :read="$submission || ! $manage" :value="$form['people']->firstWhere('id', (int) $person)->name ?? ''">
+                        <select class="hc-select" id="kv-person" wire:model.live="person">
+                            @foreach($form['people'] as $p)<option value="{{ $p->id }}">{{ $p->name }}@if(! $p->beneficiary) · {{ $p->role ?: __('visits.me.partner') }}@endif</option>@endforeach
+                        </select>
+                    </x-form.field>
                 @endif
             </div>
-            @if($stageNote)<p class="hc-hint" style="margin:8px 0 0">{{ in_array($f->visit_category, ['agriculture', 'livestock'], true) && $f->visit_type !== 'final' ? __('kobo.visit.stage_production') : __('kobo.visit.stage_fixed') }}</p>@endif
-        </x-hc.card>
+            @if($stageNote)<p class="hc-hint">{{ in_array($f->visit_category, ['agriculture', 'livestock'], true) && $f->visit_type !== 'final' ? __('kobo.visit.stage_production') : __('kobo.visit.stage_fixed') }}</p>@endif
+        </x-form.section>
 
-        @php $section = null; $shown = []; @endphp
-        @foreach($spec['fields'] as $field)
-            @continue(in_array($field['role'], \App\Services\Kobo\KoboAutofill::ROLES, true) || ($field['group'] !== null && (isset($shown[$field['group']]) || isset($hidden['groups'][$spec['groups'][$field['group']]]))) || ($field['group'] === null && isset($hidden['flat'][$field['index']])))
-            @if($field['section'] !== $section)
-                @if($section !== null)</div></div></section>@endif
-                @php $section = $field['section']; @endphp
-                <section class="hc-card"><header class="hc-card-head"><div><h2>{{ $section ?: __('kobo.visit.other_section') }}</h2></div></header><div class="hc-card-body"><div class="hc-form-grid">
-            @endif
-            @if($field['group'] === null)
-                @include('livewire.partials.kobo-field', ['field' => $field, 'model' => 'a.'.$field['index'], 'manage' => $manage, 'uid' => $spec['uid'], 'auto' => $form['auto'][$field['index']] ?? null])
-            @else
-                @php $g = $spec['groups'][$field['group']]; $shown[$field['group']] = true; $groupFields = array_values(array_filter($spec['fields'], fn ($x) => $x['group'] === $field['group'])); @endphp
-                <div style="grid-column:1/-1" class="hc-grid" wire:key="group-{{ $g }}">
-                    @foreach(($r[$g] ?? []) as $row => $values)
-                        <div class="hc-card" style="padding:12px" wire:key="group-{{ $g }}-{{ $row }}">
-                            <div class="hc-form-grid">
-                                @foreach($groupFields as $gf)
-                                    @continue(isset($hidden['rows'][$g][$row][$gf['index']]))
-                                    @include('livewire.partials.kobo-field', ['field' => $gf, 'model' => 'r.'.$g.'.'.$row.'.'.$gf['index'], 'manage' => $manage, 'uid' => $spec['uid'], 'auto' => null])
-                                @endforeach
-                            </div>
-                            @if($manage && count($r[$g]) > 1)<x-hc.button variant="ghost" size="sm" icon="x" type="button" wire:click="removeRow({{ $g }}, {{ $row }})" wire:confirm="{{ __('people.confirm_delete_row') }}">{{ __('kobo.visit.remove_row') }}</x-hc.button>@endif
+        @foreach($parts as $key => $part)
+            <x-form.section :id="$key" :title="$part['title']" wire:key="{{ $key }}">
+                <div class="fm-grid">
+                @foreach($part['items'] as $item)
+                    @php($field = $item['field'])
+                    @if($item['group'] === null)
+                        @include('livewire.partials.kobo-field', ['field' => $field, 'model' => 'a.'.$field['index'], 'manage' => $manage, 'uid' => $spec['uid'], 'auto' => $form['auto'][$field['index']] ?? null])
+                    @else
+                        @php($g = $item['group'])
+                        <div class="fm-w fm-repeat" wire:key="group-{{ $g }}">
+                            @foreach(($r[$g] ?? []) as $row => $values)
+                                <div class="fm-repeat-row" wire:key="group-{{ $g }}-{{ $row }}">
+                                    <div class="fm-grid">
+                                        @foreach($item['fields'] as $gf)
+                                            @continue(isset($hidden['rows'][$g][$row][$gf['index']]))
+                                            @include('livewire.partials.kobo-field', ['field' => $gf, 'model' => 'r.'.$g.'.'.$row.'.'.$gf['index'], 'manage' => $manage, 'uid' => $spec['uid'], 'auto' => null])
+                                        @endforeach
+                                    </div>
+                                    @if($manage && count($r[$g]) > 1)<x-hc.button variant="ghost" size="sm" icon="x" type="button" data-changes wire:click="removeRow({{ $g }}, {{ $row }})" wire:confirm="{{ __('people.confirm_delete_row') }}">{{ __('kobo.visit.remove_row') }}</x-hc.button>@endif
+                                </div>
+                            @endforeach
+                            @if($manage)<div><x-hc.button variant="secondary" size="sm" icon="plus" type="button" data-changes wire:click="addRow({{ $g }})">{{ __('kobo.visit.add_row') }}</x-hc.button></div>@endif
                         </div>
-                    @endforeach
-                    @if($manage)<div><x-hc.button variant="ghost" size="sm" icon="plus" type="button" wire:click="addRow({{ $g }})">{{ __('kobo.visit.add_row') }}</x-hc.button></div>@endif
+                    @endif
+                @endforeach
                 </div>
-            @endif
+            </x-form.section>
         @endforeach
-        @if($section !== null)</div></div></section>@endif
 
-        <x-hc.card :title="__('visits.fields.visitors')">
-            <div class="hc-form-grid">
+        <x-form.section :id="$prefix.'visitors'" :title="__('visits.fields.visitors')" wire:key="{{ $prefix }}visitors">
+            <div class="fm-grid">
                 @foreach(range(0, \App\Services\Kobo\KoboVisitService::MAX_VISITORS - 1) as $i)
-                    <x-hc.field :label="__('visits.fields.visitor', ['n' => $i + 1])" :for="'kv-visitor-'.$i" :required="$i === 0">
-                        <select class="hc-select" id="kv-visitor-{{ $i }}" wire:model="visitors.{{ $i }}" @disabled(! $manage)>
+                    <x-form.field :label="__('visits.fields.visitor', ['n' => $i + 1])" :for="'kv-visitor-'.$i" size="m" :required="$i === 0" :read="! $manage" :value="$visitors[$i] === '' ? '' : $visitorName($visitors[$i])">
+                        <select class="hc-select" id="kv-visitor-{{ $i }}" wire:model="visitors.{{ $i }}">
                             <option value="">—</option>
                             @foreach($form['visitorOptions'] as $o)<option value="{{ $o->id }}">{{ $o->name }}</option>@endforeach
                         </select>
-                    </x-hc.field>
+                    </x-form.field>
                 @endforeach
             </div>
-        </x-hc.card>
+        </x-form.section>
+        <x-form.pager/>
 
         @if($manage)
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <x-hc.button type="submit" icon="check" wire:loading.attr="disabled" wire:target="save" :disabled="(bool) $warning">{{ __('visits.save') }}</x-hc.button>
+            @if($form['canDelete'])<p class="hc-hint">{{ __('visits.delete_hint') }}</p>@endif
+            <x-form.bar>
+                <x-slot:state>@if($notice !== '')<x-hc.icon name="check" :size="16"/>{{ $notice }}@elseif($submission){{ __('forms.page.saved') }}@endif</x-slot:state>
                 @if($form['canDelete'])
-                    <x-hc.button variant="ghost" icon="x" type="button" wire:click="delete" wire:confirm="{{ __('kobo.visit.delete_confirm') }}" wire:loading.attr="disabled" wire:target="delete">{{ __('visits.delete') }}</x-hc.button>
+                    <x-slot:more>
+                        <x-hc.button variant="ghost" class="fm-danger" type="button" wire:click="delete" wire:confirm="{{ __('kobo.visit.delete_confirm') }}" wire:loading.attr="disabled" wire:target="delete">{{ __('visits.delete') }}</x-hc.button>
+                    </x-slot:more>
                 @endif
-            </div>
-            @if($form['canDelete'])<p class="hc-hint" style="margin:0">{{ __('visits.delete_hint') }}</p>@endif
+                <x-hc.button type="submit" wire:loading.attr="disabled" wire:target="save" :disabled="(bool) $warning">{{ __('visits.save') }}</x-hc.button>
+            </x-form.bar>
         @endif
     </form>
+    </div>
     @endif
 </div>
 
@@ -175,6 +235,8 @@
         const primary = banner.querySelector('[data-draft-act=primary]');
         primary.textContent = label;
         primary.onclick = act;
+        // A restored draft is typed and not saved (forms.js).
+        primary.toggleAttribute('data-changes', kind === 'found');
         banner.hidden = false;
     };
     const offlineBtn = banner.querySelector('[data-draft-act=offline]');
@@ -184,7 +246,7 @@
         offlineBtn.disabled = true;
         const snap = snapshot();
         const row = window.mpOffline ? await window.mpOffline.continueOffline(account, projectId, snap) : null;
-        if (row) { store.clear(); window.location.assign(offlineUrl); } else { offlineBtn.hidden = true; offlineBtn.disabled = false; }
+        if (row) { store.clear(); window.dispatchEvent(new Event('form-saved')); window.location.assign(offlineUrl); } else { offlineBtn.hidden = true; offlineBtn.disabled = false; }
     };
     const offerOffline = async () => {
         if (!isNew || !window.mpOffline) { return; }

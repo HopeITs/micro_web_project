@@ -351,4 +351,26 @@ class StrengthScenarioTest extends TestCase
         $other = DB::table('projects')->where('id', '!=', $project->id)->where('city_id', $project->city_id)->orderBy('id')->value('id');
         $this->get('/ar/projects/'.$other.'/strength/print')->assertNotFound();
     }
+
+    /** X17.5: one page of five sections; a writer has every field and one save bar, a reader reads the same values as text. */
+    public function test_the_page_holds_every_field_in_sections_and_a_reader_reads_text(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $form = Livewire::test(StrengthForm::class, ['projectId' => $project->id])->assertSeeHtml('x-data="formPage()"')->assertSeeHtml('data-form-bar');
+        foreach (StrengthForm::STEPS as $step => $fields) {
+            $form->assertSeeHtml('id="step-'.$step.'"');
+        }
+        $this->fill($form, $this->answers(['debt' => 'needs', 'debt_amount' => '500']))->call('save')->assertHasNoErrors()->assertDispatched('form-saved');
+        foreach (['profession_type', 'experience', 'market_demand', 'place_status', 'dedication', 'employment', 'marketing', 'license', 'competition', 'debt'] as $field) {
+            $form->assertSeeHtml('wire:model.live="form.'.$field.'"');
+        }
+        foreach (['currency', 'annual_rent', 'setup_cost', 'monthly_operating', 'monthly_salaries', 'monthly_revenue', 'debt_amount'] as $field) {
+            $form->assertSeeHtml('form.'.$field.'"');
+        }
+
+        $this->as('role.guest');
+        Livewire::test(StrengthForm::class, ['projectId' => $project->id])->assertSee(__('strength.ui.read_only'))->assertSee(__('strength.fields.debt_amount'))
+            ->assertSee('500')->assertDontSeeHtml('wire:model')->assertDontSeeHtml('data-form-bar');
+    }
 }

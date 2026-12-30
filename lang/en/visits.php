@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'title' => 'Visits', 'intro' => 'The opening visit, the monitoring and evaluation visits and the closing visit of this project.', 'open' => 'Visits', 'back' => 'Back to the project', 'back_visits' => 'Back to the visits',
+    'title' => 'Visits', 'parts' => ['visit' => 'The visit', 'questions' => 'Questions', 'result' => 'Result'], 'intro' => 'The opening visit, the monitoring and evaluation visits and the closing visit of this project.', 'open' => 'Visits', 'back' => 'Back to the project', 'back_visits' => 'Back to the visits',
     'read_only' => 'Read only: you may not change visits.', 'done' => 'Done', 'archive_note' => 'Old visits are kept for reading. New visits are entered with the new visit forms.', 'kobo' => 'From Kobo', 'kobo_read_only' => 'This visit was written from Kobo and is read only. Corrections are made in Kobo.',
     'question' => 'Question :n', 'none' => 'No visits yet.', 'not_funded' => 'Visits are added to funded projects only (Accepted, Financed, Finished, Canceled, Closed).',
     'rehab_note' => 'Rehabilitation grant project: no opening or M&E visits, only the rehabilitation closing visit.',

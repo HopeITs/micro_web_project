@@ -1,5 +1,9 @@
 <x-layouts.hc :title="__('applications.new')">
-    <div class="hc-page-head"><div><p class="hc-eyebrow">{{ __('hc.group_applications') }}</p><h1>{{ __('applications.new') }}</h1><p>{{ __('applications.new_intro') }}</p></div></div>
-    @unless($draft)<livewire:application-drafts />@endunless
-    <livewire:application-form :person-id="$personId" :draft="$draft" />
+    <div class="hc-pf fm">
+        <x-hc.back :to="route('projects.index', ['locale' => app()->getLocale()])" :label="__('hc.back')"/>
+        <x-form.head :title="__('applications.new')"/>
+        @unless($draft)<livewire:application-drafts />@endunless
+        <livewire:application-form :person-id="$personId" :draft="$draft" />
+        <p class="fm-note">{{ __('applications.new_intro') }}</p>
+    </div>
 </x-layouts.hc>

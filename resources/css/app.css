@@ -518,6 +518,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/touch.css';
 @import './modules/today.css';
 @import './modules/project-file.css';
+@import './modules/forms.css';
 @import './modules/frame.css';
 @import './modules/lists.css';
 @import './modules/requests.css';

@@ -10,6 +10,7 @@ import './modules/meeting-select';
 import './modules/meeting-notes';
 import './modules/list';
 import './modules/file-order';
+import './modules/forms';
 
 // Column picker (x-hc.column-picker, smart-search phase 2): drag or arrow buttons reorder, checkboxes show/hide;
 // every change sends the ticked keys in their order to the Livewire list's setColumns(). At least one stays shown.

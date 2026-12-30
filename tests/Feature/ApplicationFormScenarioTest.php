@@ -6,6 +6,7 @@ use App\Livewire\ApplicationForm;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
+use App\Services\Applications\ApplicationFields;
 use App\Services\Applications\ApplicationService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -420,7 +421,25 @@ class ApplicationFormScenarioTest extends TestCase
         $form->call('save')->assertSee(__('applications.guide.readiness', ['count' => count($form->get('readinessIssues'))], 'ar'));
         $this->fillFull($form)->call('checkReadiness')->assertSet('readinessIssues', [])->assertSee(__('applications.guide.ready', [], 'ar'));
         $form->call('setStage', 'preliminary')->set('form.project.name', '')->call('save')->assertHasErrors('form.project.name')
-            ->assertSeeHtml('class="hc-guided-step has-error" data-step="project"');
+            ->assertSeeHtml('class="fm-step has-error" data-step="project"');
+    }
+
+    /** X17.5: every section the list names is on the page (closed ones too, so nothing is lost on paper), and a failed save leads to its error. */
+    public function test_the_list_of_sections_leads_to_sections_that_are_all_on_the_page(): void
+    {
+        $this->damascusClerk();
+        $form = Livewire::test(ApplicationForm::class)->call('setStage', 'full');
+        $html = $form->html();
+        preg_match_all('/<a href="#(step-[a-z]+)" class="fm-step /', $html, $listed);
+        preg_match_all('/id="(step-[a-z]+)"[^>]*data-form-section|data-form-section[^>]*id="(step-[a-z]+)"/', $html, $drawn);
+        $this->assertCount(8, $listed[1]);
+        $this->assertSame($listed[1], array_values(array_map(fn ($a, $b) => $a ?: $b, $drawn[1], $drawn[2])));
+        $form->call('addRow', 'family');
+        // One line for a family member with every one of its fields; those a "yes" opens wait for that answer.
+        foreach (array_keys(array_filter(ApplicationFields::grid('family')['fields'], fn ($spec) => ! isset($spec['when']))) as $field) {
+            $this->assertStringContainsString('g-family-0-'.$field, $form->html());
+        }
+        $form->call('setStage', 'preliminary')->call('save')->assertHasErrors()->assertDispatched('form-errors')->assertSeeHtml('data-form-errors');
     }
 
     public function test_a_registered_person_is_named_under_the_field_while_typing(): void

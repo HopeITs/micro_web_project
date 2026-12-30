@@ -156,4 +156,28 @@ class PurchasePaperScenarioTest extends TestCase
         $this->post('/ar/applications/'.$hms.'/purchase-data/receipt', ['received_on' => '2026-11-02'])->assertForbidden();
         $this->assertSame(0, DB::table('equipment_receipts')->count());
     }
+
+    public function test_the_entry_page_has_one_section_per_paper_and_a_reader_sees_text(): void
+    {
+        $id = $this->project('DAM');
+        $this->signIn('super.admin');
+        $url = '/ar/applications/'.$id.'/purchase-data';
+        $this->post($url.'/request', ['rows' => [['material' => 'مقص الخياطة', 'material_state' => 'new']]])->assertRedirect();
+        $html = $this->get($url)->assertOk()->getContent();
+        foreach (['request', 'quote', 'receipt', 'return'] as $form) {
+            $this->assertStringContainsString('data-with-section="paper-'.$form.'"', $html);
+        }
+        $this->assertSame(4, substr_count($html, 'data-form-bar'));
+        foreach (['rows[0][material]', 'rows[0][item_kind]', 'rows[0][quantity]', 'rows[0][material_state]', 'supplier_name', 'quoted_on', 'received_on', 'returned_on'] as $field) {
+            $this->assertStringContainsString('name="'.$field.'"', $html, $field);
+        }
+
+        Auth::guard()->logout();
+        $this->flushSession();
+        $this->signIn('role.national_viewer');
+        $read = $this->get($url)->assertOk()->assertSee('مقص الخياطة')->getContent();
+        $this->assertStringNotContainsString('data-form-bar', $read);
+        $this->assertStringNotContainsString('name="rows[', $read);
+        $this->assertStringNotContainsString('class="hc-input', $read);
+    }
 }

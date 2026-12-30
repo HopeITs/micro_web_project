@@ -2,10 +2,37 @@
     $en = app()->getLocale() === 'en';
     $dis = ! $canManage;
     $number = fn ($q) => $q->number;
+    $questionKey = fn ($q) => match ((int) $q->number) { 6 => 'competition', 8 => 'season', 10 => 'brands', 12 => 'equipment', 16 => 'challenge', default => 'question'.$q->id };
+    $filled = fn ($v) => ! is_array($v) && trim((string) $v) !== '';
+    $errorCount = fn (array $keys) => collect($keys)->sum(fn ($key) => count($errors->get($key)));
+    $allQuestions = collect($catalog['sections'])->flatMap(fn ($section) => $section->questions);
+    $step = fn (string $anchor, string $title, int $done, int $total, array $keys, array $missing = [], array $more = []) => $more + [
+        'key' => $anchor, 'anchor' => $anchor, 'title' => $title, 'filled' => $done, 'total' => $total, 'missing' => $missing, 'errors' => $errorCount($keys), 'read' => $dis && $done > 0,
+    ];
+    $headerValues = ['careerIds' => ! empty($state['careerIds']), 'date' => $filled($state['date'] ?? ''), 'place' => $filled($state['place'] ?? ''),
+        'invited' => $filled($state['invited'] ?? ''), 'attendance' => $filled($state['attendance'] ?? ''), 'paperRegistrar' => ! in_array((string) ($state['paperRegistrar'] ?? ''), ['', 'none'], true)];
+    $required = ['careerIds' => 'career', 'date' => 'date', 'place' => 'place'];
+    $steps = [$step('meeting-details', __('field.meeting.header'), count(array_filter($headerValues)), count($headerValues), array_keys($headerValues),
+        $dis ? [] : array_values(array_map(fn ($key) => __('field.meeting.'.$required[$key]), array_keys(array_filter($required, fn ($label, $key) => ! $headerValues[$key], ARRAY_FILTER_USE_BOTH)))))];
+    foreach ($catalog['sections'] as $i => $section) {
+        $questions = collect($section->questions);
+        $done = $questions->filter(fn ($q) => isset($answered[(int) $q->id]))->count();
+        $steps[] = $step('meeting-section-'.($i + 1), $section->label, $done, $questions->count(), $questions->map($questionKey)->all(), more: ['count' => $done.'/'.$questions->count()]);
+    }
+    $attendeeCount = count($state['attendees'] ?? []);
+    $steps[] = $step('meeting-attendees', __('field.meeting.attendees'), $attendeeCount, $attendeeCount, ['attendees'], more: ['count' => $attendeeCount]);
+    $steps[] = ['key' => 'meeting-eligibility', 'anchor' => 'meeting-eligibility', 'title' => __('field.meeting.eligibility_short'), 'filled' => 0, 'total' => 0, 'missing' => [], 'errors' => 0, 'read' => true];
+    $written = collect($state['minutes'] ?? [])->push($state['notes'] ?? '')->filter($filled)->count();
+    $steps[] = $step('meeting-minutes', __('field.meeting.minutes'), $written, count($catalog['sections']) + 1, []);
+    $city = $en ? $cityRow->name_en : $cityRow->name_ar;
+    $chosenIds = array_map('intval', $state['careerIds'] ?? []);
+    $selectedCareers = $careers->whereIn('id', $chosenIds);
+    $selectableCareers = $careers->reject(fn ($career) => in_array(trim($career->label), ['-', '–', '—'], true));
+    $inv = (int) ($state['invited'] ?: 0);
+    $att = (int) ($state['attendance'] ?: 0);
 @endphp
-<div
+<div class="mt-body"
     x-data="{
-        panel: 'survey',
         savedState: JSON.stringify($wire.state),
         leavingWithPermission: false,
         hasUnsavedChanges() {
@@ -17,7 +44,7 @@
         saveMessageY: null,
         alignSaveMessage() {
             if (!this.saveMessage) return;
-            const panel = this.$refs.savePanel?.getBoundingClientRect();
+            const panel = document.querySelector('[data-form-bar]')?.getBoundingClientRect();
             if (!panel) return;
             this.saveMessageY = panel.top + panel.height / 2;
         },
@@ -90,7 +117,8 @@
         x-on:meeting-validation-failed="$nextTick(() => {
             const error = $el.querySelector('[data-meeting-error]');
             if (error) {
-                if (error.closest('#meeting-survey')) panel = 'survey';
+                // Its section is opened first.
+                error.dispatchEvent(new CustomEvent('meeting-show-error', { bubbles: true }));
                 $nextTick(() => {
                     error.focus({ preventScroll: true });
                     error.scrollIntoView({ block: 'center' });
@@ -99,7 +127,7 @@
         })"
         x-on:click.window.capture="
             const link = $event.target.closest('a[href]');
-            if (!link || !hasUnsavedChanges() || $event.defaultPrevented || $event.button !== 0
+            if (!link || link.getAttribute('href').startsWith('#') || !hasUnsavedChanges() || $event.defaultPrevented || $event.button !== 0
                 || $event.ctrlKey || $event.metaKey || $event.shiftKey || $event.altKey
                 || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
             const destination = new URL(link.href);
@@ -152,32 +180,42 @@
             <span class="hc-meeting-save-progress" id="meeting-save-progress"></span>
         </div>
     </template>
-    @if($notice)<x-hc.alert type="success" style="margin-block-end:16px">{{ $notice }}</x-hc.alert>@endif
-    @if($locked && $meetingId)
-        <div class="hc-toolbar hc-meeting-export-actions">
+    <x-form.head :title="__('field.meeting.title')">
+        <x-slot:facts>
+            <li>{{ $city }}</li>
+            @if($filled($state['date'] ?? ''))<li><bdi class="num">{{ $state['date'] }}</bdi></li>@endif
+            @if($meetingId)<li><strong>{{ $locked ? __('field.meeting.state_final') : __('field.meeting.state_draft') }}</strong></li>@endif
+        </x-slot:facts>
+        @if($locked && $meetingId)
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.print', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'minutes'])" target="_blank">{{ __('paper_meeting.print_minutes') }}</x-hc.button>
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.print', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'survey'])" target="_blank">{{ __('paper_meeting.print_survey') }}</x-hc.button>
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.word', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'minutes'])">{{ __('paper_meeting.word_minutes') }}</x-hc.button>
             <x-hc.button variant="secondary" size="sm" icon="file" :href="route('meetings.word', ['locale' => app()->getLocale(), 'meeting' => $meetingId, 'kind' => 'survey'])">{{ __('paper_meeting.word_survey') }}</x-hc.button>
-        </div>
-    @endif
-    @if($locked)<x-hc.alert type="info" style="margin-block-end:16px">{{ __($canManage ? 'field.meeting.final_edit_hint' : 'field.meeting.state_final') }}
-        @if($canReopen)<x-hc.button size="sm" variant="secondary" data-confirm-message="{{ __('field.meeting.reopen_confirm') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.reopen())">{{ __('field.meeting.reopen') }}</x-hc.button>@endif</x-hc.alert>@endif
+        @endif
+    </x-form.head>
+    <p class="fm-note"><x-hc.icon name="info" :size="18"/> {{ __('field.meeting.scope') }}</p>
+    @if($locked)<p class="fm-note"><x-hc.icon name="info" :size="18"/> {{ __($canManage ? 'field.meeting.final_edit_hint' : 'field.meeting.state_final') }}</p>@endif
+    @if($notice)<x-hc.alert type="success">{{ $notice }}</x-hc.alert>@endif
     @if($errors->has('state'))
         <x-hc.alert type="danger" data-meeting-error tabindex="-1">{{ $errors->first('state') }}</x-hc.alert>
     @endif
 
-    <x-hc.card style="margin-block-end:16px">
-        <h2 class="hc-h2">{{ __('field.meeting.header') }} · {{ $en ? $cityRow->name_en : $cityRow->name_ar }}
-            @if($meetingId)<x-hc.badge>{{ $locked ? __('field.meeting.state_final') : __('field.meeting.state_draft') }}</x-hc.badge>@endif</h2>
-        @php($chosenIds = array_map('intval', $state['careerIds'] ?? []))
-        @php($selectedCareers = $careers->whereIn('id', $chosenIds))
-        @php($selectableCareers = $careers->reject(fn ($career) => in_array(trim($career->label), ['-', '–', '—'], true)))
-        <div class="hc-meeting-header-grid hc-meeting-details">
-            <div class="hc-field">
+    {{-- The page asks by itself before it is left (above); here only the sections and the bar that says so. --}}
+    <div class="fm-form" x-data="formPage({ guard: false })" x-on:meeting-show-error="show($event.target)" @if($canManage) x-effect="touched = hasUnsavedChanges()" @endif>
+    <div class="fm-body">
+    <x-form.steps :steps="$steps" :label="__('field.meeting.title')">
+        <span class="hc-meeting-progress" role="status">
+            <span class="hc-meeting-progress-bar" aria-hidden="true"><span style="inline-size: {{ $allQuestions->isEmpty() ? 0 : round(count($answered) * 100 / $allQuestions->count()) }}%"></span></span>
+            {{ __('field.meeting.answered_progress', ['done' => count($answered), 'total' => $allQuestions->count()]) }}
+        </span>
+    </x-form.steps>
+    <div class="fm-main">
+    <x-form.section id="meeting-details" :title="__('field.meeting.header')" first>
+        <div class="fm-grid">
+            <div class="hc-field fm-m">
                 <label class="hc-label" for="meeting-career-category">{{ __('field.meeting.career_category') }}</label>
                 @if(! $dis)
-                <div wire:ignore x-data="meetingProfessionSelect">
+                <div wire:ignore x-data="meetingProfessionSelect" data-form-skip>
                     <select id="meeting-career-category" class="hc-select" x-ref="profession" data-category-picker
                         aria-label="{{ __('field.meeting.career_category') }}"
                         data-no-results="{{ __('hc.no_results') }}">
@@ -188,10 +226,10 @@
                     </select>
                 </div>
                 @else
-                    <input id="meeting-career-category" class="hc-input" value="{{ $selectedCareers->pluck('sub')->filter()->unique()->implode('، ') ?: '—' }}" readonly>
+                    <span class="fm-value" id="meeting-career-category">{{ $selectedCareers->pluck('sub')->filter()->unique()->implode('، ') ?: '—' }}</span>
                 @endif
             </div>
-            <div class="hc-field" @if($errors->has('careerIds')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-careerIds" @endif>
+            <div class="hc-field fm-m" @if($errors->has('careerIds')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-careerIds" @endif>
                 <label class="hc-label" for="meeting-career">{{ __('field.meeting.career') }}<span class="req" aria-hidden="true">*</span></label>
                 @if(! $dis)
                 <div wire:key="meeting-professions-{{ $professionCategory }}-{{ implode('-', $chosenIds) }}">
@@ -214,19 +252,25 @@
                         </div>
                     @endif
                 @else
-                    <input id="meeting-career" class="hc-input" value="{{ $selectedCareers->pluck('label')->implode('، ') ?: '—' }}" readonly>
+                    <span class="fm-value" id="meeting-career">{{ $selectedCareers->pluck('label')->implode('، ') ?: '—' }}</span>
                 @endif
                 @include('livewire.partials.meeting-field-error', ['field' => 'careerIds'])
             </div>
-            <div class="hc-field" @if($errors->has('date')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-date" @endif><label class="hc-label" for="m-date">{{ __('field.meeting.date') }}<span class="req" aria-hidden="true">*</span></label><input id="m-date" aria-required="true" class="hc-input num ltr" type="date" wire:model.live="state.date" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'date'])</div>
-            <div class="hc-field grow" @if($errors->has('place')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-place" @endif><label class="hc-label" for="m-place">{{ __('field.meeting.place') }}<span class="req" aria-hidden="true">*</span></label><input id="m-place" aria-required="true" class="hc-input" maxlength="200" wire:model.live.debounce.300ms="state.place" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'place'])</div>
-            <div class="hc-field" @if($errors->has('invited')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-invited" @endif><label class="hc-label" for="m-inv">{{ __('field.meeting.invited') }}</label><input id="m-inv" class="hc-input num ltr" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.invited" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'invited'])</div>
-            <div class="hc-field" @if($errors->has('attendance')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-attendance" @endif><label class="hc-label" for="m-att">{{ __('field.meeting.attendance') }}</label><input id="m-att" class="hc-input num ltr" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.attendance" @disabled($dis)>@include('livewire.partials.meeting-field-error', ['field' => 'attendance'])</div>
+            @foreach([['date', 'm-date', 's', 'date'], ['place', 'm-place', 'l', 'place'], ['invited', 'm-inv', 's', 'invited'], ['attendance', 'm-att', 's', 'attendance']] as [$f, $id, $size, $label])
+                <div class="hc-field fm-{{ $size }}" @if($errors->has($f)) data-meeting-error tabindex="-1" aria-describedby="meeting-error-{{ $f }}" @endif>
+                    <label class="hc-label" for="{{ $id }}">{{ __('field.meeting.'.$label) }}@if(in_array($f, ['date', 'place'], true))<span class="req" aria-hidden="true">*</span>@endif</label>
+                    @if($dis)<span class="fm-value" id="{{ $id }}" dir="auto">{{ $filled($state[$f] ?? '') ? $state[$f] : '—' }}</span>
+                    @elseif($f === 'date')<input id="m-date" aria-required="true" class="hc-input num ltr" type="date" wire:model.live="state.date">
+                    @elseif($f === 'place')<input id="m-place" aria-required="true" class="hc-input" maxlength="200" wire:model.live.debounce.300ms="state.place">
+                    @else<input id="{{ $id }}" class="hc-input num ltr" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" wire:model.live.debounce.300ms="state.{{ $f }}">
+                    @endif
+                    @include('livewire.partials.meeting-field-error', ['field' => $f])
+                </div>
+            @endforeach
         </div>
-        @php($inv = (int) ($state['invited'] ?: 0))@php($att = (int) ($state['attendance'] ?: 0))
-        <p class="muted" style="margin-block:8px 0">{{ __('field.meeting.absent') }}: <strong class="num">{{ $inv >= $att ? $inv - $att : '—' }}</strong> · {{ __('field.meeting.totals_hint') }}</p>
-        <div class="hc-meeting-header-grid hc-meeting-recorders">
-            <div class="hc-field" @if($errors->has('paperRegistrar')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-paperRegistrar" @endif>
+        <p class="muted">{{ __('field.meeting.absent') }}: <strong class="num">{{ $inv >= $att ? $inv - $att : '—' }}</strong> · {{ __('field.meeting.totals_hint') }}</p>
+        <div class="fm-grid">
+            <div class="hc-field fm-m" @if($errors->has('paperRegistrar')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-paperRegistrar" @endif>
                 <label class="hc-label" for="meeting-paper-registrar">{{ __('paper_meeting.paper_registrar') }}</label>
                 @if($canManage)
                     @php($registrarId = (string) ($state['paperRegistrar'] ?? ''))
@@ -242,54 +286,30 @@
                         </select>
                     </div>
                 @else
-                    <input id="meeting-paper-registrar" class="hc-input" value="{{ $paperRegistrar ?? '—' }}" readonly>
+                    <span class="fm-value" id="meeting-paper-registrar">{{ $paperRegistrar ?? '—' }}</span>
                 @endif
                 @include('livewire.partials.meeting-field-error', ['field' => 'paperRegistrar'])
             </div>
-            <div class="hc-field">
-                <label class="hc-label" for="meeting-program-registrar">{{ __('paper_meeting.program_registrar') }}</label>
-                <input id="meeting-program-registrar" class="hc-input" value="{{ $programRegistrar ?? '—' }}" readonly>
+            <div class="hc-field fm-m">
+                <span class="hc-label">{{ __('paper_meeting.program_registrar') }}</span>
+                <span class="fm-value" id="meeting-program-registrar">{{ $programRegistrar ?? '—' }}</span>
             </div>
-            <div class="hc-field">
-                <label class="hc-label" for="meeting-last-editor">{{ __($canManage ? 'field.meeting.current_editor' : 'field.meeting.last_editor') }}</label>
-                <input id="meeting-last-editor" class="hc-input" value="{{ $lastEditor ?? '—' }}" readonly>
+            <div class="hc-field fm-m">
+                <span class="hc-label">{{ __($canManage ? 'field.meeting.current_editor' : 'field.meeting.last_editor') }}</span>
+                <span class="fm-value" id="meeting-last-editor">{{ $lastEditor ?? '—' }}</span>
             </div>
         </div>
-    </x-hc.card>
+    </x-form.section>
 
-    <div>
-        <div class="hc-meeting-tabs" role="group" aria-label="{{ __('field.meeting.title') }}">
-            <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-survey" :aria-pressed="panel === 'survey'" x-on:click="panel = 'survey'">{{ __('field.meeting.survey_tab') }}</button>
-            <button type="button" class="hc-btn hc-btn-secondary" aria-controls="meeting-minutes" :aria-pressed="panel === 'minutes'" x-on:click="panel = 'minutes'">{{ __('field.meeting.minutes') }}</button>
-        </div>
-        <div id="meeting-survey" x-show="panel === 'survey'">
-    @php($allQuestions = collect($catalog['sections'])->flatMap(fn ($section) => $section->questions))
-    {{-- Section shortcuts with the answered count: a meeting is long, most of all on a phone. --}}
-    <nav class="hc-meeting-jump" aria-label="{{ __('field.meeting.jump_to') }}">
-        <span class="hc-meeting-progress" role="status">
-            <span class="hc-meeting-progress-bar" aria-hidden="true"><span style="inline-size: {{ $allQuestions->isEmpty() ? 0 : round(count($answered) * 100 / $allQuestions->count()) }}%"></span></span>
-            {{ __('field.meeting.answered_progress', ['done' => count($answered), 'total' => $allQuestions->count()]) }}
-        </span>
-        <div class="hc-meeting-jump-links">
-            @foreach($catalog['sections'] as $section)
-                @php($sectionIds = collect($section->questions)->pluck('id')->map(fn ($id) => (int) $id))
-                @php($sectionDone = $sectionIds->filter(fn ($id) => isset($answered[$id]))->count())
-                <a href="#meeting-section-{{ $loop->iteration }}" title="{{ $section->label }}" @class(['is-complete' => $sectionDone === $sectionIds->count() && $sectionIds->isNotEmpty()])>
-                    {{ __('field.meeting.section_short', ['number' => $loop->iteration]) }} <span class="num ltr">{{ $sectionDone }}/{{ $sectionIds->count() }}</span>
-                </a>
-            @endforeach
-            <a href="#meeting-attendees">{{ __('field.meeting.attendees') }} <span class="num ltr">{{ count($state['attendees'] ?? []) }}</span></a>
-            <a href="#meeting-eligibility">{{ __('field.meeting.eligibility_short') }}</a>
-        </div>
-    </nav>
     @foreach($catalog['sections'] as $section)
-    <x-hc.card id="meeting-section-{{ $loop->iteration }}" class="hc-meeting-anchor" style="margin-block-end:16px">
-        <h2 class="hc-h2 hc-meeting-section-heading">{{ $section->label }}</h2>
+    <x-form.section :id="'meeting-section-'.$loop->iteration" :title="$section->label" wire:key="section-{{ $section->id }}">
         @foreach($section->questions as $q)
-            @php($questionError = match ((int) $q->number) { 6 => 'competition', 8 => 'season', 10 => 'brands', 12 => 'equipment', 16 => 'challenge', default => 'question'.$q->id })
+            @php($questionError = $questionKey($q))
             <fieldset class="hc-meeting-question" @if($errors->has($questionError)) data-meeting-error tabindex="-1" aria-describedby="meeting-error-{{ $questionError }}" @endif>
                 <legend class="hc-label" style="font-weight:600">{{ $q->number }}. {{ $q->label }}</legend>
-                @if($q->answer_type === 'option_number')
+                @if($dis)
+                    @include('livewire.partials.meeting-answer')
+                @elseif($q->answer_type === 'option_number')
                     @foreach($q->options as $o)
                         <div class="hc-toolbar" style="padding:4px 0;gap:8px;align-items:center" wire:key="meeting-count-option-{{ $o->id }}">
                             <input class="hc-input num ltr" style="width:6rem" inputmode="numeric" data-meeting-count placeholder="{{ __('field.meeting.count') }}" aria-label="{{ $en && $o->name_en ? $o->name_en : $o->name_ar }}" wire:model="state.opt.{{ $o->id }}.n"
@@ -365,23 +385,21 @@
                 @include('livewire.partials.meeting-field-error', ['field' => $questionError])
             </fieldset>
         @endforeach
-        <details class="hc-section" wire:key="section-minutes-{{ $section->id }}" wire:ignore.self>
-            <summary>
-                @php($sectionMinuteLabel = __('field.meeting.section_minutes_ordinals.'.$loop->iteration))
-                {{ $sectionMinuteLabel === 'field.meeting.section_minutes_ordinals.'.$loop->iteration ? __('field.meeting.section_minutes', ['number' => $loop->iteration]) : $sectionMinuteLabel }}
-                <span class="chev" aria-hidden="true">⌄</span>
-            </summary>
-            <div class="hc-section-body">
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id, 'showLabel' => false])
-            </div>
-        </details>
-    </x-hc.card>
+        @php($sectionMinuteLabel = __('field.meeting.section_minutes_ordinals.'.$loop->iteration))
+        <x-form.fold wire:key="section-minutes-{{ $section->id }}" :title="$sectionMinuteLabel === 'field.meeting.section_minutes_ordinals.'.$loop->iteration ? __('field.meeting.section_minutes', ['number' => $loop->iteration]) : $sectionMinuteLabel">
+            @if($dis)<p class="fm-value" dir="auto">{{ $filled($state['minutes'][$section->id] ?? '') ? $state['minutes'][$section->id] : '—' }}</p>
+            @else @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'survey-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id, 'showLabel' => false])
+            @endif
+        </x-form.fold>
+    </x-form.section>
     @endforeach
 
-    <x-hc.card id="meeting-attendees" class="hc-meeting-anchor" style="margin-block-end:16px">
+    <x-form.section id="meeting-attendees" :title="__('field.meeting.attendees')">
         <div @if($errors->has('attendees')) data-meeting-error tabindex="-1" aria-describedby="meeting-error-attendees" @endif>
-        <h2 class="hc-h2">{{ __('field.meeting.attendees') }}</h2>
         <p class="muted">{{ __('field.meeting.attendees_hint') }} <strong class="num">{{ count($state['attendees'] ?? []) }}</strong></p>
+        @if($dis)
+            @include('livewire.partials.meeting-people', ['rows' => $state['attendees'] ?? []])
+        @else
         @foreach($state['attendees'] ?? [] as $i => $row)
             <div class="hc-toolbar hc-meeting-attendee-row hc-meeting-person-row" wire:key="att-{{ $i }}">
                 @include('livewire.partials.meeting-project-input', ['path' => 'attendees.'.$i])
@@ -391,18 +409,18 @@
             </div>
         @endforeach
         @if(! $dis)<x-hc.button type="button" variant="ghost" size="sm" icon="plus" wire:click="addRow('attendees')">{{ __('field.meeting.add_row') }}</x-hc.button>@endif
+        @endif
 
         @include('livewire.partials.meeting-field-error', ['field' => 'attendees'])
         </div>
-    </x-hc.card>
+    </x-form.section>
 
-    <x-hc.card id="meeting-eligibility" class="hc-meeting-anchor" style="margin-block-end:16px">
-        <h2 class="hc-h2">{{ __('field.meeting.eligibility') }}</h2>
+    <x-form.section id="meeting-eligibility" :title="__('field.meeting.eligibility')">
         <p class="muted">{{ __('field.meeting.eligibility_hint') }}</p>
         @if($beneficiaries->isEmpty())
             <p>{{ empty($state['careerIds']) ? __('field.meeting.eligibility_pick') : __('field.meeting.eligibility_none') }}</p>
         @else
-            <div class="hc-field" style="max-width:420px;margin-block-end:12px"><label class="hc-label" for="ben-q">{{ __('tables.search') }}</label>
+            <div class="hc-field fm-pick" data-form-skip><label class="hc-label" for="ben-q">{{ __('tables.search') }}</label>
                 <input id="ben-q" class="hc-input" type="search" maxlength="100" wire:model.live.debounce.400ms="beneficiarySearch" wire:keydown.enter.prevent placeholder="{{ __('tables.beneficiary_placeholder') }}" autocomplete="off"></div>
             @php($cut = $eligible->count() >= \App\Services\Field\ProfessionMeetingService::BENEFICIARY_LIMIT)
             @if($cut)<p class="hc-hint" style="margin-block-end:8px">{{ __('tables.beneficiaries_limit', ['count' => $eligible->count()]) }}</p>@endif
@@ -416,7 +434,7 @@
                     <tr wire:key="ben-{{ $b->project }}" @class(['hc-meeting-beneficiary-added' => $added])><td class="ltr" style="font-variant-numeric:tabular-nums" data-label="{{ __('field.meeting.project') }}">{{ $b->project }}</td><td data-label="{{ __('field.meeting.name') }}">{{ $b->name ?: '—' }}</td><td data-label="{{ __('staff.tasks.state') }}">{{ $b->state }}</td>
                         <td class="hc-stack-action">
                             @if($added)
-                                <x-hc.badge icon="check">{{ __('field.meeting.attendee_added') }}</x-hc.badge>
+                                <span class="fm-ok"><x-hc.icon name="check" :size="16"/> {{ __('field.meeting.attendee_added') }}</span>
                             @elseif(! $dis)
                                 <x-hc.button type="button" variant="ghost" size="sm" icon="plus"
                                     :data-project="$b->project" :data-name="$b->name" :data-speciality="$b->speciality"
@@ -428,64 +446,72 @@
                 @endforeach</tbody>
             </table></div>
         @endif
-    </x-hc.card>
+    </x-form.section>
 
-    </div>
-    <div id="meeting-minutes" x-show="panel === 'minutes'" x-cloak>
-        <x-hc.card style="margin-block-end:16px">
-            <div class="hc-meeting-minutes-review">
-            @foreach($catalog['sections'] as $section)
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'review-minutes-'.$section->id, 'notesLabel' => $section->label, 'notesField' => 'state.minutes.'.$section->id])
-            @endforeach
-                @include('livewire.partials.meeting-section-minutes', ['fieldId' => 'm-notes', 'notesLabel' => __('field.meeting.notes'), 'notesField' => 'state.notes'])
-                @if($meetingId)
-                    <livewire:attachments-panel owner="meeting" :owner-id="$meetingId" :key="'meeting-attachments-'.$meetingId" />
-                @elseif($canManage)
-                    <section>
-                        <h3 class="hc-h2">{{ __('field.meeting.minutes_attachments') }}</h3>
-                        <p class="hc-hint">{{ __('field.meeting.minutes_attachments_save_first') }}</p>
-                    </section>
-                @endif
-            </div>
-        </x-hc.card>
-    </div>
-    </div>
-
-    <div class="hc-action-bar hc-meeting-action-bar" x-ref="savePanel">
-        @if($canManage)
-            @if(! $locked)
-                <x-hc.button type="button" variant="secondary" icon="check" :data-no-changes="__('field.meeting.no_changes_to_save')"
-                    x-on:click="saveIfChanged(false, $el.dataset.noChanges)" wire:loading.attr="disabled" wire:target="saveDraft,saveFinal">{{ __('field.meeting.save_draft') }}</x-hc.button>
+    <x-form.section id="meeting-minutes" :title="__('field.meeting.minutes')">
+        <div class="hc-meeting-minutes-review">
+        @foreach([...collect($catalog['sections'])->map(fn ($section) => ['review-minutes-'.$section->id, $section->label, 'state.minutes.'.$section->id, $state['minutes'][$section->id] ?? '']), ['m-notes', __('field.meeting.notes'), 'state.notes', $state['notes'] ?? '']] as [$id, $label, $path, $text])
+            @if($dis)
+                <div class="hc-field"><span class="hc-label">{{ $label }}</span><p class="fm-value" id="{{ $id }}" dir="auto">{{ $filled($text) ? $text : '—' }}</p></div>
+            @else
+                @include('livewire.partials.meeting-section-minutes', ['fieldId' => $id, 'notesLabel' => $label, 'notesField' => $path])
             @endif
+        @endforeach
+            {{-- Files are kept at once, on their own: not part of what "Save" writes. --}}
+            <div data-form-skip>
+            @if($meetingId)
+                <livewire:attachments-panel owner="meeting" :owner-id="$meetingId" :key="'meeting-attachments-'.$meetingId" />
+            @elseif($canManage)
+                <section>
+                    <h3>{{ __('field.meeting.minutes_attachments') }}</h3>
+                    <p class="hc-hint">{{ __('field.meeting.minutes_attachments_save_first') }}</p>
+                </section>
+            @endif
+            </div>
+        </div>
+    </x-form.section>
+    <x-form.pager/>
+
+    @if($canManage || $canDelete)
+    <x-form.bar>
+        @if($canReopen || $canDelete)
+        <x-slot:more>
+            @if($canReopen)<x-hc.button type="button" variant="ghost" data-confirm-message="{{ __('field.meeting.reopen_confirm') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.reopen())">{{ __('field.meeting.reopen') }}</x-hc.button>@endif
+            @if($canDelete)<x-hc.button type="button" variant="ghost" icon="x" x-on:click="document.getElementById('meeting-delete').showModal()">{{ __('field.meeting.delete') }}</x-hc.button>@endif
+        </x-slot:more>
+        @endif
+        @if($canManage)
             @if($locked)
                 <x-hc.button type="button" icon="check" :data-no-changes="__('field.meeting.no_changes_to_save')"
                     x-on:click="saveIfChanged(true, $el.dataset.noChanges)" wire:loading.attr="disabled" wire:target="saveFinal">{{ __('field.meeting.save_changes') }}</x-hc.button>
             @else
+                <x-hc.button type="button" variant="secondary" :data-no-changes="__('field.meeting.no_changes_to_save')"
+                    x-on:click="saveIfChanged(false, $el.dataset.noChanges)" wire:loading.attr="disabled" wire:target="saveDraft,saveFinal">{{ __('field.meeting.save_draft') }}</x-hc.button>
                 <x-hc.button type="button" icon="check" data-confirm-message="{{ __('field.meeting.final_confirm') }}" x-on:click="confirmAction($el.dataset.confirmMessage, () => $wire.saveFinal())" wire:loading.attr="disabled">{{ __('field.meeting.save_final') }}</x-hc.button>
             @endif
         @endif
-        @if($canDelete)
-            <div class="hc-meeting-delete-action" x-data="{ deleting: false }">
-                <x-hc.button type="button" variant="ghost" icon="x"
-                    x-on:click="$refs.deleteMeeting.showModal()">{{ __('field.meeting.delete') }}</x-hc.button>
-                <x-hc.delete-dialog id="meeting-delete" :title="__('field.meeting.delete')"
-                    :message="__('field.meeting.delete_confirm')" x-ref="deleteMeeting" wire:ignore.self
-                    x-on:cancel="if (deleting) $event.preventDefault()">
-                    <x-hc.button type="button" variant="secondary" autofocus x-bind:disabled="deleting"
-                        x-on:click="$refs.deleteMeeting.close()">{{ __('people.cancel') }}</x-hc.button>
-                    <x-hc.button type="button" variant="primary" x-bind:disabled="deleting" x-on:click="
-                        if (deleting) return;
-                        deleting = true;
-                        try {
-                            await $wire.delete();
-                            $refs.deleteMeeting.close();
-                        } finally {
-                            deleting = false;
-                        }
-                    ">{{ __('field.meeting.delete') }}</x-hc.button>
-                </x-hc.delete-dialog>
-            </div>
-        @endif
+    </x-form.bar>
+    @endif
+    </div>
+    </div>
+    @if($canDelete)
+        <x-hc.delete-dialog id="meeting-delete" :title="__('field.meeting.delete')"
+            :message="__('field.meeting.delete_confirm')" x-data="{ deleting: false }" wire:ignore.self
+            x-on:cancel="if (deleting) $event.preventDefault()">
+            <x-hc.button type="button" variant="secondary" autofocus x-bind:disabled="deleting"
+                x-on:click="$el.closest('dialog').close()">{{ __('people.cancel') }}</x-hc.button>
+            <x-hc.button type="button" variant="primary" x-bind:disabled="deleting" x-on:click="
+                if (deleting) return;
+                deleting = true;
+                try {
+                    await $wire.delete();
+                    $el.closest('dialog').close();
+                } finally {
+                    deleting = false;
+                }
+            ">{{ __('field.meeting.delete') }}</x-hc.button>
+        </x-hc.delete-dialog>
+    @endif
     <div class="hc-meeting-scroll-controls"
         x-data="{
             up: false,
@@ -508,6 +534,5 @@
             x-on:click="jump()">
             <x-hc.icon name="chevron"/>
         </button>
-    </div>
     </div>
 </div>

@@ -1,29 +1,3 @@
-.hc-meeting-header-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    align-items: start;
-}
-
-.hc-meeting-header-grid > * {
-    min-width: 0;
-}
-
-.hc-meeting-recorders {
-    margin-block: 12px 0;
-}
-
-.hc-meeting-details {
-    margin-block-start: 20px;
-}
-
-.hc-meeting-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-block-end: 16px;
-}
-
 .hc-meeting-minutes-review {
     display: grid;
     gap: 16px;
@@ -147,11 +121,11 @@
     overflow-wrap: anywhere;
 }
 
-[dir="rtl"] :is(.hc-meeting-details #m-date, .hc-meeting-report-date) {
+[dir="rtl"] :is(.mt #m-date, .hc-meeting-report-date) {
     text-align: right;
 }
 
-[dir="rtl"] :is(.hc-meeting-details #m-date, .hc-meeting-report-date)::-webkit-datetime-edit {
+[dir="rtl"] :is(.mt #m-date, .hc-meeting-report-date)::-webkit-datetime-edit {
     flex: none;
     margin-left: auto;
 }
@@ -175,13 +149,6 @@
 
 .hc-meeting-table-row + .hc-meeting-table-row {
     border-block-start: 1px solid var(--line);
-}
-
-.hc-toolbar.hc-meeting-export-actions {
-    justify-content: flex-start;
-    gap: 8px;
-    margin-block-end: 12px;
-    padding-inline: 0;
 }
 
 .hc-meeting-choice-row {
@@ -216,10 +183,6 @@
     }
 }
 
-.hc-meeting-section-heading {
-    margin-block-end: 14px;
-}
-
 .hc-meeting-field-errors {
     color: var(--brand);
     margin: 0;
@@ -238,18 +201,6 @@
 
 [data-meeting-error] :is(.hc-input, .hc-textarea, .hc-meeting-select) {
     border-color: var(--brand);
-}
-
-@media (min-width: 720px) {
-    .hc-meeting-header-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (min-width: 1100px) {
-    .hc-meeting-header-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
 }
 
 .select2-container--default .hc-meeting-select {
@@ -344,24 +295,6 @@
     display: grid;
 }
 
-.hc-meeting-action-bar {
-    margin-right: 56px;
-}
-
-.hc-meeting-delete-action {
-    margin-inline-start: auto;
-}
-
-[dir="rtl"] .hc-meeting-action-bar {
-    margin-right: 0;
-    margin-left: 56px;
-}
-
-[dir="rtl"] .hc-meeting-scroll-controls {
-    left: auto;
-    right: calc(100% + 8px);
-}
-
 .hc-meeting-scroll-controls > button {
     width: 48px;
     height: 48px;
@@ -373,37 +306,6 @@
 
 .hc-meeting-scroll-up svg {
     transform: rotate(180deg);
-}
-
-@media (max-width: 767px) {
-    [dir] .hc-meeting-action-bar {
-        position: static;
-        margin-inline: 0;
-        margin-block-end: 32px;
-        padding: 12px;
-        gap: 8px;
-        backdrop-filter: none;
-    }
-
-    .hc-meeting-action-bar > .hc-btn {
-        flex: 1 1 8rem;
-        white-space: normal;
-        text-align: center;
-    }
-
-    .hc-meeting-action-bar > .hc-btn + .hc-btn + .hc-meeting-delete-action {
-        flex-basis: 100%;
-    }
-
-    [dir] .hc-meeting-scroll-controls {
-        position: fixed;
-        z-index: 20;
-        left: auto;
-        right: auto;
-        inset-inline-end: 12px;
-        inset-block: auto calc(var(--bottombar-h, 0px) + 10px);
-        transform: none;
-    }
 }
 
 @media print {
@@ -592,21 +494,7 @@
     }
 }
 
-/* Meeting form: section shortcuts with the answered count, kept under the header while the survey scrolls. */
-.hc-meeting-jump {
-    position: sticky;
-    z-index: 15;
-    inset-block-start: var(--header-h);
-    display: grid;
-    gap: 8px;
-    margin: 0 0 16px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    backdrop-filter: blur(8px);
-}
-
+/* Meeting form: how many questions are answered. */
 .hc-meeting-progress {
     display: flex;
     align-items: center;
@@ -629,69 +517,8 @@
     background: var(--brand);
 }
 
-.hc-meeting-jump-links {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-inline: -4px;
-    padding-inline: 4px;
-}
-
-.hc-meeting-jump-links > a {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 4px 12px;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    color: var(--ink);
-    font-size: .875rem;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.hc-meeting-jump-links > a > span {
-    color: var(--muted);
-}
-
-.hc-meeting-jump-links > a.is-complete {
-    border-color: color-mix(in srgb, var(--brand) 45%, var(--line-strong));
-    background: var(--brand-soft);
-}
-
 .hc-meeting-anchor {
     scroll-margin-block-start: calc(var(--header-h) + 120px);
-}
-
-@media (pointer: coarse) {
-    .hc-meeting-jump-links > a {
-        min-height: 44px;
-    }
-}
-
-/* Delete stays apart from saving: its own row, after a divider. */
-.hc-meeting-action-bar > .hc-meeting-delete-action {
-    padding-inline-start: 12px;
-    border-inline-start: 1px solid var(--line);
-}
-
-@media (max-width: 767px) {
-    [dir] .hc-meeting-action-bar > .hc-meeting-delete-action {
-        flex-basis: 100%;
-        margin-block-start: 8px;
-        padding-inline-start: 0;
-        padding-block-start: 12px;
-        border-inline-start: 0;
-        border-block-start: 1px solid var(--line);
-    }
-
-    /* The bottom bar's add button would sit over the form's own save buttons. */
-    body:has(.hc-meeting-action-bar) .hc-bottombar > .is-add {
-        display: none;
-    }
 }
 
 /* Eligibility list: one block per beneficiary on phones. */
@@ -896,14 +723,14 @@
 /* Info notices on these pages: the brand's info colour is the neutral #6D6E71 with an icon and a label (§5), not blue. */
 .hc-meeting-report .hc-alert-info,
 .hc-meeting-list .hc-alert-info,
-body:has(.hc-meeting-action-bar) .hc-alert-info {
+body:has(.mt .fm-bar) .hc-alert-info {
     background: var(--hc-neutral-soft, #E6E7E8);
     border-color: var(--hc-neutral-line, #BCBEC0);
     color: var(--hc-neutral-ink, #414042);
 }
 .hc-meeting-report .hc-alert-info svg,
 .hc-meeting-list .hc-alert-info svg,
-body:has(.hc-meeting-action-bar) .hc-alert-info svg { color: var(--hc-neutral-muted, #6D6E71); }
+body:has(.mt .fm-bar) .hc-alert-info svg { color: var(--hc-neutral-muted, #6D6E71); }
 
 /* One table per kind of participation. */
 .hc-meeting-interest {

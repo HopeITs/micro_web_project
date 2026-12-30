@@ -1,0 +1,55 @@
+/* X17.5 group "papers" on the record-page pattern (modules/forms.css): the meeting form, a project's special cases, the data of the papers
+ * and the redraw review. */
+.fm.pp-review { max-width: 1240px; }
+.fm > .hc-btn { justify-self: start; }
+.fm .pp-link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ---- rows of the purchasing papers: the columns share the width, a long form keeps its own scroll */
+.fm .pp-rows td { min-width: 0; padding: 6px 4px; vertical-align: middle; }
+.fm .pp-rows th { padding: 6px 4px; }
+.fm .pp-rows .hc-input, .fm .pp-rows .hc-select { width: 100%; min-width: 0; }
+.fm .pp-rows .pp-n { width: 40px; text-align: center; }
+@media (min-width: 721px) { .fm .pp-rows td.pp-no { text-align: center; } }
+.fm .pp-rows .pp-tick { width: 72px; }
+.pp-check { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+
+/* ---- special cases: one row each, its words under it */
+.sc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.sc-facts { padding-block-start: 0; border-block-start: 0; }
+.sc-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.sc-title h2 { font-size: 1.2rem; }
+.sc-case { display: grid; gap: 4px; padding-block: 8px; border-block-start: 1px solid var(--line); }
+.sc-case.is-current { background: var(--surface-2); }
+.sc-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 44px; }
+.sc-line p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; }
+.sc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-inline-start: auto; }
+.sc-muted, .sc-case dt { color: var(--ink-2); font-size: max(.92rem, 14.4px); }
+.sc-case dl { display: grid; gap: 6px; margin: 0; }
+.sc-case dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---- the meeting form */
+.mt-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; min-width: 0; }
+.mt-body > * { min-width: 0; margin-block: 0; }
+.fm.mt > .hc-alert, .mt .fm-main > .hc-alert { margin: 0; }
+.mt .hc-meeting-question { margin: 0; padding: 0 0 16px; border: 0; border-block-end: 1px solid var(--line); border-radius: 0; }
+.mt .hc-meeting-question:last-of-type { border-block-end: 0; }
+.mt .hc-meeting-question > legend { padding-inline: 0; margin-block-end: 8px; }
+.mt .hc-meeting-progress { flex-direction: column; align-items: stretch; gap: 6px; margin-block: 8px; padding-inline: 10px; color: var(--ink-2); font-size: max(.92rem, 14.4px); }
+.mt .hc-meeting-progress-bar { flex: none; }
+.mt .hc-meeting-progress-bar > span { background: var(--ok); }
+.mt input:is([type=checkbox], [type=radio]) { accent-color: var(--ink); }
+.mt .hc-chip[aria-pressed="true"] { border-color: var(--ink); background: var(--surface-2); color: var(--ink); }
+.mt .fm-step bdi { color: var(--ink-2); }
+.mt .hc-label .req { margin-inline-start: 2px; }
+/* to the top or the end of a long section: above the save bar, at the edge */
+.mt .hc-meeting-scroll-controls { position: fixed; inset: auto; inset-inline-end: 8px; inset-block-end: calc(var(--bottombar-h, 0px) + 84px); transform: none; z-index: 19; }
+[dir] .mt .hc-meeting-scroll-controls { left: auto; right: auto; inset-inline-end: 8px; }
+@media (max-width: 720px) {
+    /* The bottom menu's add button would sit over the form's own save buttons. */
+    body:has(.mt .fm-bar) .hc-bottombar > .is-add { display: none; }
+    /* three buttons: what is not saved yet takes its own line over them */
+    .mt .fm-bar { flex-wrap: wrap; }
+    .mt .fm-state { flex: 1 0 100%; }
+    .mt .fm-state:empty { display: none; }
+}
+@media print { .mt .hc-meeting-scroll-controls { display: none; } }

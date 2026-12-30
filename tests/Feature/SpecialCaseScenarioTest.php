@@ -377,4 +377,21 @@ class SpecialCaseScenarioTest extends TestCase
         $this->as('role.financial');
         $this->get('/ar/special-cases')->assertForbidden();
     }
+
+    public function test_the_page_is_a_head_one_card_and_one_save_bar(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $this->form($project)->call('save')->assertHasNoErrors()->assertDispatched('form-saved');
+        $this->form($project)->set('reason', '')->call('save')->assertHasErrors('reason')->assertDispatched('form-errors');
+        $html = $this->get('/ar/applications/'.$project->id.'/special-cases')->assertOk()->assertSee('data-form-file', false)->assertSee('x-data="formPage()"', false)->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertSame(1, substr_count($html, 'data-form-bar'));
+        foreach (['sc-date', 'sc-recorder', 'sc-type', 'sc-reason', 'sc-description', 'sc-action'] as $field) {
+            $this->assertStringContainsString('id="'.$field.'"', $html, $field);
+        }
+
+        $this->as('role.monitoring');
+        Livewire::test(ProjectSpecialCases::class, ['projectId' => $project->id])->assertSee('تأجيل أقساط');
+    }
 }

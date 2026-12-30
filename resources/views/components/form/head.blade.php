@@ -1,7 +1,7 @@
 {{--
     X17.5 the head of a form or a record page: what the page is and its state, then whose file it belongs to, on one line. The look is the head
     of the project file (project-file.css). Everything comes from the project itself, inside the cities of the account (CityScope).
-    :title the page · :project the project's id (left out on a page without a file yet) · :person one applicant of it, else the beneficiary.
+    :title the page · :project the project's id (left out on a page without a file yet; a `facts` slot is then shown alone) · :person one applicant of it, else the beneficiary.
     The slot holds the page's quiet buttons (print…); the red button is in x-form.bar.
 --}}
 @props(['title', 'project' => null, 'person' => null])

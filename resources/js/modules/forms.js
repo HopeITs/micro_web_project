@@ -14,7 +14,7 @@ document.addEventListener('alpine:init', () => {
         init() {
             const listen = (target, name, call, options) => { target.addEventListener(name, call, options); this.off.push(() => target.removeEventListener(name, call, options)); };
             const typed = (event) => {
-                if (event.target.closest('[data-form-skip], .fm-bar')) return;
+                if (event.target.closest('[data-form-skip], [data-ts-ui], .fm-bar')) return;
                 this.touched = true;
                 if (event.target.form) this.dirty.add(event.target.form);
             };

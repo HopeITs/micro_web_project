@@ -34,15 +34,28 @@ async function cacheShell() {
     try {
         if (!('caches' in window)) return;
         const cache = await caches.open(PAGE_CACHE);
-        const urls = new Set([location.pathname]);
+        const urls = new Set();
         document.querySelectorAll('link[rel="stylesheet"][href], link[rel="modulepreload"][href], script[src]').forEach((el) => {
             const u = new URL(el.href || el.src, location.href);
             if (u.origin === location.origin) urls.add(u.pathname);
         });
         ['/assets/fonts/SomarSans-Regular.otf', '/assets/fonts/SOMARSANS-MEDIUM.OTF', '/assets/fonts/SOMARSANS-BOLD.OTF', '/assets/brand/micro-projects.svg']
             .forEach((u) => urls.add(u));
-        await Promise.all([...urls].map((u) => cache.add(new Request(u, { credentials: 'same-origin' })).catch(() => undefined)));
-        // Drop built files of older builds (their hashed names are no longer in the page).
+        const add = (u) => cache.add(new Request(u, { credentials: 'same-origin' }));
+        await Promise.all([...urls].map((u) => add(u).catch(() => undefined)));
+        // The site may have been updated while this page stayed open: the page is stored only when the files it names are here (as public/sw.js).
+        const filesOf = (html) => html.match(/\/build\/assets\/[\w.-]+\.(?:js|css)/g) ?? [];
+        try {
+            const page = await fetch(location.pathname, { credentials: 'same-origin' });
+            if (page.ok && !page.redirected) {
+                await Promise.all(filesOf(await page.clone().text()).map(async (u) => (await cache.match(u)) || add(u)));
+                await cache.put(location.pathname, page);
+            }
+        } catch (_) { /* the stored page stays, with its files */ }
+        // Drop built files that neither this page nor a stored one (Arabic, English) names.
+        for (const req of await cache.keys()) {
+            if (new URL(req.url).pathname.endsWith('/offline/visits')) filesOf(await (await cache.match(req)).text()).forEach((u) => urls.add(u));
+        }
         for (const req of await cache.keys()) {
             const path = new URL(req.url).pathname;
             if (path.startsWith('/build/') && !urls.has(path)) await cache.delete(req).catch(() => false);

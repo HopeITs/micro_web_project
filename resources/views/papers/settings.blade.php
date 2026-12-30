@@ -19,7 +19,7 @@
             <section class="hc-card fm-section">
                 <form method="GET" action="{{ route('papers.settings', ['locale' => $locale]) }}" class="fm-grid">
                     <x-form.field :label="__('papers.city')" for="city" size="m">
-                        <select id="city" name="city" class="hc-select" onchange="this.form.submit()">
+                        <select id="city" name="city" class="hc-select" onchange="this.form.submit(); setTimeout(() => this.form.reset())">
                             @foreach($cities as $c)<option value="{{ $c->id }}" @selected($c->id === $city)>{{ $en ? $c->name_en : $c->name_ar }}</option>@endforeach
                         </select>
                     </x-form.field>

@@ -18,7 +18,7 @@
                     <div class="fm-grid">
                         @if($cities->count() > 1)
                         <x-form.field :label="__('staff.notifications.city')" for="city-pick" size="m" data-form-skip>
-                            <select class="hc-select" id="city-pick" name="city" form="notice-city" onchange="this.form.submit()">@foreach($cities as $c)<option value="{{ $c->id }}" @selected($c->id === $city)>{{ $en ? $c->name_en : $c->name_ar }}</option>@endforeach</select>
+                            <select class="hc-select" id="city-pick" name="city" form="notice-city" onchange="this.form.submit(); setTimeout(() => this.form.reset())">@foreach($cities as $c)<option value="{{ $c->id }}" @selected($c->id === $city)>{{ $en ? $c->name_en : $c->name_ar }}</option>@endforeach</select>
                         </x-form.field>
                         @endif
                         <x-form.field :label="__('staff.notifications.to')" for="to" size="m" :required="true" :error="$errors->first('to')">

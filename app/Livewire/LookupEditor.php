@@ -38,8 +38,10 @@ class LookupEditor extends Component
     public string $tone = 'success';
 
     /** Order of the shown values; '' is the list's own order. */
+    #[Locked]
     public string $sort = '';
 
+    #[Locked]
     public string $dir = 'asc';
 
     public function mount(string $list): void

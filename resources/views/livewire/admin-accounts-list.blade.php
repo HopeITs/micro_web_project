@@ -1,42 +1,42 @@
+{{-- X17.6: the staff accounts in the list look (<x-list.plain>). The name opens the account's page, where everything is changed. --}}
 @php
     $en = app()->getLocale() === 'en';
     $locale = app()->getLocale();
     $cityName = fn ($c) => $c ? ($en ? $c->name_en : $c->name_ar) : '';
-    $headers = ['username' => __('admin.username'), 'email' => __('admin.email'), 'roles' => __('admin.roles_col'), 'identities' => __('admin.identities'), 'status' => __('admin.status'), 'created' => __('admin.created')];
+    $columns = ['username' => ['label' => __('admin.username'), 'kind' => 'text'], 'email' => ['label' => __('admin.email'), 'kind' => 'text'],
+        'roles' => ['label' => __('admin.roles_col'), 'filter' => $this->columnPick('role')], 'identities' => ['label' => __('admin.identities'), 'kind' => 'number'],
+        'created' => ['label' => __('admin.created'), 'kind' => 'date'], 'status' => ['label' => __('admin.status'), 'kind' => 'list', 'filter' => $this->columnPick('status')]];
 @endphp
-<div>
-    <x-hc.card :flush="true">
-        {{-- X7 T10d: the shared one-row list bar: tabs with counts, search, cities, filters drawer, one Excel button. --}}
-        <x-hc.list-bar :bar="$listBar" :export="true">
-            <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
-        </x-hc.list-bar>
+<x-list.plain :bar="$listBar" :all="__('admin.title')" :noun="__('admin.nav')" :count="trans_choice('admin.count', $rows->total(), ['count' => number_format($rows->total())])"
+    :rows="$rows" :columns="$columns" :sort="$sort" :dir="$dir" :hint="__('admin.search_placeholder')" table="adm-accounts" class="adm-list"
+    :empty-title="__('admin.none')" :empty-text="__('hc.no_results_hint')" empty-icon="users">
+    <x-slot:actions>
+        <x-hc.button size="sm" icon="plus" :href="route('admin.accounts.new', ['locale' => $locale])"><span>{{ __('admin.new') }}</span></x-hc.button>
+    </x-slot:actions>
 
-        <div class="hc-table-wrap" wire:loading.class="opacity-60">
-            @if($rows->isEmpty())
-                <x-hc.empty :title="__('admin.none')">{{ __('hc.no_results_hint') }}</x-hc.empty>
-            @else
-            <x-hc.sort-select :columns="\Illuminate\Support\Arr::except($headers, 'roles')" :sort="$sort ?: null" :dir="$dir"/>
-            <table class="hc-table stack" data-smart="off">
-                <thead><tr>@foreach($headers as $key => $title)@if($key === 'roles')<th>{{ $title }}</th>@else<x-hc.sort-th :column="$key" :label="$title" :sort="$sort ?: null" :dir="$dir" :num="$key === 'identities'" wire:key="th-{{ $key }}"/>@endif @endforeach</tr></thead>
-                <tbody>
-                @foreach($rows as $row)
-                    <tr wire:key="account-{{ $row->id }}">
-                        <td data-label="{{ __('admin.username') }}"><a class="row-link" href="{{ route('admin.accounts.show', ['locale' => $locale, 'account' => $row->id]) }}"><bdi class="ltr">{{ $row->username }}</bdi></a> @if($row->self)<span class="muted">{{ __('admin.self_mark') }}</span>@endif</td>
-                        <td data-label="{{ __('admin.email') }}" class="ltr">{{ $row->email ?: '—' }}</td>
-                        <td data-label="{{ __('admin.roles_col') }}">
-                            @forelse(collect($row->roles)->groupBy('role') as $role => $items)
-                                <x-hc.badge :tone="$role === 'administrator' ? 'brand' : null" title="{{ collect($items)->map(fn ($i) => $cityName($i->city))->implode('، ') }}">{{ __('admin.bundles.'.$role) }} <span class="muted">{{ count($items) === $cityList->count() ? __('admin.all_short') : collect($items)->map(fn ($i) => $i->city?->code)->implode(' ') }}</span></x-hc.badge>
-                            @empty<span class="muted">{{ __('admin.unassigned') }}</span>@endforelse
-                        </td>
-                        <td data-label="{{ __('admin.identities') }}" class="num">{{ $row->links }}</td>
-                        <td data-label="{{ __('admin.status') }}">@if($row->disabled_at)<x-hc.badge tone="danger">{{ __('admin.disabled') }}</x-hc.badge>@else<x-hc.badge tone="ok">{{ __('admin.active') }}</x-hc.badge>@endif</td>
-                        <td data-label="{{ __('admin.created') }}" class="num">{{ substr((string) $row->created_at, 0, 10) }}</td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-            @endif
-        </div>
-        <x-hc.live-pager :rows="$rows"/>
-    </x-hc.card>
-</div>
+    <tbody>
+    @foreach($rows as $row)
+        @php
+            $url = route('admin.accounts.show', ['locale' => $locale, 'account' => $row->id]);
+            $held = collect($row->roles)->groupBy('role')->map(fn ($items, $role) => [
+                'name' => __('admin.bundles.'.$role),
+                'where' => count($items) === $cityList->count() ? __('admin.all_short') : collect($items)->map(fn ($i) => $i->city?->code)->implode(' '),
+                'cities' => collect($items)->map(fn ($i) => $cityName($i->city))->implode($en ? ', ' : '، '),
+            ]);
+        @endphp
+        <tr wire:key="account-{{ $row->id }}">
+            <td class="is-title"><a class="row-link" href="{{ $url }}"><span><bdi dir="ltr">{{ $row->username }}</bdi></span></a>@if($row->self)<span class="hc-l-unit">{{ __('admin.self_mark') }}</span>@endif
+                <x-list.phone-card :words="[$held->pluck('name')->implode($en ? ', ' : '، ') ?: __('admin.unassigned'), (string) $row->email]" :href="$url"/></td>
+            <td data-label="{{ __('admin.email') }}"><bdi class="ltr adm-mail">{{ $row->email ?: '—' }}</bdi></td>
+            <td data-label="{{ __('admin.roles_col') }}" class="adm-roles">
+                @forelse($held as $role)
+                    <span class="adm-role" title="{{ $role['cities'] }}">{{ $role['name'] }} <small>{{ $role['where'] }}</small></span>
+                @empty<span class="hc-l-none">{{ __('admin.unassigned') }}</span>@endforelse
+            </td>
+            <td class="num" data-label="{{ __('admin.identities') }}">{{ $row->links }}</td>
+            <td data-label="{{ __('admin.created') }}"><span class="ltr num adm-nowrap">{{ substr((string) $row->created_at, 0, 10) }}</span></td>
+            <td class="is-state"><x-list.row-state :cell="$row->disabled_at ? ['text' => __('admin.disabled'), 'tone' => 'danger', 'icon' => 'x'] : ['text' => __('admin.active'), 'tone' => null, 'icon' => 'check']"/></td>
+        </tr>
+    @endforeach
+    </tbody>
+</x-list.plain>

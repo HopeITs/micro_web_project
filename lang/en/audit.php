@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'count' => '{0} No events|{1} 1 event|[2,*] :count events', 'desktop_title' => 'Desktop program log',
     'title' => 'Audit log',
     'intro' => 'What accounts did in your cities: sign-ins, records opened and changed, refused actions, and the desktop program\'s history. Read only.',
     'tab_web' => 'Website', 'tab_desktop' => 'Desktop program (history)',

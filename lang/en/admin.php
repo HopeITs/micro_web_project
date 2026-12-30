@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'count' => '{0} No accounts|{1} 1 account|[2,*] :count accounts', 'edit' => 'Change', 'names_title' => 'Name and e-mail', 'roles_perms' => 'Roles and permissions',
     'nav' => 'Accounts',
     'title' => 'Staff accounts', 'intro' => 'Web accounts of the cities you administer. Cities and capabilities are assigned here, one city at a time. A desktop identity gives an account nothing until it is linked after review.',
     'search' => 'User name', 'status' => 'Status', 'any' => 'Any', 'active' => 'Active', 'disabled' => 'Disabled', 'city' => 'City', 'username' => 'User name', 'cities' => 'Capabilities per city',

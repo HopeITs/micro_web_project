@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
+use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasAuditRange;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
@@ -20,6 +21,7 @@ use Livewire\WithPagination;
 class AdminAuditDesktopList extends Component
 {
     use ExportsPrivately;
+    use FiltersInColumns;
     use HasAuditRange;
     use HasPlainListBar {
         plainChips as protected basePlainChips;

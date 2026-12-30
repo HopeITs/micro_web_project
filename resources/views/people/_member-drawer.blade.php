@@ -19,7 +19,7 @@
     );
     $title = $isNew ? __('families.drawer_add') : __('families.drawer_edit', ['name' => $row?->name]);
 @endphp
-<div class="fam-drawer-root" wire:key="{{ $uid }}drawer-{{ $isNew ? 'add' : $editing }}" x-data x-trap="true" @keydown.escape.window="$wire.cancel()">
+<div class="fam-drawer-root" wire:key="{{ $uid }}drawer-{{ $isNew ? 'add' : $editing }}" x-data="formPage({ scoped: true })" x-trap="true" @keydown.escape.window="$wire.cancel()">
     <button type="button" class="fam-drawer-backdrop" wire:click="cancel" tabindex="-1" aria-label="{{ __('people.cancel') }}"></button>
     <form class="fam-drawer" role="dialog" aria-modal="true" aria-labelledby="{{ $uid }}title" wire:submit="{{ $isNew ? 'add' : 'saveEdit' }}">
         <header>
@@ -42,10 +42,10 @@
 
             @if($isNew && $mode === 'existing')
             <x-hc.field :label="__('people.pick_person')" :for="$uid.'pick'" :error="$errors->first('member.person_id')">
-                <input class="hc-input" id="{{ $uid }}pick" type="search" wire:model.live.debounce.300ms="pickSearch" placeholder="{{ __('people.pick_placeholder') }}" autocomplete="off">
+                <input class="hc-input" id="{{ $uid }}pick" type="search" data-form-skip wire:model.live.debounce.300ms="pickSearch" placeholder="{{ __('people.pick_placeholder') }}" autocomplete="off">
                 @if($picks->isNotEmpty())
                 <div class="hc-chips">
-                    @foreach($picks as $p)<button type="button" class="hc-chip" wire:key="{{ $uid }}pick-{{ $p->id }}" wire:click="pick({{ $p->id }})" aria-pressed="{{ (int) ($member['person_id'] ?? 0) === $p->id ? 'true' : 'false' }}">{{ $p->name }} @if($p->birth_year)<span class="muted num">{{ $p->birth_year }}</span>@endif</button>@endforeach
+                    @foreach($picks as $p)<button type="button" class="hc-chip" wire:key="{{ $uid }}pick-{{ $p->id }}" data-changes wire:click="pick({{ $p->id }})" aria-pressed="{{ (int) ($member['person_id'] ?? 0) === $p->id ? 'true' : 'false' }}">{{ $p->name }} @if($p->birth_year)<span class="muted num">{{ $p->birth_year }}</span>@endif</button>@endforeach
                 </div>
                 @endif
             </x-hc.field>
@@ -85,7 +85,7 @@
                         <a class="hc-link" href="{{ route('people.show', ['locale' => $locale, 'person' => $d->id]) }}" target="_blank" rel="noopener">{{ $d->name }}</a>
                         <span class="muted">{{ __('people.dup_'.$d->reason) }}</span>
                         @if($isNew && ! $home['members']->contains('person_id', $d->id))
-                            <button type="button" class="hc-chip" wire:click="useExisting({{ $d->id }})">{{ __('families.use_existing') }}</button>
+                            <button type="button" class="hc-chip" data-changes wire:click="useExisting({{ $d->id }})">{{ __('families.use_existing') }}</button>
                         @elseif($isNew)
                             <span class="muted">{{ __('families.already_here') }}</span>
                         @endif
@@ -102,6 +102,9 @@
             <x-hc.button type="submit" icon="check" wire:loading.attr="disabled">{{ $isNew ? __('people.add_member') : __('people.save') }}</x-hc.button>
             @if($isNew)<x-hc.button variant="secondary" wire:click="add(true)" wire:loading.attr="disabled">{{ __('families.add_another') }}</x-hc.button>@endif
             <x-hc.button variant="ghost" wire:click="cancel">{{ __('people.cancel') }}</x-hc.button>
+            @if(! $isNew && ! $isHead && $row !== null && (! $compact || $row->person_id !== $personId))
+            <button type="button" class="hc-pf-link fm-danger fam-remove" wire:click="remove({{ $row->id }})" wire:confirm="{{ __('people.confirm_remove_member') }}">{{ __('people.remove_member') }}</button>
+            @endif
         </footer>
     </form>
 </div>

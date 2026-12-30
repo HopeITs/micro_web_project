@@ -57,6 +57,7 @@ class PersonDetails extends Component
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
+            $this->dispatch('form-errors');
 
             return false;
         }
@@ -67,6 +68,7 @@ class PersonDetails extends Component
         if ($this->attempt(fn () => app(PeopleService::class)->saveDetail(auth()->user(), $this->kind, $this->personId, null, $this->draft))) {
             $this->resetDraft();
             $this->adding = false;
+            $this->dispatch('form-saved');
         }
     }
 
@@ -87,12 +89,15 @@ class PersonDetails extends Component
         $this->editing = null;
         $this->adding = false;
         $this->resetErrorBag();
+        // What was typed is given up: nothing is left unsaved.
+        $this->dispatch('form-saved');
     }
 
     public function saveEdit(): void
     {
         if ($this->editing !== null && $this->attempt(fn () => app(PeopleService::class)->saveDetail(auth()->user(), $this->kind, $this->personId, $this->editing, $this->edit))) {
             $this->editing = null;
+            $this->dispatch('form-saved');
         }
     }
 

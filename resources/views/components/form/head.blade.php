@@ -18,12 +18,15 @@
             <h1>{{ $title }}</h1>
             @if($state)<x-hc.badge :tone="\App\Support\ProjectStatus::tone($state->name_en)" :icon="\App\Support\ProjectStatus::icon($state->name_en)" class="hc-pf-status" title="{{ __('hc.state') }}">{{ $en && $state->name_en ? $state->name_en : $state->name_ar }}</x-hc.badge>@endif
         </div>
-        @if($file)
-        <ul class="hc-pf-facts" data-form-file>
+        {{-- A record that is not a project (a person, a family) gives its own facts in the `facts` slot. --}}
+        @if($file || isset($facts))
+        <ul class="hc-pf-facts" @if($file) data-form-file @endif>
+            @if($file)
             @if($who)<li><strong dir="auto">{{ trim(implode(' ', array_filter([$who->first_name, $who->father_name, $who->last_name]))) }}</strong></li>@endif
             <li><bdi>{{ \Illuminate\Support\Str::limit((string) $file->name, 70) }}</bdi></li>
             <li>{{ $en ? $file->city->name_en : $file->city->name_ar }}</li>
             <li><x-hc.project-number :code="$file->city->code" :number="$file->project_number"/></li>
+            @endif
             {{ $facts ?? '' }}
         </ul>
         @endif

@@ -586,4 +586,13 @@ class FamilyScenarioTest extends TestCase
         Livewire::test(FamiliesIndex::class)->set('search', __('families.tiles.noworker'))->call('askSearch')->assertSet('quick', 'noworker')->assertSet('search', '');
         Livewire::test(FamiliesIndex::class)->set('search', 'qqzzx')->call('askSearch')->assertSet('size', [])->assertSet('search', 'qqzzx')->assertSee(__('hc.list_bar.ask_nothing'));
     }
+
+    public function test_a_member_row_has_one_action_and_removing_is_inside_the_edit(): void
+    {
+        $this->as('role.data-entry');
+        $book = $this->sharedBook();
+        $panel = $this->panel($book)->assertSeeHtml('startEdit(')->assertDontSeeHtml('wire:click="remove(');
+        $member = (int) DB::table('family_members')->where('family_id', $book['family'])->whereColumn('person_id', '<>', 'provider_person_id')->where('provider_person_id', $book['head'])->value('id');
+        $panel->call('startEdit', $member)->assertSeeHtml('wire:click="remove('.$member.')"');
+    }
 }

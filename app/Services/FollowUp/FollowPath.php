@@ -620,7 +620,7 @@ final class FollowPath
             $rows[] = ['id' => (int) $p->id, 'code' => $codes[$p->city_id] ?? '', 'number' => $p->project_number, 'name' => $people[$p->id] ?? null,
                 'state' => $path['state_ar'] === null ? null : (app()->getLocale() === 'en' ? $path['state'] : $path['state_ar']), 'state_en' => $path['state'],
                 'next' => $path['next']['name'], 'next_id' => $path['next']['id'], 'hint' => $path['next']['hint'], 'ask' => $path['next']['ask'], 'urgent' => $rejected, 'done' => $path['done'], 'total' => $path['total'],
-                'since' => $path['changed_on'], 'responsible' => $p->responsible_account_id === null ? null : ($names[$p->responsible_account_id] ?? null)];
+                'since' => $path['changed_on'], 'mine' => (int) $p->responsible_account_id === (int) $account->id, 'responsible' => $p->responsible_account_id === null ? null : ($names[$p->responsible_account_id] ?? null)];
         }
         // Rejections waiting for their message first, then the files waiting longest.
         usort($rows, fn ($a, $b) => [$b['urgent'], (string) $a['since']] <=> [$a['urgent'], (string) $b['since']]);

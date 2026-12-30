@@ -329,6 +329,28 @@ class AgendaScenarioTest extends TestCase
         $this->get('/ar/agenda')->assertForbidden();
     }
 
+    /** The window of a new activity suggests files before anything is chosen; with two files or more it answered 500 (30 Dec 2026). */
+    public function test_a_new_activity_opens_with_several_files_and_the_own_ones_come_first(): void
+    {
+        $manager = $this->account('role.administrator');
+        $other = $this->account('role.data-entry');
+        $open = DB::table('project_states')->where('name_en', 'Under Review')->value('id');
+        $ids = DB::table('project_state_history')->where('is_current', true)->whereNull('deleted_at')->where('project_state_id', $open)->orderBy('project_id')->limit(4)->pluck('project_id')->all();
+        $this->assertCount(4, $ids);
+        DB::table('projects')->whereIn('id', $ids)->update(['responsible_account_id' => $other->id]);
+        DB::table('projects')->where('id', $ids[3])->update(['responsible_account_id' => $manager->id]);
+        $this->actingAs($manager);
+
+        Livewire::test(AgendaPage::class)->call('add')->assertOk()->assertHasNoErrors();
+        $kind = DB::table('activity_kinds')->whereNotNull('follow_step_id')->value('id');
+        Livewire::test(AgendaPage::class)->call('add')->set('form.kind_id', (string) $kind)->assertOk();
+
+        $rows = app(FollowPath::class)->files($manager, true, 500)['rows'];
+        $this->assertGreaterThan(1, count($rows));
+        $this->assertSame([$ids[3]], array_column(array_filter($rows, fn ($r) => $r['mine']), 'id'));
+        $this->assertContains((int) $ids[3], array_column(app(Agenda::class)->suggestions($manager, null), 'id'));
+    }
+
     public function test_the_form_finds_the_project_and_fills_in_the_rest(): void
     {
         $volunteer = $this->account('role.data-entry');

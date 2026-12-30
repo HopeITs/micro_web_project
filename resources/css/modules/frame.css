@@ -135,7 +135,6 @@
     .hc-rail-toggle { display: none; }
     .hc-header { padding-inline: 10px; }
     .hc-offline .hc-header { padding-inline: 16px; }
-    .hc-bell-word { display: none; }
     .hc-sidebar { inset-block-start: var(--header-h); z-index: 30; width: min(86vw, 310px); background: var(--surface); transform: translateX(calc(-100% - 1px)); visibility: hidden; }
     [dir="rtl"] .hc-sidebar { transform: translateX(calc(100% + 1px)); }
     .hc-sidebar.is-open { transform: none; visibility: visible; box-shadow: var(--shadow-lg); }

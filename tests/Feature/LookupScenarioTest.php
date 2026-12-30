@@ -126,6 +126,21 @@ class LookupScenarioTest extends TestCase
         $this->assertDatabaseMissing('occupations', ['name_ar' => 'مهنة جديدة']);
     }
 
+    public function test_a_row_offers_edit_only_and_hide_and_delete_sit_inside_the_edited_row(): void
+    {
+        $this->as('super.admin');
+        $city = $this->city('DAM');
+        $ids = DB::table('streets')->where('city_id', $city)->where('is_active', true)->orderBy('name_ar')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $component = Livewire::withQueryParams(['city' => $city])->test(LookupEditor::class, ['list' => 'streets'])
+            ->assertSeeHtml('wire:click="startEdit('.$ids[0].')"')->assertDontSeeHtml('wire:click="remove(')->assertDontSeeHtml('wire:click="toggle(');
+        $component->call('startEdit', $ids[0])->assertSeeHtml('wire:click="remove('.$ids[0].')"')->assertSeeHtml('wire:confirm="'.__('lookups.confirm_delete', [], 'ar').'"');
+        // Hiding takes the row out of the list, so its edit closes with it.
+        $component->call('toggle', $ids[0], false)->assertSet('editing', null);
+        // The order comes from the column names; anything else is the list's own order.
+        $component->call('sortTo', '-used')->assertSet('sort', 'used')->assertSet('dir', 'desc')->assertSeeHtml('aria-sort="descending"')
+            ->call('sortTo', 'no_such')->assertSet('sort', '')->assertSet('dir', 'asc');
+    }
+
     public function test_export_gives_an_excel_file(): void
     {
         $this->as('role.data-entry');

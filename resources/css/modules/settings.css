@@ -1,0 +1,65 @@
+/* X17.6 lookups, paper settings and notices. Forms take forms.css (.fm), tables lists.css (.hc-l); only what those do not have is here. */
+.st-page .hc-l-table { width: 100%; }
+.st-page .hc-l-note, .st-lkp > .hc-l-note { margin: 0; }
+.st-end { width: 1%; white-space: nowrap; text-align: end; }
+.st-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border-block-end: 1px solid var(--line); }
+.st-tools .hc-l-search { flex: 1 1 220px; }
+.st-tools .hc-l-search input { width: 100%; }
+.st-tools label.st-check, .st-mail { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.st-check input, .st-mail input { width: 20px; height: 20px; accent-color: var(--ink); }
+.st-tools .hc-l-btn { margin-inline-start: auto; }
+.st-cities { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-cities .hc-chip { min-height: 44px; }
+.st-cities .hc-chip span { color: inherit; }
+
+/* the lists page: groups of lists, one 44px line per list */
+.st-group { padding: 14px 18px 6px; }
+.st-group h2 { font-size: 1.1rem; }
+.st-group + .st-group { border-block-start: 1px solid var(--line-strong); }
+.st-lists li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; min-height: 44px; border-block-end: 1px solid var(--line); color: var(--ink-2); font-size: max(.95rem, 14.4px); }
+.st-lists li:last-child { border-block-end: 0; }
+.st-lists a { display: flex; flex: 1 1 220px; align-items: center; min-height: 44px; color: var(--ink); font-size: 1rem; font-weight: 600; }
+.st-lists a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.st-scope { display: inline-flex; flex: 0 1 220px; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.st-scope span { display: inline-flex; align-items: center; gap: 6px; }
+.st-counts { flex: 0 0 150px; font-variant-numeric: tabular-nums; }
+
+/* the row of a value being edited: one cell over the whole row, hide and delete apart from save */
+.st-edit { display: grid; gap: 12px; padding-block: 10px; }
+.st-edit-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.st-edit-acts .is-apart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+.st-page .st-danger { color: var(--danger); }
+
+/* notices */
+.st-pickline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 48px; padding: 2px 14px; border-block-end: 1px solid var(--line); }
+.st-pickline label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.st-pickline .hc-l-btn { margin-inline-start: auto; }
+.st-pickline input, .st-tick input { width: 20px; height: 20px; accent-color: var(--ink); cursor: pointer; }
+.st-notes .st-tick { width: 44px; padding: 0 !important; }
+.st-tick label { display: grid; place-items: center; width: 44px; min-height: 44px; cursor: pointer; }
+.st-notes .hc-l-table td.st-body { min-width: 12rem; white-space: pre-line; overflow-wrap: anywhere; }
+.st-links { display: flex; gap: 12px; white-space: nowrap; }
+.st-links a, .st-link { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.st-phone { display: none; }
+
+@media (max-width: 640px) {
+    .st-counts, .st-scope { flex-basis: auto; }
+    .st-lists li { padding-block-end: 6px; }
+    .st-lists a { flex-basis: 100%; }
+    .st-page .hc-l-table > tbody > tr > td.st-end { display: block; grid-area: 1 / 2; width: auto; padding-inline-start: 10px; }
+    .st-page .hc-l-table > tbody > tr > td.st-end .hc-l-btn { min-height: 44px; position: relative; z-index: 1; }
+    .st-page .hc-l-table > tbody > tr.st-editing { grid-template-columns: minmax(0, 1fr); }
+    .st-notes .hc-l-table > tbody > tr:not(.hc-l-empty) { grid-template-columns: 44px minmax(0, 1fr); align-items: start; padding-inline-start: 4px; }
+    /* over the 44px cell height app.css gives a plain table: a card takes the height of its words */
+    .st-page .hc-l-table > tbody > tr > td { height: auto !important; }
+    .st-notes .hc-l-table > tbody > tr > td.st-tick { display: block; grid-area: 1 / 1; }
+    .st-notes .hc-l-table > tbody > tr > td.is-title { grid-area: 1 / 2; }
+    .st-phone { display: block; }
+    .st-phone.st-links { display: flex; gap: 20px; }
+    .st-phone.st-body { white-space: pre-line; overflow-wrap: anywhere; }
+    .st-notes .hc-l-sub { white-space: normal; }
+    .st-phone .st-links a, .st-phone > a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+.st-page .hc-l-table > tbody > tr > td.st-end { padding-block: 1px !important; }
+/* the edited row is one cell: only the field with the error is marked */
+.fm .st-edit .hc-field:not(:has(.hc-error)) :is(.hc-input, .hc-select) { border-color: var(--field); }

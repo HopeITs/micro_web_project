@@ -346,6 +346,8 @@ class TableToolsScenarioTest extends TestCase
         $list->call('selectTab', 'message')->assertSee('أمّ جورج')->assertSee('سعيد')->assertDontSee('بسّام');
         $list->call('selectTab', 'message')->assertSee('بسّام');
         $list->call('selectTab', 'visit')->assertDontSee('سعيد')->assertSee('بسّام');
+        // The kinds can also be picked from the column name, and taken off there.
+        $list->call('selectTab', 'all')->call('togglePick', 'kind', 'visit')->assertDontSee('سعيد')->call('setColumnFilter', 'kind', '')->assertSee('سعيد');
         // The search is live and never in the address.
         $list->call('selectTab', 'all')->set('search', 'ام جورج')->assertSee('أمّ جورج')->assertDontSee('سعيد')->assertDontSee('بسّام');
         $list->call('exportTable', 'xlsx');
@@ -436,14 +438,15 @@ class TableToolsScenarioTest extends TestCase
         $this->assertSame(1, Livewire::test(AttachmentsIndex::class)->set('search', 'ايصال الاجره')->viewData('rows')->total());
     }
 
-    public function test_lists_whole_on_the_page_keep_their_server_search_and_are_left_to_the_browser_for_sorting(): void
+    public function test_lists_whole_on_the_page_keep_their_server_search_and_sort_from_the_column_names(): void
     {
         $this->as('super.admin');
         $id = (int) DB::table('donors')->orderBy('id')->value('id');
         DB::table('donors')->where('id', $id)->update(['name_ar' => 'جمعية الإغاثة']);
         $page = Livewire::test(LookupEditor::class, ['list' => 'donors'])->set('search', 'جمعيه الاغاثه');
         $this->assertSame([$id], $page->viewData('rows')->pluck('id')->map(fn ($i) => (int) $i)->all());
-        $page->assertSee('data-smart="sort"', false);
+        // X17.6: the values are still all on the page; their order now comes from the column names (the component sorts).
+        $page->assertSee('data-smart="off"', false)->assertSeeHtml('data-column="name_ar"')->call('sortTo', '-name_ar')->assertSeeHtml('aria-sort="descending"');
         $this->get('/ar/explore')->assertOk()->assertSee('data-smart="off"', false);
         $this->get('/ar/payments')->assertOk()->assertSee('data-smart="off"', false);
     }

@@ -117,4 +117,25 @@ class AnnexScenarioTest extends TestCase
         $this->get('/ar/applications/'.$plain.'/annex')->assertNotFound();
         $this->get('/ar/projects/'.$plain)->assertDontSee(route('applications.annex', ['locale' => 'ar', 'project' => $plain]));
     }
+
+    public function test_the_annex_shows_sections_to_a_writer_and_text_to_a_reader(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->projectOfType('ترميم');
+        $page = $this->get('/ar/applications/'.$project.'/annex')->assertOk()->assertSee('data-form-bar', false);
+        foreach (['header', 'civil', 'electrical', 'plumbing', 'other'] as $section) {
+            $page->assertSee('id="step-'.$section.'"', false);
+        }
+        foreach (['property_ownership', 'property_area', 'street_id', 'address_after_fund'] as $field) {
+            $page->assertSee('header.'.$field, false);
+        }
+        $question = app(ProjectAnnexService::class)->questions('rehabilitation')->first();
+        foreach (['answers', 'note', 'quantity', 'price', 'result'] as $field) {
+            $page->assertSee('items.'.$question->id.'.'.$field, false);
+        }
+        Livewire::test(ProjectAnnex::class, ['projectId' => $project])->call('save')->assertHasErrors()->assertDispatched('form-errors');
+
+        $this->as('role.guest');
+        $this->get('/ar/applications/'.$project.'/annex')->assertOk()->assertSee($question->label)->assertDontSee('data-form-bar', false)->assertDontSee('wire:model="items.', false)->assertDontSee('wire:model="header.', false);
+    }
 }

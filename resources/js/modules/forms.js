@@ -8,7 +8,8 @@ document.addEventListener('alpine:init', () => {
     // One form: which of its sections is open, what was typed since the last save, and the way to the first error. A form without sections
     // uses only the last two. `draft`: the server keeps a draft and says itself what is not in it yet, so every answer of it clears "touched".
     // Without a draft the browser asks before the page is left with something typed and not saved. `guard: false`: the page asks by itself.
-    window.Alpine.data('formPage', ({ draft = false, guard = ! draft } = {}) => ({
+    // `scoped`: a page with several forms, each its own component; "saved" and "errors" of one do not reach the others.
+    window.Alpine.data('formPage', ({ draft = false, guard = ! draft, scoped = false } = {}) => ({
         sections: [], current: '', all: stored(), list: false, touched: false, pending: '', wait: null, off: [],
         init() {
             const listen = (target, name, call, options) => { target.addEventListener(name, call, options); this.off.push(() => target.removeEventListener(name, call, options)); };
@@ -29,9 +30,11 @@ document.addEventListener('alpine:init', () => {
                 this.wait = setTimeout(() => { this.wait = null; this.show(field); field.reportValidity(); }, 30);
             }, true);
             listen(window, 'hashchange', () => this.go(window.location.hash.slice(1)));
-            listen(window, 'form-saved', () => { this.touched = false; });
-            listen(window, 'form-errors', () => setTimeout(() => this.firstError(), 60));
             const root = this.$el;
+            // The events of a Livewire answer start on the component's own element.
+            const mine = ({ target }) => !scoped || !(target instanceof Element) || target.contains(root) || root.contains(target);
+            listen(window, 'form-saved', (event) => { if (mine(event)) this.touched = false; });
+            listen(window, 'form-errors', (event) => { if (mine(event)) setTimeout(() => this.firstError(), 60); });
             if (guard) {
                 listen(window, 'beforeunload', (event) => { if (this.touched) { event.preventDefault(); event.returnValue = ''; } });
                 // Not when it is this form that leaves: a plain form that is sent, or a save that ends on another page.

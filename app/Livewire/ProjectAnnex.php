@@ -98,6 +98,7 @@ class ProjectAnnex extends Component
         }
         $this->load();
         $this->message = __('annexes.saved');
+        $this->dispatch('form-saved');
     }
 
     public function remove(): void
@@ -105,6 +106,7 @@ class ProjectAnnex extends Component
         app(ProjectAnnexService::class)->delete(auth()->user(), $this->projectId, $this->kind);
         $this->load();
         $this->message = __('annexes.deleted');
+        $this->dispatch('form-saved');
     }
 
     public function render(): View

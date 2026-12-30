@@ -110,6 +110,7 @@ class FamilyPanel extends Component
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
+            $this->dispatch('form-errors');
 
             return false;
         }
@@ -176,6 +177,7 @@ class FamilyPanel extends Component
             $input['person_id'] = '';
         } elseif ((int) $input['person_id'] < 1) {
             $this->addError('member.person_id', __('people.errors.pick_person'));
+            $this->dispatch('form-errors');
 
             return;
         }
@@ -183,6 +185,7 @@ class FamilyPanel extends Component
             $this->resetMember();
             $this->adding = $another;
             $this->notice = __('families.notice.added');
+            $this->dispatch('form-saved');
         }
     }
 
@@ -214,6 +217,7 @@ class FamilyPanel extends Component
         if ($this->editing !== null && $this->attempt(fn () => app(PeopleService::class)->updateMember(auth()->user(), $this->anchor(), $this->editing, $this->edit, $this->household(), $this->confirmed))) {
             $this->editing = null;
             $this->notice = __('families.notice.saved');
+            $this->dispatch('form-saved');
         }
     }
 

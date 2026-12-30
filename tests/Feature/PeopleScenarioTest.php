@@ -9,6 +9,7 @@ use App\Livewire\PersonForm;
 use App\Models\WebAccount;
 use App\Services\AccessRoles;
 use App\Services\AccountProvisioner;
+use App\Services\People\PersonFields;
 use App\Support\CityContext;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -171,5 +172,43 @@ class PeopleScenarioTest extends TestCase
 
         Livewire::test(PersonDetails::class, ['personId' => $person, 'kind' => 'goals'])->set('draft.goal_id', (string) DB::table('goals')->value('id'))->call('add')->assertHasNoErrors();
         $this->get('/ar/people/'.$person)->assertOk()->assertSee(DB::table('goals')->value('name_ar'));
+    }
+
+    public function test_the_person_form_holds_every_field_in_sections_with_one_save_bar(): void
+    {
+        $this->as('role.data-entry');
+        $person = DB::table('people')->where('sex', 'male')->value('id');
+        $page = $this->get('/ar/people/'.$person.'/edit')->assertOk();
+        foreach (array_keys(PersonFields::personFlat()) as $field) {
+            $page->assertSee('person.'.$field, false);
+        }
+        foreach (['identity', 'contact', 'military', 'other'] as $section) {
+            $page->assertSee('id="step-'.$section.'"', false);
+        }
+        $page->assertSee('data-group="document"', false)->assertSee('data-form-bar', false);
+        $this->get('/ar/people/create')->assertOk()->assertSee('familyNumber', false)->assertSee('data-form-bar', false);
+        // A save that fails says so to the page, which opens the section of the first error.
+        Livewire::test(PersonForm::class, ['personId' => $person])->set('person.first_name', '')->call('save')->assertHasErrors('person.first_name')->assertDispatched('form-errors');
+    }
+
+    public function test_a_reader_sees_the_person_file_as_text(): void
+    {
+        $this->as('role.guest');
+        $person = DB::table('people')->value('id');
+        $this->get('/ar/people/'.$person)->assertOk()->assertDontSee('data-form-bar', false)->assertDontSee(route('people.identity', ['locale' => 'ar', 'person' => $person]));
+        Livewire::test(PersonDetails::class, ['personId' => $person, 'kind' => 'educations'])->assertDontSeeHtml('startEdit')->assertDontSeeHtml('formPage')->assertDontSee(__('people.add_row', [], 'ar').'</button>', false);
+        $this->get('/ar/people/'.$person.'/identity')->assertForbidden();
+    }
+
+    public function test_a_row_is_text_with_one_edit_and_delete_is_inside_it(): void
+    {
+        $this->as('role.data-entry');
+        $person = (int) DB::table('people')->value('id');
+        foreach (['work_experiences' => ['draft.begin_text', '2015'], 'goals' => ['draft.goal_id', (string) DB::table('goals')->value('id')]] as $kind => [$key, $value]) {
+            $grid = Livewire::test(PersonDetails::class, ['personId' => $person, 'kind' => $kind])->set('adding', true)->set($key, $value)->call('add')->assertHasNoErrors()->assertDispatched('form-saved')
+                ->assertSeeHtml('startEdit(')->assertDontSeeHtml('wire:click="remove(');
+            $row = (int) DB::table(PersonFields::DETAILS[$kind]['table'])->where('person_id', $person)->orderByDesc('id')->value('id');
+            $grid->call('startEdit', $row)->assertSeeHtml('wire:click="remove('.$row.')"')->assertSeeHtml('wire:click="saveEdit"');
+        }
     }
 }

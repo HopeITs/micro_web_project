@@ -7,7 +7,6 @@
     @elseif($idReading !== [])
         @php($reading = $idReading['reading'])
         @php($sides = $idFiles[$idReading['target']] ?? [])
-        @php($tone = ['high' => 'ok', 'medium' => 'warn', 'low' => 'danger'])
         <x-hc.card :title="__('identity.document_type').': '.__('identity.types.'.$reading['type'])">
             <p class="muted" style="font-size:.85rem;margin-block:0 10px">{{ __('identity.check_hint') }}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-block-end:12px">
@@ -39,7 +38,7 @@
                                     @if($read['warning'])<div style="font-size:.8rem;color:var(--danger)">{{ __('identity.warnings.'.$read['warning']) }}</div>@endif
                                 @endif
                             </td>
-                            <td data-label="{{ __('identity.col_conf') }}">@if($read)<x-hc.badge :tone="$tone[$read['confidence']]">{{ __('identity.confidence.'.$read['confidence']) }}</x-hc.badge>@endif</td>
+                            <td data-label="{{ __('identity.col_conf') }}">@if($read)@if($read['confidence'] !== 'high')<x-hc.icon name="warning" :size="14"/> @endif{{ __('identity.confidence.'.$read['confidence']) }}@endif</td>
                             <td data-label="{{ __('identity.col_use') }}"><input type="checkbox" wire:model="idReading.use.{{ $field }}" style="width:20px;height:20px" aria-label="{{ __('identity.col_use') }}: {{ __('people.fields.'.$field) }}"></td>
                         </tr>
                     @endforeach
@@ -47,7 +46,7 @@
                 </table>
             </div>
             <div style="display:flex;gap:10px;margin-block-start:12px;flex-wrap:wrap">
-                <x-hc.button type="button" icon="check" wire:click="applyIdScan">{{ __('identity.apply') }}</x-hc.button>
+                <x-hc.button type="button" variant="secondary" icon="check" wire:click="applyIdScan" data-changes>{{ __('identity.apply') }}</x-hc.button>
                 <x-hc.button type="button" variant="ghost" wire:click="cancelIdScan">{{ __('identity.cancel') }}</x-hc.button>
             </div>
         </x-hc.card>

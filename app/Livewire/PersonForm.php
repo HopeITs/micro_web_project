@@ -110,6 +110,7 @@ class PersonForm extends Component
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
+            $this->dispatch('form-errors');
 
             return;
         }

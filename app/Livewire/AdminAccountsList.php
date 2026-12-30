@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\ExportsPrivately;
+use App\Livewire\Concerns\FiltersInColumns;
 use App\Livewire\Concerns\HasPlainListBar;
 use App\Livewire\Concerns\HasTableSort;
 use App\Services\AccessRoles;
@@ -21,6 +22,7 @@ use Livewire\WithPagination;
 class AdminAccountsList extends Component
 {
     use ExportsPrivately;
+    use FiltersInColumns;
     use HasPlainListBar;
     use HasTableSort;
     use WithPagination;

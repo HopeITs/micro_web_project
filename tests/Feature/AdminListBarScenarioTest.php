@@ -186,4 +186,35 @@ class AdminListBarScenarioTest extends TestCase
         Livewire::test(PaperLibraryList::class)->assertSeeHtml('data-ask="search"')
             ->set('search', __('papers.groups.legal'))->call('askSearch')->assertSet('groups', ['legal'])->assertSet('search', '');
     }
+
+    /** X17.6: the three lists take the shared list look, and the account page reads as text until something is changed. */
+    public function test_approved_look_lists_and_the_account_record_page(): void
+    {
+        $this->as('super.admin');
+        foreach ([AdminAccountsList::class, AdminAuditList::class, AdminAuditDesktopList::class] as $list) {
+            Livewire::test($list)->assertSeeHtml('data-list-plain')->assertSeeHtml('hc-l-table');
+        }
+        // The column filter is taken off from its column menu.
+        Livewire::test(AdminAccountsList::class)->call('togglePick', 'role', 'financial')->call('setColumnFilter', 'role', '')->assertSet('roles', []);
+
+        $other = (int) WebAccount::where('username', 'role.financial')->value('id');
+        $html = $this->get("/ar/admin/accounts/{$other}")->assertOk()->assertSee(__('admin.roles_perms'))->assertSee(__('admin.cap.finance.view'))->getContent();
+        $this->assertStringContainsString('class="adm-edit"', $html);
+        $this->assertStringNotContainsString('class="adm-edit" open', $html);
+        foreach (['/name', '/email', '/role', '/capabilities', '/role/revoke', '/disable'] as $action) {
+            $this->assertStringContainsString("/admin/accounts/{$other}{$action}\"", $html);
+        }
+        $this->assertStringContainsString('onsubmit="return confirm(', $html);
+
+        // A refused save opens its editor and says why at the field.
+        $this->from("/ar/admin/accounts/{$other}")->followingRedirects()->post("/ar/admin/accounts/{$other}/email", ['email' => 'x@example.com'])
+            ->assertSee('id="email-error"', false)->assertSee(__('admin.errors.email'));
+
+        // Its own page is read only: no form changes grants or state.
+        $self = (int) WebAccount::where('username', 'super.admin')->value('id');
+        $own = $this->get("/ar/admin/accounts/{$self}")->assertOk()->getContent();
+        foreach (['/role', '/capabilities', '/disable', '/email'] as $action) {
+            $this->assertStringNotContainsString("/admin/accounts/{$self}{$action}\"", $own);
+        }
+    }
 }

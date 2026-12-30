@@ -7,7 +7,7 @@
             <input type="file" class="sr-only" wire:model="idUploads.{{ $target }}" multiple accept=".jpg,.jpeg,.png,.pdf" @disabled(! $canReadId)>
         </label>
         <span class="muted" wire:loading wire:target="idUploads.{{ $target }}">{{ __('identity.reading') }}</span>
-        <span class="muted" style="font-size:.85rem" wire:loading.remove wire:target="idUploads.{{ $target }}">{{ $canReadId ? __('identity.fill_hint') : __('identity.errors.disabled') }}</span>
+        <span class="muted" style="font-size:.9rem" wire:loading.remove wire:target="idUploads.{{ $target }}">{{ $canReadId ? __('identity.fill_hint') : __('identity.errors.disabled') }}</span>
     </div>
     @if(($idReading['target'] ?? $idScanTarget) === $target)
         @include('people._id-scan-review')

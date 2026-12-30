@@ -85,15 +85,15 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
-| [ ] | Accounts and permissions | `admin.accounts.index`, `admin.accounts.new`, `admin.accounts.show`, `admin.staff`, `admin.tasks` | `admin-accounts-list`, `admin/*` | list only |
-| [ ] | Audit log | `admin.audit`, `admin.audit.desktop` | `admin-audit-list`, `admin-audit-desktop-list` | yes |
-| [ ] | Lookups | `lookups.index`, `lookups.show` | `lookup-editor`, `lookups/index` | yes |
-| [ ] | Paper settings | `papers.settings` | `papers/settings` | no |
-| [ ] | Notices, and sending one | `notifications.index`, `notifications.create` | `notification-list`, `staff/*` | bell only |
-| [ ] | My account: password, e-mail | `account.password`, `account.email` | `account/*` | no |
-| [ ] | Sign in, forgot, reset | `auth.login`, `auth.forgot`, `auth.reset` | `auth/*`, `components/layouts/auth` | no |
-| [ ] | Visits filled offline | `offline.visits` | `offline/*`, `components/layouts/offline` | no |
-| [ ] | Error pages, component catalogue, e-mails | `design` | `errors/*`, `components/error-page`, `design`, `mail/*`, `components/mail-layout` | no |
+| [~] | Accounts and permissions | `admin.accounts.index`, `admin.accounts.new`, `admin.accounts.show`, `admin.staff`, `admin.tasks` | `admin-accounts-list`, `admin/*` | list only |
+| [~] | Audit log | `admin.audit`, `admin.audit.desktop` | `admin-audit-list`, `admin-audit-desktop-list` | yes |
+| [~] | Lookups | `lookups.index`, `lookups.show` | `lookup-editor`, `lookups/index` | yes |
+| [~] | Paper settings | `papers.settings` | `papers/settings` | no |
+| [~] | Notices, and sending one | `notifications.index`, `notifications.create` | `notification-list`, `staff/*` | bell only |
+| [~] | My account: password, e-mail | `account.password`, `account.email` | `account/*` | no |
+| [~] | Sign in, forgot, reset | `auth.login`, `auth.forgot`, `auth.reset` | `auth/*`, `components/layouts/auth` | no |
+| [~] | Visits filled offline | `offline.visits` | `offline/*`, `components/layouts/offline` | no |
+| [~] | Error pages, component catalogue, e-mails | `design` | `errors/*`, `components/error-page`, `design`, `mail/*`, `components/mail-layout` | no |
 
 ## Stage 7: final sweep
 

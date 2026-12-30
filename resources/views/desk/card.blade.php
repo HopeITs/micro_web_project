@@ -5,7 +5,7 @@
         @if($card['default'])<span class="hc-badge">{{ __('desk.default') }}</span>@endif
         @include('desk.pin-actions', ['href' => $card['href'], 'title' => $card['name'], 'remove' => 'removeView('.$card['id'].')'])
     </x-slot:actions>
-    <p class="muted" style="font-size:.85rem;margin-block-end:8px">{{ __($card['analysis'] ? 'desk.kind_analysis' : ($card['kind'] === 'report' ? 'desk.kind_report' : 'desk.kind_view')) }}</p>
+    <p class="muted" style="font-size:.9rem;margin-block-end:8px">{{ __($card['analysis'] ? 'desk.kind_analysis' : ($card['kind'] === 'report' ? 'desk.kind_report' : 'desk.kind_view')) }}</p>
     @if($card['kind'] === 'view' && $card['count'] !== null)
         <p style="margin:0"><strong class="num" style="font-size:1.8rem">{{ number_format($card['count']) }}</strong> <span class="muted">{{ __('desk.rows') }}</span></p>
     @elseif($card['tables'] !== null)

@@ -37,8 +37,8 @@
                     @if($photoRow)
                         <x-hc.button size="sm" variant="ghost" icon="x" wire:click="delete({{ $photoRow->id }})" wire:confirm="{{ __('attachments.confirm_photo_delete') }}" style="color:var(--danger, #b42318)">{{ __('attachments.photo_delete') }}</x-hc.button>
                     @endif
-                    <span class="muted" style="font-size:.85rem" wire:loading.remove wire:target="photo">{{ __('attachments.photo_hint', ['max' => $maxMb]) }}</span>
-                    <span class="muted" style="font-size:.85rem" wire:loading wire:target="photo">{{ __('attachments.uploading') }}</span>
+                    <span class="muted" style="font-size:.9rem" wire:loading.remove wire:target="photo">{{ __('attachments.photo_hint', ['max' => $maxMb]) }}</span>
+                    <span class="muted" style="font-size:.9rem" wire:loading wire:target="photo">{{ __('attachments.uploading') }}</span>
                 </div>
                 @endif
                 @error('photo')<p class="hc-error" role="alert">{{ $message }}</p>@enderror
@@ -99,7 +99,7 @@
             </table>
             @endif
         </div>
-        @if($hidden)<p class="muted" style="padding:8px 20px;font-size:.85rem">{{ trans_choice('attachments.hidden_note', $hidden, ['count' => $hidden]) }}</p>@endif
+        @if($hidden)<p class="muted" style="padding:8px 20px;font-size:.9rem">{{ trans_choice('attachments.hidden_note', $hidden, ['count' => $hidden]) }}</p>@endif
 
         @if($types->isNotEmpty())
         <x-slot:footer>

@@ -190,7 +190,7 @@ button.hc-l-chip-main:hover { text-decoration: underline; text-underline-offset:
     .hc-l-bar .hc-ss-modes .hc-chip svg { display: none; }
     /* the order: the phone's own list of choices under a button */
     .hc-l-bar .hc-l-order { position: relative; gap: 5px; padding-block: 0; }
-    .hc-l-order select { width: 40px; min-width: 40px; padding: 0; min-height: 42px; border: 0; background: none; color: inherit; font: inherit; appearance: none; text-overflow: ellipsis; }
+    .hc-l-order select { width: 40px; min-width: 40px; padding: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; appearance: none; text-overflow: ellipsis; }
     /* the columns window has no button here: "⋮" opens it */
     .hc-l-tail .hc-column-picker > button { display: none; }
     .hc-l-tail .hc-column-menu button { min-width: 44px; min-height: 44px; }

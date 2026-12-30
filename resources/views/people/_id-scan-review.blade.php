@@ -8,7 +8,7 @@
         @php($reading = $idReading['reading'])
         @php($sides = $idFiles[$idReading['target']] ?? [])
         <x-hc.card :title="__('identity.document_type').': '.__('identity.types.'.$reading['type'])">
-            <p class="muted" style="font-size:.85rem;margin-block:0 10px">{{ __('identity.check_hint') }}</p>
+            <p class="muted" style="font-size:.9rem;margin-block:0 10px">{{ __('identity.check_hint') }}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-block-end:12px">
                 @foreach($sides as $scan)
                     @if(is_object($scan) && $scan->isPreviewable() && ! str_ends_with(strtolower($scan->getClientOriginalName()), '.pdf'))

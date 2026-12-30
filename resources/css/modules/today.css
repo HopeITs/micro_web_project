@@ -22,7 +22,7 @@
 .hc-td-figs a:focus-visible { outline-offset: -3px; }
 .hc-td-figs b { display: block; font-size: 1.7rem; line-height: 1.25; }
 .hc-td-figs span { font-size: .92rem; }
-.hc-td-figs .hc-td-note, .hc-td-figs small { color: var(--muted); font-size: .84rem; }
+.hc-td-figs .hc-td-note, .hc-td-figs small { color: var(--muted); font-size: .9rem; }
 .hc-td-figs small { padding-inline: 20px; }
 .hc-td-figs.is-wide:not(.is-two) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
@@ -43,15 +43,15 @@
 .hc-td-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 168px; align-items: center; gap: 14px; padding-block: 11px; border-block-start: 1px solid var(--line); }
 .hc-td-list li:first-child { border-block-start: 0; }
 .hc-td-list .hc-td-none { display: block; color: var(--muted); }
-.hc-td-list p { margin: 0; color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.hc-td-list p { margin: 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
 .hc-td-list .hc-pnum { color: inherit; font-weight: inherit; }
-.hc-td-when { color: var(--muted); font-size: .88rem; font-weight: 600; }
+.hc-td-when { color: var(--muted); font-size: .9rem; font-weight: 600; }
 .hc-td-when.is-late { color: var(--danger); }
 
 .hc-td-day { list-style: none; margin: 0; padding: 0; }
 .hc-td-day li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; padding-block: 9px; border-block-start: 1px solid var(--line); }
 .hc-td-day li:first-child { border-block-start: 0; }
-.hc-td-day small { color: var(--muted); font-size: .88rem; }
+.hc-td-day small { color: var(--muted); font-size: .9rem; }
 .hc-td-day span small { display: block; }
 
 /* The chart, in greys: red stays for buttons and what is late. */
@@ -63,7 +63,7 @@
 .hc-td-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 170px; border-block-end: 1px solid var(--line-strong); }
 .hc-td-bar i { display: block; flex: none; width: min(28px, 70%); height: calc((100% - 1.8em) * var(--share)); border-radius: 4px 4px 0 0; background: var(--bar); print-color-adjust: exact; }
 .hc-td-bars li:last-child i { background: var(--bar-now); }
-.hc-td-so-far { margin: 8px 0 0; color: var(--muted); font-size: .88rem; }
+.hc-td-so-far { margin: 8px 0 0; color: var(--muted); font-size: .9rem; }
 .hc-td-figs:not(.hc-card) { border-block-start: 1px solid var(--line); }
 .hc-td-figs:not(.hc-card) b { font-size: 1.35rem; }
 .hc-td-pins .hc-progress span { background: var(--bar); }

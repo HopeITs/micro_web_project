@@ -36,7 +36,7 @@ final class VisitController
     {
         $hub = $visits->hub($request->user(), $project, opened: true);
 
-        return view('visits.hub', ['project' => $hub['project'], 'code' => $this->code($hub['project'])]);
+        return view('visits.hub', ['project' => $hub['project'], 'code' => $this->code($hub['project']), 'header' => $hub['header'], 'koboNew' => ! $hub['legacy'] && $hub['koboNew']]);
     }
 
     public function show(Request $request, string $locale, int $project, string $kind, VisitService $visits): View
@@ -45,7 +45,7 @@ final class VisitController
         $form = $visits->form($request->user(), $project, $kind);
         app(AccountAuditTrail::class)->record($request->user()->id, 'visits.view', 'succeeded', (int) $form['project']->city_id, subjectType: 'application_entity', subjectId: $project);
 
-        return view('visits.form', ['project' => $form['project'], 'code' => $this->code($form['project']), 'kind' => $kind, 'exists' => $form['visit'] !== null]);
+        return view('visits.form', ['project' => $form['project'], 'code' => $this->code($form['project']), 'kind' => $kind, 'header' => $form['header']]);
     }
 
     public function meCreate(Request $request, string $locale, int $project, int $person, MonitoringVisitService $me): View
@@ -53,7 +53,7 @@ final class VisitController
         $form = $me->form($request->user(), $project, $person, null);
         app(AccountAuditTrail::class)->record($request->user()->id, 'me_visits.view', 'succeeded', (int) $form['project']->city_id, subjectType: 'application_entity', subjectId: $project);
 
-        return view('visits.me', ['project' => $form['project'], 'code' => $this->code($form['project']), 'person' => $person, 'visit' => null, 'number' => $request->query('number')]);
+        return view('visits.me', ['project' => $form['project'], 'code' => $this->code($form['project']), 'person' => $person, 'visit' => null, 'number' => $request->query('number'), 'header' => $form['header'], 'subject' => $form['person']]);
     }
 
     public function meShow(Request $request, string $locale, int $project, int $visit, MonitoringVisitService $me): View
@@ -61,7 +61,7 @@ final class VisitController
         $form = $me->form($request->user(), $project, null, $visit);
         app(AccountAuditTrail::class)->record($request->user()->id, 'me_visits.view', 'succeeded', (int) $form['project']->city_id, subjectType: 'application_entity', subjectId: $project);
 
-        return view('visits.me', ['project' => $form['project'], 'code' => $this->code($form['project']), 'person' => (int) $form['person']->id, 'visit' => $visit, 'number' => null]);
+        return view('visits.me', ['project' => $form['project'], 'code' => $this->code($form['project']), 'person' => (int) $form['person']->id, 'visit' => $visit, 'number' => null, 'header' => $form['header'], 'subject' => $form['person']]);
     }
 
     public function schedule(Request $request, VisitScheduleService $schedule): View

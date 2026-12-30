@@ -572,4 +572,21 @@ class KoboVisitScenarioTest extends TestCase
             }
         }
     }
+
+    /** X17.5: the Kobo form in sections with one save bar; an account that may only read sees the answers as text. */
+    public function test_the_kobo_form_is_in_sections_and_a_reader_reads_text(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        $page = $this->page($project, self::OPENING)->assertSeeHtml('x-data="formPage()"')->assertSeeHtml('data-form-bar')->assertSee(__('kobo.visit.basics'));
+        foreach (['wire:model="date"', 'wire:model="visitors.0"', 'wire:model="visitors.3"', 'data-form-skip', 'data-title="'.e(__('visits.fields.visitors')).'"'] as $part) {
+            $page->assertSeeHtml($part);
+        }
+        $this->opening($project)->assertHasNoErrors()->assertDispatched('form-saved');
+        $submission = (int) DB::table('kobo_submissions')->whereNull('kobo_submission_id')->value('id');
+
+        $this->as('role.national_viewer');
+        $this->page($project, self::OPENING, $submission)->assertSee(__('visits.read_only'))->assertSee('شارع الجلاء')
+            ->assertDontSeeHtml('wire:model')->assertDontSeeHtml('data-form-bar');
+    }
 }

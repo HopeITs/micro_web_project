@@ -34,7 +34,7 @@ final class KoboController
         $form = $visits->form($request->user(), $project, null);
         $this->audit($request, $form);
 
-        return view('kobo.visit', ['project' => $form['project'], 'number' => $visits->number($form['project']), 'submission' => null, 'formUid' => (string) $request->query('form', '')]);
+        return view('kobo.visit', ['project' => $form['project'], 'number' => $visits->number($form['project']), 'submission' => null, 'formUid' => (string) $request->query('form', ''), 'header' => $form['header']]);
     }
 
     public function show(Request $request, string $locale, int $submission, KoboVisitService $visits): View
@@ -43,7 +43,7 @@ final class KoboController
         $form = $visits->form($request->user(), $project, $submission);
         $this->audit($request, $form);
 
-        return view('kobo.visit', ['project' => $form['project'], 'number' => $visits->number($form['project']), 'submission' => $submission, 'formUid' => '']);
+        return view('kobo.visit', ['project' => $form['project'], 'number' => $visits->number($form['project']), 'submission' => $submission, 'formUid' => '', 'header' => $form['header']]);
     }
 
     /** The printable report of a stored visit, for whoever may open it. */

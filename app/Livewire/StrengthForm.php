@@ -12,7 +12,7 @@ use Livewire\Component;
 /** X9.3: the project strength assessment in five steps, with the live summary and score beside the form. */
 class StrengthForm extends Component
 {
-    /** The fields of each step (the form jumps to the first step that has an error). */
+    /** The fields of each step (one section of the form each). */
     public const STEPS = [
         1 => ['profession_type', 'experience', 'market_demand'],
         2 => ['currency', 'exchange_rate', 'annual_rent', 'setup_cost', 'monthly_operating', 'monthly_salaries', 'monthly_revenue'],
@@ -27,19 +27,12 @@ class StrengthForm extends Component
     /** @var array<string, string> the ten answers, the amounts, the currency and rate, and `lock_version` */
     public array $form = [];
 
-    public int $step = 1;
-
     public string $message = '';
 
     public function mount(int $projectId): void
     {
         $this->projectId = $projectId;
         $this->form = app(StrengthService::class)->load(auth()->user(), $projectId);
-    }
-
-    public function go(int $step): void
-    {
-        $this->step = max(1, min(count(self::STEPS), $step));
     }
 
     public function updated(string $property): void
@@ -59,6 +52,7 @@ class StrengthForm extends Component
         $this->resetErrorBag();
         $this->form = app(StrengthService::class)->load(auth()->user(), $this->projectId);
         $this->message = '';
+        $this->dispatch('form-saved');
     }
 
     public function save(): void
@@ -68,17 +62,8 @@ class StrengthForm extends Component
         try {
             app(StrengthService::class)->save(auth()->user(), $this->projectId, $this->form);
         } catch (ValidationException $e) {
-            $first = null;
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field === 'lock_version' ? 'form.lock_version' : 'form.'.$field, $messages[0]);
-                foreach (self::STEPS as $step => $fields) {
-                    if (in_array($field, $fields, true)) {
-                        $first = min($first ?? $step, $step);
-                    }
-                }
-            }
-            if ($first !== null) {
-                $this->step = $first;
             }
             $this->dispatch('form-errors');
 
@@ -86,6 +71,7 @@ class StrengthForm extends Component
         }
         $this->form = app(StrengthService::class)->load(auth()->user(), $this->projectId);
         $this->message = __('strength.saved');
+        $this->dispatch('form-saved');
     }
 
     /** X9.13: the administrator deletes the assessment (StrengthService checks `strength.delete` in the project's city again), then the project page. */

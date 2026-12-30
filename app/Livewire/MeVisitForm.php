@@ -109,6 +109,7 @@ class MeVisitForm extends Component
             $id = $this->service()->save(auth()->user(), $this->projectId, $this->personId, $this->visitId, $input, $this->version);
         } catch (ValidationException $e) {
             $this->errors($e);
+            $this->dispatch('form-errors');
 
             return;
         }
@@ -126,6 +127,7 @@ class MeVisitForm extends Component
             return;
         }
         $this->load();
+        $this->dispatch('form-saved');
         $this->notice = __('visits.saved');
     }
 

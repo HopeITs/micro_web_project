@@ -644,14 +644,14 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.3.5 One search box: names, numbers, questions, screens | **online** since 30 Dec (`9cb8bff`), checked there as manager, reading only, scenario tests pass on SQLite and the screens were opened locally on invented data; not checked by the owner |
 | X17.3.6 The ten search helpers; several rows at once with permission, record rules and log per row | **online** since 30 Dec (`9cb8bff`), checked there as manager, reading only: search inside a column, last search, value menus, nearest result without a condition, files opened lately, next and previous in a file, its rows in the other screens, calendars, several rows with undo. The pages of a list read the Checklist marks at once (184 queries to 22). Not checked by the owner |
 | X17.3.7 Checks, deploy, online check | online and checked as manager (30 Dec); left: other roles online, printing, Excel, saving |
-| X17.3.8 After the deploy: an activity taken back from done stays open although its record is complete (noted in its audit line, no schema change); the restored items line of the project file has its number; the map count reads right for every number; a test that every word is in both languages | built on `x17-c-all` (30 Dec), 91 related tests pass; not online yet |
+| X17.3.8 After the deploy: an activity taken back from done stays open although its record is complete (noted in its audit line, no schema change); the restored items line of the project file has its number; the map count reads right for every number; a test that every word is in both languages | **online 30 Dec (`9b93f41`)**; taking an activity back from done was not tried online |
 | **Stage 4, reports** | |
-| X17.4.1 Reports page: ready questions, start from scratch, saved reports | built on `x17-c-all` (30 Dec): drawing approved by the owner; opened locally on invented data; not online yet |
-| X17.4.2 One report document; Excel, Word, PowerPoint, PDF; saved reports still open | built on `x17-c-all` (30 Dec): Excel and print byte-identical to before, Word and PowerPoint differ in the date only; «my report» is the same screen; not online yet |
-| X17.4.3 Checks, deploy, online check | in progress: full suite; deploy waits for the owner |
+| X17.4.1 Reports page: ready questions, start from scratch, saved reports | built on `x17-c-all` (30 Dec): drawing approved by the owner; opened locally on invented data; **online 30 Dec (`9b93f41`)**, opened there as manager |
+| X17.4.2 One report document; Excel, Word, PowerPoint, PDF; saved reports still open | built on `x17-c-all` (30 Dec): Excel and print byte-identical to before, Word and PowerPoint differ in the date only; «my report» is the same screen; **online 30 Dec (`9b93f41`)**, opened there as manager |
+| X17.4.3 Checks, deploy, online check | done 30 Dec: full suite green, online and opened as manager; other roles, downloads and printing not checked online |
 | **Stage 5, record pages and forms** | |
 | X17.5.1 Project file with its path and links to its rows | built on branch `x17-go-all` (29 Dec), local checks on invented data; **online 29 Dec (`8447a10`)**, checked there as manager; other roles not checked online; built before stages 3 and 4 |
-| X17.5.2 Application, person, family | the pattern is built first on the application, project finance and Checklist forms, to be shown to the owner |
+| X17.5.2 Application, person, family | the pattern is built first on the application, project finance and Checklist forms, shown to the owner and approved 30 Dec, with a warning for unsaved changes on forms without a draft |
 | X17.5.3 Checklist, strength, visits, Kobo, special cases, meetings | to do |
 | X17.5.4 Finance, purchases, executive file, restored items, data of the papers | to do |
 | X17.5.5 Printed papers same as before; drafts still recovered; deploy, online check | to do |

@@ -78,12 +78,6 @@ h3 { font-size: 1rem; }
 .hc-section { border-color: color-mix(in srgb, var(--line) 70%, transparent); box-shadow: var(--shadow-sm); }
 .hc-grid { gap: 20px; }
 
-.hc-stat { padding: 18px 22px; gap: 4px; }
-.hc-stat::after { content: none; }
-.hc-stat span { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
-.hc-stat span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent, var(--line-strong)); flex: none; }
-.hc-stat strong { font-size: 1.85rem; font-weight: 700; letter-spacing: -.01em; }
-
 /* ------------------------------------------------------------------ controls */
 .hc-btn { min-height: 40px; border-radius: var(--radius-sm); font-weight: 600; transition: background .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), box-shadow .15s var(--ease), transform .1s var(--ease); }
 .hc-btn:active:not(:disabled) { transform: translateY(1px); }
@@ -139,10 +133,6 @@ h3 { font-size: 1rem; }
 .hc-ask-panel { flex: 1 1 100%; background: var(--surface-2); border-radius: 12px; padding: 4px 4px 10px; }
 .hc-ask-panel .hc-toolbar { border: 0; padding: 10px 12px; }
 .hc-ask-panel .hc-chips, .hc-ask-panel .hc-filter-row, .hc-ask-panel .hc-hint { padding-inline: 12px; }
-.hc-result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 22px; border-block-end: 1px solid var(--line); }
-.hc-result-count { font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.hc-result-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
-.hc-result-tools .hc-toolbar { padding: 0; border: 0; }
 
 /* ------------------------------------------------------------------ count tiles (filtering) */
 .hc-counts { gap: 12px; }

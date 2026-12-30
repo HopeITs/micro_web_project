@@ -1,8 +1,4 @@
 /* X13.1 the follow-up path of a project and the "my files" desk card. */
-.hc-follow-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
-.hc-follow-assign { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.hc-follow-assign .hc-select { min-width: 12rem; }
-.hc-follow-next { margin: 4px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--brand); background: var(--brand-soft); border-radius: 6px; }
 .hc-follow-steps { list-style: none; margin: 0; padding: 0; }
 .hc-follow-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-block-end: 1px solid var(--line); }
 .hc-follow-steps li:last-child { border-block-end: 0; }
@@ -18,10 +14,6 @@
     .hc-follow-steps li { flex-wrap: wrap; }
     .hc-follow-actions { width: 100%; padding-inline-start: 32px; }
 }
-.hc-files-tabs { display: flex; gap: 6px; margin-block-end: 10px; }
-.hc-files-urgent td { background: var(--danger-soft); }
-.hc-files-urgent .hc-files-next { color: var(--danger); font-weight: 700; }
-.hc-follow-late { color: var(--warn); font-weight: 700; }
 /* X17.1.5 the "project follow-up" page: "my steps" by step, "all files" with a column per step and its phone cards. */
 .hc-fw { position: relative; }
 .hc-fw .num, .hc-fw-meta, .hc-fw-wait { font-variant-numeric: tabular-nums; }

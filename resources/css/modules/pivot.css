@@ -19,7 +19,6 @@
 .hc-pivot-item.is-filter { border-color: var(--line-strong); background: var(--surface-2); }
 .hc-pivot-handle { cursor: grab; color: var(--muted); padding-inline: 2px; user-select: none; }
 .hc-pivot-name { flex: 1 1 120px; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
-.hc-pivot-link { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 400; text-align: start; cursor: pointer; padding: 0; }
 .hc-pivot-mini { min-height: 34px; padding-block: 2px; font-size: .82rem; max-width: 100%; }
 .hc-pivot-tools { display: inline-flex; gap: 2px; margin-inline-start: auto; }
 .hc-pivot-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-2); cursor: pointer; font: inherit; }
@@ -28,13 +27,6 @@
 .sortable-ghost { opacity: .4; }
 
 .hc-pivot-toolbar { padding: 0 0 12px; border: 0; }
-.hc-pivot-slice { margin-block-end: 16px; }
-.hc-pivot-table th, .hc-pivot-table td { white-space: nowrap; }
-.hc-pivot-table .hc-pivot-group { text-align: center; border-inline-start: 1px solid var(--line); }
-.hc-pivot-table .hc-pivot-repeat { color: transparent; }
-.hc-pivot-table .hc-pivot-sub th, .hc-pivot-table .hc-pivot-sub td { background: var(--surface-2); font-weight: 700; }
-.hc-pivot-table tfoot th, .hc-pivot-table tfoot td { background: var(--surface-2); }
-.hc-pivot-pct { display: block; color: var(--muted); font-size: .75rem; }
 
 @media (max-width: 900px) {
     .hc-pivot-panel { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }

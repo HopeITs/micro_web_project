@@ -115,7 +115,6 @@ input.rpb-section:hover, input.rpb-section:focus, input.rpb-note:hover, input.rp
 .hc-basket-add { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .hc-basket-link { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 2px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: .85rem; font-weight: 700; text-decoration: none; }
 .hc-basket-said { font-size: .82rem; color: var(--ink-2); }
-.hc-basket { display: grid; gap: 16px; max-width: 880px; min-width: 0; }
 .hc-basket-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); min-width: 0; }
 .hc-basket-item.sortable-ghost { opacity: .4; }
 .hc-basket-handle { cursor: grab; color: var(--muted); letter-spacing: -3px; padding-inline-end: 4px; user-select: none; touch-action: none; }

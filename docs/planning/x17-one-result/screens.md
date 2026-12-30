@@ -24,7 +24,7 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
 | [~] | All requests, and the data sources of its section | `explore.index`, `projects.index` (redirect) | `explore-page`, `explore/*`, `all-data`, `smart-search/*`, `components/list/*`, `components/hc/list-bar`, `components/hc/filter-bar`, `components/hc/col-filters`, `components/hc/column-picker`, `partials/filters-style` | yes |
-| [~] | Loans and instalments | `finance.loans`, `finance.payments`, `finance.analysis` (redirect) | `loans-list`, `payment-schedule`, `finance/_tabs` | yes |
+| [~] | Loans and instalments | `finance.loans`, `finance.payments`, `finance.analysis` (redirect) | `loans-list`, `payment-schedule`, (old tabs file removed 30 December) | yes |
 | [~] | Purchases | `finance.purchases` | `purchases-list` | yes |
 | [~] | People and families, lists | `families.index`, `people.index` | `families-index`, `people-index`, `people/_tabs` | yes |
 | [~] | Statistics and chart of a list | `analyze`, `reports.summary` and `statistics` (redirects) | `pivot-workbench`, `partials/pivot-*`, `partials/stat-table`, `report-summary` (unused) | yes |
@@ -65,7 +65,7 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
-| [~] | Project file, with its follow-up path | `projects.show` | `projects/*`, `project-next-step`, `project-needs`, `project-follow-path`, `project-lifecycle`, `lifecycle/panel`, `partials/lifecycle-history-item`, `website-story-panel`, `components/project/copy`, `components/project/step`, `project-elsewhere`, `attachments-panel`, `partials/attachment-drop-zone` | partly |
+| [~] | Project file, with its follow-up path | `projects.show` | `projects/*`, `project-next-step`, `project-needs`, `project-follow-path`, `project-lifecycle`, `partials/lifecycle-history-item`, `website-story-panel`, `components/project/copy`, `components/project/step`, `project-elsewhere`, `attachments-panel`, `partials/attachment-drop-zone` | partly |
 | [~] | Application, new and edit; annex | `applications.create`, `applications.edit`, `applications.annex` | `application-form`, `application-drafts`, `project-annex`, `applications/_grid`, `applications/_person-fields`, `components/form/*` (the shape of all these pages) | no |
 | [~] | Person: file, new, edit, identity review, ID image | `people.show`, `people.create`, `people.edit`, `people.identity` | `person-form`, `person-details`, `identity-review`, `people/*` | no |
 | [~] | Family file | `families.show` | `family-panel`, `people/family` | no |

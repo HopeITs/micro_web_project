@@ -101,14 +101,6 @@
     table-layout: fixed;
 }
 
-.hc-meeting-row {
-    cursor: pointer;
-}
-
-.hc-table tbody .hc-meeting-row:is(:hover, :focus-within) > td {
-    background: var(--surface-2);
-}
-
 .hc-meeting-count-table thead th:not(:first-child) {
     width: 25%;
 }
@@ -436,63 +428,6 @@
 /* ---------------------------------------------------------------- phone and tablet UX (meeting list, form, statistics) */
 
 /* Meetings list: cards on phones, the table from 640px. */
-.hc-meeting-cards {
-    display: none;
-    margin: 0;
-    padding: 0 12px 12px;
-    list-style: none;
-}
-
-.hc-meeting-card {
-    display: grid;
-    gap: 6px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--ink);
-    text-decoration: none;
-}
-
-.hc-meeting-card:is(:hover, :focus-visible) {
-    border-color: var(--line-strong);
-    background: var(--surface-2);
-}
-
-.hc-meeting-card-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.hc-meeting-card-top > strong {
-    overflow-wrap: anywhere;
-}
-
-.hc-meeting-card-meta,
-.hc-meeting-card-counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    color: var(--muted);
-    font-size: .875rem;
-}
-
-.hc-meeting-card-counts b {
-    color: var(--ink);
-}
-
-@media (max-width: 639px) {
-    .hc-meeting-list .hc-table-wrap {
-        display: none;
-    }
-
-    .hc-meeting-cards {
-        display: grid;
-        gap: 8px;
-    }
-}
 
 /* Meeting form: how many questions are answered. */
 .hc-meeting-progress {
@@ -722,14 +657,12 @@
 
 /* Info notices on these pages: the brand's info colour is the neutral #6D6E71 with an icon and a label (§5), not blue. */
 .hc-meeting-report .hc-alert-info,
-.hc-meeting-list .hc-alert-info,
 body:has(.mt .fm-bar) .hc-alert-info {
     background: var(--hc-neutral-soft, #E6E7E8);
     border-color: var(--hc-neutral-line, #BCBEC0);
     color: var(--hc-neutral-ink, #414042);
 }
 .hc-meeting-report .hc-alert-info svg,
-.hc-meeting-list .hc-alert-info svg,
 body:has(.mt .fm-bar) .hc-alert-info svg { color: var(--hc-neutral-muted, #6D6E71); }
 
 /* One table per kind of participation. */

@@ -7,22 +7,9 @@
 .hc-password-toggle { height: 44px; width: 44px; }
 
 @media (pointer: coarse) {
-    .hc-btn, .hc-btn-sm, .hc-chip, .hc-filter-chip, .hc-view-chip, .hc-hub-tab, .hc-choice label,
-    .hc-dropdown a, .hc-dropdown button, .hc-filter-option, .hc-filter-ops .hc-chip, .hc-city-check,
-    .hc-all-check, .hc-all-options label, .hc-guided-step, .hc-pj-more > summary, .hc-pj-recent .hc-chip,
-    .hc-summary-bar .hc-chip, .hc-data-bar .hc-btn, .hc-data-bar .hc-column-picker > .hc-chip,
-    .hc-data-actions .hc-btn, .hc-column-list li,
-    .hc-per-page .hc-select, .hc-ts .hc-input, .hc-ts .hc-select, .hc-all-years .hc-input,
-    .ins-link, .ins-switch, .ins-city, .ins-chip-main, .ins-add-button, .ins-clear, .ins-seg button,
-    .ins-find, .ins-find input, .ins-options label, .ins-presets button, .ins-report, .ins-menu-group button,
-    .ins-control .hc-select, .rpb .hc-btn-sm, .rpb .hc-chip, .rpb-menu > button, .rpb-year, .rpb-nav a,
-    .rpb-seg button, .rpb-sentence .hc-select, .rpb-more > summary, .rpb-add-toggle, .rp-check,
-    .hc-pj-contact li, .hc-pj-needs li, .hc-pj-attention li, .hc-pj-needs-form .hc-check,
-    .hc-table th .hc-sort, .hc-cmdk-input { min-height: 44px !important; }
+    .hc-btn, .hc-btn-sm, .hc-chip, .hc-filter-chip, .hc-view-chip, .hc-hub-tab, .hc-choice label, .hc-dropdown a, .hc-dropdown button, .hc-filter-option, .hc-filter-ops .hc-chip, .hc-city-check, .hc-all-check, .hc-all-options label, .hc-guided-step, .hc-pj-more > summary, .hc-pj-recent .hc-chip, .hc-summary-bar .hc-chip, .hc-data-bar .hc-btn, .hc-data-bar .hc-column-picker > .hc-chip, .hc-data-actions .hc-btn, .hc-column-list li, .hc-per-page .hc-select, .hc-ts .hc-input, .hc-ts .hc-select, .hc-all-years .hc-input, .rpb .hc-btn-sm, .rpb .hc-chip, .rpb-menu > button, .rpb-sentence .hc-select, .rpb-more > summary, .rpb-add-toggle, .rp-check, .hc-pj-needs li, .hc-pj-needs-form .hc-check, .hc-table th .hc-sort, .hc-cmdk-input { min-height: 44px !important; }
 
-    .hc-icon-btn, .hc-password-toggle, .hc-follow-tick, .hc-picked-remove,
-    .hc-pj-copy button, .fam-copy, .ins-chip-x, .ins-pop-close, .ins-term-box button, .ins-row-filter,
-    .rpb-icon, .rp-mini, .rpb-tb > button, .rpb-tb .rpb-icon, .hc-column-list .hc-column-move button {
+    .hc-icon-btn, .hc-password-toggle, .hc-picked-remove, .hc-pj-copy button, .fam-copy, .rpb-icon, .rp-mini, .rpb-tb > button, .rpb-tb .rpb-icon, .hc-column-list .hc-column-move button {
         min-width: 44px !important; min-height: 44px !important;
     }
 }
@@ -33,6 +20,6 @@
 }
 
 @media (pointer: coarse) {
-    .hc-input, .hc-select, .hc-textarea, .hc-plan-tab { min-height: 44px !important; }
+    .hc-input, .hc-select, .hc-textarea { min-height: 44px !important; }
     .hc-btn-ghost.hc-btn-sm { min-width: 44px !important; }
 }

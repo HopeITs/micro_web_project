@@ -33,15 +33,6 @@
 .hc-guided-step.is-done .n { border-color: var(--ok); background: var(--ok); color: #fff; }
 .hc-guided-step.is-missing .n { border-color: var(--warn); color: var(--warn); }
 .hc-guided-step.has-error .n { border-color: var(--danger); background: var(--danger); color: #fff; }
-.hc-guided-review { order: 3; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-section); background: var(--surface); font-size: var(--t-sm); }
-.hc-guided-review p { margin: 0; }
-.hc-guided-review .is-ready { display: flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 700; }
-.hc-guided-review ul { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; }
-.hc-guided-review a { color: var(--brand); font-weight: 600; }
-.hc-guided-draft { display: flex; align-items: center; gap: 8px; margin-block-start: 10px !important; padding-block-start: 10px; border-block-start: 1px solid var(--line); color: var(--muted); font-size: var(--t-xs); }
-.hc-guided-draft .dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--ok); }
-.hc-guided-draft .dot.is-pending { background: var(--warn); }
-.hc-guided-draft .dot.is-idle { background: var(--line-strong); }
 .hc-guided-form .hc-section { scroll-margin-block-start: calc(var(--header-h) + 72px); }
 .hc-dup-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0 0; padding: 6px 10px; border-radius: var(--r-field); background: var(--warn-soft); color: var(--ink); font-size: var(--t-sm); }
 .hc-dup-note svg { color: var(--warn); }
@@ -65,7 +56,6 @@
 }
 
 @media print { .hc-guided-rail { display: none; } .hc-guided { display: block; } }
-.hc-guided-anchor { scroll-margin-block-start: calc(var(--header-h) + 72px); }
 
 /* X7 T1b: "what this stage needs" under the next-step box (same card look as .hc-pj-attention, calm accent). */
 .hc-pj-needs { display: grid; gap: 8px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid var(--line); border-radius: var(--radius); }
@@ -84,7 +74,6 @@
 .hc-pj-needs-form { display: grid; gap: 16px; padding: 16px 18px; }
 .hc-pj-needs-form .hc-check { align-items: flex-start; min-height: 30px; }
 .hc-pj-needs-form input[type="file"] { padding-block: 7px; max-width: 100%; }
-.hc-pj-needs-subject { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .hc-drawer-sheet { width: min(460px, 100%); overscroll-behavior: contain; animation: hc-drawer-in .18s ease-out; }
 .hc-drawer-sheet .hc-drawer-body { min-height: 0; overscroll-behavior: contain; }
 .hc-drawer-sheet > footer { padding-block-end: calc(12px + env(safe-area-inset-bottom)); }

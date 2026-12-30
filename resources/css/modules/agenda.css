@@ -134,9 +134,6 @@
 .hc-agenda-team legend { font-weight: 700; font-size: .9rem; padding: 0 4px; }
 .hc-agenda-form-actions { display: flex; gap: 8px; }
 /* The desk card "my activities". */
-.hc-agenda-desk { list-style: none; margin: 0; padding: 0; }
-.hc-agenda-desk li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 8px 16px; border-block-end: 1px solid var(--line); }
-.hc-agenda-desk li.is-late { background: var(--warn-soft, var(--surface-2)); }
 @media (max-width: 640px) {
     .hc-agenda-month { padding: 6px; }
     .hc-agenda-row { gap: 2px; }
@@ -154,7 +151,6 @@
 .hc-l-acted-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-block-start: 8px; }
 .ag-head:not(:has(.ag-nav)) { padding-block: 6px 0; }
 /* The volunteers' strip of the follow-up page uses the same person cards. */
-.hc-follow-people { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
 .hc-person.is-nobody { border-color: var(--danger); }
 .hc-person.is-nobody .hc-person-avatar { background: var(--danger-soft); color: var(--danger); }
 .hc-person.is-stuck:not(.is-on) .hc-person-avatar { background: var(--warn-soft, var(--surface-2)); }
@@ -165,14 +161,6 @@
 .hc-agenda-auto-list li { margin-block: 2px; }
 
 /* The project page: its activities above the step guide (owner, 16 Dec 2026) */
-.hc-follow-activities { margin-block: 12px 16px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
-.hc-follow-activities-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hc-follow-activities-head h3, .hc-follow-guide-title { font-size: .95rem; margin: 0; }
-.hc-follow-guide-title { margin-block: 8px 0; }
-.hc-follow-activity-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-.hc-follow-activity-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.hc-follow-activity-list a { display: inline-flex; gap: 8px; align-items: baseline; }
 
 /* X13.4 the queues: the actions of a row stay together and wrap on phones. */
-.hc-queue-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 [data-queue] td .ltr.num { white-space: nowrap; }

@@ -23,8 +23,6 @@
 
 /* ---- Server lists: the "sort by" list for phones (x-hc.sort-select) and the private search form (x-hc.table-search). */
 .hc-sort-mobile { display: none; }
-.hc-ts-server { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 16px 20px 0; }
-.hc-ts-server .hc-field { flex: 1 1 240px; min-width: 0; max-width: 520px; }
 
 @media (max-width: 720px) {
     .hc-ts { padding-inline: 16px; }
@@ -33,7 +31,6 @@
     .hc-ts .hc-ts-order { display: block; }
     .hc-sort-mobile { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-block-end: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
     .hc-sort-mobile .hc-select { flex: 1; min-width: 0; min-height: 40px; }
-    .hc-ts-server { padding-inline: 16px; }
 }
 @media (pointer: coarse) {
     .hc-ts .hc-input, .hc-ts .hc-select, .hc-ts .hc-btn { min-height: 42px; }
@@ -42,5 +39,5 @@
 /* Paper shows what is on screen; the controls stay off it, but a filtered table says how many rows it shows. */
 @media print {
     .hc-ts { border: 0; padding-inline: 0; }
-    .hc-ts:not(.is-filtered), .hc-ts input, .hc-ts select, .hc-ts button, .hc-sort-ind, .hc-sort-mobile, .hc-ts-server { display: none !important; }
+    .hc-ts:not(.is-filtered), .hc-ts input, .hc-ts select, .hc-ts button, .hc-sort-ind, .hc-sort-mobile { display: none !important; }
 }

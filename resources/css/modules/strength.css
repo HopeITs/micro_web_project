@@ -3,7 +3,6 @@
 .st-page { display: grid; gap: 20px; }
 .st-page > * { min-width: 0; }
 .st-page .hc-page-head { margin-block-end: 0; }
-.st-page .hc-dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 .st-head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 
 /* The steps are buttons (one step is shown at a time), drawn as the guided form's step links. :where() keeps the specificity of

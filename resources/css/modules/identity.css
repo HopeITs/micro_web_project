@@ -66,12 +66,6 @@
 
 /* ---- tab and bar markers take the same hues */
 .hc-stage-tab-dot[class*="is-"] { background: var(--t, var(--line-strong)); }
-.hc-stage-bars b.is-warn { background: var(--c-warn); } .hc-stage-bars b.is-info { background: var(--c-info); }
-.hc-stage-bars b.is-ok { background: var(--c-ok); } .hc-stage-bars b.is-danger { background: var(--c-danger); }
-.hc-stage-bars b.is-wait { background: var(--c-wait); } .hc-stage-bars b.is-review { background: var(--c-review); }
-.hc-stage-bars b.is-accepted { background: var(--c-accepted); } .hc-stage-bars b.is-done { background: var(--c-done); }
-.hc-stage-bars b.is-closed { background: var(--c-closed); } .hc-stage-bars b.is-canceled { background: var(--c-canceled); }
-.hc-stage-bars b.is-draft { background: var(--c-draft); } .hc-stage-bars b.is-withdrawn { background: var(--c-withdrawn); }
 
 /* ---- count tiles: the tone is the border, the number stays in ink */
 .hc-count[class*="hc-count-"] strong { color: var(--ink); }
@@ -90,9 +84,7 @@
 .hc-alert-danger { border-color: var(--c-danger); border-width: 2px; } .hc-alert-danger svg { color: var(--c-danger); }
 
 /* ---- rows that need attention: a marker at the start, no wash */
-.hc-fin-overdue td:first-child, .hc-files-urgent td:first-child { box-shadow: inset 3px 0 0 var(--c-danger); }
-[dir="rtl"] .hc-fin-overdue td:first-child, [dir="rtl"] .hc-files-urgent td:first-child { box-shadow: inset -3px 0 0 var(--c-danger); }
-.person-facts li.is-missing, .ins-chip.is-excluded, .hc-dup-note, .rpb-fig-fail { color: var(--ink); }
+.person-facts li.is-missing, .hc-dup-note, .rpb-fig-fail { color: var(--ink); }
 
 /* ---- buttons: the primary action stays solid red, the destructive one is an outline */
 .hc-btn-primary:hover:not(:disabled) { background: var(--brand); opacity: .88; }

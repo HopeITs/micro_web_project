@@ -48,6 +48,8 @@ html:has(.fm-bar) { scroll-padding-block: calc(var(--header-h) + 14px) 96px; }
 .fm-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .fm-inline .hc-error, .fm-w > .hc-btn { flex: none; }
 .fm .hc-chip { min-height: 38px; }
+/* .fm twice: the dark look of refresh.css colours a chosen chip red on grey */
+.fm.fm .hc-chip[aria-pressed="true"] { color: var(--ink); }
 
 /* two answers that exclude each other: the chosen one is ink, not red */
 .fm-two { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: clip; }

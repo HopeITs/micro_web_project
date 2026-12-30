@@ -66,20 +66,20 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
 | [~] | Project file, with its follow-up path | `projects.show` | `projects/*`, `project-next-step`, `project-needs`, `project-follow-path`, `project-lifecycle`, `lifecycle/panel`, `partials/lifecycle-history-item`, `website-story-panel`, `components/project/copy`, `components/project/step`, `project-elsewhere`, `attachments-panel`, `partials/attachment-drop-zone` | partly |
-| [~] | Application, new and edit; annex | `applications.create`, `applications.edit`, `applications.annex` | `application-form`, `application-drafts`, `project-annex`, `applications/_grid` | no |
+| [~] | Application, new and edit; annex | `applications.create`, `applications.edit`, `applications.annex` | `application-form`, `application-drafts`, `project-annex`, `applications/_grid`, `applications/_person-fields`, `components/form/*` (the shape of all these pages) | no |
 | [~] | Person: file, new, edit, identity review, ID image | `people.show`, `people.create`, `people.edit`, `people.identity` | `person-form`, `person-details`, `identity-review`, `people/*` | no |
 | [~] | Family file | `families.show` | `family-panel`, `people/family` | no |
 | [~] | Checklist form | `checklists.show` | `checklist-form`, `checklists/_*` | no |
 | [~] | Strength assessment | `strength.show`, `strength.appendix` | `strength-form`, `strength/appendix` | no |
-| [~] | Project finance | `finance.show` | `project-finance` | no |
+| [~] | Project finance | `finance.show` | `project-finance`, `finance/_loan-form` | no |
 | [~] | Project purchases | `purchasing.show` | `project-purchases` | no |
 | [~] | Executive file | `executive.show` | `executive-file-editor` | no |
-| [~] | Visits of a project; visit and M&E forms | `visits.hub`, `visits.show`, `visits.me.create`, `visits.me.show` | `project-visits`, `visit-form`, `me-visit-form`, `partials/visit-question` | no |
+| [~] | Visits of a project; visit and M&E forms | `visits.hub`, `visits.show`, `visits.me.create`, `visits.me.show` | `project-visits`, `visit-form`, `me-visit-form`, `partials/visit-question`, `visits/_facts` | no |
 | [~] | Kobo visit form | `kobo.visit.create`, `kobo.visit.show` | `kobo-visit-form`, `partials/kobo-field` | no |
 | [~] | Special cases of a project | `special-cases.project` | `project-special-cases` | no |
 | [~] | Restored items: add, record, several at once, of a project | `restored.create`, `restored.show`, `restored.batch`, `restored.project` | `restored-items-editor`, `project-restored-items`, `restored-items/*` | no |
 | [~] | Profession meeting form | `meetings.create`, `meetings.show` | `profession-meeting-form`, `partials/meeting-*` | no |
-| [~] | Data of the papers: contracts, sales, purchase, project | `applications.deeds`, `applications.sale-contracts`, `applications.purchase-data`, `applications.paper-data`, `papers.review` | `papers/deed`, `papers/data`, `papers/purchase-data`, `papers/review` | no |
+| [~] | Data of the papers: contracts, sales, purchase, project | `applications.deeds`, `applications.sale-contracts`, `applications.purchase-data`, `applications.paper-data`, `papers.review` | `components/papers/entry`, `papers/deed`, `papers/data`, `papers/purchase-data`, `papers/review` | no |
 
 ## Stage 6: administration, account, offline, messages
 

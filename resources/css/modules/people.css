@@ -216,3 +216,6 @@
     .fam-people .fam-c-name > a.fam-name { display: flex; }
 }
 
+
+/* counts beside a title or a year of birth: readable in the dark look too */
+.fm .muted.num { color: var(--ink-2); }

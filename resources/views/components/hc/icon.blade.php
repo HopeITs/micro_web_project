@@ -68,6 +68,9 @@
         'star' => '<path d="m12 3 2.700 5.700 6.300.800-4.600 4.300 1.200 6.200-5.600-3.100L6.400 20l1.200-6.200L3 9.500l6.300-.800z"/>',
         'pin' => '<path d="M6 3h12l-2 7 3 4H5l3-4zM12 14v7"/>',
         'pencil' => '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14 7 3 3"/>',
+        // X17.6: the connection state of the offline visits
+        'wifi' => '<path d="M2 9a15 15 0 0 1 20 0M5.500 12.500a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.500h.01"/>',
+        'wifi-off' => '<path d="m3 3 18 18M9 16a5 5 0 0 1 6 0M12 19.500h.01M5.500 12.500a10 10 0 0 1 5-2.400M2 9a15 15 0 0 1 5-3.200M11 5.100A15 15 0 0 1 22 9M16 10.900a10 10 0 0 1 2.500 1.600"/>',
     ];
 @endphp
 <svg {{ $attributes->merge(['data-icon' => $name, 'width' => $size, 'height' => $size, 'viewBox' => '0 0 24 24', 'fill' => 'none', 'stroke' => 'currentColor', 'stroke-width' => '1.8', 'stroke-linecap' => 'round', 'stroke-linejoin' => 'round', 'aria-hidden' => 'true', 'focusable' => 'false']) }}>{!! $paths[$name] ?? $paths['info'] !!}</svg>

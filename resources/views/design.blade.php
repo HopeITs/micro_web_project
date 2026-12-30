@@ -1,6 +1,52 @@
 <x-layouts.hc :title="__('hc.design_title')">
-    <div class="hc-page-head"><div><p class="hc-eyebrow">M2.4 – M2.5</p><h1>{{ __('hc.design_title') }}</h1><p>{{ __('hc.design_intro') }}</p></div></div>
-    <div class="hc-grid">
+    <div class="hc-pf fm">
+    <x-form.head :title="__('hc.design_title')"/>
+    <p class="fm-note">{{ __('hc.design_intro') }}</p>
+
+    {{-- X17: the pieces of a form (components/form); in the order they stand on a page --}}
+    <div class="hc-grid" x-data="formPage({ guard: false })">
+        <x-form.errors :count="1"/>
+        <div class="fm-body">
+            <x-form.steps :label="__('forms.page.sections')" :steps="[
+                ['key' => 'one', 'anchor' => 'd-one', 'title' => 'البيانات الأساسية', 'filled' => 3, 'total' => 5, 'missing' => ['المهنة'], 'errors' => 0],
+                ['key' => 'two', 'anchor' => 'd-two', 'title' => 'التمويل', 'filled' => 1, 'total' => 2, 'missing' => [], 'errors' => 1],
+                ['key' => 'three', 'anchor' => 'd-three', 'title' => 'حقول للقراءة', 'filled' => 2, 'total' => 2, 'missing' => [], 'errors' => 0],
+            ]"/>
+            <div class="fm-main">
+                <x-form.section id="d-one" title="البيانات الأساسية" :first="true">
+                    <div class="fm-grid">
+                        <x-form.field label="رقم المشروع" for="f-num" size="s" hint="الرقم التالي في دمشق: 1041" :required="true"><input id="f-num" class="hc-input num ltr" value="1041" inputmode="numeric"></x-form.field>
+                        <x-form.field label="اسم المستفيد" for="f-name" size="m" :required="true"><input id="f-name" class="hc-input" placeholder="الاسم الأول"></x-form.field>
+                        <x-form.field label="المهنة" for="f-career" size="m"><select id="f-career" class="hc-select"><option>تكسي</option><option>نجارة</option></select></x-form.field>
+                        <x-form.field label="ملاحظات" for="f-notes" size="l"><textarea id="f-notes" class="hc-textarea"></textarea></x-form.field>
+                    </div>
+                    <x-form.fold title="تفاصيل اختيارية" note="فارغ"><div class="fm-grid"><x-form.field label="سنة الميلاد" for="f-year" size="s"><input id="f-year" class="hc-input num ltr" inputmode="numeric" maxlength="4" placeholder="1985"></x-form.field></div></x-form.fold>
+                </x-form.section>
+                <x-form.section id="d-two" title="التمويل">
+                    <div class="fm-grid"><x-form.field label="المبلغ المطلوب" for="f-amount" size="s" error="أدخل مبلغاً أكبر من صفر."><input id="f-amount" class="hc-input num ltr" aria-invalid="true" value="0"></x-form.field></div>
+                </x-form.section>
+                <x-form.section id="d-three" title="حقول للقراءة">
+                    <div class="fm-grid">
+                        <x-form.field label="اسم المستفيد" size="m" :read="true" value="اسم تجريبي"/>
+                        <x-form.field label="المهنة" size="m" :read="true"/>
+                    </div>
+                    <x-form.question label="هل لديه عمل حالياً؟" model="none" :read="true" value="1"/>
+                </x-form.section>
+                <x-form.pager/>
+                <x-form.bar><x-hc.button variant="secondary">حفظ كمسودة</x-hc.button><x-hc.button>حفظ الطلب</x-hc.button></x-form.bar>
+            </div>
+        </div>
+    </div>
+
+    {{-- X17: a row of a list (components/list); the lists themselves draw the frame, the title and the conditions around it --}}
+    <div class="hc-l"><section class="hc-l-card"><div class="hc-l-scroll"><table class="hc-table hc-l-table" data-smart="off">
+        <thead><tr><th>المستفيد</th><th>المشروع</th><th>الحالة</th></tr></thead>
+        <tbody>
+        @foreach([['DAM-1041', 'مسددة', 'ok', 'check'], ['DAM-1042', 'متأخرة', 'danger', 'clock'], ['DAM-1043', 'بالانتظار', null, 'sync']] as [$number, $word, $tone, $icon])
+            <tr><td class="is-title"><span class="hc-l-text">اسم تجريبي</span><x-list.phone-card :words="[$number]"/></td><td data-label="المشروع"><bdi>{{ $number }}</bdi></td><td class="is-state" data-label="الحالة"><x-list.row-state :cell="['text' => $word, 'tone' => $tone, 'icon' => $icon]"/></td></tr>
+        @endforeach
+        </tbody>
+    </table></div></section></div>
         <x-hc.card title="الأزرار والشارات">
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-block-end:14px">
                 <x-hc.button icon="check">حفظ الطلب</x-hc.button>
@@ -76,6 +122,6 @@
             </div>
         </x-hc.card>
         <x-hc.empty title="لا توجد نتائج" icon="search">جرّب كلمة أقصر أو امسح الفلاتر.<x-slot:action><x-hc.button variant="secondary" size="sm" icon="x">مسح الفلاتر</x-hc.button></x-slot:action></x-hc.empty>
-        <x-hc.action-bar><x-hc.button icon="check">حفظ الطلب</x-hc.button><x-hc.button variant="secondary">حفظ كمسودة</x-hc.button><span class="spacer"></span><span class="muted">شريط الأزرار يبقى ظاهراً أسفل النماذج الطويلة</span></x-hc.action-bar>
+        <x-hc.action-bar style="position:static"><x-hc.button icon="check">حفظ الطلب</x-hc.button><x-hc.button variant="secondary">حفظ كمسودة</x-hc.button><span class="spacer"></span><span class="muted">شريط الأزرار يبقى ظاهراً أسفل النماذج الطويلة</span></x-hc.action-bar>
     </div>
 </x-layouts.hc>

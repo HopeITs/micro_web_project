@@ -8,9 +8,9 @@
  *
  * X10 T7: the one exception is the offline visits page (/ar|en/offline/visits). It holds no people's data
  * (the data is in the phone's own storage), so it is answered network first and kept in mp-offline-pages-v1
- * to open with no connection. Never cached: the session, pack and forms answers of the offline area, or any POST.
+ * to open with no connection, together with the built files it names. Never cached: the session, pack and forms answers of the offline area, or any POST.
  */
-const VERSION = 'mp-shell-v5';
+const VERSION = 'mp-shell-v6';
 // The offline visits page and its files are stored by resources/js/offline/visits.js under this name; kept across versions.
 const PAGE_CACHE = 'mp-offline-pages-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -24,9 +24,39 @@ self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
 
+// The built files a stored page needs, kept beside it: a phone that has visits to send must open the page with no connection after an
+// update too, when the shell cache of the previous version is gone. A file already on the device is copied, not fetched again;
+// while a new worker takes over (network = false) nothing is fetched, so a slow connection cannot hold the site back.
+async function keepFilesOf(page, network) {
+    const kept = await caches.open(PAGE_CACHE);
+    const files = new Set((await page.text()).match(/\/build\/assets\/[\w.-]+\.(?:js|css)/g));
+    await Promise.all([...files].map(async (path) => {
+        const file = new URL(path, SCOPE).href;
+        if (await kept.match(file)) return;
+        const copy = (await caches.match(file)) || (network ? await fetch(file) : null);
+        if (!copy?.ok) throw new Error(file);
+        await kept.put(file, copy);
+    }));
+}
+
+async function keepStoredPages() {
+    const pages = await caches.open(PAGE_CACHE);
+    for (const path of OFFLINE_PAGE_PATHS) {
+        const page = await pages.match(new URL(path, SCOPE).href);
+        if (page) await keepFilesOf(page, false).catch(() => undefined);
+    }
+}
+
+// The new page replaces the stored one only when its files are here; a page that was never stored is kept in any case.
+async function storePage(key, response) {
+    const pages = await caches.open(PAGE_CACHE);
+    const ready = await keepFilesOf(response.clone(), true).then(() => true, () => false);
+    if (ready || !(await pages.match(key))) await pages.put(key, response);
+}
+
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys()
+        keepStoredPages().then(() => caches.keys())
             .then((keys) => Promise.all(keys.filter((key) => key.startsWith('mp-shell-') && key !== VERSION && key !== PAGE_CACHE).map((key) => caches.delete(key))))
             .then(() => self.clients.claim()),
     );
@@ -56,8 +86,7 @@ async function offlineVisitsPage(event, url) {
         const response = await fetch(event.request, { signal: controller.signal });
         clearTimeout(timer);
         if (response.status === 200 && response.type === 'basic' && !response.redirected) {
-            const pages = await caches.open(PAGE_CACHE);
-            await pages.put(key, response.clone());
+            event.waitUntil(storePage(key, response.clone()).catch(() => undefined));
         }
         return response;
     } catch (_) {

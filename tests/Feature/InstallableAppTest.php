@@ -86,6 +86,10 @@ class InstallableAppTest extends TestCase
         $this->assertSame(1, substr_count($worker, 'pages.put('), 'Only the offline visits page may be written to the page cache.');
         $this->assertStringContainsString("response.status === 200 && response.type === 'basic' && !response.redirected", $worker);
         $this->assertStringContainsString('key !== PAGE_CACHE', $worker);
+        // X17.6: beside a stored page only the built files it names, and they are kept before the cache of the previous version goes.
+        $this->assertSame(1, substr_count($worker, 'kept.put('));
+        $this->assertStringContainsString('/\/build\/assets\/[\w.-]+\.(?:js|css)/g', $worker);
+        $this->assertStringContainsString('keepStoredPages().then(() => caches.keys())', $worker);
         $this->assertStringNotContainsString('/offline/pack', $worker);
         $this->assertStringNotContainsString('/offline/session', $worker);
         $this->assertStringNotContainsString('/offline/forms', $worker);

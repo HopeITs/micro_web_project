@@ -223,6 +223,52 @@ export function createEditor({ def, project, cityData, visit = null, today, t })
             return this.server[fieldKey(f.path, g === null ? null : i)] ?? '';
         },
 
+        /** The width of a question in the grid, as livewire/partials/kobo-field.blade.php: lists of choices and long texts take the whole line. */
+        size(f) {
+            const kind = this.controls[f.index];
+            const long = [...String(f.label ?? '')].length;
+            if (kind === 'checks' || kind === 'radio' || kind === 'textarea') return 'fm-w';
+            if (kind === 'geopoint' || long > 70) return 'fm-l';
+            return (kind === 'number' || kind === 'date') && long <= 35 ? 'fm-s' : 'fm-m';
+        },
+
+        /**
+         * The parts of the form as they stand now, for the list beside it: {key, title, missing, sign}. The sign is that of x-form.steps:
+         * has-error (a message stands under a question), is-missing, is-done (something answered, nothing required missing) or is-empty.
+         */
+        parts() {
+            const part = (key, title, filled, missing, bad) => ({ key, title, missing: missing + bad, sign: bad ? 'has-error' : missing ? 'is-missing' : filled ? 'is-done' : 'is-empty' });
+            const wrong = detailProblems(this, this.def, this.project, this.today);
+            const detail = (key, title, names, filled) => {
+                const n = wrong.filter((p) => names.includes(p)).length;
+                return part(key, title, filled, this.tried ? 0 : n, this.tried ? n : 0);
+            };
+            const sections = this.sections.filter((sec) => this.sectionShown(sec)).map((sec) => {
+                let filled = 0;
+                let missing = 0;
+                let bad = 0;
+                const look = (g, i, f) => {
+                    const value = this.get(g, i, f);
+                    if (this.lockedAuto(f) || (Array.isArray(value) ? value.length > 0 : String(value).trim() !== '')) filled++;
+                    if (this.msg(g, i, f)) bad++;
+                    else if (this.errs[this.key(g, i, f)]) missing++;
+                };
+                sec.items.forEach((item) => {
+                    if (item.group === null) {
+                        if (!this.isHidden(item.field)) look(null, null, item.field);
+                    } else if (!this.groupHidden(item.group)) {
+                        this.rows(item.group).forEach((_, i) => item.fields.forEach((f) => { if (!this.rowHidden(item.group, i, f)) look(item.group, i, f); }));
+                    }
+                });
+                return part(sec.key, sec.title || t.other_section, filled, missing, bad);
+            });
+            return [
+                detail('basics', t.basics, ['date', 'person'], this.date !== ''),
+                ...sections,
+                detail('visitors', t.visitors, ['visitors', 'visitors_twice'], this.visitors.some((v) => v !== '')),
+            ];
+        },
+
         /** Everything that keeps the visit from being ready, in words: [{label, message, id}]; id = the page element to jump to. */
         problems() {
             const out = [];

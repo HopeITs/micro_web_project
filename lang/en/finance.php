@@ -14,6 +14,7 @@ return [
         'rules' => 'A funded project (Accepted, Financed, Finished, Canceled or Closed) must have a donor; any other project cannot have one.',
     ],
     'loan' => [
+        'edit' => 'Edit the loan',
         'summary' => 'Loan summary', 'progress' => 'Repayment progress', 'progress_of' => ':paid of :all instalments', 'rate_note' => ':rate% of the loan', 'sec_donor' => 'Funding', 'sec_amount' => 'Amount', 'sec_repay' => 'Repayment', 'sec_docs' => 'Documents', 'auto' => 'Calculated automatically', 'auto_value' => ':count instalments · :rate%',
         'title' => 'Loan', 'receipt_number' => 'Receipt number', 'amount' => 'Loan amount', 'opposite' => 'Amount in :currency', 'returned_amount' => 'Amount to be returned',
         'installment_amount' => 'Instalment amount', 'count' => 'Number of instalments', 'rate' => 'Repayment rate %', 'paid' => 'Paid so far', 'remaining' => 'Remaining to return',
@@ -46,6 +47,7 @@ return [
         ],
     ],
     'installments' => [
+        'state' => 'State',
         'actions' => 'Actions', 'act_postpone' => 'Postpone', 'act_waive' => 'Waive', 'act_cancel' => 'Cancel', 'act_split' => 'Part payment', 'new_date' => 'New due date', 'shift' => 'Shift the following instalments by the same period', 'compensate' => 'Add a replacement instalment at the end',
         'waive_hint' => 'The instalment is marked waived, so it is never late and not counted, and a compensating instalment of the same amount is added at the end.', 'split_amount' => 'Amount paid now', 'split_hint' => 'The paid amount is recorded on this instalment; the rest stays as a new instalment with the same date.',
         'waived' => 'Waived', 'canceled' => 'Canceled', 'kind_makeup' => 'Compensating', 'kind_split' => 'Rest of a part payment', 'postponed_from' => 'Postponed from :date', 'confirm' => 'Confirm', 'abort' => 'Cancel', 'preview' => 'Preview',

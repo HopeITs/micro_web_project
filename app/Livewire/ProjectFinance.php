@@ -85,10 +85,12 @@ class ProjectFinance extends Component
             foreach ($e->errors() as $field => $messages) {
                 $this->addError(in_array($field, ['version', 'loan', 'rows'], true) || str_starts_with($field, 'rows.') || str_starts_with($field, 'generate.') ? $field : $form.'.'.$field, $messages[0]);
             }
+            $this->dispatch('form-errors');
 
             return false;
         }
         $this->load();
+        $this->dispatch('form-saved');
         $this->notice = __('finance.'.$done);
 
         return true;

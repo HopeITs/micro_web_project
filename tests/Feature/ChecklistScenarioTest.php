@@ -59,12 +59,14 @@ class ChecklistScenarioTest extends TestCase
         $form = Livewire::test(ChecklistForm::class, ['projectId' => $project->id])
             // A home visit needs its first visitor.
             ->set('form.header.has_home_visit', '1')->set('form.header.home_visit_date', '2026-11-10')->call('save')->assertHasErrors('form.header.home_visitor_1_id')
+            // X17.5: the list of the sections marks the visits, and a line leads to the error.
+            ->assertSeeHtml('class="fm-step has-error" data-step="visits"')->assertSeeHtml('data-form-errors')
             ->set('form.header.home_visitor_1_id', $visitor)->set('form.header.home_visit_note', 'زيارة جيدة')
             ->call('addMember', 't')->set('form.members.t.0.checklist_member_id', $visitor)->set('form.members.t.0.checklist_opinion_id', (string) DB::table('checklist_opinions')->where('name_ar', 'مع')->value('id'))
             ->set('form.header.team_date', '2026-11-12')
             // The 10 manual scores moved to the application form: a stray scores state is ignored here.
             ->set('form.scores', [DB::table('score_criteria')->orderBy('sort_order')->value('id') => ['value' => '1', 'notes' => '']])
-            ->call('save')->assertHasNoErrors()->assertSee(__('checklists.saved', [], 'ar'));
+            ->call('save')->assertHasNoErrors()->assertDispatched('form-saved')->assertSee(__('checklists.saved', [], 'ar'));
         $person = (int) DB::table('project_applicants')->where('project_id', $project->id)->value('person_id');
         $checklist = DB::table('checklists')->where('person_id', $person)->first();
         $this->assertTrue((bool) $checklist->has_home_visit);
@@ -183,6 +185,19 @@ class ChecklistScenarioTest extends TestCase
         $this->as('role.financial');
         $this->get('/ar/applications/'.$project->id.'/checklist')->assertForbidden();
         $this->get('/ar/applications/'.$project->id.'/checklist/print')->assertForbidden();
+    }
+
+    /** X17.5: who may only read sees the answers as text, not as greyed fields. */
+    public function test_a_reader_sees_values_as_text_without_fields_or_a_save_button(): void
+    {
+        $this->as('super.admin');
+        $project = $this->project();
+        Livewire::test(ChecklistForm::class, ['projectId' => $project->id])->set('form.header.notes', 'ملاحظة للقراءة')->call('save')->assertHasNoErrors();
+        $this->as('role.national_viewer');
+        Livewire::test(ChecklistForm::class, ['projectId' => $project->id])->assertViewHas('editable', false)
+            ->assertSee('ملاحظة للقراءة')->assertSee(__('checklists.read_only', [], 'ar'))
+            ->assertDontSeeHtml('wire:model')->assertDontSee(__('checklists.save', [], 'ar').'</span>', false)->assertDontSeeHtml('type="submit"')
+            ->call('save')->assertForbidden();
     }
 
     public function test_delete_removes_checklist_and_opinions_but_keeps_the_application_scores(): void

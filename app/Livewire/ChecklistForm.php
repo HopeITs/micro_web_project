@@ -84,6 +84,7 @@ class ChecklistForm extends Component
         $this->form = app(ChecklistService::class)->load(auth()->user(), $this->projectId, $this->personId);
         $this->message = __('checklists.saved');
         $this->dispatch('project-progress');
+        $this->dispatch('form-saved');
     }
 
     public function remove(): void
@@ -92,6 +93,7 @@ class ChecklistForm extends Component
         $this->form = app(ChecklistService::class)->load(auth()->user(), $this->projectId, $this->personId);
         $this->message = __('checklists.deleted');
         $this->dispatch('project-progress');
+        $this->dispatch('form-saved');
     }
 
     public function render(ChecklistService $service): View

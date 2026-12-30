@@ -86,7 +86,7 @@ class FinanceScenarioTest extends TestCase
 
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])
             ->set('loanForm.amount', '1000')->set('loanForm.returned_amount', '1000')->set('loanForm.installment_amount', '300')->set('loanForm.taken_on', '2026-01-10')
-            ->call('saveLoan')->assertHasNoErrors()->assertSee(__('finance.loan.saved', [], 'ar'));
+            ->call('saveLoan')->assertHasNoErrors()->assertDispatched('form-saved')->assertSee(__('finance.loan.saved', [], 'ar'));
         $loan = DB::table('loans')->where('project_id', $project->id)->first();
         $this->assertSame('USD', $loan->currency);
         $this->assertSame('3.3', Money::round((string) $loan->installments_count, 1));
@@ -118,6 +118,10 @@ class FinanceScenarioTest extends TestCase
         }
         $page->set('rows.0.received_on', '2026-02-12')->call('savePayments')->assertHasNoErrors();
         $this->assertSame('Financed', $this->current($project->id));
+        // X17.5: a paid instalment stands as text until "Edit"; an unpaid one is a line of fields. Both keep their fields.
+        $html = Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->html();
+        $this->assertSame(3, preg_match_all('/<tr[^>]*class="is-text"/', $html));
+        $this->assertSame(4, substr_count($html, '.is_paid"'));
         $first = $this->installments($project->id)->first();
         $this->assertSame('2026-02-12', substr((string) $first->received_on, 0, 10));
         $this->assertSame(0, DB::table('web_notices')->where('loan_installment_id', $first->id)->where('seen', false)->count(), 'A paid instalment\'s notices are seen.');
@@ -174,7 +178,7 @@ class FinanceScenarioTest extends TestCase
     {
         $this->as('role.financial');
         $project = $this->project();
-        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('loanForm.amount', '0')->call('saveLoan')->assertHasErrors('loanForm.amount');
+        Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('loanForm.amount', '0')->call('saveLoan')->assertHasErrors('loanForm.amount')->assertDispatched('form-errors');
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('loanForm.amount', '10')->set('loanForm.installment_amount', '1.234')->call('saveLoan')
             ->assertHasErrors('loanForm.installment_amount');
         $this->assertSame(0, DB::table('loans')->where('project_id', $project->id)->count());
@@ -219,7 +223,7 @@ class FinanceScenarioTest extends TestCase
 
         // Legal holds finance.view only: it reads the page, cannot write.
         $this->as('role.legal');
-        $this->get('/en/applications/'.$project->id.'/finance')->assertOk()->assertSee(__('finance.read_only', [], 'en'))->assertDontSee(__('finance.loan.save', [], 'en'));
+        $this->get('/en/applications/'.$project->id.'/finance')->assertOk()->assertSee(__('finance.read_only', [], 'en'))->assertDontSee(__('finance.loan.save', [], 'en'))->assertDontSee('wire:model="rows', false)->assertDontSee('data-form-bar', false);
         Livewire::test(ProjectFinance::class, ['projectId' => $project->id])->set('rows.0.is_paid', true)->call('savePayments')->assertForbidden();
         $this->assertSame(0, $this->installments($project->id)->where('is_paid', true)->count());
     }

@@ -2,6 +2,13 @@
 
 // Shared form vocabulary: the paper form's group headings and the desktop's fixed choices.
 return [
+    // X17.5 the shared pieces of the entry forms (components/form).
+    'page' => [
+        'all' => 'عرض كل الأقسام معاً', 'one' => 'عرض قسم واحد في كل مرة', 'next' => 'التالي:', 'more' => 'المزيد',
+        'started' => 'لا ينقصه شيء إلزامي', 'empty' => 'فارغ', 'missing' => 'ناقص: :count', 'read' => 'للاطلاع', 'filled' => 'مُعبّأ :filled من :total',
+        'unsaved' => 'تعديلات لم تُحفظ بعد', 'saved' => 'محفوظ', 'first_error' => 'إلى أول خطأ', 'yes_opens' => 'الجواب «نعم» يفتح تفاصيله تحته.',
+        'edit' => 'تعديل', 'done' => 'إغلاق', 'sections' => 'أقسام الاستمارة', 'open' => 'فتح :page',
+    ],
     'yes' => 'نعم', 'no' => 'لا', 'not_recorded' => 'غير مسجّل', 'choose' => 'اختر…',
     'year_hint' => 'سنة الميلاد بأربع خانات كما في الاستمارة (مثال 1990).',
     'amper' => ['1' => 'أمبير', '0' => 'واط'],

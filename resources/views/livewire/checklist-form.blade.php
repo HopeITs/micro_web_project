@@ -1,4 +1,8 @@
-<div x-data x-on:form-errors.window="$nextTick(() => document.querySelector('.hc-error')?.scrollIntoView({block: 'center', behavior: 'smooth'}))">
+{{--
+    The checklist and assessment of an application (M4.7) in the look of X17.5: its eight sections as a list with one open at a time and one
+    save bar. Fields, order and rules are those of ChecklistService. Without assessments.manage every value is text.
+--}}
+<div x-data="formPage()" class="fm-form">
     @php
         $fields = \App\Services\Assessments\ChecklistService::fields();
         $h = $form['header'];
@@ -20,141 +24,133 @@
             'decision' => ['rejection_message'],
         ];
         $opened = fn (string $switch) => array_keys(array_filter($fields, fn ($s) => ($s['when'] ?? null) === $switch));
+        $said = fn (string $field) => trim(view('components.form.value', ['value' => $h[$field] ?? '', 'spec' => $fields[$field], 'options' => $opts($field), 'field' => $field])->render());
+        $sections = ['people' => __('checklists.lists.key_people'), 'visits' => __('checklists.sections.visits'), 'experience' => __('checklists.sections.experience'), 'team' => __('checklists.lists.team'),
+            'committee' => __('checklists.lists.committee'), 'need' => __('checklists.sections.need'), 'strength' => __('strength.title'), 'decision' => __('checklists.sections.decision')];
+        $lists = ['people' => ['k', null], 'team' => ['t', 'team_date'], 'committee' => ['c', 'committee_date']];
+        $plain = ['visits' => ['visits_report'], 'team' => ['team_date'], 'committee' => ['committee_date'], 'decision' => ['notes']];
+        // The list of the sections: what each holds, what a "yes" still needs and its errors.
+        $steps = [];
+        foreach ($sections as $key => $title) {
+            $asked = $blocks[$key] ?? [];
+            $names = [...$asked, ...($plain[$key] ?? [])];
+            $missing = [];
+            foreach ($asked as $switch) {
+                foreach (($h[$switch] ?? '') === '1' ? $opened($switch) : [] as $field) {
+                    $names[] = $field;
+                    if (($fields[$field]['needed'] ?? false) && trim((string) ($h[$field] ?? '')) === '') {
+                        $missing[] = __('checklists.fields.'.$field);
+                    }
+                }
+            }
+            $rows = isset($lists[$key]) ? ($form['members'][$lists[$key][0]] ?? []) : [];
+            $errorsIn = collect($errors->keys())->filter(fn ($e) => in_array(substr($e, strlen('form.header.')), $names, true) || (isset($lists[$key]) && str_starts_with($e, 'form.members.'.$lists[$key][0].'.')))->count();
+            $steps[] = ['key' => $key, 'anchor' => 'step-'.$key, 'title' => $title.(isset($lists[$key]) && $rows !== [] ? ' ('.count($rows).')' : ''), 'filled' => count(array_filter($names, fn ($f) => trim((string) ($h[$f] ?? '')) !== '')) + count($rows),
+                'total' => count($names), 'missing' => $missing, 'errors' => $errorsIn, 'read' => in_array($key, ['need', 'strength'], true)];
+        }
     @endphp
 
-    @if($teamAdded !== [])<div class="hc-alert hc-alert-info" role="status" data-team-added>{{ __('checklists.team_added', ['names' => implode('، ', $teamAdded)]) }}</div>@endif
+    @if($teamAdded !== [])<x-hc.alert type="info" data-team-added>{{ __('checklists.team_added', ['names' => implode('، ', $teamAdded)]) }}</x-hc.alert>@endif
 
     @if($applicants->count() > 1)
-        <nav class="hc-chips" aria-label="{{ __('checklists.applicants') }}" style="margin-block-end:16px">
-            <span class="hc-label" style="margin:0;align-self:center">{{ __('checklists.applicants') }}</span>
+        <nav class="fm-people" aria-label="{{ __('checklists.applicants') }}">
+            <span class="hc-label">{{ __('checklists.applicants') }}</span>
             @foreach($applicants as $applicant)
-                <a class="hc-btn hc-btn-sm {{ $applicant->id === $personId ? 'hc-btn-primary' : 'hc-btn-secondary' }}" @if($applicant->id === $personId) aria-current="true" @endif
+                <a @if($applicant->id === $personId) aria-current="true" @endif
                     href="{{ route('checklists.show', ['locale' => app()->getLocale(), 'project' => $projectId, 'person' => $applicant->id]) }}">
                     {{ $applicant->name }}@if($applicant->role) · {{ $applicant->role }}@endif · {{ __($applicant->has_checklist ? 'checklists.has_checklist' : 'checklists.no_checklist') }}
                 </a>
             @endforeach
         </nav>
     @endif
-    @if($message !== '')<x-hc.alert type="success" style="margin-block-end:16px">{{ $message }}</x-hc.alert>@endif
-    @if($errors->any())<x-hc.alert type="danger" style="margin-block-end:16px">{{ __('applications.errors.fix', ['count' => count($errors->all())]) }}</x-hc.alert>@endif
-    @unless($editable)<x-hc.alert type="info" style="margin-block-end:16px">{{ __('checklists.read_only') }}</x-hc.alert>@endunless
-    @if(! $form['person_id'])<x-hc.alert type="warning" style="margin-block-end:16px">{{ __('checklists.errors.no_beneficiary') }}</x-hc.alert>@endif
+    @unless($editable)<p class="fm-note"><x-hc.icon name="eye" :size="17"/> {{ __('checklists.read_only') }}</p>@endunless
+    @if(! $form['person_id'])<x-hc.alert type="warning">{{ __('checklists.errors.no_beneficiary') }}</x-hc.alert>@endif
 
-    <form wire:submit="save">
-    <fieldset @disabled(! $editable) style="border:0;padding:0;margin:0;min-width:0">
-    <div class="hc-grid">
-        {{-- Key persons, then the visits --}}
-        @foreach(['k' => 'key_people'] as $location => $title)
-            @include('checklists._members', ['location' => $location, 'title' => __('checklists.lists.'.$title), 'step' => 1])
-        @endforeach
-
-        @foreach(['visits' => 2, 'experience' => 3] as $section => $step)
-        <x-hc.section :title="__('checklists.sections.'.$section)" :step="$step">
-            @foreach($blocks[$section] as $switch)
-                @php($yes = ($h[$switch] ?? '') === '1')
-                <div class="hc-question" wire:key="cq-{{ $switch }}" style="border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin-block-end:12px">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px">
-                        <span class="hc-label" style="margin:0;flex:1;min-width:180px">{{ __('checklists.fields.'.$switch) }}</span>
-                        <div class="hc-choice" role="radiogroup" aria-label="{{ __('checklists.fields.'.$switch) }}">
-                            <label><input type="radio" value="1" wire:model.live="form.header.{{ $switch }}">{{ __('people.yes') }}</label>
-                            <label><input type="radio" value="0" wire:model.live="form.header.{{ $switch }}">{{ __('people.no') }}</label>
-                        </div>
-                    </div>
-                    @if($yes)
-                    <div class="hc-form-grid" style="margin-block-start:12px">
+    <div class="fm-body">
+    <x-form.steps :steps="$steps" :label="__('forms.page.sections')"/>
+    <form wire:submit="save" class="fm-main">
+        @if($errors->any())<x-form.errors :count="count($errors->all())"/>@endif
+        @foreach($sections as $key => $title)
+        <x-form.section :id="'step-'.$key" wire:key="step-{{ $key }}" :title="$title" :first="$loop->first">
+            {{-- Key persons, then the visits; team and committee opinions, each with its meeting date --}}
+            @isset($lists[$key])
+                @include('checklists._members', array_filter(['location' => $lists[$key][0], 'dateField' => $lists[$key][1]]))
+            @endisset
+            {{-- Notes and the rejection message --}}
+            @if($key === 'decision')
+                <div class="fm-grid"><x-form.field :label="__('checklists.fields.notes')" for="cl-notes" size="w" :error="$errors->first('form.header.notes')" :read="! $editable" :value="$h['notes']">@include('people._input', $input('notes'))</x-form.field></div>
+            @endif
+            @isset($blocks[$key])
+            <div>
+            @foreach($blocks[$key] as $switch)
+                <x-form.question wire:key="cq-{{ $switch }}" :label="__('checklists.fields.'.$switch)" :model="'form.header.'.$switch" :error="$errors->first('form.header.'.$switch)" :read="! $editable" :value="$h[$switch] ?? ''">
+                    @if(($h[$switch] ?? '') === '1')
+                    <div class="fm-grid">
                         @foreach($opened($switch) as $field)
-                            <x-hc.field :label="__('checklists.fields.'.$field)" :for="'cl-'.$field" :required="$fields[$field]['needed'] ?? false" :error="$errors->first('form.header.'.$field)">
+                            <x-form.field :label="__('checklists.fields.'.$field)" :for="'cl-'.$field" :spec="$fields[$field]" :required="$fields[$field]['needed'] ?? false" :error="$errors->first('form.header.'.$field)" :read="! $editable" :value="$editable ? '' : $said($field)">
                                 @include('people._input', $input($field))
-                            </x-hc.field>
+                            </x-form.field>
                         @endforeach
                     </div>
                     @endif
-                </div>
+                </x-form.question>
             @endforeach
-            @if($section === 'visits')
-                <x-hc.field :label="__('checklists.fields.visits_report')" for="cl-visits_report" :error="$errors->first('form.header.visits_report')">
+            </div>
+            @endisset
+            @if($key === 'visits')
+                <div class="fm-grid"><x-form.field :label="__('checklists.fields.visits_report')" for="cl-visits_report" size="w" :error="$errors->first('form.header.visits_report')" :read="! $editable" :value="$h['visits_report']">
                     @include('people._input', $input('visits_report'))
-                </x-hc.field>
+                </x-form.field></div>
             @endif
-        </x-hc.section>
+            {{-- The need assessment: computed from the application data, read only (desktop view need_evaluation) --}}
+            @if($key === 'need')
+                <p class="hc-hint">{{ __('checklists.need.hint') }}</p>
+                @if($need === null)
+                    <p class="muted">{{ __('checklists.errors.no_beneficiary') }}</p>
+                @else
+                {{-- A fixed score sheet, read in its own order. --}}
+                <div class="hc-table-wrap"><table class="hc-table stack fm-sheet" data-smart="off" aria-label="{{ __('checklists.sections.need') }}">
+                    <thead><tr><th>{{ __('checklists.criterion') }}</th><th>{{ __('checklists.need.indicator') }}</th><th class="num">{{ __('checklists.need.mark') }}</th></tr></thead>
+                    <tbody>
+                    @foreach($need['rows'] as $row)
+                        <tr wire:key="need-{{ $row['key'] }}">
+                            <th scope="row" data-label="{{ __('checklists.criterion') }}">{{ __('checklists.need.criteria.'.$row['key']) }}</th>
+                            <td data-label="{{ __('checklists.need.indicator') }}" style="white-space:pre-line">{{ $row['indicator'] !== '' ? $row['indicator'] : '—' }}</td>
+                            <td data-label="{{ __('checklists.need.mark') }}" class="num">{{ $row['mark'] ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                    <tfoot><tr><th scope="row" colspan="2">{{ __('checklists.need.total') }}</th><td class="num" data-label="{{ __('checklists.need.total') }}"><strong>{{ $need['total'] }}</strong></td></tr></tfoot>
+                </table></div>
+                @endif
+            @endif
+            {{-- The project strength score with its axes, read only (Fadi's notes) --}}
+            @if($key === 'strength')
+                @if($strength === null)
+                    <p class="muted">{{ __('strength.tile.none') }}</p>
+                @else
+                    <div class="fm-sheet">@include('checklists._strength', ['strength' => $strength, 'screen' => true])</div>
+                @endif
+                <p><a class="hc-pf-link" href="{{ route('strength.show', ['locale' => app()->getLocale(), 'project' => $projectId]) }}">{{ __('forms.page.open', ['page' => __('strength.title')]) }}</a></p>
+            @endif
+        </x-form.section>
         @endforeach
+        <x-form.pager/>
 
-        {{-- Team and committee opinions, each with its meeting date --}}
-        @include('checklists._members', ['location' => 't', 'title' => __('checklists.lists.team'), 'step' => 4, 'dateField' => 'team_date'])
-        @include('checklists._members', ['location' => 'c', 'title' => __('checklists.lists.committee'), 'step' => 5, 'dateField' => 'committee_date'])
-
-        {{-- The need assessment: computed from the application data, read only (desktop view need_evaluation) --}}
-        <x-hc.section :title="__('checklists.sections.need')" step="6">
-            <p class="hc-hint" style="margin-block:0 12px">{{ __('checklists.need.hint') }}</p>
-            @if($need === null)
-                <p class="muted">{{ __('checklists.errors.no_beneficiary') }}</p>
-            @else
-            {{-- A fixed score sheet, read in its own order. --}}
-            <div class="hc-table-wrap"><table class="hc-table stack" data-smart="off" aria-label="{{ __('checklists.sections.need') }}">
-                <thead><tr><th>{{ __('checklists.criterion') }}</th><th>{{ __('checklists.need.indicator') }}</th><th class="num">{{ __('checklists.need.mark') }}</th></tr></thead>
-                <tbody>
-                @foreach($need['rows'] as $row)
-                    <tr wire:key="need-{{ $row['key'] }}">
-                        <th scope="row" data-label="{{ __('checklists.criterion') }}" style="font-weight:600">{{ __('checklists.need.criteria.'.$row['key']) }}</th>
-                        <td data-label="{{ __('checklists.need.indicator') }}" style="white-space:pre-line">{{ $row['indicator'] !== '' ? $row['indicator'] : '—' }}</td>
-                        <td data-label="{{ __('checklists.need.mark') }}" class="num">{{ $row['mark'] ?? '—' }}</td>
-                    </tr>
-                @endforeach
-                </tbody>
-                <tfoot><tr><th scope="row" colspan="2" style="text-align:end">{{ __('checklists.need.total') }}</th><td class="num" data-label="{{ __('checklists.need.total') }}"><strong>{{ $need['total'] }}</strong></td></tr></tfoot>
-            </table></div>
-            @endif
-        </x-hc.section>
-
-        {{-- The project strength score with its axes, read only (Fadi's notes) --}}
-        <x-hc.section :title="__('strength.title')" step="7">
-            @if($strength === null)
-                <p class="muted">{{ __('strength.tile.none') }}</p>
-            @else
-                @include('checklists._strength', ['strength' => $strength, 'screen' => true])
-            @endif
-            <a class="hc-btn hc-btn-secondary hc-btn-sm" href="{{ route('strength.show', ['locale' => app()->getLocale(), 'project' => $projectId]) }}">{{ __('strength.title') }}</a>
-        </x-hc.section>
-
-        {{-- Notes and the rejection message --}}
-        <x-hc.section :title="__('checklists.sections.decision')" step="8">
-            <x-hc.field :label="__('checklists.fields.notes')" for="cl-notes" :error="$errors->first('form.header.notes')">@include('people._input', $input('notes'))</x-hc.field>
-            @foreach($blocks['decision'] as $switch)
-                @php($yes = ($h[$switch] ?? '') === '1')
-                <div class="hc-question" style="border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin-block-start:12px">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px">
-                        <span class="hc-label" style="margin:0;flex:1;min-width:180px">{{ __('checklists.fields.'.$switch) }}</span>
-                        <div class="hc-choice" role="radiogroup" aria-label="{{ __('checklists.fields.'.$switch) }}">
-                            <label><input type="radio" value="1" wire:model.live="form.header.{{ $switch }}">{{ __('people.yes') }}</label>
-                            <label><input type="radio" value="0" wire:model.live="form.header.{{ $switch }}">{{ __('people.no') }}</label>
-                        </div>
-                    </div>
-                    @if($yes)
-                    <div class="hc-form-grid" style="margin-block-start:12px">
-                        @foreach($opened($switch) as $field)
-                            <x-hc.field :label="__('checklists.fields.'.$field)" :for="'cl-'.$field" :required="$fields[$field]['needed'] ?? false" :error="$errors->first('form.header.'.$field)">
-                                @include('people._input', $input($field))
-                            </x-hc.field>
-                        @endforeach
-                    </div>
-                    @endif
-                </div>
-            @endforeach
-        </x-hc.section>
-    </div>
-    </fieldset>
-
-    <x-hc.action-bar>
-        <a class="hc-btn hc-btn-ghost" href="{{ $backUrl }}">{{ __('hc.back') }}</a>
-        <span class="spacer"></span>
-        @if($editable)
+    {{-- A reader has nothing to save: the way back stands over the page. --}}
+    @if($editable)
+    <x-form.bar>
+        <x-slot:state>@if($message !== '')<x-hc.icon name="check" :size="16"/>{{ $message }}@elseif($form['exists']){{ __('forms.page.saved') }}@endif</x-slot:state>
+        <x-slot:more>
+            <a class="hc-btn hc-btn-ghost" href="{{ $backUrl }}">{{ __('hc.back') }}</a>
             @if($form['exists'])
-                <a class="hc-btn hc-btn-secondary" href="{{ route('checklists.print', ['locale' => app()->getLocale(), 'project' => $projectId, 'person' => $personId]) }}" target="_blank"><x-hc.icon name="file" :size="18"/>{{ __('checklists.print') }}</a>
-                <x-hc.button variant="ghost" wire:click="remove" wire:confirm="{{ __('checklists.confirm_delete') }}" style="color:var(--danger, #b42318)">{{ __('checklists.delete') }}</x-hc.button>
+                <x-hc.button variant="ghost" class="fm-danger" wire:click="remove" wire:confirm="{{ __('checklists.confirm_delete') }}">{{ __('checklists.delete') }}</x-hc.button>
+                <a class="hc-btn hc-btn-secondary" href="{{ route('checklists.print', ['locale' => app()->getLocale(), 'project' => $projectId, 'person' => $personId]) }}" target="_blank"><x-hc.icon name="printer" :size="18"/>{{ __('checklists.print') }}</a>
             @endif
-            <span wire:loading wire:target="save" class="muted">{{ __('people.saving') }}</span>
-            <x-hc.button type="submit" icon="check" wire:loading.attr="disabled" :disabled="! $form['person_id']">{{ __('checklists.save') }}</x-hc.button>
-        @endif
-    </x-hc.action-bar>
+        </x-slot:more>
+        <x-hc.button type="submit" wire:loading.attr="disabled" wire:target="save" :disabled="! $form['person_id']"><span wire:loading.remove wire:target="save">{{ __('checklists.save') }}</span><span wire:loading wire:target="save">{{ __('people.saving') }}</span></x-hc.button>
+    </x-form.bar>
+    @endif
     </form>
+    </div>
 </div>

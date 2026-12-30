@@ -7,7 +7,8 @@ const stored = () => { try { return window.localStorage.getItem(ALL_KEY) === '1'
 document.addEventListener('alpine:init', () => {
     // One form: which of its sections is open, what was typed since the last save, and the way to the first error. A form without sections
     // uses only the last two. `draft`: the server keeps a draft and says itself what is not in it yet, so every answer of it clears "touched".
-    window.Alpine.data('formPage', ({ draft = false } = {}) => ({
+    // Without a draft the browser asks before the page is left with something typed and not saved. `guard: false`: the page asks by itself.
+    window.Alpine.data('formPage', ({ draft = false, guard = ! draft } = {}) => ({
         sections: [], current: '', all: stored(), list: false, touched: false, pending: '', wait: null, off: [],
         init() {
             const listen = (target, name, call, options) => { target.addEventListener(name, call, options); this.off.push(() => target.removeEventListener(name, call, options)); };
@@ -31,6 +32,14 @@ document.addEventListener('alpine:init', () => {
             listen(window, 'form-saved', () => { this.touched = false; });
             listen(window, 'form-errors', () => setTimeout(() => this.firstError(), 60));
             const root = this.$el;
+            if (guard) {
+                listen(window, 'beforeunload', (event) => { if (this.touched) { event.preventDefault(); event.returnValue = ''; } });
+                // Not when it is this form that leaves: a plain form that is sent, or a save that ends on another page.
+                listen(root, 'submit', (event) => { if (!event.defaultPrevented) this.touched = false; });
+                this.off.push(window.Livewire.interceptRequest(({ request, onRedirect }) => onRedirect(() => {
+                    if ([...request.messages].some(({ component }) => component.el.contains(root) || root.contains(component.el))) this.touched = false;
+                })));
+            }
             this.off.push(window.Livewire.hook('morphed', ({ el }) => {
                 if (!el.contains(root) && !root.contains(el)) return;
                 if (draft) this.touched = false;

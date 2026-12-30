@@ -651,10 +651,10 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.4.3 Checks, deploy, online check | done 30 Dec: full suite green, online and opened as manager; other roles, downloads and printing not checked online |
 | **Stage 5, record pages and forms** | |
 | X17.5.1 Project file with its path and links to its rows | built on branch `x17-go-all` (29 Dec), local checks on invented data; **online 29 Dec (`8447a10`)**, checked there as manager; other roles not checked online; built before stages 3 and 4 |
-| X17.5.2 Application, person, family | the pattern is built first on the application, project finance and Checklist forms, shown to the owner and approved 30 Dec, with a warning for unsaved changes on forms without a draft (built, `forms.js`); person, family and annex built 30 Dec; not online yet |
-| X17.5.3 Checklist, strength, visits, Kobo, special cases, meetings | built on `x17-c-all` (30 Dec), same stored rows as the old pages for the same input; not online yet |
-| X17.5.4 Finance, purchases, executive file, restored items, data of the papers | built on `x17-c-all` (30 Dec), same stored rows as the old pages for the same input; not online yet |
-| X17.5.5 Printed papers same as before; drafts still recovered; deploy, online check | in progress: full suite, browser at all sizes, roles; the pictures go to the owner before the deploy |
+| X17.5.2 Application, person, family | the pattern is built first on the application, project finance and Checklist forms, shown to the owner and approved 30 Dec, with a warning for unsaved changes on forms without a draft (built, `forms.js`); person, family and annex built 30 Dec; online 30 Dec (`5afe5757`), checked there as manager, reading only |
+| X17.5.3 Checklist, strength, visits, Kobo, special cases, meetings | built on `x17-c-all` (30 Dec), same stored rows as the old pages for the same input; online 30 Dec (`5afe5757`), checked there as manager, reading only |
+| X17.5.4 Finance, purchases, executive file, restored items, data of the papers | built on `x17-c-all` (30 Dec), same stored rows as the old pages for the same input; online 30 Dec (`5afe5757`), checked there as manager, reading only |
+| X17.5.5 Printed papers same as before; drafts still recovered; deploy, online check | **online 30 Dec (`5afe5757`)**: full suite green, 34 papers identical locally; record pages checked online as manager in AR and EN, phone and desktop width, reading only. Open: other roles, saving, printing and drafts online; a real phone |
 | **Stage 6, the rest** | |
 | X17.6.1 Accounts, audit log, lookups, paper settings, notices | to do |
 | X17.6.2 Account, sign-in, offline visits, error pages, e-mails | to do |

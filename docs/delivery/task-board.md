@@ -661,4 +661,5 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.6.3 Checks, deploy, online check | in progress: full suite green locally (1,626 tests, 1 skipped); general form messages now in Arabic too (`lang/ar/validation.php`); deploy waits for the owner and for the end of the stage 5 deploy |
 | **Stage 7, final sweep** | |
 | X17.7.1 Every row of `screens.md` accepted; staff guide updated | local sweep 30 Dec: 85 screens at 375, 768, 1024, 1280, 1440 and 1920, Arabic and English, light and dark, and ten roles: no error, no sideways page scroll; small texts raised to 14.4 px. Left: the same sweep online, other roles online, printing, Excel, saving; no staff guide exists in the repository, the owner decides |
-| X17.7.2 Old views and styles removed | after the owner's approval |
+| X17.7.2 Old views and styles removed | done on `x17-g-final` (30 Dec), after the owner asked to complete stage 7; the old look stays on `design-before-x17` |
+| X17.7.3 Owner's feedback of 30 Dec | done on `x17-g-final`: bell icon alone; state colours in both themes; service buttons in one fixed row; tick boxes and Excel of the ticked rows on every list; smart search over every field of the main lists, with a live reading; adding an activity no longer answers 500 |

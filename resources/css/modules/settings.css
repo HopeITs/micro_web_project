@@ -40,10 +40,10 @@
     .st-page .hc-l-table > tbody > tr > td.st-end { display: block; grid-area: 1 / 2; width: auto; padding-inline-start: 10px; }
     .st-page .hc-l-table > tbody > tr > td.st-end .hc-l-btn { min-height: 44px; position: relative; z-index: 1; }
     .st-page .hc-l-table > tbody > tr.st-editing { grid-template-columns: minmax(0, 1fr); }
-    .st-notes .hc-l-table > tbody > tr:not(.hc-l-empty) { grid-template-columns: 44px minmax(0, 1fr); align-items: start; padding-inline-start: 4px; }
+    .st-notes .is-selecting .hc-l-table > tbody > tr:not(.hc-l-empty) { grid-template-columns: 44px minmax(0, 1fr); align-items: start; padding-inline-start: 4px; }
     /* over the 44px cell height app.css gives a plain table: a card takes the height of its words */
     .st-page .hc-l-table > tbody > tr > td { height: auto !important; }
-    .st-notes .hc-l-table > tbody > tr > td.is-title { grid-area: 1 / 2; }
+    .st-notes .is-selecting .hc-l-table > tbody > tr > td.is-title { grid-area: 1 / 2; }
     .st-phone { display: block; }
     .st-phone.st-links { display: flex; gap: 20px; }
     .st-phone.st-body { white-space: pre-line; overflow-wrap: anywhere; }

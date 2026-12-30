@@ -145,6 +145,16 @@ Answered on 29 December 2026:
 8. The project finance page and the finance paper stay as they are: legal and the national viewer (`finance.view` only) still read paid, left and the instalments there. This is the exception to point 3.
 9. The loan amount shows on the project file to everyone who sees the project, without `finance.view`; paid, left and late stay with finance and the manager.
 
+Feedback after stage 6 on 30 December 2026, now rules for every list:
+
+10. **State colours.** A state is a chip in the hue approved on 19-21 December, in light and dark, everywhere (`ProjectStatus::tone()`, `x-list.row-state`), never a grey icon alone.
+11. **One place for the service buttons.** One row on every list, always in this order: search box with «اسأل», «+ شرط», then at the far end the view switch, the columns, and Excel last. Conditions are shown on a line of their own below, so no button moves.
+12. **Tick boxes on every list** for who may export or act on rows. What the bar then offers works on the ticked rows only (`PicksRows`, `PicksForExcel`, `PickedRows`); a pick that cannot be read gives nothing, never the whole list.
+13. **Smart search on every list**, over every field and value of its tables, except contact and sensitive fields (`AskSourceVocabulary`). While typing, the list says what it understood. A word that had a meaning keeps it.
+14. Icons that explain themselves (the bell) carry no text.
+
+Not a list of rows, so without tick boxes: the follow-up board (steps), the monthly plan, the lookup editor, the calendars.
+
 ## Rules for every stage
 
 - **Data and database.** No migration and no data command belongs to X17. Saved rows, saved views, desk arrangements and pins stay. A stage that seems to need a schema change stops and asks the owner. Permissions, city scope, exports and calculations stay on the present engine. The two exceptions are decisions of the owner: the meaning of "funded", and paid / left / overdue only for finance and the manager (screens, statistics, reports and exports).

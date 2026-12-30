@@ -15,9 +15,9 @@
     @endphp
 
     @if($definition['city'])
-    <div class="st-cities" role="group" aria-label="{{ __('lookups.city') }}">
+    <div class="hc-l-tabs adm-tabs" role="group" aria-label="{{ __('lookups.city') }}">
         @foreach($cities as $c)
-            <button type="button" class="hc-chip" wire:click="selectCity({{ $c->id }})" aria-pressed="{{ (int) $c->id === $city ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }} <span class="ltr">{{ $c->code }}</span></button>
+            <button type="button" class="hc-l-tab" wire:click="selectCity({{ $c->id }})" aria-pressed="{{ (int) $c->id === $city ? 'true' : 'false' }}">{{ $en ? $c->name_en : $c->name_ar }} <bdi class="adm-city-code">{{ $c->code }}</bdi></button>
         @endforeach
     </div>
     @endif

@@ -8,9 +8,6 @@
 .st-tools label.st-check, .st-mail { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .st-check input, .st-mail input { width: 20px; height: 20px; accent-color: var(--ink); }
 .st-tools .hc-l-btn { margin-inline-start: auto; }
-.st-cities { display: flex; flex-wrap: wrap; gap: 8px; }
-.st-cities .hc-chip { min-height: 44px; }
-.st-cities .hc-chip span { color: inherit; }
 
 /* the lists page: groups of lists, one 44px line per list */
 .st-group { padding: 14px 18px 6px; }

@@ -4,7 +4,6 @@ namespace App\Livewire;
 
 use App\Models\Report;
 use App\Models\WebAccount;
-use App\Services\Reports\Builder\HtmlReport;
 use App\Services\Reports\Builder\ReportComputer;
 use App\Services\Reports\Builder\ReportItemEditor;
 use App\Services\Reports\Builder\ReportOutput;
@@ -19,24 +18,29 @@ use App\Support\Datasets\Conditions;
 use App\Support\Datasets\Dataset;
 use App\Support\Datasets\DatasetRegistry;
 use App\Support\Datasets\ReportSpec;
+use App\Support\ReadyReports;
+use App\Support\Sections;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * X8.5b: the report documents screen (docs/planning/x8-simple-data/report-builder-mockup.html, screens 2 and 3).
+ * X8.5b, X17.4: the reports screen (/reports/documents) and "my report" (/reports/mine: the same screen opened on the report basket).
  *
- * Without an open report: the two starts (the city statistical template, a blank report) and the list of the viewer's reports and those
- * shared with them, each downloadable directly (route reports.saved.document: the same checks as a download from inside). A started
+ * Without an open report: a new report, the viewer's reports and those shared with them, each downloadable directly (route
+ * reports.saved.document: the same checks as a download from inside), a list or statistics started from scratch, and the ready questions
+ * by subject (ReadyReports). A started
  * report is stored at once (ReportStore::create) and every change of its owner is saved when the request that made it ends
  * (ReportStore::update with lock_version: a save made meanwhile elsewhere is refused and offered again or reloaded).
  *
- * One building screen: the name, the cities and years it covers, the pages stacked as they come out, each table, chart or cards item
+ * One paper: the name, the cities and years it covers, the pages one under another, each table, chart or cards item with its sentence
+ * (ReportItemWords), its numbers opening their lists (ReportNumberLinks) and the person's comment (the note right after it), each item
  * computed for the viewer (ReportOutput::preview: the viewer's cities and capabilities, checked per city at compute time). A table or
  * chart changes shape in one click and "what it shows" through one sentence (measure, rows, second field, conditions) that drives
  * ReportItemEditor's draft; everything else of the draft stays in "more options" of the same block. Writing blocks store
@@ -69,6 +73,10 @@ class ReportsPage extends Component
     /** The viewer owns the open report: it may edit, share and delete it. */
     #[Locked]
     public bool $own = true;
+
+    /** The page is "my report" (/reports/mine): it opens the report basket, and says so when there is none. */
+    #[Locked]
+    public bool $mine = false;
 
     #[Locked]
     public bool $shared = false;
@@ -113,6 +121,13 @@ class ReportsPage extends Component
 
     /** The page the open table, chart or numbers editor belongs to. */
     public int $current = 0;
+
+    /** "Start from scratch": the source, a list or numbers, and what the numbers are divided by. */
+    public string $scratchSource = 'projects';
+
+    public string $scratchShow = 'numbers';
+
+    public string $scratchBy = '';
 
     public string $question = '';
 
@@ -170,14 +185,95 @@ class ReportsPage extends Component
         return app(ReportItemEditor::class);
     }
 
-    public function mount(): void
+    public function mount(bool $mine = false): void
     {
-        abort_unless($this->store()->allowed($this->account()), 403);
+        abort_unless(app(ReportStore::class)->allowed($this->account()), 403);
+        $this->mine = $mine;
+        if ($mine) {
+            $this->openBasket();
+
+            return;
+        }
         $id = request()->query('r');
         if (is_string($id) && preg_match('/\A\d{1,9}\z/', $id) === 1) {
             $this->openReport((int) $id);
         }
         $this->takeIncoming(request()->query('add'));
+    }
+
+    private function openBasket(): void
+    {
+        $basket = app(ReportBasket::class)->current($this->account());
+        if ($basket !== null) {
+            $this->openReport((int) $basket->id);
+        }
+    }
+
+    /** "My report" again from nothing: a new basket; the one shown stays among the person's reports. */
+    public function startNew(): void
+    {
+        if ($this->templateKey !== ReportBasket::KEY || ! $this->editable() || ! $this->flush()) {
+            return;
+        }
+        try {
+            $basket = app(ReportBasket::class)->start($this->account());
+        } catch (ValidationException $e) {
+            $this->refused($e);
+
+            return;
+        }
+        $this->openReport((int) $basket->id);
+    }
+
+    /**
+     * "Start from scratch": a list opens the data page; numbers open the statistics with the chosen division, or, inside a report of the
+     * viewer's own, become its next result. Only sources the account reads and fields a report may divide by.
+     */
+    public function startScratch(): void
+    {
+        $dataset = $this->scratchSources()[$this->scratchSource] ?? null;
+        if ($dataset === null || ! $this->flush()) {
+            return;
+        }
+        $locale = app()->getLocale();
+        $fields = $this->scratchFields($dataset);
+        $by = isset($fields[$this->scratchBy]) ? $this->scratchBy : (string) array_key_first($fields);
+        $grain = ($fields[$by]['date'] ?? false) ? 'year' : null;
+        if ($this->scratchShow === 'numbers' && $by !== '' && $this->editable()) {
+            $label = Lang::has('pivot.count.'.$dataset->key()) ? __('pivot.count.'.$dataset->key()) : __('reports_page.count_of', ['source' => $dataset->label()]);
+            $n = $this->appendPage(['type' => 'table', 'title' => __('reports_page.question_title', ['measure' => $label, 'rows' => $fields[$by]['label']]),
+                'data' => ['source' => $dataset->key(), 'rows' => array_filter(['field' => $by, 'grain' => $grain]), 'measures' => [['type' => 'count']]]]);
+            if ($n !== null) {
+                $this->rev++;
+                $this->message = __('reports_page.answer_added');
+                $this->dispatch('report-scroll', id: 'rp-page-'.($n - 1));
+            }
+
+            return;
+        }
+        if ($this->editable()) {
+            session([ExplorePage::TARGET_KEY => ['id' => (int) $this->reportId]]);
+        }
+        $this->redirect($this->scratchShow === 'list' || $by === ''
+            ? route('explore.index', array_filter(['locale' => $locale, 'ds' => $dataset->key(), 's' => Sections::sectionForSource($dataset->key())]))
+            : route('analyze', array_filter(['locale' => $locale, 'ds' => $dataset->key(), 'rows' => $by, 'rg' => $grain])));
+    }
+
+    /** @return array<string, Dataset> the sources the account reads that the source lists offer */
+    private function scratchSources(): array
+    {
+        return array_filter(DatasetRegistry::readableBy($this->account()), fn (string $key) => DatasetRegistry::listed($key), ARRAY_FILTER_USE_KEY);
+    }
+
+    /** @return array<string, array{label: string, date: bool}> what the numbers of a source may be divided by without choosing ranges */
+    private function scratchFields(Dataset $dataset): array
+    {
+        return array_filter($this->editor()->dimensionFields($dataset), fn (array $f) => ! $f['bands']);
+    }
+
+    public function updatedScratchSource(): void
+    {
+        $this->scratchBy = '';
     }
 
     /**
@@ -290,7 +386,9 @@ class ReportsPage extends Component
 
     private function locationFor(?int $id): void
     {
-        $url = route('reports.documents', ['locale' => app()->getLocale(), ...($id === null ? [] : ['r' => $id])]);
+        $basket = $this->mine && $id !== null && $this->templateKey === ReportBasket::KEY && $this->own;
+        $url = $basket ? route('reports.basket', ['locale' => app()->getLocale()])
+            : route('reports.documents', ['locale' => app()->getLocale(), ...($id === null ? [] : ['r' => $id])]);
         $this->js('history.replaceState(null, "", '.json_encode($url).')');
     }
 
@@ -390,6 +488,7 @@ class ReportsPage extends Component
         $this->fresh = null;
         $this->finishEdit();
         $this->closeAsk();
+        $this->mine = false;
         $this->reportId = null;
         $this->lockVersion = 0;
         $this->own = true;
@@ -489,6 +588,23 @@ class ReportsPage extends Component
         $this->dispatch('report-scroll', id: 'rp-page-'.$to);
     }
 
+    /** The pages in a new order (their numbers, as dragged in the list of the pages). */
+    public function reorder(array $order, ?int $rev = null): void
+    {
+        $order = array_map(fn ($n) => is_numeric($n) ? (int) $n : -1, array_values($order));
+        $sorted = $order;
+        sort($sorted);
+        if ($this->stale($rev) || ! $this->editable() || $sorted !== array_keys($this->pages)) {
+            return;
+        }
+        $this->finishEdit();
+        $this->closeAsk();
+        $this->pages = array_map(fn (int $n) => $this->pages[$n], $order);
+        $this->current = 0;
+        $this->rev++;
+        $this->changed();
+    }
+
     /** A new page at the end holding one table or chart; its number (1-based), or null when the report is full. */
     private function appendPage(array $item): ?int
     {
@@ -560,7 +676,7 @@ class ReportsPage extends Component
         if (! $this->editable() || $p === null || ! isset($this->pages[$p]['items'][$index])) {
             return;
         }
-        array_splice($this->pages[$p]['items'], $index, 1);
+        array_splice($this->pages[$p]['items'], $index, self::blockSize($this->pages[$p]['items'], $index)); // a result goes with its comment
         $this->closeAsk();
         $this->rev++;
         $this->changed();
@@ -573,14 +689,58 @@ class ReportsPage extends Component
         }
         $this->finishEdit();
         $p = $this->contentPage($page);
-        $to = $index + ($delta < 0 ? -1 : 1);
-        if (! $this->editable() || $p === null || ! isset($this->pages[$p]['items'][$index], $this->pages[$p]['items'][$to])) {
+        $items = $p === null ? [] : $this->pages[$p]['items'];
+        if (! $this->editable() || ! isset($items[$index])) {
             return;
         }
-        $items = &$this->pages[$p]['items'];
-        [$items[$index], $items[$to]] = [$items[$to], $items[$index]];
+        // A result moves with its comment, over a whole result with its comment.
+        $size = self::blockSize($items, $index);
+        $over = $delta < 0 ? ($index >= 2 && self::blockSize($items, $index - 2) === 2 ? 2 : 1) : self::blockSize($items, $index + $size);
+        $to = $delta < 0 ? $index - $over : $index + $over;
+        if ($to < 0 || $to + $size > count($items)) {
+            return;
+        }
+        $moved = array_splice($items, $index, $size);
+        array_splice($items, $to, 0, $moved);
+        $this->pages[$p]['items'] = $items;
         $this->closeAsk();
         $this->rev++;
+        $this->changed();
+    }
+
+    /** 2 for a table, chart or cards with its comment (the plain note right after it), else 1. */
+    public static function blockSize(array $items, int $index): int
+    {
+        $next = $items[$index + 1] ?? null;
+
+        return in_array($items[$index]['type'] ?? null, ['table', 'chart', 'cards'], true) && ($next['type'] ?? null) === 'note' && ! isset($next['numbers']) ? 2 : 1;
+    }
+
+    /** The person's comment on a result: the note right after it; empty takes it away. A phone or national number is refused on saving. */
+    public function setComment(int $page, int $index, string $text, ?int $rev = null): void
+    {
+        $p = $this->contentPage($page);
+        $items = $p === null ? [] : $this->pages[$p]['items'];
+        if ($this->stale($rev) || ! $this->editable() || ! in_array($items[$index]['type'] ?? null, ['table', 'chart', 'cards'], true)) {
+            return;
+        }
+        $text = trim((string) preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', str_replace(['{{', '}}'], '', $text)));
+        $has = self::blockSize($items, $index) === 2;
+        if ($text === '' ? ! $has : ($has && $items[$index + 1]['text'] === $text)) {
+            return;
+        }
+        if (! $has && count($items) >= ReportDefinition::MAX_ITEMS) {
+            $this->error = __('reports_page.page_full', ['max' => ReportDefinition::MAX_ITEMS]);
+
+            return;
+        }
+        $this->finishEdit();
+        if ($has === ($text === '') && isset($items[$index + ($has ? 2 : 1)])) {
+            $this->rev++; // the parts after it are numbered anew
+        }
+        array_splice($items, $index + 1, $has ? 1 : 0, $text === '' ? [] : [['type' => 'note', 'text' => mb_substr($text, 0, ReportDefinition::MAX_TEXT)]]);
+        $this->pages[$p]['items'] = $items;
+        $this->closeAsk();
         $this->changed();
     }
 
@@ -713,15 +873,29 @@ class ReportsPage extends Component
         return ['type' => 'text', 'blocks' => $blocks, ...array_diff_key($item, ['type' => 1, 'blocks' => 1])];
     }
 
-    /** The shape of a table or chart (table, bars, horizontal bars, pie), checked like any edit of it. */
+    /** The shape of a result (table, bars, horizontal bars, pie, or numbers: one card per row), checked like any edit of it. */
     public function setKind(int $page, int $index, string $kind, ?int $rev = null): void
     {
-        if (! in_array($kind, ReportItemEditor::KINDS, true) || $this->stale($rev)) {
+        if (! in_array($kind, ReportBasket::KINDS, true) || $this->stale($rev)) {
             return;
         }
         $p = $this->contentPage($page);
         $item = $p === null ? null : ($this->pages[$p]['items'][$index] ?? null);
-        if (! $this->editable() || ! in_array($item['type'] ?? null, ['table', 'chart'], true)) {
+        if (! $this->editable() || ! in_array($item['type'] ?? null, ['table', 'chart', 'cards'], true) || ! isset($item['data'])) {
+            return;
+        }
+        if ($kind === 'number') {
+            if (($item['data']['subrows'] ?? []) !== []) {
+                $this->error = __('basket.number_one_row');
+
+                return;
+            }
+            $this->finishEdit();
+            if ($item['type'] !== 'cards') {
+                $this->pages[$p]['items'][$index] = ['type' => 'cards', 'data' => $item['data']];
+                $this->changed();
+            }
+
             return;
         }
         if ($this->editing === $index && $p === $this->current && ! $this->numbersMode()) {
@@ -730,7 +904,7 @@ class ReportsPage extends Component
 
             return;
         }
-        $draft = $this->editor()->draft($item);
+        $draft = $this->editor()->draft($item['type'] === 'cards' ? ['type' => 'table', 'data' => $item['data']] : $item);
         $draft['kind'] = $kind;
         try {
             $new = $this->editor()->item($this->account(), $draft);
@@ -1172,6 +1346,9 @@ class ReportsPage extends Component
     public function updatedName(): void
     {
         if ($this->editable()) {
+            if ($this->templateKey === ReportBasket::KEY && ($this->pages[0]['type'] ?? null) === 'cover' && trim($this->name) !== '') {
+                $this->pages[0] = ReportBasket::cover($this->name); // the cover of "my report" says its name and today's date
+            }
             $this->changed();
         }
     }
@@ -1694,8 +1871,9 @@ class ReportsPage extends Component
     /** @return array{0: string|array<string, string>, 1: string} the item's HTML or the numbers' values, and the report styles */
     private function computeFigure(WebAccount $account, string $locale, array $page, string $kind, array $keys): array
     {
-        $document = app(ReportOutput::class)->preview($account, $this->params(), [$page], $locale, $this->name);
-        $html = app(HtmlReport::class)->fragment($document);
+        $output = app(ReportOutput::class);
+        $document = $output->preview($account, $this->params(), [$page], $locale, $this->name);
+        $html = $output->screenHtml($account, $document);
         $css = preg_match('~<style>(.*?)</style>~s', $html, $style) === 1 ? $style[1] : '';
         if ($kind === 'item') {
             return [preg_match('~<div class="rd-elements">(.*?)</div><footer class="rd-footer">~s', $html, $found) === 1 ? $found[1] : '', $css];
@@ -1780,6 +1958,21 @@ class ReportsPage extends Component
         return (string) json_encode([$account->getKey(), $enabled, $grants, app(ReportComputer::class)->scope($account, $this->params()), $locale]);
     }
 
+    /** @return array{sources: array<string, string>, fields: array<string, string>} the choices of "start from scratch" */
+    private function scratch(): array
+    {
+        $sources = $this->scratchSources();
+        if (! isset($sources[$this->scratchSource])) {
+            $this->scratchSource = (string) array_key_first($sources);
+        }
+        $fields = isset($sources[$this->scratchSource]) ? array_map(fn (array $f) => $f['label'], $this->scratchFields($sources[$this->scratchSource])) : [];
+        if (! isset($fields[$this->scratchBy])) {
+            $this->scratchBy = (string) array_key_first($fields);
+        }
+
+        return ['sources' => array_map(fn (Dataset $d) => $d->label(), $sources), 'fields' => $fields];
+    }
+
     /** The list's rows with what they may download (reports.export in a city the report covers for the viewer). */
     private function listRows(WebAccount $account): array
     {
@@ -1808,7 +2001,7 @@ class ReportsPage extends Component
         $account = $this->account();
         $locale = app()->getLocale();
         if ($this->reportId === null) {
-            return view('livewire.reports-page', ['open' => false, 'rows' => $this->listRows($account), 'starts' => ['city_statistical', 'blank']]);
+            return view('livewire.reports-page', ['open' => false, ...($this->mine ? [] : ['rows' => $this->listRows($account), 'questions' => ReadyReports::bySubject($account), 'scratch' => $this->scratch()])]);
         }
 
         $figures = ['css' => '', 'items' => [], 'numbers' => [], 'pending' => [], 'failed' => []];
@@ -1828,6 +2021,7 @@ class ReportsPage extends Component
             'figures' => $figures,
             'previewError' => $previewError,
             'editable' => $this->editable(),
+            'scratch' => $this->editable() ? $this->scratch() : null,
             'canExport' => $this->canExport(),
             'editOptions' => $this->editOptions(),
             'paramsKey' => substr(md5((string) json_encode($this->params())), 0, 8),

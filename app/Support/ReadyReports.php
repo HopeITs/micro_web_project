@@ -22,6 +22,24 @@ final class ReadyReports
         'visits' => ['search_visit_dates', 'search_me_visits'],
     ];
 
+    /** The questions of a subject shown on the reports page; the rest are behind "all" (/ready/{section}). */
+    public const SHOWN = 5;
+
+    /** @return list<array{label: string, items: list<array{label: string, href: string, mode: string}>, more: int, href: string}> the ready questions of every subject the account reads */
+    public static function bySubject(WebAccount $account): array
+    {
+        $out = [];
+        foreach (array_keys(self::SOURCES) as $section) {
+            $items = array_merge(...array_column(self::for($section, $account), 'items'), ...[[]]);
+            if ($items !== []) {
+                $out[] = ['label' => __(Sections::ALL[$section]['title']), 'items' => array_slice($items, 0, self::SHOWN), 'more' => max(0, count($items) - self::SHOWN),
+                    'href' => route('ready-reports', ['locale' => app()->getLocale(), 'section' => $section])];
+            }
+        }
+
+        return $out;
+    }
+
     /** @return list<array{label: string, items: list<array{label: string, href: string, mode: string}>}> only the sources the account reads */
     public static function for(string $section, WebAccount $account): array
     {

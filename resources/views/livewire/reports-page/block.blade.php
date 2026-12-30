@@ -1,7 +1,7 @@
 {{-- One block of page $p: item $j ($item). Tables, charts and number cards show the report's own computed HTML for the viewer. --}}
 @php($type = $item['type'] ?? null)
 @php($open = $editing === $j && $current === $p)
-@php($moves = $editable ? view('livewire.reports-page.moves', ['p' => $p, 'j' => $j, 'last' => count($page['items']) - 1, 'rev' => $rev])->render() : '')
+@php($moves = $editable ? view('livewire.reports-page.moves', ['p' => $p, 'j' => $j, 'last' => count($page['items']) - \App\Livewire\ReportsPage::blockSize($page['items'], $j), 'rev' => $rev])->render() : '')
 @if($type === 'text')
     @php($values = $figures['numbers'][$p.'.'.$j] ?? [])
     @if($editable)
@@ -24,7 +24,7 @@
             @if($open && $editOptions && ($draft['mode'] ?? null) === 'numbers')
                 @include('livewire.reports-page.numbers')
             @elseif(! empty($item['numbers']))
-                <div class="rpb-under"><x-hc.button variant="ghost" size="sm" icon="edit" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_numbers') }}</x-hc.button></div>
+                <div class="rpb-under"><button type="button" class="hc-l-link" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_numbers') }}</button></div>
             @endif
         </div>
     @else
@@ -53,7 +53,7 @@
         @if($open && $editOptions && ($draft['mode'] ?? null) === 'numbers')
             @include('livewire.reports-page.numbers')
         @elseif(! empty($item['numbers']))
-            <div class="rpb-under"><x-hc.button variant="ghost" size="sm" icon="edit" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_numbers') }}</x-hc.button></div>
+            <div class="rpb-under"><button type="button" class="hc-l-link" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_numbers') }}</button></div>
         @endif
     @else
         <div id="rp-b-{{ $p }}-{{ $j }}">
@@ -62,27 +62,31 @@
         </div>
     @endif
 @else
-    {{-- table, chart, number cards --}}
-    <div class="rpb-block {{ $open ? 'is-open' : '' }}" id="rp-b-{{ $p }}-{{ $j }}" wire:key="b-{{ $p }}-{{ $j }}">
+    {{-- table, chart, number cards: its sentence, the figure, then the person's comment (the note right after it) --}}
+    @php($data = $item['data'] ?? null)
+    @php($note = \App\Livewire\ReportsPage::blockSize($page['items'], $j) === 2 ? (string) $page['items'][$j + 1]['text'] : '')
+    <div class="rpt-result {{ $open ? 'is-open' : '' }}" id="rp-b-{{ $p }}-{{ $j }}" wire:key="b-{{ $p }}-{{ $j }}">
         @if($editable)
-            <div class="rpb-block-tools">
-                @if(in_array($type, ['table', 'chart'], true))
-                    @php($kind = $type === 'chart' ? ($item['chart'] ?? 'bar') : 'table')
-                    <div class="rpb-seg" role="group" aria-label="{{ __('reports_page.shape') }}">
-                        @foreach(\App\Services\Reports\Builder\ReportItemEditor::KINDS as $k)
-                            <button type="button" wire:click="setKind({{ $p }}, {{ $j }}, '{{ $k }}', {{ $rev }})" aria-pressed="{{ $kind === $k ? 'true' : 'false' }}">{{ __('reports_page.kind.'.$k) }}</button>
+            <div class="rpt-tools">
+                @if($data !== null)
+                    @php($kind = \App\Services\Reports\Saved\ReportBasket::kindOf($item))
+                    <span class="rpt-shapes" role="group" aria-label="{{ __('reports_page.shape') }}">
+                        @foreach(\App\Services\Reports\Saved\ReportBasket::KINDS as $k)
+                            <button type="button" wire:click="setKind({{ $p }}, {{ $j }}, '{{ $k }}', {{ $rev }})" aria-pressed="{{ $kind === $k ? 'true' : 'false' }}" data-kind="{{ $k }}">{{ $k === 'number' ? __('basket.number') : __('reports_page.kind.'.$k) }}</button>
                         @endforeach
-                    </div>
+                    </span>
                 @endif
                 <span class="rpb-sp"></span>
                 @if(in_array($type, ['table', 'chart'], true))
                     @unless($open)
-                        <x-hc.button variant="secondary" size="sm" wire:click="editItem({{ $j }}, {{ $p }})">{{ __('reports_page.edit_data') }}</x-hc.button>
+                        <button type="button" class="hc-l-link" wire:click="editItem({{ $j }}, {{ $p }})">{{ __('reports_page.edit_data') }}</button>
                     @endunless
                 @elseif(isset($item['cards']) && ! $open)
-                    <x-hc.button variant="secondary" size="sm" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_cards') }}</x-hc.button>
+                    <button type="button" class="hc-l-link" wire:click="editNumbers({{ $j }}, {{ $p }})">{{ __('reports_page.edit_cards') }}</button>
                 @endif
-                <span class="rpb-tools">{!! $moves !!}<button type="button" class="rpb-icon" wire:click="removeItem({{ $j }}, {{ $p }}, {{ $rev }})" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button></span>
+                @unless($single)
+                    <span class="rpb-tools">{!! $moves !!}<button type="button" class="rpb-icon" wire:click="removeItem({{ $j }}, {{ $p }}, {{ $rev }})" aria-label="{{ __('reports_page.remove_block') }}" title="{{ __('reports_page.remove_block') }}">✕</button></span>
+                @endunless
             </div>
             @if($open && $editOptions && ($draft['mode'] ?? 'data') === 'data')
                 @include('livewire.reports-page.sentence')
@@ -90,18 +94,28 @@
                 @include('livewire.reports-page.numbers')
             @endif
         @endif
+        @if($data !== null)<p class="rpt-words">{{ \App\Services\Reports\Builder\ReportItemWords::sentence($data) }}</p>@endif
         @php($wait = collect($figures['pending'][$p.'.'.$j] ?? [])->firstWhere('kind', 'item'))
         @php($fail = collect($figures['failed'][$p.'.'.$j] ?? [])->firstWhere('kind', 'item'))
+        @php($repeats = ($item['title'] ?? null) === ($page['title'] ?? '') ? 'is-titled' : '')
         @if($fail)
             <div class="rpb-figure rpb-fig-fail" role="status">
                 <p>{{ $fail['message'] }}</p>
-                <x-hc.button variant="secondary" size="sm" wire:click="retryFigure('{{ $fail['hash'] }}')">{{ __('reports_page.figure_retry') }}</x-hc.button>
+                <button type="button" class="hc-l-btn" wire:click="retryFigure('{{ $fail['hash'] }}')">{{ __('reports_page.figure_retry') }}</button>
             </div>
         @elseif($wait)
             {{-- Loaded by the browser after the page (rpFigures, one figure at a time); the writing blocks are not drawn again. --}}
-            <div class="rd rpb-figure is-pending" data-fig="{{ $wait['hash'] }}" data-fig-kind="item" aria-live="polite" aria-busy="true" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}"><p class="rpb-calc">{{ __('reports_page.figure_calculating') }}</p></div>
+            <div class="rd rpb-figure is-pending {{ $repeats }}" data-fig="{{ $wait['hash'] }}" data-fig-kind="item" aria-live="polite" aria-busy="true" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}"><p class="rpb-calc">{{ __('reports_page.figure_calculating') }}</p></div>
         @else
-            <div class="rd rpb-figure" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}">{!! $figures['items'][$p.'.'.$j] ?? '' !!}</div>
+            <div class="rd rpb-figure {{ $repeats }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" lang="{{ app()->getLocale() }}">{!! $figures['items'][$p.'.'.$j] ?? '' !!}</div>
+        @endif
+        @if($editable)
+            <label class="rpt-comment"><span>{{ __('reports_page.your_comment') }}</span>
+                <textarea class="hc-textarea" rows="1" maxlength="2000" placeholder="{{ __('reports_page.comment_hint') }}" x-data x-on:change="$wire.setComment({{ $p }}, {{ $j }}, $el.value, {{ $rev }})"
+                    wire:key="c-{{ $p }}-{{ $j }}-{{ md5($note) }}" data-comment>{{ $note }}</textarea>
+            </label>
+        @elseif($note !== '')
+            <p class="rpt-said">{{ $note }}</p>
         @endif
     </div>
 @endif

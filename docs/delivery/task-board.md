@@ -656,9 +656,9 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.5.4 Finance, purchases, executive file, restored items, data of the papers | built on `x17-c-all` (30 Dec), same stored rows as the old pages for the same input; not online yet |
 | X17.5.5 Printed papers same as before; drafts still recovered; deploy, online check | in progress: full suite, browser at all sizes, roles; the pictures go to the owner before the deploy |
 | **Stage 6, the rest** | |
-| X17.6.1 Accounts, audit log, lookups, paper settings, notices | to do |
-| X17.6.2 Account, sign-in, offline visits, error pages, e-mails | to do |
-| X17.6.3 Checks, deploy, online check | to do |
+| X17.6.1 Accounts, audit log, lookups, paper settings, notices | built on `x17-f-admin` (30 Dec), local checks on invented data, same stored rows and audit lines as the old pages for the same input; pictures go to the owner before the deploy; not online yet |
+| X17.6.2 Account, sign-in, offline visits, error pages, e-mails | built on `x17-f-admin` (30 Dec); an update of the installed app keeps the files the stored offline page needs (`sw.js` v6), tried in a browser with the server stopped; a real phone not tried; not online yet |
+| X17.6.3 Checks, deploy, online check | in progress: full suite green locally (1,626 tests, 1 skipped); general form messages now in Arabic too (`lang/ar/validation.php`); deploy waits for the owner and for the end of the stage 5 deploy |
 | **Stage 7, final sweep** | |
-| X17.7.1 Every row of `screens.md` accepted; staff guide updated | to do |
+| X17.7.1 Every row of `screens.md` accepted; staff guide updated | local sweep 30 Dec: 85 screens at 375, 768, 1024, 1280, 1440 and 1920, Arabic and English, light and dark, and ten roles: no error, no sideways page scroll; small texts raised to 14.4 px. Left: the same sweep online, other roles online, printing, Excel, saving; no staff guide exists in the repository, the owner decides |
 | X17.7.2 Old views and styles removed | after the owner's approval |

@@ -57,9 +57,9 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 
 | State | Screen | Address (route) | View files | Drawn |
 |---|---|---|---|---|
-| [ ] | Reports: ready questions, start from scratch, saved reports | `reports.documents`, `ready-reports` | `reports-page`, `reports-page/*`, `reports/ready` | yes |
-| [ ] | My report (the basket), one document | `reports.basket` | `my-report` | yes |
-| [ ] | Downloads page | `data.downloads` | `components/hc/data-hub` | no |
+| [~] | Reports: ready questions, start from scratch, saved reports | `reports.documents`, `ready-reports` | `reports-page`, `reports-page/*`, `reports/ready` | yes |
+| [~] | My report (the basket), one document | `reports.basket` | `reports-page` (opened on the basket) | yes |
+| [~] | Downloads page | `data.downloads` | `components/hc/data-hub` | no |
 
 ## Stage 5: record pages and entry forms
 

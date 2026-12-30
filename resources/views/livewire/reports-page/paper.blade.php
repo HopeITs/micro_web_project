@@ -77,7 +77,7 @@
         <input id="rp-to" type="number" inputmode="numeric" min="1900" max="2100" class="hc-input" wire:model.live.blur="yearTo" placeholder="{{ __('reports_page.any_year') }}" @disabled(! $editable)>
     </span>
     @if(count($pages) > 2)
-        <details class="rpt-pages">
+        <details class="rpt-pages" wire:ignore.self>
             <summary>{{ __('reports_page.order_of', ['count' => count($pages)]) }}</summary>
             <ol @if($editable) x-data="basketSort({{ $rev }})" @endif wire:key="pages-{{ $rev }}">
                 @foreach($pages as $p => $page)

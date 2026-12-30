@@ -646,12 +646,12 @@ Plan, decisions and rules: [README](../planning/x17-one-result/README.md). Every
 | X17.3.7 Checks, deploy, online check | online and checked as manager (30 Dec); left: other roles online, printing, Excel, saving |
 | X17.3.8 After the deploy: an activity taken back from done stays open although its record is complete (noted in its audit line, no schema change); the restored items line of the project file has its number; the map count reads right for every number; a test that every word is in both languages | built on `x17-c-all` (30 Dec), 91 related tests pass; not online yet |
 | **Stage 4, reports** | |
-| X17.4.1 Reports page: ready questions, start from scratch, saved reports | to do |
-| X17.4.2 One report document; Excel, Word, PowerPoint, PDF; saved reports still open | to do |
-| X17.4.3 Checks, deploy, online check | to do |
+| X17.4.1 Reports page: ready questions, start from scratch, saved reports | built on `x17-c-all` (30 Dec): drawing approved by the owner; opened locally on invented data; not online yet |
+| X17.4.2 One report document; Excel, Word, PowerPoint, PDF; saved reports still open | built on `x17-c-all` (30 Dec): Excel and print byte-identical to before, Word and PowerPoint differ in the date only; «my report» is the same screen; not online yet |
+| X17.4.3 Checks, deploy, online check | in progress: full suite; deploy waits for the owner |
 | **Stage 5, record pages and forms** | |
 | X17.5.1 Project file with its path and links to its rows | built on branch `x17-go-all` (29 Dec), local checks on invented data; **online 29 Dec (`8447a10`)**, checked there as manager; other roles not checked online; built before stages 3 and 4 |
-| X17.5.2 Application, person, family | to do |
+| X17.5.2 Application, person, family | the pattern is built first on the application, project finance and Checklist forms, to be shown to the owner |
 | X17.5.3 Checklist, strength, visits, Kobo, special cases, meetings | to do |
 | X17.5.4 Finance, purchases, executive file, restored items, data of the papers | to do |
 | X17.5.5 Printed papers same as before; drafts still recovered; deploy, online check | to do |

@@ -43,6 +43,7 @@ trait AsksInWords
     /** What the bar draws for the ask: the button needs a search box and something to ask about; the menu is remembered for the next question. */
     protected function askBar(array $tabs, array $cities, bool $hasSearch, bool $hasFilters): array
     {
+        $hasSearch = $hasSearch && property_exists($this, $this->askSearchProperty()); // the statistics pages have no search box
         $menu = ['tabs' => [], 'cities' => []];
         foreach ($tabs as $tab) {
             if ($tab['key'] !== 'all') {

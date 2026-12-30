@@ -133,9 +133,9 @@ class RowActionsScenarioTest extends TestCase
         $this->pick($page, [$mine, $theirs])->call('actOnPicked', 'done')->assertSee(__('row_actions.left.no_right'));
         $this->assertSame(['done', 'scheduled'], DB::table('activities')->whereIn('id', [$mine, $theirs])->orderBy('id')->pluck('status')->all());
 
-        // A reader has neither tick boxes nor the action, and calling it is refused.
+        // A reader may take the ticked rows to Excel, but has no action on them, and calling one is refused.
         $this->actingAs($this->account('role.national_viewer'));
-        $reader = Livewire::test(AgendaPage::class)->call('selectTab', 'team')->call('show', 'list')->assertDontSeeHtml('data-pick')->assertDontSeeHtml('data-picked-action');
+        $reader = Livewire::test(AgendaPage::class)->call('selectTab', 'team')->call('show', 'list')->assertSeeHtml('data-picked-action="excel"')->assertDontSeeHtml('data-picked-action="done"');
         $this->pick($reader, [$theirs])->call('actOnPicked', 'done')->assertForbidden();
         $this->assertSame('scheduled', DB::table('activities')->where('id', $theirs)->value('status'));
     }

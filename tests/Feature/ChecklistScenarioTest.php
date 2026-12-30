@@ -225,7 +225,7 @@ class ChecklistScenarioTest extends TestCase
         $this->assertNotNull($group, 'the project state belongs to a stage of the application path');
 
         $this->get('/ar/checklists')->assertOk()->assertSeeLivewire(ChecklistList::class)->assertSee(__('checklists.list.add', [], 'ar'))->assertSee('data-list-screen', false)
-            ->assertSee(__('checklists.list.all_title', [], 'ar'))->assertDontSee('data-pick', false);
+            ->assertSee(__('checklists.list.all_title', [], 'ar'))->assertSee('data-pick', false);
         $page = Livewire::test(ChecklistList::class);
         $total = $page->viewData('rows')->total();
         $tabs = collect($page->viewData('listBar')['tabs']);

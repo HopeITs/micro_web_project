@@ -216,4 +216,33 @@ class LegalPaperScenarioTest extends TestCase
         $this->get('/ar/applications/'.$hms.'/deeds')->assertRedirect();
         $this->assertSame(1, DB::table('project_deed_terms')->count());
     }
+
+    public function test_the_entry_pages_have_one_section_per_paper_and_a_reader_sees_text(): void
+    {
+        $id = $this->project('DAM');
+        $this->money($id, $this->city('DAM'));
+        $this->signIn('super.admin');
+        $this->post('/ar/applications/'.$id.'/deeds/tools', ['grace_months' => '7'])->assertRedirect();
+        $deeds = $this->get('/ar/applications/'.$id.'/deeds')->assertOk()->assertSee('data-form-file', false);
+        foreach (array_keys(DeedPaper::KINDS) as $kind) {
+            $deeds->assertSee('data-with-section="paper-'.$kind.'"', false);
+        }
+        $html = $deeds->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertSame(5, substr_count($html, 'data-form-bar'));
+        foreach (['grace_months', 'recovery_rate', 'season_start_on', 'medicines_amount', 'delivery_month_year', 'description', 'make', 'model', 'model_year', 'color', 'plate_number', 'chassis_number', 'engine_number'] as $field) {
+            $this->assertStringContainsString('name="'.$field.'"', $html, $field);
+        }
+
+        Auth::guard()->logout();
+        $this->flushSession();
+        $this->signIn('role.national_viewer');
+        foreach (['deeds', 'sale-contracts'] as $page) {
+            $read = $this->get('/ar/applications/'.$id.'/'.$page)->assertOk()->getContent();
+            $this->assertStringNotContainsString('data-form-bar', $read);
+            $this->assertStringNotContainsString('<textarea', $read);
+            $this->assertStringNotContainsString('class="hc-input', $read);
+            $this->assertStringContainsString('fm-value', $read);
+        }
+    }
 }

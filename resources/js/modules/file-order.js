@@ -6,7 +6,8 @@ const PAGE = /^\/(?:ar|en)\/(?:projects|applications)\/(\d+)(?:\/(?:strength|che
 const mark = (event) => {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!link || link.origin !== window.location.origin) return;
-    if (link.dataset.step) {
+    // .hc-step: the previous and next file. The list of sections of a form also uses data-step, on links that must keep their own #.
+    if (link.dataset.step && link.closest('.hc-step')) {
         link.hash = window.location.hash; // the open tab stays open in the next file
         return;
     }

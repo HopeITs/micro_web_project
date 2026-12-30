@@ -526,4 +526,29 @@ class ProfessionMeetingScenarioTest extends TestCase
         $this->as('role.financial');
         $this->get('/ar/profession-meetings/report')->assertForbidden();
     }
+
+    public function test_the_form_is_a_list_of_sections_and_a_reader_sees_text(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project();
+        Livewire::test(ProfessionMeetingForm::class, ['city' => $project->city_id])->set('state', $this->complete($project))->call('saveFinal')->assertHasNoErrors();
+        $id = (int) DB::table('profession_meetings')->value('id');
+
+        $html = $this->get('/ar/profession-meetings/'.$id)->assertOk()->assertSee('formPage({ guard: false })', false)->getContent();
+        foreach (['meeting-details', 'meeting-section-1', 'meeting-section-5', 'meeting-attendees', 'meeting-eligibility', 'meeting-minutes'] as $section) {
+            $this->assertStringContainsString('id="'.$section.'"', $html, $section);
+        }
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertSame(1, substr_count($html, 'class="fm-bar'));
+        foreach (['state.date', 'state.place', 'state.invited', 'state.attendance', 'state.brands', 'state.notes'] as $model) {
+            $this->assertMatchesRegularExpression('/(wire:model[a-z0-9.]*|data-notes-field)="'.preg_quote($model, '/').'"/', $html, $model);
+        }
+
+        $this->as('role.national_viewer');
+        $read = $this->get('/ar/profession-meetings/'.$id)->assertOk()->assertSee('حاضر 1')->assertSee('كثرة المحلات')->assertSee('منشار')->assertSee('دعم مادي')->getContent();
+        $this->assertStringNotContainsString('class="fm-bar', $read);
+        $this->assertStringNotContainsString('wire:model="state', $read);
+        $this->assertStringNotContainsString('wire:model.live="state', $read);
+        $this->assertStringNotContainsString('wire:model.blur="state', $read);
+    }
 }

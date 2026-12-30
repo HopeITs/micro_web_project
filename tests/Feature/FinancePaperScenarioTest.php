@@ -191,4 +191,24 @@ class FinancePaperScenarioTest extends TestCase
         $this->assertContains($this->post('/ar/applications/'.$id.'/paper-data/disbursement', ['request_number' => 'X'])->status(), [403, 404]);
         $this->assertSame(0, DB::table('disbursement_requests')->where('project_id', $id)->count());
     }
+
+    public function test_the_entry_page_has_every_field_in_two_sections_and_a_reader_sees_text(): void
+    {
+        $id = $this->project('DAM');
+        $this->signIn('super.admin');
+        $url = '/ar/applications/'.$id.'/paper-data';
+        $this->post($url.'/contract', ['purpose' => 'غرض للقراءة'])->assertRedirect();
+        $html = $this->get($url)->assertOk()->assertSee('data-with-section="paper-disbursement"', false)->assertSee('data-with-section="paper-contract"', false)->getContent();
+        $this->assertSame(2, substr_count($html, 'data-form-bar'));
+        foreach (['request_number', 'requested_on', 'hold_amount', 'extra_amount', 'extra_reason', 'notes', 'purpose', 'financed_equipment', 'work_text', 'duration_months', 'starts_on', 'ends_on', 'profit_period', 'signed_on', 'notice_address'] as $field) {
+            $this->assertStringContainsString('name="'.$field.'"', $html, $field);
+        }
+
+        Auth::guard()->logout();
+        $this->flushSession();
+        $this->signIn('role.national_viewer');
+        $read = $this->get($url)->assertOk()->assertSee('غرض للقراءة')->getContent();
+        $this->assertStringNotContainsString('data-form-bar', $read);
+        $this->assertStringNotContainsString('name="purpose"', $read);
+    }
 }

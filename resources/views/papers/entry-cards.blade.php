@@ -3,54 +3,61 @@
     $E = fn ($key, $with = []) => __('paper_entry.'.$key, $with);
     $inputTypes = ['date' => 'date', 'month' => 'month', 'time' => 'time'];
     $numbers = ['money', 'rate', 'months', 'year'];
+    $sent = old('_form');
+    $first = $errors->any() && collect($cards)->contains('key', $sent) ? $sent : ($cards[0]['key'] ?? '');
+    // A suggested contract that was never saved has nothing stored yet.
+    $steps = array_map(function ($card) use ($errors, $sent) {
+        $filled = $card['note'] ? 0 : count(array_filter($card['fields'], fn ($f) => $f['value'] !== ''));
+
+        return ['key' => $card['key'], 'anchor' => 'paper-'.$card['key'], 'title' => $card['title'], 'filled' => $filled, 'total' => count($card['fields']),
+            'missing' => [], 'errors' => $sent === $card['key'] ? count($errors->all()) : 0];
+    }, $cards);
 @endphp
-<x-layouts.hc :title="$title">
-    <div class="hc-page-head">
-        <div><p class="hc-eyebrow">{{ $number }}</p><h1>{{ $title }}</h1><p>{{ $intro }}</p></div>
-        <x-hc.back bare :to="route('projects.show', ['locale' => app()->getLocale(), 'project' => $projectId])" :label="__('papers.back')"/>
-    </div>
-    @if(session('status'))<x-hc.alert type="success" style="margin-block-end:16px">{{ session('status') }}</x-hc.alert>@endif
-    @unless($canSave)<x-hc.alert type="info" style="margin-block-end:16px">{{ $readOnly }}</x-hc.alert>@endunless
+<x-papers.entry :title="$title" :project-id="$projectId" :steps="$steps" :note="$intro" :read-only="$canSave ? null : $readOnly">
     @foreach($cards as $card)
         @php
-            $typed = old('_form') === $card['key'];
+            $key = $card['key'];
+            $typed = $sent === $key;
         @endphp
-        <form method="POST" action="{{ $card['action'] }}" style="margin-block-end:16px" id="form-{{ $card['key'] }}">
+        <form method="POST" action="{{ $card['action'] }}#paper-{{ $key }}" class="fm-with-bar" id="form-{{ $key }}" data-with-section="paper-{{ $key }}" @if($key !== $first) data-closed @endif>
             @csrf
-            <input type="hidden" name="_form" value="{{ $card['key'] }}">
-            <x-hc.card :title="$card['title']">
-                @if($card['note'])<p style="margin:0 0 12px">{{ $card['note'] }}</p>@endif
-                <div class="hc-form-grid">
+            <input type="hidden" name="_form" value="{{ $key }}">
+            <x-form.section id="paper-{{ $key }}" :title="$card['title']" :first="$key === $first">
+                @if($card['note'])<p class="fm-note"><x-hc.icon name="info" :size="18"/> {{ $card['note'] }}</p>@endif
+                <div class="fm-grid">
                     @foreach($card['fields'] as $name => $field)
                         @php
-                            $id = $card['key'].'-'.$name;
+                            $id = $key.'-'.$name;
                             $current = $typed ? (string) old($name, '') : $field['value'];
                             $kind = $field['kind'];
+                            $long = is_int($kind) && $kind >= 500;
+                            $size = $long ? 'w' : (is_int($kind) && $kind > 100 ? 'l' : (is_int($kind) && $kind > 40 ? 'm' : 's'));
+                            $hint = $field['hint'] !== '' ? $E('if_empty', ['value' => $field['hint']]) : null;
                         @endphp
-                        <x-hc.field :label="$E('f.'.$name)" :for="$id" :error="$typed ? $errors->first($name) : ''" :hint="$field['hint'] !== '' ? $E('if_empty', ['value' => $field['hint']]) : null">
-                            @if(is_int($kind) && $kind >= 500)
-                                <textarea class="hc-input" id="{{ $id }}" name="{{ $name }}" rows="2" @disabled(! $canSave)>{{ $current }}</textarea>
+                        <x-form.field :label="$E('f.'.$name)" :for="$id" :size="$size" :error="$typed ? $errors->first($name) : ''" :hint="$hint" :read="! $canSave" :value="$field['value'] !== '' ? $field['value'] : $hint">
+                            @if($long)
+                                <textarea class="hc-textarea" id="{{ $id }}" name="{{ $name }}" rows="2" dir="auto">{{ $current }}</textarea>
                             @elseif($kind === 'currency')
-                                <select class="hc-input" id="{{ $id }}" name="{{ $name }}" @disabled(! $canSave)>
+                                <select class="hc-select" id="{{ $id }}" name="{{ $name }}">
                                     <option value=""></option>
                                     @foreach(\App\Services\Finance\FinanceService::CURRENCIES as $currency)<option value="{{ $currency }}" @selected($current === $currency)>{{ $currency }}</option>@endforeach
                                 </select>
                             @else
-                                <input class="hc-input {{ is_int($kind) ? '' : 'num ltr' }}" id="{{ $id }}" name="{{ $name }}" type="{{ $inputTypes[$kind] ?? 'text' }}" @if(in_array($kind, $numbers, true)) inputmode="decimal" @endif value="{{ $current }}" @disabled(! $canSave)>
+                                <input class="hc-input {{ is_int($kind) ? '' : 'num ltr' }}" id="{{ $id }}" name="{{ $name }}" type="{{ $inputTypes[$kind] ?? 'text' }}" @if(in_array($kind, $numbers, true)) inputmode="decimal" @endif value="{{ $current }}">
                             @endif
-                        </x-hc.field>
+                        </x-form.field>
                     @endforeach
                 </div>
-                @if($canSave)
-                    <div style="margin-block-start:12px;display:flex;gap:8px;flex-wrap:wrap">
-                        <x-hc.button type="submit" icon="check">{{ $E('save') }}</x-hc.button>
-                        <button type="submit" name="print" value="1" class="hc-btn hc-btn-secondary">{{ $E('save_print') }}</button>
-                    </div>
-                @endif
-                <p style="margin:12px 0 0;display:flex;gap:16px;flex-wrap:wrap">
-                    @foreach($card['links'] as [$label, $url])<a class="row-link" href="{{ $url }}" target="_blank" rel="noopener">{{ $label }}</a>@endforeach
+                <p class="fm-inline">
+                    @foreach($card['links'] as [$label, $url])<a class="hc-pf-link pp-link" href="{{ $url }}" target="_blank" rel="noopener">{{ $label }}</a>@endforeach
                 </p>
-            </x-hc.card>
+            </x-form.section>
+            @if($canSave)
+                <x-form.bar>
+                    <x-hc.button type="submit" icon="check">{{ $E('save') }}</x-hc.button>
+                    <button type="submit" name="print" value="1" class="hc-btn hc-btn-secondary">{{ $E('save_print') }}</button>
+                </x-form.bar>
+            @endif
         </form>
     @endforeach
-</x-layouts.hc>
+</x-papers.entry>

@@ -1,7 +1,7 @@
 {{--
     X17.5 the head of a form or a record page: what the page is and its state, then whose file it belongs to, on one line. The look is the head
     of the project file (project-file.css). Everything comes from the project itself, inside the cities of the account (CityScope).
-    :title the page · :project the project's id (left out on a page without a file yet) · :person one applicant of it, else the beneficiary.
+    :title the page · :project the project's id (left out on a page without a file yet; a `facts` slot is then shown alone) · :person one applicant of it, else the beneficiary.
     The slot holds the page's quiet buttons (print…); the red button is in x-form.bar.
 --}}
 @props(['title', 'project' => null, 'person' => null])
@@ -18,12 +18,14 @@
             <h1>{{ $title }}</h1>
             @if($state)<x-hc.badge :tone="\App\Support\ProjectStatus::tone($state->name_en)" :icon="\App\Support\ProjectStatus::icon($state->name_en)" class="hc-pf-status" title="{{ __('hc.state') }}">{{ $en && $state->name_en ? $state->name_en : $state->name_ar }}</x-hc.badge>@endif
         </div>
-        @if($file)
+        @if($file || isset($facts))
         <ul class="hc-pf-facts" data-form-file>
+            @if($file)
             @if($who)<li><strong dir="auto">{{ trim(implode(' ', array_filter([$who->first_name, $who->father_name, $who->last_name]))) }}</strong></li>@endif
             <li><bdi>{{ \Illuminate\Support\Str::limit((string) $file->name, 70) }}</bdi></li>
             <li>{{ $en ? $file->city->name_en : $file->city->name_ar }}</li>
             <li><x-hc.project-number :code="$file->city->code" :number="$file->project_number"/></li>
+            @endif
             {{ $facts ?? '' }}
         </ul>
         @endif

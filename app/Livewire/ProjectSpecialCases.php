@@ -59,6 +59,8 @@ class ProjectSpecialCases extends Component
         $this->recorder = $page['defaults']['recorder'];
         $this->type = $page['defaults']['type'];
         $this->reason = $this->description = $this->action = '';
+        // What the form now shows is what is stored: nothing to ask about on leaving.
+        $this->dispatch('form-saved');
     }
 
     public function startNew(): void
@@ -83,15 +85,22 @@ class ProjectSpecialCases extends Component
         $this->reason = $case->reason;
         $this->description = $case->description;
         $this->action = $case->action;
+        $this->dispatch('form-saved');
     }
 
     public function save(): void
     {
         $this->notice = '';
         $this->resetErrorBag();
-        $this->validate(['date' => ['nullable', 'string', 'max:10'], 'recorder' => ['nullable', 'string', 'max:20'], 'type' => ['nullable', 'string', 'max:20'],
-            'reason' => ['nullable', 'string', 'max:'.(SpecialCaseService::REASON_MAX + 200)], 'description' => ['nullable', 'string', 'max:'.SpecialCaseService::TEXT_MAX],
-            'action' => ['nullable', 'string', 'max:'.SpecialCaseService::TEXT_MAX]]);
+        try {
+            $this->validate(['date' => ['nullable', 'string', 'max:10'], 'recorder' => ['nullable', 'string', 'max:20'], 'type' => ['nullable', 'string', 'max:20'],
+                'reason' => ['nullable', 'string', 'max:'.(SpecialCaseService::REASON_MAX + 200)], 'description' => ['nullable', 'string', 'max:'.SpecialCaseService::TEXT_MAX],
+                'action' => ['nullable', 'string', 'max:'.SpecialCaseService::TEXT_MAX]]);
+        } catch (ValidationException $e) {
+            $this->dispatch('form-errors');
+
+            throw $e;
+        }
         $service = app(SpecialCaseService::class);
         try {
             $service->save(auth()->user(), $this->projectId, $this->editing, ['date' => $this->date, 'recorder' => $this->recorder, 'type' => $this->type,
@@ -100,6 +109,7 @@ class ProjectSpecialCases extends Component
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
+            $this->dispatch('form-errors');
 
             return;
         }

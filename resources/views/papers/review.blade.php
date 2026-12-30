@@ -12,28 +12,29 @@
         .review iframe, .review img { display: block; width: 100%; height: 78vh; border: 0; background: #fff; object-fit: contain; }
         @media (max-width: 900px) { .review { grid-template-columns: 1fr; } }
     </style>
-    <div class="hc-page-head">
-        <div><p class="hc-eyebrow">{{ __('hc.group_tools') }}</p><h1>{{ __('papers.review_title') }}: {{ $title }}</h1><p>{{ __('papers.review_intro') }}</p></div>
+    <div class="hc-pf fm pp-review">
+    <x-form.head :title="__('papers.review_title').': '.$title">
         <x-hc.button variant="secondary" :href="route('papers.index', ['locale' => $locale])">{{ __('papers.title') }}</x-hc.button>
-    </div>
-    <x-hc.card :flush="true">
-        <form class="hc-toolbar" method="GET" action="{{ route('papers.review', ['locale' => $locale, 'form' => $form]) }}">
-            <div class="hc-field">
+    </x-form.head>
+    <p class="fm-note"><x-hc.icon name="info" :size="18"/> {{ __('papers.review_intro') }}</p>
+    <div class="hc-card fm-section">
+        <form class="fm-grid" method="GET" action="{{ route('papers.review', ['locale' => $locale, 'form' => $form]) }}">
+            <div class="hc-field fm-s">
                 <label class="hc-label" for="city">{{ __('papers.city') }}</label>
                 <select id="city" name="city" class="hc-select" onchange="this.form.submit()">
                     @foreach($cities as $c)<option value="{{ $c->code }}" @selected($city === $c->code)>{{ $en ? $c->name_en : $c->name_ar }}</option>@endforeach</select>
             </div>
-            <div class="hc-field grow">
+            <div class="hc-field fm-l">
                 <label class="hc-label" for="project">{{ __('papers.review_project') }}</label>
                 <select id="project" name="project" class="hc-select" onchange="this.form.submit()">
                     @foreach($projects as $p)<option value="{{ $p->id }}" @selected($project === (int) $p->id)>{{ $p->project_number }} · {{ \Illuminate\Support\Str::limit((string) $p->name, 40) }}</option>@endforeach</select>
             </div>
         </form>
-    </x-hc.card>
+    </div>
     @if(! $original)
         <x-hc.empty :title="__('papers.none')">{{ __('papers.not_installed') }}</x-hc.empty>
     @else
-    <div class="review" style="margin-top:12px">
+    <div class="review">
         <section><h2>{{ __('papers.review_original') }}</h2>
             @if($isPdf)<iframe src="{{ $originalUrl }}" title="{{ __('papers.review_original') }}"></iframe>@else<img src="{{ $originalUrl }}" alt="{{ __('papers.review_original') }}">@endif
         </section>
@@ -42,4 +43,5 @@
         </section>
     </div>
     @endif
+    </div>
 </x-layouts.hc>

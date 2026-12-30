@@ -9,10 +9,14 @@ document.addEventListener('alpine:init', () => {
     // uses only the last two. `draft`: the server keeps a draft and says itself what is not in it yet, so every answer of it clears "touched".
     // Without a draft the browser asks before the page is left with something typed and not saved. `guard: false`: the page asks by itself.
     window.Alpine.data('formPage', ({ draft = false, guard = ! draft } = {}) => ({
-        sections: [], current: '', all: stored(), list: false, touched: false, pending: '', wait: null, off: [],
+        sections: [], current: '', all: stored(), list: false, touched: false, pending: '', wait: null, off: [], dirty: new Set(),
         init() {
             const listen = (target, name, call, options) => { target.addEventListener(name, call, options); this.off.push(() => target.removeEventListener(name, call, options)); };
-            const typed = (event) => { if (!event.target.closest('[data-form-skip], .fm-bar')) this.touched = true; };
+            const typed = (event) => {
+                if (event.target.closest('[data-form-skip], .fm-bar')) return;
+                this.touched = true;
+                if (event.target.form) this.dirty.add(event.target.form);
+            };
             listen(this.$el, 'input', typed);
             listen(this.$el, 'change', typed);
             listen(this.$el, 'click', (event) => {
@@ -29,13 +33,14 @@ document.addEventListener('alpine:init', () => {
                 this.wait = setTimeout(() => { this.wait = null; this.show(field); field.reportValidity(); }, 30);
             }, true);
             listen(window, 'hashchange', () => this.go(window.location.hash.slice(1)));
-            listen(window, 'form-saved', () => { this.touched = false; });
+            listen(window, 'form-saved', () => { this.touched = false; this.dirty.clear(); });
             listen(window, 'form-errors', () => setTimeout(() => this.firstError(), 60));
             const root = this.$el;
             if (guard) {
                 listen(window, 'beforeunload', (event) => { if (this.touched) { event.preventDefault(); event.returnValue = ''; } });
                 // Not when it is this form that leaves: a plain form that is sent, or a save that ends on another page.
-                listen(root, 'submit', (event) => { if (!event.defaultPrevented) this.touched = false; });
+                // Of a page with several forms, what was typed into another one would still be lost: the browser then asks.
+                listen(root, 'submit', (event) => { if (event.defaultPrevented) return; this.dirty.delete(event.target); this.touched = this.dirty.size > 0; });
                 this.off.push(window.Livewire.interceptRequest(({ request, onRedirect }) => onRedirect(() => {
                     if ([...request.messages].some(({ component }) => component.el.contains(root) || root.contains(component.el))) this.touched = false;
                 })));

@@ -1,0 +1,10 @@
+/* X17.5 the money record pages (purchases, restored materials): the tables that are only read. Rows of 44px, numbers under their heading,
+   and on a phone the name on the first line with its facts beside one another under it. Uses modules/forms.css. */
+.fm .fm-read-table td { height: 44px; vertical-align: middle; padding-block: 6px; text-align: start; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+    .fm .fm-read-table tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-height: 64px; padding-block: 10px; }
+    .fm .fm-read-table td { display: flex; gap: 6px; width: auto; height: auto; min-width: 0; padding: 0; }
+    .fm .fm-read-table td::before { margin: 0; }
+    .fm .fm-read-table td.is-title { flex: 1 0 100%; font-weight: 600; }
+    .fm .fm-read-table td.is-title::before { content: none; }
+}

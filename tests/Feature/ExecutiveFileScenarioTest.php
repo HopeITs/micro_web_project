@@ -201,4 +201,20 @@ class ExecutiveFileScenarioTest extends TestCase
         $this->assertNull(ExecutiveFileService::expiry('', 3));
         $this->assertNull(ExecutiveFileService::expiry('2026-01-31', 'x'));
     }
+
+    public function test_one_card_with_every_field_and_a_reader_sees_text(): void
+    {
+        $this->as('role.legal');
+        $project = $this->project();
+        $page = Livewire::test(ExecutiveFileEditor::class, ['projectId' => $project->id]);
+        foreach (['number', 'begin_date', 'current_date', 'months', 'impound_date', 'impound_type'] as $field) {
+            $page->assertSeeHtml('="form.'.$field.'"');
+        }
+        $page->assertSeeHtml('data-form-bar')->call('save')->assertHasErrors('form.number')->assertDispatched('form-errors');
+        $page->set('form.number', 'EX-90')->set('form.impound_type', 'T-90')->call('save')->assertHasNoErrors()->assertDispatched('form-saved');
+
+        $this->as('role.financial');
+        Livewire::test(ExecutiveFileEditor::class, ['projectId' => $project->id])->assertSee('EX-90')->assertSee('T-90')
+            ->assertDontSeeHtml('wire:model')->assertDontSeeHtml('data-form-bar');
+    }
 }

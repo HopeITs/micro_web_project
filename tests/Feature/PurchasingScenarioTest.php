@@ -261,4 +261,18 @@ class PurchasingScenarioTest extends TestCase
         $this->assertNotContains($url, $urls('role.financial'));
         $this->assertNotContains($url, $urls('role.guest'));
     }
+
+    public function test_the_page_has_one_line_per_item_every_field_and_one_save_bar(): void
+    {
+        $this->as('role.data-entry');
+        $project = $this->project('Financed');
+        $page = Livewire::test(ProjectPurchases::class, ['projectId' => $project->id])->call('addRow');
+        foreach (['item_name', 'brand', 'category_id', 'quantity', 'price', 'currency', 'invoice_date', 'invoice_number', 'trader_name'] as $field) {
+            $page->assertSeeHtml('="rows.0.'.$field.'"');
+        }
+        $page->assertSeeHtml('data-form-bar')->assertSeeHtml('data-purchase="new-0"');
+        // A refused save tells the page to open the wrong line; a good one that nothing is left unsaved.
+        $page->set('rows.0.price', '5')->call('save')->assertHasErrors('rows.0.item_name')->assertDispatched('form-errors')->assertNotDispatched('form-saved');
+        $page->set('rows.0.item_name', 'x')->call('save')->assertHasNoErrors()->assertDispatched('form-saved');
+    }
 }

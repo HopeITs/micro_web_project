@@ -19,6 +19,7 @@ return [
     'invoice_date' => 'Invoice date', 'trader' => 'Seller', 'recovery_quantity' => 'Recovered quantity', 'recovered_on' => 'Recovery date',
     'description' => 'Material description and condition', 'new_price' => 'Current new unit price', 'used_price' => 'Current unit value in this condition',
     'priced_on' => 'Valuation date', 'notes' => 'Notes', 'add_material' => 'Add material', 'save_recovery' => 'Save recovered materials',
+    'valuation_title' => 'Edit description and valuation',
     'save_valuation' => 'Save description and valuation', 'history' => 'Disposition history', 'date' => 'Date', 'kind' => 'Operation', 'quantity' => 'Quantity',
     'recipient' => 'Sale or handover recipient', 'amount' => 'Total sale amount for this material', 'dispose' => 'Sell, hand over or destroy',
     'sale' => 'Sold', 'free' => 'Handed over free', 'destroy' => 'Destroyed', 'target_project' => 'Receiving project (number or beneficiary name)',

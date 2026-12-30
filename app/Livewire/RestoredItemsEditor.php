@@ -9,6 +9,7 @@ use App\Services\Search\GlobalSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -85,6 +86,20 @@ final class RestoredItemsEditor extends Component
         $this->rows = [];
         $this->search = '';
         $this->resetValidation();
+        // The typed rows are gone with the project: there is nothing left to warn about.
+        $this->dispatch('recovery-cleared');
+    }
+
+    /** A refused save also tells the page to open and focus the first wrong field. */
+    private function guarded(\Closure $write): void
+    {
+        try {
+            $write();
+        } catch (ValidationException $e) {
+            $this->dispatch('form-errors');
+
+            throw $e;
+        }
     }
 
     public function addRow(): void
@@ -138,7 +153,7 @@ final class RestoredItemsEditor extends Component
             }
             $rows[] = $row;
         }
-        app(RestoredItemsService::class)->recover(auth()->user(), $this->projectId, $rows, $this->operationKey);
+        $this->guarded(fn () => app(RestoredItemsService::class)->recover(auth()->user(), $this->projectId, $rows, $this->operationKey));
         session()->flash('restored_saved', __('restored_editor.saved'));
         $this->redirectRoute('restored.index', ['locale' => app()->getLocale()]);
     }
@@ -148,7 +163,8 @@ final class RestoredItemsEditor extends Component
         $this->resetValidation();
         abort_if($this->itemId === null, 422);
         $service = app(RestoredItemsService::class);
-        $service->update(auth()->user(), $this->itemId, collect($this->valuation)->except('lock_version')->all(), (int) ($this->valuation['lock_version'] ?? 0));
+        $this->guarded(fn () => $service->update(auth()->user(), $this->itemId, collect($this->valuation)->except('lock_version')->all(), (int) ($this->valuation['lock_version'] ?? 0)));
+        $this->dispatch('valuation-saved');
         $panel = $service->detail(auth()->user(), $this->itemId);
         $this->valuation['lock_version'] = (int) $panel['item']->lock_version;
         $this->quantities[$this->itemId]['lock_version'] = (int) $panel['item']->lock_version;
@@ -175,7 +191,8 @@ final class RestoredItemsEditor extends Component
                 $rows[array_key_last($rows)]['recipient_name'] = null;
             }
         }
-        app(RestoredItemsService::class)->dispose(auth()->user(), $rows, $this->operationKey);
+        $this->guarded(fn () => app(RestoredItemsService::class)->dispose(auth()->user(), $rows, $this->operationKey));
+        $this->dispatch('disposition-saved');
         $this->operationKey = (string) Str::uuid();
         foreach ($ids as $id) {
             $panel = app(RestoredItemsService::class)->detail(auth()->user(), $id);

@@ -72,20 +72,22 @@ class ProjectPurchases extends Component
     {
         $this->notice = '';
         $this->resetErrorBag();
-        $this->validate([
-            'rows' => ['array', 'max:'.PurchasingService::MAX_ROWS], 'rows.*.item_name' => ['nullable', 'string', 'max:255'], 'rows.*.brand' => ['nullable', 'string', 'max:255'],
-            'rows.*.category_id' => ['nullable', 'string', 'max:20'], 'rows.*.quantity' => ['nullable', 'string', 'max:12'], 'rows.*.price' => ['nullable', 'string', 'max:40'],
-            'rows.*.currency' => ['nullable', 'string', 'max:3'], 'rows.*.invoice_date' => ['nullable', 'string', 'max:10'], 'rows.*.invoice_number' => ['nullable', 'string', 'max:100'],
-            'rows.*.trader_name' => ['nullable', 'string', 'max:255'],
-        ]);
         try {
+            $this->validate([
+                'rows' => ['array', 'max:'.PurchasingService::MAX_ROWS], 'rows.*.item_name' => ['nullable', 'string', 'max:255'], 'rows.*.brand' => ['nullable', 'string', 'max:255'],
+                'rows.*.category_id' => ['nullable', 'string', 'max:20'], 'rows.*.quantity' => ['nullable', 'string', 'max:12'], 'rows.*.price' => ['nullable', 'string', 'max:40'],
+                'rows.*.currency' => ['nullable', 'string', 'max:3'], 'rows.*.invoice_date' => ['nullable', 'string', 'max:10'], 'rows.*.invoice_number' => ['nullable', 'string', 'max:100'],
+                'rows.*.trader_name' => ['nullable', 'string', 'max:255'],
+            ]);
             $this->service()->save(auth()->user(), $this->projectId, $this->rows, $this->version);
         } catch (ValidationException $e) {
             $this->errors($e);
+            $this->dispatch('form-errors');
 
             return;
         }
         $this->load();
+        $this->dispatch('form-saved');
         $this->notice = __('purchasing.saved');
     }
 

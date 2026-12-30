@@ -666,4 +666,35 @@ class RestoredItemsScenarioTest extends TestCase
         $page = Livewire::test(RestoredItemsList::class)->assertDontSeeHtml('disposePicked')->assertDontSee(__('restored.add'));
         $page->call('openBatch', [$a])->assertForbidden();
     }
+
+    public function test_the_editor_pages_keep_every_field_and_tell_the_page_when_something_is_saved(): void
+    {
+        $this->account();
+        $project = $this->project();
+        $page = Livewire::test(RestoredItemsEditor::class)->call('chooseProject', (int) $project->id)->assertSeeHtml('data-form-bar');
+        foreach (['item_name', 'category_id', 'quantity', 'recovered_on', 'description', 'purchase_quantity', 'purchase_price', 'purchase_currency',
+            'invoice_number', 'invoice_date', 'trader_name', 'current_new_price', 'current_used_price', 'currency', 'priced_on', 'notes'] as $field) {
+            $page->assertSeeHtml('="rows.0.'.$field.'"');
+        }
+        $page->call('saveRecovery')->assertHasErrors('rows.0.item_name')->assertDispatched('form-errors');
+        $page->call('changeProject')->assertDispatched('recovery-cleared');
+
+        $account = auth()->user();
+        [$item] = app(RestoredItemsService::class)->recover($account, $project->id, [$this->recovery($this->purchase($project, 2), 2)], $this->operation());
+        $record = Livewire::test(RestoredItemsEditor::class, ['itemId' => $item]);
+        foreach (['valuation.description', 'valuation.current_new_price', 'valuation.current_used_price', 'valuation.currency', 'valuation.priced_on', 'valuation.notes',
+            'disposition.kind', 'disposition.occurred_on', 'disposition.currency', 'disposition.recipient_name', 'disposition.notes',
+            'quantities.'.$item.'.quantity', 'quantities.'.$item.'.amount'] as $model) {
+            $record->assertSeeHtml('="'.$model.'"');
+        }
+        $record->set('valuation.current_used_price', '-1')->call('saveValuation')->assertHasErrors('fields.current_used_price')->assertDispatched('form-errors')->assertNotDispatched('valuation-saved');
+        $record->set('valuation.current_used_price', '10')->call('saveValuation')->assertHasNoErrors()->assertDispatched('valuation-saved')->assertNotDispatched('disposition-saved');
+        $record->set('disposition.recipient_name', 'R')->set('quantities.'.$item.'.amount', '5')->set('quantities.'.$item.'.quantity', '9')->call('saveDisposition')->assertHasErrors('rows.0.quantity')->assertDispatched('form-errors');
+        $record->set('quantities.'.$item.'.quantity', '1')->call('saveDisposition')
+            ->assertHasNoErrors()->assertDispatched('disposition-saved');
+
+        // A role that may only read gets text: nothing to type in and no save bar.
+        $this->account('national_viewer');
+        Livewire::test(RestoredItemsEditor::class, ['itemId' => $item])->assertSee('كراسٍ تجريبية')->assertDontSeeHtml('wire:model')->assertDontSeeHtml('data-form-bar');
+    }
 }

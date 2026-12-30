@@ -66,17 +66,19 @@ class ExecutiveFileEditor extends Component
         $this->notice = '';
         $this->noLegalWarning = false;
         $this->resetErrorBag();
-        $this->validate(['form.*' => ['nullable', 'string', 'max:100']]);
         try {
+            $this->validate(['form.*' => ['nullable', 'string', 'max:100']]);
             $result = $this->service()->save(auth()->user(), $this->projectId, $this->fileId, $this->form, $this->version);
         } catch (ValidationException $e) {
             foreach ($e->errors() as $field => $messages) {
-                $this->addError($field === 'file' ? 'file' : 'form.'.$field, $messages[0]);
+                $this->addError($field === 'file' || str_starts_with($field, 'form.') ? $field : 'form.'.$field, $messages[0]);
             }
+            $this->dispatch('form-errors');
 
             return;
         }
         $this->load();
+        $this->dispatch('form-saved');
         $this->notice = __($result['created'] ? 'executive.created' : 'executive.saved');
         $this->noLegalWarning = $result['created'] && $result['notices'] === 0;
     }
@@ -93,6 +95,7 @@ class ExecutiveFileEditor extends Component
             return;
         }
         $this->load();
+        $this->dispatch('form-saved');
         $this->noLegalWarning = false;
         $this->notice = __('executive.deleted');
     }

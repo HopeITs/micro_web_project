@@ -1,63 +1,78 @@
+{{--
+    X17.6: the notification box in the list look (<x-list.plain>). The ticks stay the component's own (`selected`, at most SELECT_LIMIT with
+    "select all"); on a phone each card keeps the text, the project and the finance / visits links.
+--}}
 @php
     $en = app()->getLocale() === 'en';
     $locale = app()->getLocale();
+    $canSend = app(\App\Services\Staff\NotificationInboxService::class)->sendCities(auth()->user())->isNotEmpty();
+    $columns = ['project' => ['label' => __('staff.notifications.project'), 'kind' => 'text'], 'kind' => ['label' => __('staff.notifications.kind'), 'kind' => 'list'],
+        'title' => ['label' => __('staff.notifications.about'), 'kind' => 'text'], 'body' => ['label' => __('staff.notifications.body')],
+        'date' => ['label' => __('staff.notifications.date'), 'kind' => 'date'], 'sender' => ['label' => __('staff.notifications.sent_by'), 'kind' => 'list']];
+    foreach ($this->plainFilterSections() as $section) {
+        $column = $section['key'] === 'senders' ? 'sender' : $section['key'];
+        $chosen = array_column(array_filter($section['options'], fn ($o) => $o['selected']), 'value');
+        $columns[$column]['filter'] = ['field' => $section['key'], 'kind' => 'multi', 'value' => implode(',', $chosen), 'selected' => $chosen, 'options' => array_column($section['options'], 'label', 'value')];
+    }
+    $all = min($rows->total(), \App\Services\Staff\NotificationInboxService::SELECT_LIMIT);
 @endphp
-<div data-file-order="{{ $fileOrder }}">
-    @if($notice)<x-hc.alert type="success" style="margin-block-end:16px">{{ $notice }}</x-hc.alert>@endif
-    <x-hc.card :flush="true">
-        {{-- X7 T10b: the shared list bar (tabs = kinds with counts, search, cities, multi-choice filters, one Excel export). --}}
-        <x-hc.list-bar :bar="$listBar" :export="true">
-            <x-slot:drawer><x-hc.plain-filters :filters="$this->plainFilterSections()"/></x-slot:drawer>
-        </x-hc.list-bar>
-        <div wire:loading.class="opacity-60">
-            @if($rows->total() === 0)
-                <x-hc.empty :title="__('staff.notifications.empty')" icon="bell"/>
-            @else
-            {{-- One slim line: "select all", and the action only once something is ticked. --}}
-            @php($all = min($rows->total(), \App\Services\Staff\NotificationInboxService::SELECT_LIMIT))
-            <div class="hc-toolbar" style="align-items:center;padding-block:4px;min-height:54px" x-data>
-                <label style="display:inline-flex;gap:10px;align-items:center;min-height:44px;font-weight:700;font-size:.88rem;cursor:pointer">
-                    <input type="checkbox" style="width:22px;height:22px" x-bind:checked="$wire.selected.length >= {{ $all }}" x-on:change="$event.target.checked ? $wire.selectAll() : ($wire.selected = [])">
-                    {{ __('staff.notifications.select_all') }} <span class="muted num">({{ $all }})</span>
-                </label>
-                <span class="muted" x-cloak x-show="$wire.selected.length">{{ __('staff.notifications.selected') }} <span class="num" x-text="$wire.selected.length"></span></span>
-                <x-hc.button type="button" variant="secondary" size="sm" icon="check" wire:click="markSeen" style="margin-inline-start:auto" x-cloak x-show="$wire.selected.length">{{ __('staff.notifications.mark_seen') }}</x-hc.button>
-            </div>
-            <div class="hc-table-wrap"><table class="hc-table" data-smart="off">
-                <thead><tr><th>{{ __('staff.notifications.mark') }}</th>
-                    <x-hc.sort-th column="project" :label="__('staff.notifications.project')" :sort="$sortKey" :dir="$sortDir"/>
-                    <x-hc.sort-th column="kind" :label="__('staff.notifications.kind')" :sort="$sortKey" :dir="$sortDir"/>
-                    <x-hc.sort-th column="title" :label="__('staff.notifications.about')" :sort="$sortKey" :dir="$sortDir"/>
-                    <th>{{ __('staff.notifications.body') }}</th>
-                    <x-hc.sort-th column="date" :label="__('staff.notifications.date')" :sort="$sortKey" :dir="$sortDir"/>
-                    <x-hc.sort-th column="sender" :label="__('staff.notifications.sent_by')" :sort="$sortKey" :dir="$sortDir"/>
-                    <th>{{ __('staff.notifications.open') }}</th></tr></thead>
-                <tbody>
-                @foreach($rows as $row)
-                    <tr wire:key="n-{{ $row->id }}">
-                        <td><input type="checkbox" wire:model="selected" value="{{ $row->id }}" aria-label="{{ __('staff.notifications.mark') }}: {{ $row->title ?: $row->body }}" style="width:22px;height:22px"></td>
-                        <td>@if($row->project_id)<a class="num ltr" href="{{ route('projects.show', ['locale' => $locale, 'project' => $row->project_id]) }}">{{ $row->project_code }}-{{ $row->project_number }}</a>@else —@endif<div class="muted">{{ $en ? $row->city_name_en : $row->city_name_ar }}</div></td>
-                        <td>{{ __('staff.notifications.kinds.'.$row->kind) }}</td>
-                        <td>{{ $row->title ?: '—' }}</td>
-                        <td style="white-space:pre-line">{{ $row->amount ?? $row->body }}</td>
-                        <td class="num ltr">{{ substr((string) $row->notice_date, 0, 10) }}</td>
-                        <td>{{ $row->sender ?: '—' }}</td>
-                        <td>@if($row->project_id && $row->links['finance'])<a href="{{ route('finance.show', ['locale' => $locale, 'project' => $row->project_id]) }}">{{ __('staff.notifications.finance') }}</a> @endif
-                            @if($row->project_id && $row->links['visits'])<a href="{{ route('visits.hub', ['locale' => $locale, 'project' => $row->project_id]) }}">{{ __('staff.notifications.visits') }}</a>@endif</td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table></div>
-            @endif
+<div class="st-page st-notes" data-file-order="{{ $fileOrder }}">
+<x-list.plain :bar="$listBar" :all="__('staff.notifications.all_title')" :noun="__('staff.notifications.title')" :count="__('staff.notifications.count', ['count' => number_format($rows->total())])"
+    :rows="$rows" :columns="$columns" :tab-in-title="false" :sort="$sortKey" :dir="$sortDir" :hint="__('tables.notifications_placeholder')" :empty-title="__('staff.notifications.empty')" empty-icon="bell">
+    <x-slot:actions>
+        @if($canSend)<x-hc.button size="sm" icon="mail" :href="route('notifications.create', ['locale' => $locale])"><span>{{ __('staff.notifications.send_title') }}</span></x-hc.button>@endif
+    </x-slot:actions>
+    <x-slot:notes>
+        @if($notice)<x-hc.alert type="success" role="status">{{ $notice }}</x-hc.alert>@endif
+    </x-slot:notes>
+    @if($rows->total() > 0)
+    <x-slot:above>
+        <div class="st-pickline" x-data>
+            <label>
+                <input type="checkbox" x-bind:checked="$wire.selected.length >= {{ $all }}" x-on:change="$event.target.checked ? $wire.selectAll() : ($wire.selected = [])">
+                {{ __('staff.notifications.select_all') }} <span class="muted num">({{ $all }})</span>
+            </label>
+            <span class="muted" x-cloak x-show="$wire.selected.length">{{ __('staff.notifications.selected') }} <span class="num" x-text="$wire.selected.length"></span></span>
+            <button type="button" class="hc-l-btn" wire:click="markSeen" x-cloak x-show="$wire.selected.length"><x-hc.icon name="check" :size="18"/>{{ __('staff.notifications.mark_seen') }}</button>
         </div>
-        @if($rows->lastPage() > 1)
-        <div class="hc-pagination">
-            <span>{{ __('hc.page', ['page' => $rows->currentPage(), 'pages' => $rows->lastPage()]) }}</span>
-            <div style="display:flex;gap:8px">
-                @if(! $rows->onFirstPage())<x-hc.button variant="secondary" size="sm" wire:click="previousPage">{{ __('hc.previous') }}</x-hc.button>@endif
-                @if($rows->hasMorePages())<x-hc.button variant="secondary" size="sm" wire:click="nextPage">{{ __('hc.next') }}</x-hc.button>@endif
-            </div>
-        </div>
-        @endif
-    </x-hc.card>
+    </x-slot:above>
+    @endif
+    <x-slot:lead><th scope="col" class="st-tick"><span class="sr-only">{{ __('staff.notifications.mark') }}</span></th></x-slot:lead>
+    <x-slot:last><th scope="col"><span class="hc-l-th">{{ __('staff.notifications.open') }}</span></th></x-slot:last>
+
+    <tbody>
+    @foreach($rows as $row)
+        @php
+            $city = $en ? $row->city_name_en : $row->city_name_ar;
+            $code = $row->project_id ? $row->project_code.'-'.$row->project_number : null;
+            $projectUrl = $row->project_id ? route('projects.show', ['locale' => $locale, 'project' => $row->project_id]) : null;
+            $links = array_filter([
+                'finance' => $row->project_id && $row->links['finance'] ? route('finance.show', ['locale' => $locale, 'project' => $row->project_id]) : null,
+                'visits' => $row->project_id && $row->links['visits'] ? route('visits.hub', ['locale' => $locale, 'project' => $row->project_id]) : null,
+            ]);
+            $text = (string) ($row->amount ?? $row->body);
+            $date = substr((string) $row->notice_date, 0, 10);
+            $kind = __('staff.notifications.kinds.'.$row->kind);
+        @endphp
+        <tr wire:key="n-{{ $row->id }}">
+            <td class="st-tick"><label><input type="checkbox" wire:model="selected" value="{{ $row->id }}" aria-label="{{ __('staff.notifications.mark') }}: {{ $row->title ?: $row->body }}"></label></td>
+            <td>@if($code)<a class="st-link num ltr" href="{{ $projectUrl }}">{{ $code }}</a>@else —@endif <span class="muted">{{ $city }}</span></td>
+            <td>{{ $kind }}</td>
+            <td class="is-title"><span class="hc-l-text">{{ $row->title ?: '—' }}</span>
+                <span class="st-phone st-body">{{ $text }}</span>
+                <span class="hc-l-sub">{{ implode(' • ', array_filter([$city, $kind, $date, $row->sender ?: ''])) }}</span>
+                @if($code)
+                    <span class="st-phone st-links"><a class="st-link num ltr" href="{{ $projectUrl }}">{{ $code }}</a>@foreach($links as $key => $url)<a class="st-link" href="{{ $url }}">{{ __('staff.notifications.'.$key) }}</a>@endforeach</span>
+                @endif
+            </td>
+            <td class="st-body">{{ $text }}</td>
+            <td><span class="num ltr">{{ $date }}</span></td>
+            <td>{{ $row->sender ?: '—' }}</td>
+            <td><span class="st-links">@foreach($links as $key => $url)<a class="st-link" href="{{ $url }}">{{ __('staff.notifications.'.$key) }}</a>@endforeach</span></td>
+        </tr>
+    @endforeach
+    </tbody>
+
+    <x-slot:foot><p class="hc-l-note">{{ __('staff.notifications.intro') }}</p></x-slot:foot>
+</x-list.plain>
 </div>

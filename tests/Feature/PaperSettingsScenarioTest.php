@@ -74,6 +74,10 @@ class PaperSettingsScenarioTest extends TestCase
         $this->post('/ar/papers/settings/signatory', ['city' => $dam, 'id' => $first, 'role' => 'director', 'full_name' => 'سامر المدير'])->assertRedirect();
         $this->assertSame('director', DB::table('city_paper_signatories')->where('id', $first)->value('role'));
 
+        // Removing sits inside the edited signatory, apart from saving, and still asks first.
+        $this->get('/ar/papers/settings?city='.$dam)->assertDontSee('signatory-remove');
+        $this->get('/ar/papers/settings?city='.$dam.'&signatory='.$first)->assertSee('form="signatory-remove"', false)->assertSee('return confirm(', false);
+
         $this->post('/ar/papers/settings/signatory', ['city' => $dam, 'role' => 'director', 'full_name' => ''])->assertSessionHasErrors('full_name');
         $this->post('/ar/papers/settings/signatory', ['city' => $dam, 'role' => 'director', 'full_name' => 'س', 'valid_from' => '2025-05-01', 'valid_to' => '2025-01-01'])->assertSessionHasErrors('valid_to');
         $this->post('/ar/papers/settings/signatory', ['city' => $dam, 'role' => 'boss', 'full_name' => 'س'])->assertSessionHasErrors('role');

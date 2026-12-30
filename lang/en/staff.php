@@ -8,7 +8,7 @@ return [
         'email_copy' => 'Also e-mail a copy to the recipients', 'project_hint' => 'Optional: a project number of this city to link the message to.',
         'sent_mail' => ':count e-mail copy(ies) sent.', 'mail_failed' => ':count e-mail copy(ies) could not be delivered; the notice itself was stored.',
         'mail_subject' => 'Message from :sender', 'mail_intro' => ':sender (:city) sent you a message in Micro Projects:', 'mail_footer' => 'You can also read it in the Notifications box of the Micro Projects site.',
-        'title' => 'Notifications', 'intro' => 'Unseen notices addressed to your account. Marking one seen clears every copy of it.',
+        'all_title' => 'All notifications', 'title' => 'Notifications', 'intro' => 'Unseen notices addressed to your account. Marking one seen clears every copy of it.',
         'no_identity' => 'Your account is not linked to a staff identity in the selected cities, so it has no notices there. An administrator links identities after review.',
         'mark' => 'Seen', 'project' => 'Project', 'city' => 'City', 'about' => 'About', 'body' => 'Notice', 'date' => 'Date', 'sent_by' => 'Sent by', 'open' => 'Open',
         'finance' => 'Finance', 'visits' => 'Visits', 'empty' => 'No unseen notices.', 'mark_seen' => 'Mark selected as seen', 'select_all' => 'Select all', 'selected' => 'Selected:', 'marked' => ':count notice(s) marked as seen.',

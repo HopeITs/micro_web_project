@@ -37,6 +37,11 @@ class LookupEditor extends Component
 
     public string $tone = 'success';
 
+    /** Order of the shown values; '' is the list's own order. */
+    public string $sort = '';
+
+    public string $dir = 'asc';
+
     public function mount(string $list): void
     {
         abort_unless(LookupCatalog::exists($list), 404);
@@ -93,6 +98,15 @@ class LookupEditor extends Component
         }
     }
 
+    /** "key", "-key" (descending) or "" (the list's own order), from the column names. */
+    public function sortTo(string $value): void
+    {
+        $key = ltrim($value, '-');
+        $known = in_array($key, ['name_ar', 'name_en', 'used', 'status', ...array_keys(LookupCatalog::get($this->list)['fields'])], true);
+        $this->sort = $known ? $key : '';
+        $this->dir = $known && str_starts_with($value, '-') ? 'desc' : 'asc';
+    }
+
     public function selectCity(int $city): void
     {
         $this->city = $city;
@@ -139,6 +153,10 @@ class LookupEditor extends Component
     {
         $this->service()->setActive(auth()->user(), $this->list, $id, $active);
         $this->flash($active ? 'shown_msg' : 'hidden_msg');
+        // The row may have left the list.
+        if ($this->editing === $id) {
+            $this->cancel();
+        }
     }
 
     public function remove(int $id): void
@@ -162,9 +180,21 @@ class LookupEditor extends Component
                 $options[$field] = $service->options($spec['list']);
             }
         }
+        $usage = $service->usage($this->list, $rows->pluck('id')->all());
+        if ($this->sort !== '') {
+            $spec = $definition['fields'][$this->sort] ?? null;
+            $value = fn (object $row) => match (true) {
+                $this->sort === 'used' => $usage[(int) $row->id] ?? 0,
+                $this->sort === 'status' => (int) ! $row->is_active,
+                ($spec['kind'] ?? '') === 'parent' => (string) ($row->{$this->sort.'_name'} ?? ''),
+                ($spec['kind'] ?? '') === 'choice' && $row->{$this->sort} => __('lookups.choices.'.$this->sort.'.'.$row->{$this->sort}),
+                default => (string) $row->{$this->sort},
+            };
+            $rows = $rows->sortBy($value, SORT_NATURAL | SORT_FLAG_CASE, $this->dir === 'desc')->values();
+        }
 
         return view('livewire.lookup-editor', [
-            'definition' => $definition, 'rows' => $rows, 'usage' => $service->usage($this->list, $rows->pluck('id')->all()), 'options' => $options,
+            'definition' => $definition, 'rows' => $rows, 'usage' => $usage, 'options' => $options,
             'cities' => $definition['city'] ? $service->cities($account) : collect(),
             'editable' => $service->canEdit($account, $this->list, $this->cityArg()),
         ]);

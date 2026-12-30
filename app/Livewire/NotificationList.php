@@ -94,6 +94,12 @@ class NotificationList extends Component
         return NotificationInboxService::SORT_KEYS;
     }
 
+    /** "Remove" in a column's own menu. */
+    public function setColumnFilter(string $key, string $value = ''): void
+    {
+        $value === '' && $this->removeFilter($key);
+    }
+
     protected function plainFilters(): array
     {
         return [

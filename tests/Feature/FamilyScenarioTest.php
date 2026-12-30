@@ -552,12 +552,12 @@ class FamilyScenarioTest extends TestCase
         Livewire::test(FamiliesIndex::class)->assertDontSeeHtml("exportTable('xlsx')")->call('exportTable', 'xlsx')->assertForbidden();
     }
 
-    public function test_the_families_list_has_one_sentence_title_removable_chips_no_ticks_and_sorts_from_the_column_name(): void
+    public function test_the_families_list_has_one_sentence_title_removable_chips_ticks_and_sorts_from_the_column_name(): void
     {
         $book = $this->sharedBook();
         $this->damascusOnly();
         $plain = Livewire::test(FamiliesIndex::class);
-        $plain->assertSee(__('families.all_title'))->assertSeeHtml('data-column="members"')->assertDontSeeHtml('data-pick')->assertDontSeeHtml('data-chip=')
+        $plain->assertSee(__('families.all_title'))->assertSeeHtml('data-column="members"')->assertSeeHtml('data-pick')->assertDontSeeHtml('data-chip=')
             ->assertSee(trans_choice('families.count', $plain->viewData('households')->total(), ['count' => $plain->viewData('households')->total()]));
 
         $list = Livewire::test(FamiliesIndex::class)->set('search', 'DAM-77001')->call('toggleCity', $this->city('DAM'))->call('togglePick', 'size', '4-5');

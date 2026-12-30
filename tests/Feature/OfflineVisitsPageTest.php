@@ -41,7 +41,10 @@ class OfflineVisitsPageTest extends TestCase
                 ->assertSee('dir="'.$dir.'"', false)
                 ->assertSee('id="offline-strings"', false)
                 ->assertSee(__('offline.page.title', [], $locale))
-                ->assertSee(__('offline.page.send', [], $locale));
+                ->assertSee(__('offline.page.send', [], $locale))
+                ->assertSee(__('offline.page.intro', [], $locale))
+                ->assertSee('class="fm-steps"', false)
+                ->assertSee('data-form-bar', false);
             $html = $response->getContent();
             foreach (['username', 'email', 'display_name', 'name'] as $key) {
                 $value = (string) $account->getAttribute($key);

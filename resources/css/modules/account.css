@@ -1,0 +1,34 @@
+/* X17.6 my account (password, e-mail), the pages before sign-in (sign in, forgot, reset) and the error pages, which share their layout
+ * (components/layouts/auth). Short forms: one card of up to two fields and one red button. Colours are tokens. */
+
+/* ---- my account: under .fm, the pattern of forms.css */
+.fm.ac-page { max-width: 560px; }
+.ac-note { color: var(--ink-2); }
+.ac-page .hc-caps { font-size: 14.4px; }
+/* the page ends with the save bar, so it closes the card */
+.ac-page .fm-with-bar > .fm-bar { border: 1px solid var(--line); border-start-start-radius: 0; border-start-end-radius: 0; border-end-start-radius: var(--radius); border-end-end-radius: var(--radius); }
+.ac-page .fm-acts.ac-acts { flex-direction: row-reverse; }
+
+/* ---- the pages before sign-in: the panel stays the only coloured surface, the form beside it on the plain one */
+.hc-auth-art::before, .hc-auth-art::after { content: none; }
+.hc-auth-art p { opacity: 1; font-size: 1.05rem; }
+.hc-auth-art .ac-org { font-size: 1rem; }
+.hc-auth-form .hc-label, .hc-auth-form .hc-hint, .hc-auth-form .hc-alert, .hc-auth-form .hc-caps, .hc-auth-row { font-size: max(.95rem, 14.4px); }
+.hc-auth-form .hc-btn { min-height: 48px; font-size: 1rem; }
+.hc-auth-form .hc-btn-sm { min-height: 44px; font-size: max(.95rem, 14.4px); }
+.hc-auth-head h2 { font-size: 1.55rem; line-height: 1.4; }
+.hc-auth-form .hc-check { min-height: 44px; }
+.hc-auth-form .hc-check input { accent-color: var(--ink); }
+.hc-auth-form .hc-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
+.hc-auth-form .hc-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; box-shadow: none; }
+/* a phone: the form is what the page is for, so the panel is a band above it */
+@media (max-width: 860px) {
+    .hc-auth { grid-template-rows: auto 1fr; }
+    .hc-auth-art { padding: 18px 16px; gap: 10px; }
+    .hc-auth-logo { width: 116px; }
+    .hc-auth-art h1 { font-size: 1.25rem; }
+    .hc-auth-art p { margin-block-start: 2px; font-size: max(.95rem, 14.4px); }
+    .hc-auth-art .ac-org { display: none; } /* the logo above says it */
+    .hc-auth-micro { width: 132px; }
+    .hc-auth-form { place-items: start center; }
+}

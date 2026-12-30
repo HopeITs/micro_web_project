@@ -1,27 +1,70 @@
-/* X10 T6: the offline visits page (resources/views/offline/visits.blade.php): no sidebar, one column, large touch targets. */
-.hc-offline .hc-main { margin-inline: auto; max-width: 960px; padding-block-end: 48px; }
-.hc-ov-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.hc-ov-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
-.hc-grid > .hc-ov-actions, .hc-ov-queue .hc-ov-actions { margin-inline-start: 0; }
-.hc-ov-h { font-size: 1rem; margin: 0 0 8px; }
-.hc-ov-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
-.hc-ov-list, .hc-ov-results, .hc-ov-queue, .hc-ov-reasons, .hc-ov-missing { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.hc-ov-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.hc-ov-results button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
-.hc-ov-results button:hover, .hc-ov-results button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
-.hc-ov-results button:disabled { cursor: not-allowed; opacity: .6; background: var(--surface-2); }
-.hc-ov-name { font-weight: 700; }
-.hc-ov-queue > li { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
-.hc-ov-queue-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.hc-ov-reasons li, .hc-ov-missing li { color: var(--danger); font-size: .9rem; }
-.hc-ov-missing { margin-block-start: 6px; gap: 2px; }
-.hc-ov-item.is-group { grid-column: 1 / -1; }
-.hc-ov-row { padding: 12px; display: grid; gap: 12px; justify-items: start; }
-.hc-ov-row > .hc-form-grid { width: 100%; }
-@media (max-width: 560px) {
-    .hc-ov-actions { margin-inline-start: 0; width: 100%; }
-    .hc-ov-actions > .hc-btn { flex: 1 1 auto; min-height: 48px; }
-}
-.hc-ov-jump { display: block; inline-size: 100%; min-block-size: 44px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* X10 T6, look of X17.6: the visits filled without internet (resources/views/offline/visits.blade.php). No sidebar and no bottom menu, one column;
+ * made for a phone and a tablet. The form is the pattern of forms.css (.fm), whose list of parts is drawn by resources/js/offline/visits.js. */
+.hc-offline { --bottombar-h: 0px; }
+.hc-offline .hc-main { margin-inline: auto; max-width: 1000px; padding-block-end: calc(28px + env(safe-area-inset-bottom)); }
+.hc-ov, .hc-ov-home, .hc-ov-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.hc-ov .fm-section > h2 { overflow-wrap: anywhere; }
+
+/* ---- the head: what the page is, the connection, the one main action */
+.hc-ov-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.hc-ov-net { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.hc-ov-net > span { display: inline-flex; align-items: center; gap: 8px; }
+.hc-ov-net > span[style*="none"] { display: none; }
+.hc-ov-net svg { flex: none; color: var(--muted); }
+.hc-ov-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.hc-ov-acts .hc-btn { min-height: 48px; }
+.hc-ov-alert-acts { margin-block-start: 8px !important; }
+.hc-ov-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; }
+
+/* ---- lists: 64px rows divided by lines, inside one card */
+.hc-ov-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.hc-ov-rows > li { border-block-start: 1px solid var(--line); }
+.hc-ov .hc-ov-list { padding-block-end: 0; gap: 14px; }
+.hc-ov-list > .hc-ov-rows { margin-inline: -26px; }
+.hc-ov-list > .hc-ov-rows > li:last-child, .hc-ov-list > .hc-ov-rows > li:last-child > .hc-ov-row { border-end-start-radius: var(--radius); border-end-end-radius: var(--radius); }
+.hc-ov-list > p:last-of-type { padding-block-end: 22px; }
+.hc-ov-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 64px; padding: 9px 26px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; }
+button.hc-ov-row { cursor: pointer; }
+button.hc-ov-row:hover:not(:disabled) { background: var(--surface-2); }
+button.hc-ov-row[aria-pressed="true"] { background: var(--surface-2); }
+button.hc-ov-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; box-shadow: none; }
+button.hc-ov-row:disabled { color: var(--muted); cursor: not-allowed; }
+.hc-ov-row svg { flex: none; color: var(--muted); }
+.hc-ov-text { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.hc-ov-text strong { font-weight: 600; }
+.hc-ov-sub { color: var(--ink-2); font-size: max(.92rem, 14.4px); }
+button.hc-ov-row:disabled .hc-ov-sub { color: inherit; }
+/* a visit: its words, its state, then what can be done with it */
+.hc-ov-visit { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 20px; min-height: 64px; padding: 10px 26px; }
+.hc-ov-visit-more { grid-column: 1 / -1; grid-row: 2; display: grid; gap: 4px; }
+.hc-ov-visit-more:not(:has(> :not([style*="none"]))) { display: none; }
+.hc-ov-visit-acts { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.hc-ov-visit-acts .hc-btn { min-height: 44px; }
+.hc-ov-reasons, .hc-ov-missing { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; color: var(--danger); }
+.hc-ov-cities { list-style: none; margin: 0; padding: 0; }
+.hc-ov-cities li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: 44px; padding-block: 6px; border-block-start: 1px solid var(--line); }
+.hc-ov-cities li:first-child { border-block-start: 0; }
+.hc-ov-cities .hc-l-state { margin-inline-start: auto; white-space: normal; }
+
+/* ---- the form */
+.hc-ov :is(.fm-step, .fm-steps-now) { font: inherit; }
+.hc-ov .fm-step { width: 100%; border: 0; background: none; text-align: start; cursor: pointer; }
+.hc-ov .fm-step[aria-current="step"] { background: var(--surface); font-weight: 700; }
+.hc-ov .fm-pager svg { flex: none; }
+.hc-ov-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; inline-size: 100%; min-block-size: 44px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .hc-ov-jump:disabled { text-decoration: none; cursor: default; }
 .hc-ov-jump:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.hc-ov .fm-bar { padding-block-end: calc(10px + env(safe-area-inset-bottom)); }
+
+@media (max-width: 720px) {
+    .hc-ov-list > .hc-ov-rows { margin-inline: -16px; }
+    .hc-ov-list > p:last-of-type { padding-block-end: 16px; }
+    .hc-ov-row, .hc-ov-visit { padding-inline: 16px; }
+    .hc-ov-visit { grid-template-columns: minmax(0, 1fr) auto; }
+    .hc-ov-visit > .hc-ov-text { grid-column: 1 / -1; }
+    .hc-ov-visit > .hc-l-state { grid-row: 3; white-space: normal; }
+    .hc-ov-visit-acts { grid-row: 3; flex-wrap: nowrap; }
+    .hc-ov-acts { width: 100%; }
+    .hc-ov-acts .hc-btn { flex: 1 1 0; }
+    .hc-ov .fm-bar { margin-block-end: calc(-28px - env(safe-area-inset-bottom)); }
+}

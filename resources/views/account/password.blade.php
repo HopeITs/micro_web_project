@@ -1,11 +1,14 @@
 <x-layouts.hc :title="__('account.change_title')">
-    <div class="hc-page-head"><div><p class="hc-eyebrow">{{ __('hc.account') }}</p><h1>{{ __('account.change_title') }}</h1><p>{{ __('account.change_intro', ['min' => \App\Services\AccountPasswords::MIN_LENGTH]) }}</p></div></div>
-    @if($forced)<x-hc.alert type="warning" style="margin-block-end:16px">{{ __('account.first_login') }}</x-hc.alert>@endif
-    <x-hc.card style="max-width:520px">
-        <form method="POST" action="{{ route('account.password.update', ['locale' => app()->getLocale()]) }}" class="hc-grid" style="gap:16px">@csrf
-            <x-hc.field :label="__('account.new_password')" for="password" :required="true"><x-hc.password id="password" autocomplete="new-password" required/></x-hc.field>
-            <x-hc.field :label="__('account.confirm_password')" for="password_confirmation" :required="true"><x-hc.password id="password_confirmation" autocomplete="new-password" required/></x-hc.field>
-            <div><x-hc.button type="submit" icon="check">{{ __('account.change') }}</x-hc.button></div>
+    <div class="hc-pf fm ac-page">
+        <x-form.head :title="__('account.change_title')"/>
+        @if($forced)<x-hc.alert type="warning">{{ __('account.first_login') }}</x-hc.alert>@endif
+        <form method="POST" action="{{ route('account.password.update', ['locale' => app()->getLocale()]) }}" class="fm-with-bar">@csrf
+            <section class="hc-card fm-section">
+                <p class="ac-note">{{ __('account.change_intro', ['min' => \App\Services\AccountPasswords::MIN_LENGTH]) }}</p>
+                <x-hc.field :label="__('account.new_password')" for="password" :required="true"><x-hc.password id="password" autocomplete="new-password" required :invalid="$errors->has('password')"/></x-hc.field>
+                <x-hc.field :label="__('account.confirm_password')" for="password_confirmation" :required="true"><x-hc.password id="password_confirmation" autocomplete="new-password" required/></x-hc.field>
+            </section>
+            <div class="fm-bar"><div class="fm-acts"><x-hc.button type="submit">{{ __('account.change') }}</x-hc.button></div></div>
         </form>
-    </x-hc.card>
+    </div>
 </x-layouts.hc>

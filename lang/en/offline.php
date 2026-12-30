@@ -57,5 +57,7 @@ return [
         'draft_how' => 'A draft is not sent until it is complete. Tap an item to go to it, then press "Save to the waiting list" again.',
         'drafts_hint' => 'You have :count incomplete draft(s), so "Send" is off. Open each with "Edit" and fill what is missing to make it ready.',
         'cannot_resend' => 'This visit cannot be sent again. Discard it and enter a new one if needed.',
+        // X17.6
+        'step_fix' => 'To correct: :count',
     ],
 ];

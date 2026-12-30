@@ -21,7 +21,7 @@
             <h1>{{ __('hc.login_heading') }}</h1>
             <p>{{ __('hc.login_intro') }}</p>
         </div>
-        <p style="font-size:.85rem">{{ __('hc.organization') }}</p>
+        <p class="ac-org">{{ __('hc.organization') }}</p>
     </section>
     <main class="hc-auth-form">
         <div class="hc-auth-panel">

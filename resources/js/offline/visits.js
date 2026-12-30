@@ -14,6 +14,8 @@ import { offeredForms, sendOrder, localDate } from './choose.js';
 
 const ACCOUNT_KEY = 'mp-offline.account';
 const PAGE_CACHE = 'mp-offline-pages-v1';
+/** "Show all parts of a form": the same habit as on the online forms (resources/js/modules/forms.js). */
+const ALL_KEY = 'mp.form.all-sections';
 
 const readAccount = () => {
     try { return localStorage.getItem(ACCOUNT_KEY); } catch (_) { return null; }
@@ -70,6 +72,12 @@ Alpine.data('offlineVisits', () => ({
     edNote: null,
     visits: [],
     perVisit: {}, // uuid -> text of the last send attempt
+    // How the open form is shown (the look of x-form.steps): its parts, the one on the screen, "all parts", the list on a phone, typed and not saved.
+    steps: [],
+    part: 'basics',
+    all: false,
+    list: false,
+    touched: false,
     ios: false,
     installed: false,
     prompt: null,
@@ -80,6 +88,7 @@ Alpine.data('offlineVisits', () => ({
         window.addEventListener('offline', () => { this.online = false; });
         this.installed = standalone();
         this.ios = appleMobile();
+        try { this.all = localStorage.getItem(ALL_KEY) === '1'; } catch (_) { /* private mode */ }
         window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.prompt = e; });
         window.addEventListener('appinstalled', () => { this.prompt = null; this.installed = true; });
         const worker = document.querySelector('meta[name="mp-service-worker"]')?.content;
@@ -124,6 +133,7 @@ Alpine.data('offlineVisits', () => ({
     },
 
     packDate(meta) { return meta?.downloadedAt ? new Date(meta.downloadedAt).toLocaleDateString(this.locale === 'ar' ? 'ar-SY' : 'en-GB') : ''; },
+    get projectsTotal() { return this.cities.reduce((n, c) => n + Number(c.projects ?? 0), 0); },
     cityName(id) { return this.cities.find((c) => String(c.city) === String(id))?.name ?? ''; },
     cityState(id) { return this.cities.find((c) => String(c.city) === String(id))?.state ?? 'none'; },
 
@@ -210,10 +220,11 @@ Alpine.data('offlineVisits', () => ({
         this.$nextTick(() => document.getElementById('ov-project')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     },
 
-    formLabel(f) {
+    /** The second line of a form in the list: its kind, then why it cannot be chosen or that it suits the project best. */
+    formSub(f) {
         const type = this.t.types?.[f.type] ?? f.type;
         const cat = this.t.categories?.[f.category] ?? f.category;
-        return `${f.name} · ${type} · ${cat}${f.taken ? ` — ${this.t.opening_taken}` : f.suggested ? ' ★' : ''}`;
+        return `${type} · ${cat}${f.taken ? ` — ${this.t.opening_taken}` : f.suggested ? ' ★' : ''}`;
     },
 
     async openNew(uid) {
@@ -223,7 +234,7 @@ Alpine.data('offlineVisits', () => ({
         const cityData = await db.getCityData(this.account, this.project.city);
         this.edNote = null;
         this.ed = createEditor({ def, project: this.project, cityData, today: this.today(), t: this.t });
-        this.scrollTop();
+        this.showForm();
     },
 
     async openVisit(v) {
@@ -235,16 +246,48 @@ Alpine.data('offlineVisits', () => ({
         this.project = project;
         this.edNote = null;
         this.ed = createEditor({ def, project, cityData, visit: v, today: this.today(), t: this.t });
-        this.scrollTop();
+        this.showForm();
     },
 
-    closeForm() { this.ed = null; this.edNote = null; },
+    closeForm() { this.ed = null; this.edNote = null; this.touched = false; },
+
+    // ------------------------------------------------------------ the parts of the open form
+
+    showForm() { this.part = 'basics'; this.list = false; this.touched = false; this.scrollTop(); },
+    /** Follows the answers: a part whose questions are all hidden leaves the list. */
+    syncSteps() {
+        if (!this.ed) return;
+        const steps = this.ed.parts();
+        this.steps = steps;
+        if (!steps.some((s) => s.key === this.part)) this.part = steps[0].key;
+    },
+    stepAt() { return this.steps.findIndex((s) => s.key === this.part); },
+    beside(way) { return this.steps[this.stepAt() + way] ?? null; },
+    stepWords(s) { return s.missing ? this.fmt(s.sign === 'has-error' ? this.t.step_fix : this.t.step_missing, { count: s.missing }) : this.t[s.sign === 'is-done' ? 'step_started' : 'step_empty']; },
+    showAll(all) {
+        this.all = all;
+        try { localStorage.setItem(ALL_KEY, all ? '1' : '0'); } catch (_) { /* private mode */ }
+        this.goPart(this.part);
+    },
+    goPart(key) {
+        this.part = key;
+        this.list = false;
+        this.$nextTick(() => {
+            const section = document.getElementById(`ov-part-${key}`);
+            (this.all ? section : document.getElementById('ov-form'))?.scrollIntoView({ block: 'start' });
+            section?.querySelector('h2')?.focus({ preventScroll: true });
+        });
+    },
     /** Go to the question a "still missing" line speaks of (choice questions have no single input: their title is the target). */
     jump(p) {
         const el = p?.id ? document.getElementById(p.id) ?? document.getElementById(`${p.id}-l`) : null;
         if (!el) return;
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        el.focus?.({ preventScroll: true });
+        const part = el.closest('[data-part]')?.dataset.part;
+        if (part) this.part = part;
+        this.$nextTick(() => {
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            el.focus?.({ preventScroll: true });
+        });
     },
     get draftCount() { return this.visits.filter((x) => x.status === 'draft').length; },
     scrollTop() { this.$nextTick(() => window.scrollTo({ top: 0, behavior: 'smooth' })); },
@@ -289,6 +332,7 @@ Alpine.data('offlineVisits', () => ({
             await queue.setStatus(this.account, row.uuid, problems.length ? 'draft' : 'ready', null, now);
             this.visits = await queue.listVisits(this.account);
             if (problems.length) {
+                this.touched = false;
                 this.edNote = { type: 'warning', text: message ? `${message} ${this.t.saved_draft}` : this.t.saved_draft, list: problems };
                 this.$nextTick(() => this.jump(problems[0]));
             } else {
@@ -306,7 +350,8 @@ Alpine.data('offlineVisits', () => ({
 
     // ------------------------------------------------------------ waiting list
 
-    statusTone(s) { return { draft: 'hc-badge', ready: 'hc-badge hc-badge-info', refused: 'hc-badge hc-badge-danger', accepted: 'hc-badge hc-badge-ok' }[s] ?? 'hc-badge'; },
+    /** A state is a grey icon and its word: recorded is green, refused is red (x-list.row-state). */
+    statusTone(s) { return { refused: 'hc-l-state is-late', accepted: 'hc-l-state is-done' }[s] ?? 'hc-l-state'; },
     reasons(v) {
         if (v.status !== 'refused' || !v.result) return [];
         const out = [];

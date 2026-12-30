@@ -1,6 +1,6 @@
 @php($locale = app()->getLocale())
 <x-layouts.auth :title="__('account.forgot_title')">
-    <p class="muted">{{ __('account.forgot_intro') }}</p>
+    <p class="ac-note">{{ __('account.forgot_intro') }}</p>
     @if(session('sent'))
         <x-hc.alert type="success">{{ __('account.forgot_sent', ['email' => session('sent'), 'minutes' => \App\Services\AccountPasswords::RESET_MINUTES]) }}</x-hc.alert>
     @endif
@@ -14,7 +14,7 @@
                        autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="190" required autofocus>
             </div>
         </x-hc.field>
-        <x-hc.button type="submit" icon="mail" style="width:100%">{{ __('account.continue') }}</x-hc.button>
+        <x-hc.button type="submit">{{ __('account.continue') }}</x-hc.button>
     </form>
     <p class="hc-hint">{{ __('account.forgot_no_email') }}</p>
     <p><a class="hc-link" href="{{ route('auth.login', ['locale' => $locale]) }}">{{ __('account.back_to_login') }}</a></p>

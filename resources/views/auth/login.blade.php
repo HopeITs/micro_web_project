@@ -21,7 +21,7 @@
             </label>
             <a class="hc-link" href="{{ route('auth.forgot', ['locale' => $locale]) }}">{{ __('hc.forgot') }}</a>
         </div>
-        <x-hc.button type="submit" icon="arrow" style="width:100%">{{ __('hc.login') }}</x-hc.button>
+        <x-hc.button type="submit">{{ __('hc.login') }}</x-hc.button>
         <p class="hc-hint">{{ __('hc.login_note') }}</p>
     </form>
     <x-slot:after><div class="hc-auth-install"><x-hc.install-app variant="button"/></div></x-slot:after>

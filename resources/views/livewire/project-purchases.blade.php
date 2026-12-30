@@ -49,7 +49,7 @@
                 $key = $row['id'] ?? 'new-'.$i;
                 $title = ($i + 1).'. '.(implode(' · ', array_filter([trim($row['item_name']), trim($row['brand'])])) ?: __('forms.page.empty'));
                 $note = implode(' · ', array_filter([
-                    $row['price'] !== '' ? $row['quantity'].' × '.$price($row['price']).' '.$row['currency'] : '',
+                    $row['price'] !== '' ? "\u{2066}".$row['quantity'].' × '.$price($row['price']).' '.$row['currency']."\u{2069}" : '',
                     $category($row['category_id']), $row['invoice_date'], ($row['is_historical'] ?? false) ? __('restored_editor.historical') : '',
                 ]));
             @endphp

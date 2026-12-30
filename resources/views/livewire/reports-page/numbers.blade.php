@@ -42,7 +42,7 @@
     @endforeach
     <div><x-hc.button variant="ghost" size="sm" icon="plus" wire:click="addEntry">{{ $cards ? __('reports_page.add_card') : __('reports_page.add_number') }}</x-hc.button></div>
     <div class="rp-row">
-        <x-hc.button size="sm" icon="check" wire:click="applyEdit">{{ __('reports_page.done') }}</x-hc.button>
+        <button type="button" class="hc-l-btn" wire:click="applyEdit"><x-hc.icon name="check" :size="17"/>{{ __('reports_page.done') }}</button>
         <x-hc.button variant="ghost" size="sm" wire:click="cancelEdit">{{ __('reports_page.undo') }}</x-hc.button>
     </div>
 </div>

@@ -75,8 +75,8 @@ class ReportsPageScenarioTest extends TestCase
         foreach (['ar', 'en'] as $locale) {
             app()->setLocale($locale);
             $this->get(route('reports.documents', ['locale' => $locale]))->assertOk()->assertSeeLivewire(ReportsPage::class)
-                ->assertSee(__('data.tab.reports'))->assertSee(__('reports_page.documents_title'))->assertSee(__('reports_page.start.city_statistical'))
-                ->assertSee(__('reports_page.start.blank'))->assertSee(__('reports_page.no_reports'))
+                ->assertSee(__('data.tab.reports'))->assertSee(__('data.reports_title'))->assertSee(__('reports_page.start.city_statistical'))
+                ->assertSee(__('reports_page.start.blank'))->assertDontSee(__('reports_page.saved_reports'))
                 ->assertSee('dir="'.($locale === 'ar' ? 'rtl' : 'ltr').'"', false);
         }
 

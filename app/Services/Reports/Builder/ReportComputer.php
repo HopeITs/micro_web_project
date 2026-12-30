@@ -103,6 +103,7 @@ final class ReportComputer
         try {
             $this->definition->validate($pages);
             $this->cache = [];
+            $this->traces = [];
             $this->yearsCover = null;
             $this->charts = $this->dataElements = $this->cells = 0;
             $this->cityNames = DB::table('cities')->whereIn('id', $scope['cities'] ?: [0])->orderBy('id')->get(['id', 'name_ar', 'name_en'])
@@ -251,6 +252,10 @@ final class ReportComputer
             $cards = array_slice($cards, 0, Limits::CARDS);
         }
 
+        if (! $table->byCurrency()) {
+            $this->trace($item['data'], $table, null, array_slice(array_column($table->pivot(0)['rows'], 'key'), 0, count($cards)), [[null, $measure, false]], 0);
+        }
+
         return [['type' => 'cards', 'cards' => $cards], ...$this->notes($notes)];
     }
 
@@ -374,6 +379,7 @@ final class ReportComputer
                 'total' => $total,
                 'formats' => $formats,
             ], fn ($v) => $v !== null);
+            $this->trace($item['data'], $table, $pivot['currency'], array_column($pivot['rows'], 'key'), $pick, $labelColumns);
             if ($pivot['truncated']) {
                 $notes[] = __('report_compute.truncated_rows', ['rows' => ReportQuery::MAX_ROWS]);
             }
@@ -512,6 +518,7 @@ final class ReportComputer
         $dataset = DatasetRegistry::find((string) $data['source']);
         $notes = [];
         $table = null;
+        $meta = ['cities' => [], 'years' => null];
         try {
             $spec = ReportDefinition::spec($dataset, $data);
             // X5.7: a "has / has not" condition needs the related records' own capabilities in a city.
@@ -531,12 +538,14 @@ final class ReportComputer
                     $notes[] = __('report_compute.money_cities', ['cities' => $this->cityList($moneyCities)]);
                 }
                 $narrow = null;
+                $meta['cities'] = $money === [] ? $covered : $moneyCities;
                 if ($scope['year_from'] !== null || $scope['year_to'] !== null) {
                     if ($dataset->projectLink() === 'none') {
                         $notes[] = __('report_compute.years_not_applied', ['source' => $dataset->label()]);
                     } elseif (! $this->yearsCoverAll($scope)) {
                         // The projects requested in the years, as one plain indexed query on the projects table (the same rule as the
                         // projects source's request date), not the projects source's full query.
+                        $meta['years'] = [$scope['year_from'], $scope['year_to']];
                         $narrow = fn (Builder $query) => $dataset->narrowToProjects($query, $this->projectsInYears($scope));
                         if ($dataset->projectLink() === 'person') {
                             $notes[] = __('report_compute.years_people', ['source' => $dataset->label()]);
@@ -550,7 +559,7 @@ final class ReportComputer
             $table = null;
             $notes = [__('report_compute.failed')];
         }
-        $this->cache[$key] = [$table, $notes, $dataset];
+        $this->cache[$key] = [$table, $notes, $meta];
 
         return [$table, $notes];
     }
@@ -585,6 +594,19 @@ final class ReportComputer
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** X17.4.2: what each table or cards element was made of, in the document's order (ReportNumberLinks makes the screen's links from it). */
+    public array $traces = [];
+
+    /**
+     * @param  list<string>  $rows  the keys of the rows shown
+     * @param  list<array{0: ?string, 1: string, 2: bool}>  $pick  the number columns: column key (null: the total), measure, share
+     * @param  int  $offset  the label columns before them
+     */
+    private function trace(array $data, ReportTable $table, ?string $currency, array $rows, array $pick, int $offset): void
+    {
+        $this->traces[] = ['table' => $table, 'meta' => $this->cache[md5((string) json_encode($data))][2], 'currency' => $currency, 'rows' => $rows, 'pick' => $pick, 'offset' => $offset];
+    }
 
     /**
      * X6.3: the rows of a pivot (read whole) in the item's order: by their labels or by a measure, ascending or descending; "not set"

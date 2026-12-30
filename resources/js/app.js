@@ -680,16 +680,16 @@ document.addEventListener('input', (event) => {
     if (clean !== input.value) input.value = clean;
 }, true);
 
-// «تقريري» (X16): results are dragged by their handle; the new order (their page numbers) goes to the component.
+// A report's pages are dragged by their handle; the new order (their page numbers, and the drawing they belong to) goes to the component.
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('basketSort', () => ({
+    window.Alpine.data('basketSort', (rev = null) => ({
         sortable: null,
         init() {
             this.sortable = Sortable.create(this.$el, {
                 handle: '.hc-basket-handle', draggable: '.hc-basket-item', animation: 150,
                 onEnd: (event) => {
                     if (event.oldIndex === event.newIndex) return;
-                    this.$wire.reorder([...this.$el.querySelectorAll(':scope > .hc-basket-item')].map((item) => Number(item.dataset.key)));
+                    this.$wire.reorder([...this.$el.querySelectorAll(':scope > .hc-basket-item')].map((item) => Number(item.dataset.key)), rev);
                 },
             });
         },

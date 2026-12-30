@@ -59,6 +59,12 @@ final class ReportOutput
         return $this->computer->compute($account, $this->computer->scope($account, $params), $pages, $locale, $title);
     }
 
+    /** The document preview() has just computed for one item, for the screen: its numbers open their lists (ReportNumberLinks). */
+    public function screenHtml(WebAccount $account, ReportDocument $document): string
+    {
+        return $this->html->fragment($document, app(ReportNumberLinks::class)->for($account, $this->computer->traces));
+    }
+
     /** The preview as HTML to place inside a page (styles included, no page shell). */
     public function previewHtml(WebAccount $account, array $params, array $pages, string $locale, ?string $title = null): string
     {

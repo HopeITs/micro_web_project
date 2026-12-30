@@ -30,6 +30,15 @@ final class HtmlReport
 {
     private string $noData = '';
 
+    /** @var list<array<int|string, array<int, string>>> the addresses of the numbers, per table or cards element (the screen only) */
+    private array $links = [];
+
+    /** A number, with the list behind it when it has one. */
+    private static function number(string $shown, ?string $address): string
+    {
+        return $address === null ? '<bdi>'.self::e($shown).'</bdi>' : '<a class="rd-open" href="'.self::e($address).'"><bdi>'.self::e($shown).'</bdi></a>';
+    }
+
     public function page(ReportDocument $document, bool $printButton = true): string
     {
         $dir = $document->direction();
@@ -41,8 +50,10 @@ final class HtmlReport
             .$this->fragment($document).'</body></html>';
     }
 
-    public function fragment(ReportDocument $document): string
+    /** @param  list<array<int|string, array<int, string>>>  $links  ReportNumberLinks::for(); none in print and files */
+    public function fragment(ReportDocument $document, array $links = []): string
     {
+        $this->links = $links;
         $rtl = $document->isRtl();
         $this->noData = $document->label('no_data');
         $sheets = [];
@@ -141,9 +152,11 @@ final class HtmlReport
 
     private function cards(Cards $cards): string
     {
+        $links = array_shift($this->links) ?? [];
         $html = '<div class="rd-cards">';
-        foreach ($cards->cards as $card) {
-            $html .= '<div class="rd-card"><bdi class="rd-card-value">'.self::e($card->display()).'</bdi><span class="rd-card-label">'.self::e($card->label).'</span></div>';
+        foreach ($cards->cards as $i => $card) {
+            $value = '<bdi class="rd-card-value">'.self::e($card->display()).'</bdi>';
+            $html .= '<div class="rd-card">'.(isset($links[$i][0]) && $card->value != 0 ? '<a class="rd-open" href="'.self::e($links[$i][0]).'">'.$value.'</a>' : $value).'<span class="rd-card-label">'.self::e($card->label).'</span></div>';
         }
 
         return $html.'</div>';
@@ -156,22 +169,23 @@ final class HtmlReport
             $html .= '<th scope="col">'.self::e($header).'</th>';
         }
         $html .= '</tr></thead><tbody>';
-        $row = function (array $cells) use ($table): string {
+        $links = array_shift($this->links) ?? [];
+        $row = function (array $cells, array $links) use ($table): string {
             $out = '';
             foreach ($cells as $i => $cell) {
                 $numeric = is_int($cell) || is_float($cell);
                 $out .= $i === 0 ? '<th scope="row">'.self::e($table->display($cell, $i)).'</th>'
-                    : '<td'.($numeric ? ' class="rd-n"' : '').'>'.($numeric ? '<bdi>' : '').self::e($table->display($cell, $i)).($numeric ? '</bdi>' : '').'</td>';
+                    : '<td'.($numeric ? ' class="rd-n">'.self::number($table->display($cell, $i), $cell == 0 ? null : ($links[$i] ?? null)) : '>'.self::e($table->display($cell, $i))).'</td>';
             }
 
             return $out;
         };
-        foreach ($table->rows as $cells) {
-            $html .= '<tr>'.$row($cells).'</tr>';
+        foreach ($table->rows as $r => $cells) {
+            $html .= '<tr>'.$row($cells, $links[$r] ?? []).'</tr>';
         }
         $html .= '</tbody>';
         if ($table->total !== null) {
-            $html .= '<tfoot><tr>'.$row($table->total).'</tr></tfoot>';
+            $html .= '<tfoot><tr>'.$row($table->total, $links['total'] ?? []).'</tr></tfoot>';
         }
 
         return $html.'</table></figure>';

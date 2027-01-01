@@ -502,6 +502,7 @@ h3 { font-size: 1rem; font-weight: 700; }
 @import './modules/field.css';
 @import './modules/settings.css';
 @import './modules/account.css';
+@import './modules/guide.css';
 
 /* Finance page: header strip, summary, sectioned loan form; every block wraps by available width, no fixed columns. */
 .hc-fin-sections { display: grid; gap: 20px; }

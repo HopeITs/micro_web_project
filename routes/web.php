@@ -96,6 +96,8 @@ Route::prefix('{locale}')->where(['locale' => 'en|ar'])->middleware(SetLocale::c
         Route::middleware([RequireCurrentAccount::class, RestrictToPermittedCities::class])->group(function () {
             Route::get('/account/password', [AccountPasswordController::class, 'edit'])->name('account.password');
             Route::post('/account/password', [AccountPasswordController::class, 'update'])->block(10, 10)->name('account.password.update');
+            // The staff guide: the desktop program compared with the site; any signed-in account.
+            Route::view('/guide', 'guide.index')->name('guide');
             // An account without an e-mail adds its institution e-mail (proven by an e-mailed code) before anything else.
             Route::get('/account/email', [AccountEmailController::class, 'edit'])->name('account.email');
             Route::post('/account/email', [AccountEmailController::class, 'send'])->middleware('throttle:login')->name('account.email.send');

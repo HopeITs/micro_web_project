@@ -54,6 +54,7 @@
     .hc-nav-items { display: none; }
     .hc-nav-section.is-open > .hc-nav-items { display: block; }
     .hc-nav-all { margin-block-start: 10px; min-height: 36px; padding: 4px 10px; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: .875rem; text-decoration: underline; text-decoration-color: var(--line-strong); cursor: pointer; }
+    .hc-nav-guide { margin-block-start: 10px; }
     .hc-nav-all:hover { color: var(--ink); text-decoration-color: currentColor; }
     :is(.hc-nav-link, .hc-nav-group, .hc-nav-all, .hc-nav-pin, .hc-new a, .hc-bottombar > *, .hc-viewtabs a, .hc-hub-tab):focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; box-shadow: none; }
     .hc-cmdk-trigger:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; box-shadow: none; }

@@ -528,7 +528,7 @@ class VisitScenarioTest extends TestCase
         $this->as('role.administrator');
         $this->get('/ar/visits/statistics')->assertOk()->assertSee('data-list-plain', false)->assertDontSee('hc-filters-grid', false);
 
-        $page = Livewire::test(VisitorStatistics::class)->set('from', '2026-01-01')->set('to', now()->toDateString())->set('cities', [(int) $project->city_id]);
+        $page = Livewire::test(VisitorStatistics::class)->set('from', now()->subMonths(14)->toDateString())->set('to', now()->toDateString())->set('cities', [(int) $project->city_id]);
         $tabs = collect($page->viewData('listBar')['tabs'])->keyBy('key');
         $this->assertSame(['all', 'opening', 'monitoring', 'closing'], $tabs->keys()->all());
         $this->assertSame($page->viewData('totals')['total'], $tabs['all']['count']);

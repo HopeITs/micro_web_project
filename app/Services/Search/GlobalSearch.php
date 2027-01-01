@@ -340,6 +340,11 @@ final class GlobalSearch
             }
         }
 
+        // The staff guide stands at the foot of the sidebar, outside the groups, for every account.
+        if ($term !== '' && $this->matches($term, __('guide.nav'), 'guide')) {
+            $out[] = ['title' => __('guide.nav'), 'url' => route('guide', ['locale' => app()->getLocale()]), 'icon' => 'info', 'key' => 'page:guide'];
+        }
+
         return array_slice($out, 0, $term === '' ? 8 : self::LIMIT);
     }
 

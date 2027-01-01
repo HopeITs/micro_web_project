@@ -112,6 +112,7 @@
             @php $allOpen = ! in_array(false, array_column($sidebar, 'open'), true); @endphp
             <button type="button" class="hc-nav-all" x-data="{ all: {{ $allOpen ? 'true' : 'false' }} }" @click="all = !all; $dispatch('hc-nav-all', all)" x-text="all ? @js(__('hc.fold_groups')) : @js(__('hc.open_groups'))">{{ __($allOpen ? 'hc.fold_groups' : 'hc.open_groups') }}</button>
         @endif
+        @if($account)<a class="hc-nav-link hc-nav-guide" data-guide-link href="{{ route('guide', ['locale' => $locale]) }}" @if(request()->routeIs('guide')) aria-current="page" @endif :title="rail ? @js(__('guide.nav')) : null"><x-hc.icon name="info"/><span class="hc-nav-label">{{ __('guide.nav') }}</span></a>@endif
     </nav>
 </aside>
 @if($new)

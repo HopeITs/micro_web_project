@@ -1,0 +1,61 @@
+<?php
+
+// The staff guide: the desktop program and the site side by side (resources/views/guide/index.blade.php). Names and numbers of the trial are invented.
+return [
+    'nav' => 'Site guide',
+    'title' => 'From the desktop to the site',
+    'lead' => 'The same work, in fewer steps and from any device.',
+    'old' => 'Desktop', 'now' => 'Site',
+    'tasks' => [
+        'find' => ['Find projects', ['Tools, then Search', 'Choose the kind of search', 'Set the filters one by one'], ['Type "delayed projects in Damascus"', 'Press "Show them"']],
+        'day' => ['See what waits for me', ['Tools, then Task Board', 'Filter the table to reach your tasks'], ['Open "Today": late items come first']],
+        'visit' => ['Record a visit offline', ['Fill it in the Kobo app', 'Sync it on the computer', 'Review the matched beneficiaries'], ['Fill it on the site, on your phone', 'Press "Send" when you are back online']],
+        'paper' => ['Print an official paper', ['Look for your city\'s Word file', 'Type the details by hand'], ['Choose the paper in the project file', 'Print it already filled in']],
+        'item' => ['Follow a restored item', ['Open the shared Excel file', 'Find the row in the city tab'], ['Record the recovery on the project itself']],
+    ],
+    'new_title' => 'Completely new', 'new_lead' => 'The desktop did not have it.',
+    'wider_title' => 'It was there, and it grew', 'wider_lead' => 'Grey is how it was; below it is how it is now.',
+    'new' => [
+        'device' => ['Any device', 'Phone, tablet or computer, with no program to install.'],
+        'ask' => ['Ask in your own words', 'Type a sentence; it tells you what it understood.'],
+        'agenda' => ['Agenda and monthly plan', 'The team\'s dates, and the target against what was done.'],
+        'papers' => ['Papers already filled in', 'Printed from the project\'s data.'],
+        'queue' => ['Lawyer and logistics queues', 'All that waits for them in one list.'],
+        'money' => ['Complaints and funding tranches', 'A list for each.'],
+        'map' => ['Map and strength score', 'Where the projects are, and how strong.'],
+        'id' => ['Fill in from an ID photo', 'Take it, check what was read, save.'],
+        'undo' => ['Several rows, with undo', 'In the agenda and the queues, within 10 minutes.'],
+    ],
+    'wider' => [
+        'cities' => ['Cities', 'Switch the city to work on it', 'All your cities in one list'],
+        'follow' => ['Project follow-up', 'A task table', 'Each step: who it waits for, and since when'],
+        'stats' => ['Statistics', 'A chart and filters', 'Press any number to see its names'],
+        'visits' => ['Visits', 'Forms and a Kobo sync', 'On the phone, even offline'],
+        'roles' => ['Permissions', 'One role per user', 'A role in each city'],
+        'language' => ['Language', 'English menus and Arabic forms', 'The whole site in Arabic or English'],
+    ],
+    'both' => 'Both have:', 'both_list' => ['Excel', 'Charts', 'Dark mode', 'Attachments', 'Notifications', 'National number check', 'Audit log'],
+    'try_title' => 'Try it here', 'try_lead' => 'Type as you speak, then tick some rows. The names are invented and nothing is saved.',
+    'try' => [
+        'label' => 'Search or ask in your words', 'start' => 'delayed projects in Damascus',
+        'examples' => ['delayed projects in Damascus', 'funded in Aleppo or Homs', 'rejected', 'sewing'],
+        'got' => 'Understood:', 'plain' => 'Plain text search', 'empty' => 'Type something, or choose an example', 'or' => ' or ', 'and' => ', ',
+        'results' => 'Results:', 'pick' => 'tick a row to see its actions', 'none' => 'No results. Try other words.',
+        'picked' => 'Ticked', 'excel' => 'Excel of the ticked', 'report' => 'Add to report', 'clear' => 'Clear the ticks', 'did' => 'In the real lists this works on the ticked rows only.',
+        'words' => [['name' => 'State', 'values' => [['Delayed', 'delay'], ['Funded', 'funded'], ['Rejected', 'reject'], ['Finished', 'finish']]], ['name' => 'City', 'values' => [['Damascus', 'damascus'], ['Aleppo', 'aleppo'], ['Homs', 'homs'], ['Latakia', 'latakia']]]],
+        'rows' => [
+            ['DAM-9001', 'Samer Trial', 'Sewing workshop', 'Damascus', 'Delayed', 'warn'], ['DAM-9002', 'Reem Example', 'Barber shop', 'Damascus', 'Delayed', 'warn'],
+            ['ALP-9003', 'Jad Sample', 'Grocery', 'Aleppo', 'Funded', 'ok'], ['HMS-9004', 'Lina Trial', 'Embroidery', 'Homs', 'Funded', 'ok'],
+            ['LAT-9005', 'Nader Example', 'Phone repair', 'Latakia', 'Rejected', 'danger'], ['DAM-9006', 'Hala Sample', 'Home kitchen', 'Damascus', 'Finished', 'info'],
+        ],
+    ],
+    'where_title' => 'Where is my screen now?', 'where_lead' => 'Type its name in the desktop and press to open it. You see the screens your role allows.',
+    'where_label' => 'The screen\'s name in the desktop', 'where_hint' => 'For example: Task Board or instalments', 'where_none' => 'No screen has this name. Try the search box at the top of the site.',
+    'places_title' => 'Remember four things',
+    'places' => [
+        'today' => ['Today', 'What waits for you now.'],
+        'new' => ['New', 'Any new entry.'],
+        'search' => ['The search box', 'Any name, number or screen.'],
+        'install' => ['On your phone', 'Account menu, then "Install the app".'],
+    ],
+];

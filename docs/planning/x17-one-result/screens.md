@@ -94,7 +94,7 @@ Requests with their data sources, statistics and the project file (stage 5): onl
 | [~] | Sign in, forgot, reset | `auth.login`, `auth.forgot`, `auth.reset` | `auth/*`, `components/layouts/auth` | no |
 | [~] | Visits filled offline | `offline.visits` | `offline/*`, `components/layouts/offline` | no |
 | [~] | Error pages, component catalogue, e-mails | `design` | `errors/*`, `components/error-page`, `design`, `mail/*`, `components/mail-layout` | no |
-| [~] | Staff guide (owner, 1 January 2027) | `guide` | `guide/*`, `components/guide/pic` | no |
+| [x] | Staff guide (owner, 1 January 2027) | `guide` | `guide/*`, `components/guide/pic` | no |
 
 ## Stage 7: final sweep
 
